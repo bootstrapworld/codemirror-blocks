@@ -1411,11 +1411,9 @@ export function createLezerBlockEditor(
       let errs: [number, number][] = [];
       if (!noErrs) {
         const merged = new Map<string, [number, number]>();
-        for (const e of [
-          ...v.errs.filter((e) => e[1] <= firstChangeA),
-          ...errorsOf(tree, firstChange),
-        ])
-          merged.set(e[0] + ":" + e[1], e);
+        // (all of the new tree's: an incremental parse can make an error before the first change, made by the text after it, in a root that no
+        // change touches; that root is then not kept)
+        for (const e of errorsOf(tree)) merged.set(e[0] + ":" + e[1], e);
         errs = [...merged.values()].sort((x, y) => x[0] - y[0] || x[1] - y[1]);
         const oldB = lastAffected >= 0 ? rs[lastAffected].to : firstChangeA;
         const newB = tr.changes.mapPos(oldB, 1);
@@ -1459,6 +1457,21 @@ export function createLezerBlockEditor(
             ? -1
             : errs.reduce((m, e) => Math.max(m, e[1]), -1);
       }
+      // an error of the new tree in an old root before the first change: the old node cannot be kept, it is not what the tree gives
+      const errBefore = (from: number, to: number): boolean => {
+        if (noErrs || to >= firstChange) return false;
+        let lo = 0;
+        let hi = errs.length;
+        while (lo < hi) {
+          const m = (lo + hi) >> 1;
+          if (errs[m][0] < from) lo = m + 1;
+          else hi = m;
+        }
+        return (
+          (lo < errs.length && errs[lo][0] <= to) ||
+          (lo > 0 && errs[lo - 1][1] >= from)
+        );
+      };
       const kept = new Set<BNode>();
       // Anchors: inside a touched root that holds a change, a block that no change is near (nor its neighbours), with no Lezer error in it, and
       // that is in the old tree at the same place (mapped through the change) with the same table row, is NOT built again: the old node is
@@ -1555,6 +1568,7 @@ export function createLezerBlockEditor(
             !o ||
             o.touched ||
             (lastError >= 0 && to >= firstChange && from <= lastError) ||
+            errBefore(from, to) ||
             o.to !== to ||
             keyOfNode(o.node) !== key ||
             hasError(o.node)
@@ -1573,6 +1587,7 @@ export function createLezerBlockEditor(
                 !o ||
                 o.touched ||
                 (lastError >= 0 && to >= firstChange && from <= lastError) ||
+                errBefore(from, to) ||
                 o.to !== to ||
                 o.node.kind === "error" ||
                 hasError(o.node)
