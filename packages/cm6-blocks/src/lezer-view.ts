@@ -712,6 +712,27 @@ export function createLezerBlockEditor(
    */
   let gutterChecking = false;
   let gutterRepairs = 0;
+  /**
+   * A page whose layout never settles (a hover that changes the line it is over, so that the pointer is over it only every other frame: soak
+   * seed 7000562, 412 repairs in one sequence) is found stale again after every repair, and a clean check in between resets the cap of two.
+   * The repairs are paid from a bucket that holds `REPAIR_BURST` and gets one back every `REPAIR_REFILL_MS`: a few repairs in a row (a long
+   * collapse, a drop) are never refused, a loop is held to about one a second, and its next look is a second away.
+   */
+  const REPAIR_BURST = 6;
+  const REPAIR_REFILL_MS = 1000;
+  let repairTokens = REPAIR_BURST;
+  let repairTokensAt = 0;
+  const takeRepairToken = (): boolean => {
+    const now = performance.now();
+    repairTokens = Math.min(
+      REPAIR_BURST,
+      repairTokens + (now - repairTokensAt) / REPAIR_REFILL_MS
+    );
+    repairTokensAt = now;
+    if (repairTokens < 1) return false;
+    repairTokens--;
+    return true;
+  };
   const gutterStale = (): boolean => {
     const els = view.dom.querySelectorAll(".cm-lineNumbers .cm-gutterElement");
     for (const e of Array.from(els) as HTMLElement[]) {
@@ -905,14 +926,14 @@ export function createLezerBlockEditor(
   };
   /** a later check, after a quiet moment: used where a repair left the page stale and where the cap refused one (the cap is reset first) */
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
-  const retryCheckLater = (resetCap = false): void => {
+  const retryCheckLater = (resetCap = false, delay = 400): void => {
     if (retryTimer !== null || typeof setTimeout === "undefined") return;
     retryTimer = setTimeout(() => {
       retryTimer = null;
       if (gone) return;
       if (resetCap) gutterRepairs = 0;
       checkGutterLater();
-    }, 400);
+    }, delay);
   };
   const checkGutterLater = (): void => {
     if (gutterChecking || typeof requestAnimationFrame === "undefined") return;
@@ -934,6 +955,12 @@ export function createLezerBlockEditor(
           hstats.capped++;
           if (heightsOld) hstats.cappedStale++;
           retryCheckLater(true);
+          return;
+        }
+        if (!takeRepairToken()) {
+          hstats.capped++;
+          if (heightsOld) hstats.cappedStale++;
+          retryCheckLater(false, REPAIR_REFILL_MS);
           return;
         }
         if (heightsOld) {

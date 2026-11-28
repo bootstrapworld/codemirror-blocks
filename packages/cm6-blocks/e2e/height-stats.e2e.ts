@@ -48,3 +48,41 @@ test("the height check's counters count in a real page", async ({ page }) => {
   expect(c.remeasures).toBeGreaterThan(b.remeasures);
   expect(c.repairs).toBe(b.repairs);
 });
+
+// A page whose layout never settles (soak seed 7000562: a line that is another height every other frame, 412 repairs in one sequence) is
+// repaired a few times, not for as long as it lasts: the repairs are paid from a bucket that fills at one a second.
+test("a layout that flips every frame is not repaired every time", async ({
+  page,
+}) => {
+  await page.goto("/index.html?lang=scheme");
+  await page.waitForFunction(() => !!(window as any).demo);
+  await page.evaluate(() => {
+    (window as any).demo.show("(f 1 2)\n(g 3)\n(h 4)\n");
+  });
+  await page.waitForTimeout(300);
+  const before = await page.evaluate(() =>
+    (window as any).demo.ed.heightStats()
+  );
+  await page.evaluate(() => {
+    const st = document.createElement("style");
+    st.textContent =
+      ".cm-content > .cm-line > .flip { display: block; height: 60px; }";
+    document.head.appendChild(st);
+    // (a change every 3rd frame: the check looks two frames after the measure, so a change every 2nd would be seen the same each time)
+    let n = 0;
+    const tick = () => {
+      if (n++ % 3 === 0)
+        document
+          .querySelectorAll(".cm-content > .cm-line > *")
+          .forEach((l) => l.classList.toggle("flip"));
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  await page.waitForTimeout(8000);
+  const after = await page.evaluate(() =>
+    (window as any).demo.ed.heightStats()
+  );
+  expect(after.staleTrue).toBeGreaterThan(before.staleTrue);
+  expect(after.repairs - before.repairs).toBeLessThan(20);
+});
