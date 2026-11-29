@@ -165,7 +165,7 @@ export interface LezerOptions {
  * measured or read for them beyond what the check does anyway, except the clock around `heightsStale` (its own cost is the point).
  */
 export interface HeightStats {
-  /** `checkGutterLater` calls that scheduled a check (a call while one is pending is not counted) */
+  /** checks that ran (calls within one frame, and calls while a check is pending, make one) */
   checks: number;
   /** `heightsStale` calls, and how many of them said the page's lines are not the heights CodeMirror holds */
   staleCalls: number;
@@ -684,22 +684,46 @@ export function createLezerBlockEditor(
     view.requestMeasure();
   };
   /**
-   * After an edit the heights are read again two frames later. A block that a drop or a removal moved is, for a frame, laid out without the
-   * space of something that comes back (a gap under the mouse): CodeMirror measures that frame, and the observer of the roots may not report
-   * the size that follows (the soak: a number of the gutter 20 px off until the next edit).
+   * Runs `fn` once the update or measure that is in progress is over (a microtask, or the next frame when one is still going on). A
+   * `dispatch` is refused while CodeMirror updates, and so is a `requestMeasure` from inside its measure loop in effect: a loop that gives up
+   * (six rounds) drops the requests it holds without scheduling another measure, so a request made in its last round may never run.
+   */
+  const afterMeasure = (fn: () => void): void => {
+    queueMicrotask(() => {
+      if (gone) return;
+      if ((view as unknown as { updateState: number }).updateState !== 0) {
+        if (typeof requestAnimationFrame !== "undefined")
+          requestAnimationFrame(() => {
+            if (!gone) fn();
+          });
+        return;
+      }
+      fn();
+    });
+  };
+  /**
+   * After an edit the heights are read again two frames later: one frame of its own, then a measure round of CodeMirror's (a keyed
+   * `requestMeasure`, so that the request comes after the round's own update and one is pending at most), whose write asks for the re-read
+   * once that round is over. A block that a drop or a removal moved is, for a frame, laid out without the space of something that comes back
+   * (a gap under the mouse): CodeMirror measures that frame, and the observer of the roots may not report the size that follows (the soak:
+   * a number of the gutter 20 px off until the next edit).
    * STILL NEEDED (checked with it switched off, the observer of 67a0b839 kept: a 10-minute Chromium soak over seeds 1 to 1420 failed on seed 1252, the
    * very sequence this was added for, with 0 failures in 1422 sequences with it on).
    */
   let laterPending = false;
+  const laterKey = {};
   const remeasureLater = (): void => {
     if (laterPending || typeof requestAnimationFrame === "undefined") return;
     laterPending = true;
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        laterPending = false;
-        if (!gone) remeasureHeights();
-      })
-    );
+    requestAnimationFrame(() => {
+      laterPending = false;
+      if (gone) return;
+      view.requestMeasure({
+        key: laterKey,
+        read: () => null,
+        write: () => afterMeasure(() => remeasureHeights()),
+      });
+    });
   };
   /**
    * CodeMirror's measure loop gives up after six rounds ("Measure loop restarted more than 5 times"): a collapse of everything in a long
@@ -710,7 +734,6 @@ export function createLezerBlockEditor(
    * holds (its own `syncGutters`, which only an update that reports a height change calls; a read of the heights from scratch finds
    * nothing new to report, as the heights are right). One try per disagreement.
    */
-  let gutterChecking = false;
   let gutterRepairs = 0;
   /**
    * A page whose layout never settles (a hover that changes the line it is over, so that the pointer is over it only every other frame: soak
@@ -909,23 +932,36 @@ export function createLezerBlockEditor(
     view.contentHeight +
     ":" +
     view.viewportLineBlocks.map((b) => b.height).join(",");
-  /** two frames after a repair: did it change anything (else the check cried wolf), and is the page still not what CodeMirror holds */
+  /**
+   * Two frames after a repair (one of its own, then a measure round of CodeMirror's, keyed): did it change anything (else the check cried
+   * wolf), and is the page still not what CodeMirror holds. Both are reads, taken in the round's read phase; the write only counts.
+   */
+  const repairedKey = {};
   const afterRepair = (before: string): void => {
     if (typeof requestAnimationFrame === "undefined") return;
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        if (gone) return;
-        if (heightSignature() === before) hstats.falsePositives++;
-        if (heightsStaleUntimed()) {
-          hstats.stillStale++;
-          // (the page did not settle in two frames, e.g. a zoom still being applied: look again, the cap bounds the tries)
-          retryCheckLater();
-        }
-      })
-    );
+    requestAnimationFrame(() => {
+      if (gone) return;
+      view.requestMeasure({
+        key: repairedKey,
+        read: () => ({
+          same: heightSignature() === before,
+          stale: heightsStaleUntimed(),
+        }),
+        write: ({ same, stale }) => {
+          if (gone) return;
+          if (same) hstats.falsePositives++;
+          if (stale) {
+            hstats.stillStale++;
+            // (the page did not settle in two frames, e.g. a zoom still being applied: look again, the cap bounds the tries)
+            retryCheckLater();
+          }
+        },
+      });
+    });
   };
   /** a later check, after a quiet moment: used where a repair left the page stale and where the cap refused one (the cap is reset first) */
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  /* (a timer, not a measure round: what is waited for is time, 400 ms or the next token of the bucket, and no round comes for that) */
   const retryCheckLater = (resetCap = false, delay = 400): void => {
     if (retryTimer !== null || typeof setTimeout === "undefined") return;
     retryTimer = setTimeout(() => {
@@ -935,57 +971,75 @@ export function createLezerBlockEditor(
       checkGutterLater();
     }, delay);
   };
+  /**
+   * The check itself, two frames after the call (one of its own, then a measure round of CodeMirror's, keyed so that a check is pending at
+   * most once). The read phase holds what is a read of the lines (are the heights CodeMirror holds older than the page); the write phase,
+   * which comes after the round's own update of the page, fixes what needs no update (the gaps, the minimum height of the gutters, the
+   * heights of the lines no viewport holds) and compares the gutter's numbers with the lines; a repair that asks CodeMirror for an update
+   * or a measure is made when the round is over (`afterMeasure`).
+   */
+  let gutterFrame = false;
+  const gutterKey = {};
   const checkGutterLater = (): void => {
-    if (gutterChecking || typeof requestAnimationFrame === "undefined") return;
-    gutterChecking = true;
+    if (gutterFrame || typeof requestAnimationFrame === "undefined") return;
+    gutterFrame = true;
+    requestAnimationFrame(() => {
+      gutterFrame = false;
+      if (gone) return;
+      view.requestMeasure({
+        key: gutterKey,
+        read: () => heightsStale(),
+        write: (heightsOld) => runGutterCheck(heightsOld),
+      });
+    });
+  };
+  const runGutterCheck = (heightsOld: boolean): void => {
+    if (gone) return;
     hstats.checks++;
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        gutterChecking = false;
-        if (gone) return;
-        feedUnmeasured();
-        const heightsOld = heightsStale();
-        if (fixGaps()) hstats.gapFixes++;
-        if (fixGutterMin()) hstats.gapFixes++;
-        if (!heightsOld && !gutterStale()) {
-          gutterRepairs = 0;
-          return;
+    feedUnmeasured();
+    if (fixGaps()) hstats.gapFixes++;
+    if (fixGutterMin()) hstats.gapFixes++;
+    if (!heightsOld && !gutterStale()) {
+      gutterRepairs = 0;
+      return;
+    }
+    if (gutterRepairs++ >= 2) {
+      hstats.capped++;
+      if (heightsOld) hstats.cappedStale++;
+      retryCheckLater(true);
+      return;
+    }
+    if (!takeRepairToken()) {
+      hstats.capped++;
+      if (heightsOld) hstats.cappedStale++;
+      retryCheckLater(false, REPAIR_REFILL_MS);
+      return;
+    }
+    if (heightsOld) {
+      hstats.repairs++;
+      const before = heightSignature();
+      afterMeasure(() => {
+        remeasureHeights(true);
+        afterRepair(before);
+      });
+      return;
+    }
+    hstats.gutterSyncs++;
+    afterMeasure(() => {
+      const plugins = (
+        view as unknown as {
+          plugins?: {
+            value?: { gutters?: unknown; syncGutters?: unknown };
+          }[];
         }
-        if (gutterRepairs++ >= 2) {
-          hstats.capped++;
-          if (heightsOld) hstats.cappedStale++;
-          retryCheckLater(true);
-          return;
-        }
-        if (!takeRepairToken()) {
-          hstats.capped++;
-          if (heightsOld) hstats.cappedStale++;
-          retryCheckLater(false, REPAIR_REFILL_MS);
-          return;
-        }
-        if (heightsOld) {
-          hstats.repairs++;
-          const before = heightSignature();
-          remeasureHeights(true);
-          afterRepair(before);
-          return;
-        }
-        hstats.gutterSyncs++;
-        const plugins = (
-          view as unknown as {
-            plugins?: {
-              value?: { gutters?: unknown; syncGutters?: unknown };
-            }[];
-          }
-        ).plugins;
-        const gutterView = plugins
-          ?.map((p) => p.value)
-          .find((v) => v && v.gutters && typeof v.syncGutters === "function");
-        (
-          gutterView as { syncGutters(d: boolean): void } | undefined
-        )?.syncGutters(false);
-      })
-    );
+      ).plugins;
+      const gutterView = plugins
+        ?.map((p) => p.value)
+        .find((v) => v && v.gutters && typeof v.syncGutters === "function");
+      (
+        gutterView as { syncGutters(d: boolean): void } | undefined
+      )?.syncGutters(false);
+    });
   };
   /**
    * The lines CodeMirror draws are those of its viewport. A scroll in a long document whose content changes height under it (a window a few
