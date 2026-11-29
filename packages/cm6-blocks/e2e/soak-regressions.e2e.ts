@@ -3502,3 +3502,44 @@ test("seed 5503969: a bodiless function, a long comment and a block pasted after
   );
   expect(v).toBeNull();
 });
+test("seed 7514823: a text change while the mouse button is down (a cut, then a press on a block) ends CodeMirror's own mouse selection: it held the atomic ranges of the old text, and its next move threw 'Selection points outside of document'", async ({
+  browser,
+}) => {
+  const v = await runChromium(
+    browser,
+    {
+      engine: "chromium",
+      seed: 7514823,
+      language: "python",
+      code: 'None\ndef g(f, f):\n    if None:\n        return lambda g: 38 < f\n        None - (lambda fact: g) < acc()\n    else:\n        lst()\n        f = 82\nfact = []\nwhile True + None < 50:\n    if 52:\n        fact = acc.y(lst(acc("s0")), lambda total: total)\n    y(acc.h(fact.g()), lambda acc: x(None, True, "s5"))\n    [93] * 43 - True * True\ntotal = None\n\nlst.f()\n',
+      steps: [
+        {
+          op: "multiSelect",
+          a: 0.23381445975974202,
+          n: 2,
+          then: "cut",
+          b: 0.7232986909803003,
+        },
+        {
+          op: "dragBlock",
+          a: 0.8589456724002957,
+          b: 0.9715432315133512,
+          where: "gap",
+        },
+      ],
+      motion: "reduced",
+      editor: {
+        lineNumbers: true,
+        lineWrapping: false,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: true,
+        activityLimit: null,
+      },
+    } as Sequence,
+    { baseURL }
+  );
+  expect(v).toBeNull();
+});

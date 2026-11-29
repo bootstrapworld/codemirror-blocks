@@ -1884,9 +1884,23 @@ export function createLezerBlockEditor(
         ]
       : tr;
   });
+  /**
+   * CodeMirror's own mouse selection (it begins at a press on the text and goes on until the button is let go) keeps the atomic ranges as they
+   * were at the press: a text change while it runs (a drop, a cut, a key, an API edit) leaves it with ranges of the old text, and its next
+   * move sets a selection past the end of the new one ("Selection points outside of document"). A change while the button is down ends it,
+   * as a move with no button down does (its own `move` destroys it then, without selecting).
+   */
+  let mouseHeld = false;
+  const endMouseSelection = (): void => {
+    mouseHeld = false;
+    view.contentDOM.ownerDocument.dispatchEvent(
+      new MouseEvent("mousemove", { buttons: 0 })
+    );
+  };
   const blockExtension: Extension = [
     pendingField,
     EditorView.updateListener.of((u) => {
+      if (u.docChanged && mouseHeld) endMouseSelection();
       marks();
       keepFocusOnScroll();
       if (u.heightChanged || u.viewportChanged) checkGutterLater();
@@ -3954,6 +3968,20 @@ export function createLezerBlockEditor(
     sizeWatch.observe(view.dom);
   }
 
+  listen(
+    view.contentDOM,
+    "mousedown",
+    ((e: MouseEvent) => {
+      mouseHeld = e.button === 0;
+    }) as EventListener,
+    true
+  );
+  listen(
+    leaveWin,
+    "mouseup",
+    (() => (mouseHeld = false)) as EventListener,
+    true
+  );
   // the next key or touch of the pointer settles which block an edit left focused (a redo goes back to it)
   for (const type of ["keydown", "pointerdown", "mousedown", "touchstart"])
     listen(view.dom, type, settleHistoryFocus as EventListener, true);
