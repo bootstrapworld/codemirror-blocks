@@ -590,3 +590,19 @@
   ) {
   display: none;
 }
+
+/* where a block let go over bare whitespace would land (see showDropLine in interact.ts): a line out of the flow, same blue as the drop target;
+   no transition, so nothing moves under the pointer (and nothing for prefers-reduced-motion to turn off) */
+.blocks-drop-line {
+  position: absolute;
+  height: 4px;
+  border-radius: 2px;
+  background: #1a73e8;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
+  pointer-events: none;
+  z-index: 5;
+}
+.blocks-lang-scheme .blocks-drop-line {
+  background: lightblue;
+  box-shadow: 0 0 0 1px #5b7fbf;
+}

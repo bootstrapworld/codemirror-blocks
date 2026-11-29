@@ -28,6 +28,7 @@ import { plainComment } from "./render";
 import { Command, commandOf } from "./keys";
 import { Help, openHelp } from "./help";
 import { createSearch, Search } from "./search";
+import { dropLineAt } from "./drop-line";
 import type { BNode, Slot } from "./types";
 import type { SoundEvent } from "./sound";
 
@@ -1237,12 +1238,43 @@ export function attachInteraction(ed: LezerBlockEditor): {
       }
     },
   });
+  /** the insertion line of a drop on bare whitespace: out of the flow (absolute, in the editor's box), no pointer events, gone when the drag ends */
+  let dropLine: HTMLElement | null = null;
+  function showDropLine(at: number | null): void {
+    if (at == null) {
+      dropLine?.remove();
+      dropLine = null;
+      return;
+    }
+    const c = ed.view.coordsAtPos(at);
+    if (!c) return showDropLine(null);
+    const box = dom.getBoundingClientRect();
+    const where = dropLineAt(ed.view.state.doc.toString(), at);
+    const y =
+      where === "below"
+        ? c.bottom
+        : where === "above"
+          ? c.top
+          : (c.top + c.bottom) / 2;
+    const content = ed.view.contentDOM.getBoundingClientRect();
+    if (!dropLine) {
+      dropLine = doc.createElement("div");
+      dropLine.className = "blocks-drop-line";
+      dropLine.setAttribute("aria-hidden", "true");
+      dom.appendChild(dropLine);
+    }
+    dropLine.dataset.where = where;
+    dropLine.style.left = `${content.left - box.left}px`;
+    dropLine.style.width = `${Math.max(40, content.width)}px`;
+    dropLine.style.top = `${y - box.top - 2}px`;
+  }
   function retarget(
     d: { mark: Element | null; target?: AnyTarget | null },
     x: number,
     y: number
   ): void {
     const hit = targetAt(x, y, drag?.on ? drag.node : null);
+    showDropLine(hit && "at" in hit.target ? hit.target.at : null);
     if (hit?.mark !== d.mark) {
       d.mark?.classList.remove("blocks-drop-target", "blocks-drop-replace");
       hit?.mark?.classList.add("blocks-drop-target");
@@ -1292,6 +1324,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
     if (tdrag?.timer) clearTimeout(tdrag.timer);
     tdrag?.ghost?.remove();
     tdrag?.mark?.classList.remove("blocks-drop-target", "blocks-drop-replace");
+    showDropLine(null);
     dom.classList.remove("blocks-dragging");
     dom.classList.remove("blocks-touch-drag");
     markHoles(false);
@@ -1471,6 +1504,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
         if (renderer.has(g))
           renderer.element(g).classList.remove("blocks-drag-source");
     }
+    showDropLine(null);
     dom.classList.remove("blocks-dragging");
     drag = null;
     doc.removeEventListener("pointermove", onMove, true);
