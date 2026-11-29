@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>MouseSelection keeps stale atomic ranges</title>
+<style>
+  body {
+    font: 14px monospace;
+    margin: 20px;
+  }
+  #editor {
+    border: 1px solid #888;
+    width: 420px;
+  }
+  .cm-editor {
+    font: 14px monospace;
+  }
+</style>
+<p>
+  Manual: press the mouse button on the orange [atom], and while holding it,
+  press <b>d</b> (or run <code>deleteChunk()</code> from a timer), then move the
+  mouse to the right of the atom (end of the document). The console shows
+  <code>RangeError: Selection points outside of document</code>.
+</p>
+<button id="del">delete first 4 chars (also: press "d" while holding)</button>
+<div id="editor"></div>
+<script>
+  document.addEventListener("keydown", (e) => {
+    if (e.key == "d") window.deleteChunk();
+  });
+</script>
+<script src="repro.bundle.js"></script>
