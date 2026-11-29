@@ -1,6 +1,7 @@
 // The pure parts of scripts/soak.js (arguments, signatures, results, the governor, the summary, `--promote`), kept apart so that jest can test them.
 
 const fs = require("fs");
+const path = require("path");
 const { spawnSync } = require("child_process");
 
 const ESC = String.fromCharCode(27);
@@ -83,6 +84,7 @@ function parseArgs(argv) {
     shrinkRuns:
       raw["shrink-runs"] === undefined ? undefined : Number(raw["shrink-runs"]),
     skip: raw.skip ? String(raw.skip).split(",").filter(Boolean) : [],
+    maxCrashStreak: num("max-crash-streak", 20),
     port: raw.port === undefined ? undefined : Number(raw.port),
     noBuild: has("no-build"),
     out: raw.out,
@@ -200,6 +202,55 @@ function classifyCrash(run, output) {
     return "browser-crash";
   if (run.signal === "SIGKILL") return "killed (probably out of memory)";
   return "crash";
+}
+
+// ---- the circuit breaker: an engine whose every batch dies before running one sequence (a browser that cannot launch) ----
+
+const CRASH_LOGS_FIRST = 50;
+const CRASH_LOGS_KEPT = 200;
+
+/** The consecutive batches of an engine that ended with no sequence run and a crash: a batch that ran a sequence ends the streak */
+function crashStreak(streak, { ran, crashed }) {
+  if (ran > 0) return 0;
+  return crashed ? streak + 1 : streak;
+}
+
+/** The message for an engine that has tripped, or null */
+function trippedMessage(engine, streak, max, lastLog) {
+  if (!(max > 0) || streak < max) return null;
+  return `engine ${engine} stopped after ${streak} consecutive batches that crashed without running a single sequence; last log: ${lastLog ?? "none"}`;
+}
+
+/** The file name of a batch's crash log: the first CRASH_LOGS_FIRST of an engine each have their own, then one "latest" file is overwritten */
+function crashLogName(kind, id, engine, written) {
+  const k = kind.split(" ")[0];
+  return written < CRASH_LOGS_FIRST
+    ? `${k}-${id}.txt`
+    : `${k}-latest-${engine}.txt`;
+}
+
+/** Delete the oldest files of a directory beyond `keep` (by modification time); returns how many */
+function capFiles(dir, keep = CRASH_LOGS_KEPT) {
+  let names;
+  try {
+    names = fs.readdirSync(dir);
+  } catch (_) {
+    return 0;
+  }
+  if (names.length <= keep) return 0;
+  const aged = names
+    .map((n) => {
+      try {
+        return { n, t: fs.statSync(path.join(dir, n)).mtimeMs };
+      } catch (_) {
+        return null;
+      }
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.t - b.t);
+  const drop = aged.slice(0, Math.max(0, aged.length - keep));
+  for (const { n } of drop) fs.rmSync(path.join(dir, n), { force: true });
+  return drop.length;
 }
 
 const EXAMPLE_CAP = 20;
@@ -338,6 +389,7 @@ function summarize(progress, distinct, known = []) {
     `Code: ${progress.head}${progress.dirty ? " (with uncommitted changes)" : ""}.`,
     ``,
   ];
+  if (progress.tripped) lines.push(`**${progress.tripped}**`, ``);
   if (progress.crashes?.length) {
     lines.push(
       `## Crashes and memory overflows (${progress.crashes.length})`,
@@ -535,7 +587,7 @@ function statusTable(progressByEngine, known = [], lock = null) {
   for (const [e, p] of Object.entries(progressByEngine)) {
     if (!p) continue;
     lines.push(
-      `| ${e} | ${p.sequences ?? 0} | ${p.failures ?? 0} | ${Object.keys(p.distinct ?? {}).length} | ${p.crashes?.length ?? 0} | ${p.loadFlakes ?? 0} | ${p.lost ?? 0} | ${p.nextSeed} |`
+      `| ${e}${p.tripped ? " (tripped)" : ""} | ${p.sequences ?? 0} | ${p.failures ?? 0} | ${Object.keys(p.distinct ?? {}).length} | ${p.crashes?.length ?? 0} | ${p.loadFlakes ?? 0} | ${p.lost ?? 0} | ${p.nextSeed} |`
     );
   }
   lines.push(``, `Distinct failures (new first):`, ``);
@@ -695,7 +747,13 @@ module.exports = {
   MAX_E2E_CORES,
   acquireLock,
   ascii,
+  CRASH_LOGS_FIRST,
+  CRASH_LOGS_KEPT,
+  capFiles,
   chromiumSlots,
+  crashLogName,
+  crashStreak,
+  trippedMessage,
   defaultE2eCores,
   describeLock,
   fetchIssues,

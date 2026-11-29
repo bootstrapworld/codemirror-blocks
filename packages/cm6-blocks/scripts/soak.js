@@ -76,6 +76,8 @@
  *   --port N             the port of the page server for Chromium (default: a free one; 8177 is refused: it is the dev server's)
  *   --no-build           do not run `npm run build:min` first (Chromium uses demo/demo.js as it is)
  *   --out DIR            results directory (default soak-results, git-ignored)
+ *   --max-crash-streak N an engine stops after N consecutive batches (default 20) that crash without running a single sequence (a browser
+ *                        that cannot launch): it is marked tripped in --status and the summary; the soak exits 1 when every engine has tripped
  *   --status-min N       a status line every N minutes (default 30; also in status.log)
  *
  * TRIAGE (the commands that run nothing else):
@@ -522,7 +524,10 @@ for (const e of engines) {
       heights: saved?.heights,
       head,
       dirty,
+      tripped: undefined, // (the circuit breaker's message, once this engine has tripped)
     },
+    crashStreak: 0, // consecutive batches that crashed without running a sequence
+    crashLogs: 0, // crash logs written by this run (after lib.CRASH_LOGS_FIRST, one "latest" file is overwritten)
   };
 }
 const progressAll = () =>
@@ -602,8 +607,13 @@ const runBatch = async (job, engine, seeds, steps, timeoutMs) => {
       { status: r.status, signal: r.signal, timedOut },
       r.output
     );
-    const file = path.join(out, "logs", `${kind.split(" ")[0]}-${id}.txt`);
+    const logs = path.join(out, "logs");
+    const file = path.join(
+      logs,
+      lib.crashLogName(kind, id, engine, states[engine].crashLogs++)
+    );
     fs.writeFileSync(file, r.output.slice(-200000));
+    lib.capFiles(logs); // (a crash loop must not fill the disk)
     crash = { kind, log: file };
     if (lib.isKillOrTimeout(kind)) {
       // (such a worker leaves an empty log: keep what is known about its batch, so that the seeds can be run again by hand)
@@ -650,12 +660,32 @@ const countFailures = (state, failures) => {
   }
 };
 
+/** The circuit breaker: --max-crash-streak consecutive batches of an engine that crash without running one sequence stop that engine */
+const trip = (engine, state, ran, crashed) => {
+  state.crashStreak = lib.crashStreak(state.crashStreak, { ran, crashed });
+  const msg = lib.trippedMessage(
+    engine,
+    state.crashStreak,
+    opts.maxCrashStreak,
+    state.progress.crashes.at(-1)?.log
+  );
+  if (!msg || state.progress.tripped) return;
+  state.progress.tripped = msg;
+  log(msg);
+  fs.appendFileSync(
+    path.join(out, "status.log"),
+    `${new Date().toISOString()} ${msg}\n`
+  );
+};
+const liveEngines = () => engines.filter((e) => !states[e].progress.tripped);
+
 const doJob = async (job, engine, from, size, steps) => {
   const state = states[engine];
   const { progress } = state;
   let seeds = Array.from({ length: size }, (_, i) => from + i);
   let passed = 0;
   let failures = [];
+  let crashed = false;
   while (seeds.length && !hardStop) {
     const r = await runBatch(job, engine, seeds, steps, batchTimeoutMs);
     passed += r.passed;
@@ -663,6 +693,7 @@ const doJob = async (job, engine, from, size, steps) => {
     for (const x of r.heights)
       lib.addHeights((progress.heights ??= {}), x.seed, x.h);
     if (!r.crash) break;
+    crashed = true;
     const culprit = r.missing[0];
     const rest = r.missing.slice(1);
     log(
@@ -754,6 +785,7 @@ const doJob = async (job, engine, from, size, steps) => {
     failures = again;
   }
   progress.sequences += passed + failures.length;
+  trip(engine, state, passed + failures.length, crashed);
   countFailures(state, failures);
   log(
     `${engine} seeds ${from}-${from + size - 1}: ${passed} passed, ${failures.length} failed` +
@@ -816,6 +848,7 @@ const checkTimeouts = () => {
 const mayStart = () =>
   !stopping &&
   startedBatches < opts.batches &&
+  liveEngines().length > 0 &&
   (hours <= 0 || Date.now() - started < hours * 3600e3);
 let finished;
 let lastReport = "";
@@ -828,7 +861,8 @@ const report = (extra = "") => {
   }
 };
 const chooseEngine = () => {
-  if (engines.length === 1) return engines[0];
+  const live = liveEngines();
+  if (live.length === 1) return live[0];
   const chromiumRunning = [...jobs].filter(
     (j) => j.engine === "chromium"
   ).length;
@@ -991,5 +1025,6 @@ const status = (startSeqs, startFails, startedAt) => {
       `(${((100 * totals("failures")) / Math.max(1, totals("sequences"))).toFixed(2)}%, ${distinctCount()} distinct), ` +
       `${engines.reduce((n, e) => n + states[e].progress.crashes.length, 0)} crashes. See ${path.join(out, "summary.md")}`
   );
-  process.exit(0);
+  const allTripped = engines.every((e) => states[e].progress.tripped);
+  process.exit(allTripped ? 1 : 0);
 })();

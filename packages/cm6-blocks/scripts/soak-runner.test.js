@@ -4,6 +4,59 @@ const os = require("os");
 const path = require("path");
 const lib = require("./soak-lib");
 
+describe("the crash circuit breaker", () => {
+  test("only batches that crash without running a sequence build the streak", () => {
+    let s = 0;
+    s = lib.crashStreak(s, { ran: 0, crashed: true });
+    s = lib.crashStreak(s, { ran: 0, crashed: true });
+    expect(s).toBe(2);
+    expect(lib.crashStreak(s, { ran: 0, crashed: false })).toBe(2);
+    expect(lib.crashStreak(s, { ran: 5, crashed: true })).toBe(0);
+  });
+  test("trips at --max-crash-streak (default 20) with a clear message", () => {
+    expect(lib.parseArgs([]).maxCrashStreak).toBe(20);
+    expect(lib.parseArgs(["--max-crash-streak", "3"]).maxCrashStreak).toBe(3);
+    expect(lib.trippedMessage("chromium", 19, 20, "a.txt")).toBeNull();
+    expect(lib.trippedMessage("chromium", 20, 20, "a.txt")).toBe(
+      "engine chromium stopped after 20 consecutive batches that crashed without running a single sequence; last log: a.txt"
+    );
+  });
+  test("--status says tripped, the summary carries the message", () => {
+    const p = { sequences: 0, nextSeed: 1, tripped: "engine chromium stopped" };
+    expect(lib.statusTable({ chromium: p })).toContain(
+      "| chromium (tripped) |"
+    );
+    expect(
+      lib.summarize({ engine: "chromium", ...p, crashes: [] }, {})
+    ).toContain("**engine chromium stopped**");
+  });
+  test("after 50 crash logs one latest file per engine is overwritten", () => {
+    expect(lib.crashLogName("crash", "x-1", "chromium", 49)).toBe(
+      "crash-x-1.txt"
+    );
+    expect(lib.crashLogName("browser-crash", "x-2", "chromium", 50)).toBe(
+      "browser-crash-latest-chromium.txt"
+    );
+  });
+  test("capFiles deletes the oldest files beyond the cap", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "soak-cap-"));
+    for (let i = 0; i < 6; i++) {
+      const f = path.join(dir, `f${i}.txt`);
+      fs.writeFileSync(f, "x");
+      fs.utimesSync(f, 1000 + i, 1000 + i);
+    }
+    expect(lib.capFiles(dir, 4)).toBe(2);
+    expect(fs.readdirSync(dir).sort()).toEqual([
+      "f2.txt",
+      "f3.txt",
+      "f4.txt",
+      "f5.txt",
+    ]);
+    expect(lib.capFiles(dir, 4)).toBe(0);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
 describe("scheduling defaults", () => {
   test("Chromium gets half of the workers, at most 6; --e2e-cores overrides", () => {
     expect(lib.defaultE2eCores(14)).toBe(6);
