@@ -210,18 +210,47 @@ test.describe("a comment that goes with no block", () => {
   test("the box a comment is typed in grows upwards when its text would take it below the editor", async ({
     page,
   }) => {
+    // (two lines follow the block, so that the room below it does not depend on
+    // how the runner's fonts size the editor's padding: a few words fit in it by
+    // construction, and 40 do not)
     const filler = Array.from({ length: 40 }, (_, i) => `(h ${i})`).join("\n");
-    await openInBlockMode(page, `${filler}\n(g y)`);
-    await page.evaluate(() => {
-      const cm = (
-        document.querySelector(".CodeMirror") as unknown as {
-          CodeMirror: { scrollTo(x: number, y: number): void };
-        }
-      ).CodeMirror;
-      cm.scrollTo(0, 1e6);
-    });
+    await openInBlockMode(page, `${filler}\n(g y)\n(k 0)\n(k 1)`);
+    type Scroller = {
+      scrollTo(x: number, y: number): void;
+      getScrollInfo(): { top: number; clientHeight: number; height: number };
+    };
+    const atEnd = () =>
+      page.evaluate(() => {
+        const cm = (
+          document.querySelector(".CodeMirror") as unknown as {
+            CodeMirror: Scroller;
+          }
+        ).CodeMirror;
+        // (the lines drawn change the height that is known: go on until the end
+        // is the end the editor knows of, and it has stopped moving)
+        cm.scrollTo(0, 1e6);
+        const i = cm.getScrollInfo();
+        return i.height - (i.top + i.clientHeight);
+      });
+    await expect.poll(atEnd).toBeLessThanOrEqual(1);
     const g = page.getByRole("treeitem", { name: /g expression/ });
     await g.click({ position: { x: 4, y: 4 } });
+    const edge = (selector: string, side: "top" | "bottom") =>
+      page.evaluate(
+        ([sel, s]) =>
+          document.querySelector(sel)?.getBoundingClientRect()[
+            s as "top" | "bottom"
+          ] ?? NaN,
+        [selector, side]
+      );
+    // (the block is in view, with its two lines below it)
+    await expect
+      .poll(
+        async () =>
+          (await edge(".CodeMirror", "bottom")) -
+          (await g.evaluate((e) => e.getBoundingClientRect().bottom))
+      )
+      .toBeGreaterThan(40);
     await page.keyboard.press(COMMENT_KEY);
     const box = page.locator(".blocks-comment-editing");
     await expect(box).toBeVisible();
@@ -231,14 +260,6 @@ test.describe("a comment that goes with no block", () => {
       Array.from({ length: 40 }, (_, i) => `word${i}`).join(" ")
     );
     await expect(box).toHaveClass(/blocks-comment-above/);
-    const edge = (selector: string, side: "top" | "bottom") =>
-      page.evaluate(
-        ([sel, s]) =>
-          document.querySelector(sel)?.getBoundingClientRect()[
-            s as "top" | "bottom"
-          ] ?? NaN,
-        [selector, side]
-      );
     // (the editor follows the caret, and then the box: it settles in a moment)
     const editorBottom = await edge(".CodeMirror", "bottom");
     await expect
