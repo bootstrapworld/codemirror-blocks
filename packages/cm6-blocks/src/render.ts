@@ -4,7 +4,13 @@
  * is touched.
  */
 import type { EditorState, StateEffect } from "@codemirror/state";
-import { changeSelection, selectionField, setSelection } from "./id-state";
+import {
+  changeCollapsed,
+  changeSelection,
+  collapsedField,
+  selectionField,
+  setSelection,
+} from "./id-state";
 import type { BNode, Language, Slot, TreeChange } from "./types";
 
 /** what an editor gives its renderer once it has a view: the state to read the marks from, and a way to change them (one effect, one transaction) */
@@ -89,9 +95,12 @@ export class Renderer {
   /** the editor's view exists: the marks are read from its state from now on, and changed by transactions on it (what was set before is moved there) */
   attach(store: MarkStore): void {
     const sel = this.selection;
+    const folded = this.folded;
     this.store = store;
     this.selection = new Set();
+    this.folded = new Set();
     if (sel.size) this.setSelectedMany(sel, true);
+    if (folded.size) this.setCollapsedMany(folded, true);
   }
 
   /** the spoken label of a block: what the language says, and "with comment: ..." when a comment goes with it */
@@ -289,37 +298,71 @@ export class Renderer {
   paintMarks(before: EditorState, after: EditorState): void {
     const a = before.field(selectionField);
     const b = after.field(selectionField);
-    if (a === b) return;
-    for (const id of a) if (!b.has(id)) this.paintId(id, false);
-    for (const id of b) if (!a.has(id)) this.paintId(id, true);
+    if (a !== b) {
+      for (const id of a) if (!b.has(id)) this.paintId(id, false, false);
+      for (const id of b) if (!a.has(id)) this.paintId(id, true, false);
+    }
+    const c = before.field(collapsedField);
+    const d = after.field(collapsedField);
+    if (c !== d) {
+      for (const id of c) if (!d.has(id)) this.paintId(id, false, true);
+      for (const id of d) if (!c.has(id)) this.paintId(id, true, true);
+    }
   }
 
-  private paintId(id: number, on: boolean): void {
+  private paintId(id: number, on: boolean, fold: boolean): void {
     const n = this.byId.get(id);
     const el = n && this.els.get(n);
-    if (el) this.paintSelected(el, on);
+    if (!el || !n) return;
+    if (fold) this.paintCollapsed(el, n);
+    else this.paintSelected(el, on);
   }
 
   isCollapsed(node: BNode): boolean {
-    return this.folded.has(node);
+    return this.store
+      ? this.store.state().field(collapsedField).has(node.id)
+      : this.folded.has(node);
   }
 
   collapsedNodes(): BNode[] {
-    return [...this.folded];
+    const st = this.store;
+    if (!st) return [...this.folded];
+    const out: BNode[] = [];
+    for (const id of st.state().field(collapsedField)) {
+      const n = st.resolve(id);
+      if (n) out.push(n);
+    }
+    return out;
   }
 
   setCollapsed(node: BNode, on: boolean): void {
-    if (on === this.folded.has(node)) return;
-    if (on) this.folded.add(node);
-    else this.folded.delete(node);
-    const el = this.els.get(node);
-    if (el) this.paintCollapsed(el, node);
+    this.setCollapsedMany([node], on);
+  }
+
+  /** the same for many blocks: ONE change (one transaction), whatever the number */
+  setCollapsedMany(nodes: Iterable<BNode>, on: boolean): void {
+    const st = this.store;
+    if (!st) {
+      for (const node of nodes) {
+        if (on === this.folded.has(node)) continue;
+        if (on) this.folded.add(node);
+        else this.folded.delete(node);
+        const el = this.els.get(node);
+        if (el) this.paintCollapsed(el, node);
+      }
+      return;
+    }
+    const have = st.state().field(collapsedField);
+    const ids: number[] = [];
+    for (const n of nodes) if (have.has(n.id) !== on) ids.push(n.id);
+    if (ids.length)
+      st.dispatch(changeCollapsed.of(on ? { add: ids } : { remove: ids }));
   }
 
   private paintCollapsed(el: HTMLElement, node: BNode): void {
     if (node.slots.length === 0 && node.kind !== "comment") return;
     if (el.classList.contains("blocks-attached")) return;
-    const on = this.folded.has(node);
+    const on = this.isCollapsed(node);
     this.setAttr(el, "aria-expanded", on ? "false" : "true");
     flagClass(el, "blocks-collapsed", on);
   }
@@ -327,7 +370,7 @@ export class Renderer {
   /** take the selection of another renderer (the checker's fresh drawing must show the same selection) */
   adoptSelection(other: Renderer): void {
     this.selection = new Set(other.selected());
-    this.folded = new Set(other.folded);
+    this.folded = new Set(other.collapsedNodes());
   }
 
   private paintSelected(el: HTMLElement, on: boolean): void {
@@ -566,13 +609,13 @@ export class Renderer {
       // (a comment block collapses like the old editor's: only its emoji stays)
       if (node.kind === "comment") {
         el.setAttribute("aria-expanded", "true");
-        if (this.folded.has(node)) this.paintCollapsed(el, node);
+        if (this.isCollapsed(node)) this.paintCollapsed(el, node);
         this.paintAttached(el, node);
       }
       return el;
     }
     el.setAttribute("aria-expanded", "true");
-    if (this.folded.has(node)) this.paintCollapsed(el, node);
+    if (this.isCollapsed(node)) this.paintCollapsed(el, node);
     if (node.modifier) {
       const md = this.create("span", "blocks-operator blocks-modifier");
       md.textContent = node.modifier;

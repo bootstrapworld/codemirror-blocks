@@ -3463,12 +3463,21 @@ export function createLezerBlockEditor(
           if (c === node) ed.focusNode(node);
     },
     collapseAll(on) {
+      // (one change for every block: the loop below finds them set already)
+      const every: BNode[] = [];
+      for (const r of rootsSlot.nodes)
+        walk(r, (n) => {
+          if (foldable(n)) every.push(n);
+        });
+      renderer.setCollapsedMany(every, on);
       for (const r of rootsSlot.nodes) ed.collapseRoot(r, on);
     },
     collapseRoot(root, on) {
+      const many: BNode[] = [];
       walk(root, (n) => {
-        if (foldable(n)) renderer.setCollapsed(n, on);
+        if (foldable(n)) many.push(n);
       });
+      renderer.setCollapsedMany(many, on);
       remeasureHeights();
       const f = isBlockMode() ? ed.focusedNode() : null; // (in text mode no block has the focus; the reader throws)
       if (on && f) ed.focusNode(root);
