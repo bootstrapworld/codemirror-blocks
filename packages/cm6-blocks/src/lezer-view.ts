@@ -52,6 +52,7 @@ import type { Parser, SyntaxNode } from "@lezer/common";
 import { walk } from "./doc";
 import { aliveIds, idStateFields } from "./id-state";
 import { modeField, setMode } from "./mode-state";
+import { setSoundsOn, soundField, soundsInitially } from "./sound-state";
 import { userMarks } from "./user-marks";
 import { forwardView, ViewSurface } from "./view-surface";
 import {
@@ -2779,7 +2780,9 @@ export function createLezerBlockEditor(
   }
 
   const recorder = createRecorder(text, options.activityLimit ?? DEFAULT_LIMIT);
-  let soundOn = options.sounds !== false;
+  /** are sounds on? (the state's field; the option, before there is a view) */
+  const soundOn = (): boolean =>
+    view ? view.state.field(soundField) : options.sounds !== false;
   const defaultPlayer: SoundPlayer = browserPlayer();
 
   /* ---- announcements: a live region beside the editor (the old editor's announcer: assertive, atomic) */
@@ -3350,12 +3353,13 @@ export function createLezerBlockEditor(
     reportError,
     errorReport,
     sound(name, event) {
-      if (soundOn) (options.playSound ?? defaultPlayer)(name, event); // (the option is read each time: a page may set it later)
+      if (soundOn()) (options.playSound ?? defaultPlayer)(name, event); // (the option is read each time: a page may set it later)
     },
     setSounds(on) {
-      soundOn = on;
+      if (on !== soundOn())
+        view.update([view.state.update({ effects: setSoundsOn.of(on) })]);
     },
-    soundsOn: () => soundOn,
+    soundsOn: () => soundOn(),
     selection: () => sortedNodes(renderer.selected()),
     selectedBlocks() {
       const sel = new Set(renderer.selected());
@@ -3959,6 +3963,8 @@ export function createLezerBlockEditor(
         keymap.of([...defaultKeymap, ...historyKeymap]),
         field,
         modeField,
+        soundField,
+        soundsInitially.of(options.sounds !== false),
         // (after the tree field: they drop the ids of nodes that left the tree, which the tree field has just updated)
         idStateFields,
         aliveIds.of((st) => {

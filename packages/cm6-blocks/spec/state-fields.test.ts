@@ -10,6 +10,7 @@ import {
   setCollapsed,
   setSelection,
 } from "../src/id-state";
+import { setSoundsOn, soundField } from "../src/sound-state";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";
 
@@ -138,5 +139,21 @@ describe("collapsed field", () => {
     ed.view.dispatch({ changes: { from: last.from - 1, to: last.to } });
     expect(folded(ed).has(last.id)).toBe(false);
     expect(ed.renderer.collapsedNodes().length).toBe(0);
+  });
+});
+
+describe("sounds field", () => {
+  it("is the option, changed by setSounds, per editor, and a dropped state changes nothing", () => {
+    const ed = make("scheme", undefined, { sounds: false });
+    const e2 = make("scheme");
+    expect(ed.soundsOn()).toBe(false);
+    expect(e2.soundsOn()).toBe(true);
+    ed.setSounds(true);
+    expect(ed.view.state.field(soundField)).toBe(true);
+    ed.view.state.update({ effects: setSoundsOn.of(false) });
+    expect(ed.soundsOn()).toBe(true);
+    e2.setSounds(false);
+    expect(e2.soundsOn()).toBe(false);
+    expect(ed.soundsOn()).toBe(true);
   });
 });
