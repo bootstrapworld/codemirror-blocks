@@ -3000,3 +3000,25 @@ dropped state). Made safe, not pure: the field remembers the value the live node
 is another one reads its roots again from its tree (`heal`: new nodes and ids) before going on, so every applied state is right. Until that
 update the live nodes are those of the dropped state. Pure would need persistent nodes (no in-place reconcile, ranges mapped lazily): see
 phase 2, a larger job than this.
+
+### Phase 2 (design only): selection and collapse as fields of id sets
+
+- Keys: the BNode id. A kept root keeps its BNode; `reconcile` (src/reconcile.ts) lays the new tree over the old BNode objects, so a node
+  that matches keeps its id through a reparse, and one that does not gets a fresh id. Today `Renderer.selection` and `folded` are Sets of
+  BNode objects and `renderer.forget` drops a node when its root goes: the same rule, with ids.
+- Two fields, `selectionField` and `collapsedField`, each a `ReadonlySet<number>` (copy on write), set by effects (`select`, `toggleFold`).
+  On a document change: keep the ids that are still in `doc.byId` after the update (the field runs after the tree field and reads its roots),
+  so removed nodes drop out as `forget` does now. No mapping of positions is needed: ids are not positions. The heal above gives new ids,
+  and with them an empty selection: acceptable for a state that was dropped, and pinned by a test.
+- Undo: the old editor (packages/codemirror-blocks/src/state/reducers.ts) keeps `collapsedList` as string ids in a Redux store, outside CM's
+  history, and filters the ids that no longer exist after a change. Collapse does not join undo there, and should not here (it is a view of
+  the text, not an edit); selection neither. So the fields are not in the history, and an undo that brings a block back does not re-collapse it.
+- Cost: the renderer asks `isSelected`/`isCollapsed` per drawn block, so the lookup must stay O(1): a Set per state is fine; the copy on
+  each toggle is O(n) in selected blocks (a select-all of 10k blocks copies 10k ids per toggle: use one effect per gesture, not per block).
+  The painting (`paintSelected`, `paintCollapsed`) stays imperative and runs from a ViewPlugin update that diffs old and new sets.
+- Risks: about 60 call sites read or write the renderer sets (focus, multi-select, search, drag); the checker's `adoptSelection` copies
+  them; ordering of the fields against the tree field; the soak's selection oracle. The collapsed set also drives the gutter heights, which
+  the height-check code owns.
+- Plan: one field + effect + ViewPlugin painter behind the existing `Renderer` methods (keep their signatures, make them dispatch/read),
+  then delete the Sets. About 3 to 4 days with the soak: 1 for the fields and painter, 1 to 2 for the call sites and their tests, 1 for
+  the soak and the height interplay. Not recommended before the nodes themselves are immutable (the heal and `liveFor` go away then).
