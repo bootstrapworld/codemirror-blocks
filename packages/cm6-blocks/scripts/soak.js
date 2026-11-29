@@ -28,7 +28,7 @@
  *                                    boxes, comments (Shift-Ctrl-]), collapse/expand, the text/blocks toggle with the morph on and with
  *                                    reduced motion (some toggles are pressed again in the middle of the morph), undo and redo, search,
  *                                    line numbers (always on in the demo), scrolling.
- * SIZES AND WIDER STEPS (round 46): 18% of the sequences start from a LONG document (60 to 400 top-level forms, so that the viewport virtualizes;
+ * SIZES AND WIDER STEPS (round 46): 18% of the jsdom sequences and 40% of the Chromium ones (round 49) start from a LONG document (60 to 400 top-level forms, so that the viewport virtualizes;
  * fewer steps; in Chromium more scrolling, with a key or the toggle after it: --long-docs F, --no-long-docs); the steps also include
  * multi-line pastes, broken text typed in text mode and back to blocks, undo/redo runs, collapse bursts, multi-select with cut / copy / paste
  * and Delete by key, and comments next to comments (see the header of spec/soak-gen.ts).
@@ -58,7 +58,7 @@
  *   --alternate          jsdom, plus ONE Chromium batch at a time, every --e2e-every (20th) batch (instead of both at once)
  *   --motion             Chromium only, with the text/blocks toggle favoured and motion on in most sequences; results in soak-results/motion
  *   --language L         scheme, javascript or python (default: random per sequence)
- *   --long-docs F        the fraction F (0 to 1) of sequences that start from a LONG document of 60 to 400 top-level forms (default 0.18; 0 or
+ *   --long-docs F        the fraction F (0 to 1) of sequences that start from a LONG document of 60 to 400 top-level forms (default 0.18 for jsdom, 0.4 for Chromium; one value sets both engines; 0 or
  *                        --no-long-docs: only small programs). A long document gets fewer steps, and in Chromium more scrolling
  *   --seed N             start there (it resumes where it stopped by default); --fresh forgets the saved progress
  *   --steps N            steps per sequence (default: a ramp, 20 and up to 100 for jsdom, 15 up to 60 for Chromium)
