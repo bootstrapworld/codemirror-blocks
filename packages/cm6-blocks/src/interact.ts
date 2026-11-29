@@ -1261,20 +1261,24 @@ export function attachInteraction(ed: LezerBlockEditor): {
     const c = ed.view.coordsAtPos(at);
     const s = c && ed.view.coordsAtPos(d.lineAt(at).from);
     if (!c || !s) return showDropLine(null);
-    const box = dom.getBoundingClientRect();
     const where = dropLineAt(d.toString(), at);
     const lineH = Math.max(c.bottom - c.top, 8);
     const top = where === "below" ? c.bottom : c.top;
+    // (CodeMirror's own drop cursor, `cm-dropCursor` (its extension `dropCursor()`): the same class, in the scroller, placed the way its
+    // `readPos` does, so that the caret looks like any CodeMirror caret, theme and all; only the place is ours)
+    const scroller = ed.view.scrollDOM;
+    const outer = scroller.getBoundingClientRect();
     if (!dropLine) {
       dropLine = doc.createElement("div");
-      dropLine.className = "blocks-drop-caret";
+      dropLine.className = "cm-dropCursor";
       dropLine.setAttribute("aria-hidden", "true");
-      dom.appendChild(dropLine);
+      scroller.appendChild(dropLine);
     }
+    const { scaleX, scaleY } = ed.view;
     dropLine.dataset.where = where;
-    dropLine.style.left = `${s.left - box.left - 1}px`;
-    dropLine.style.top = `${top - box.top}px`;
-    dropLine.style.height = `${lineH}px`;
+    dropLine.style.left = `${(s.left - outer.left + scroller.scrollLeft * scaleX) / scaleX}px`;
+    dropLine.style.top = `${(top - outer.top + scroller.scrollTop * scaleY) / scaleY}px`;
+    dropLine.style.height = `${lineH / scaleY}px`;
   }
   function retarget(
     d: { mark: Element | null; target?: AnyTarget | null },

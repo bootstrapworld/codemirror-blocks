@@ -1,7 +1,7 @@
 import { expect, test, Page } from "@playwright/test";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-// While a block is dragged over bare whitespace, a thin caret shows where a drop would put it (class blocks-drop-caret, out of the flow), at the start of the line where the block will land.
+// While a block is dragged over bare whitespace, a thin caret shows where a drop would put it (class cm-dropCursor, CodeMirror's own drop-cursor class, out of the flow), at the start of the line where the block will land.
 const TEXT = "(a 1)\n\n(b 2)\n(c 3) (d 4)";
 async function load(page: Page, text: string) {
   await page.goto("/index.html?lang=scheme");
@@ -24,7 +24,7 @@ async function start(page: Page) {
   await page.mouse.down();
   await page.mouse.move(b.x + 40, b.y + 40, { steps: 4 });
 }
-const caret = (page: Page) => page.locator(".blocks-drop-caret");
+const caret = (page: Page) => page.locator(".cm-dropCursor");
 const contentHeight = (page: Page) =>
   page.evaluate(
     () => document.querySelector(".cm-content")!.getBoundingClientRect().height
@@ -43,6 +43,9 @@ test("over the blank line between blocks: a caret on it", async ({ page }) => {
   expect(l.y).toBeLessThan(b.y + 2);
   // (thin, and at the left edge of the lines, not at the pointer's column)
   expect(l.width).toBeLessThan(6);
+  expect(
+    await caret(page).evaluate((e) => getComputedStyle(e).borderLeftWidth)
+  ).not.toBe("0px");
   expect(l.height).toBeLessThan(60);
   expect(Math.abs(l.x - a.x)).toBeLessThan(20);
   expect(
