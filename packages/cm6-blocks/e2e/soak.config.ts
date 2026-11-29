@@ -11,6 +11,14 @@ if (!(BROWSERS as readonly string[]).includes(raw))
   );
 const browserName = raw as (typeof BROWSERS)[number];
 
+// Chromium must never touch the macOS Keychain ("Safe Storage"): a long soak whose process had lost its keychain session (the app that started
+// it was relaunched) failed every launch with `SecItemCopyMatching failed -50`. A mock keychain and the basic (plaintext) password store need
+// none. (Firefox and WebKit do not take these arguments.)
+const launchOptions =
+  browserName === "chromium"
+    ? { args: ["--use-mock-keychain", "--password-store=basic"] }
+    : {};
+
 // The soak runner's Chromium worker (scripts/soak.js): the server is the runner's own, at CMB6_PORT; no web server is started here.
 export default defineConfig({
   testDir: ".",
@@ -18,5 +26,9 @@ export default defineConfig({
   timeout: 0,
   workers: 1,
   reporter: [["null"]],
-  use: { browserName, baseURL: `http://127.0.0.1:${process.env.CMB6_PORT}` },
+  use: {
+    browserName,
+    launchOptions,
+    baseURL: `http://127.0.0.1:${process.env.CMB6_PORT}`,
+  },
 });
