@@ -28,10 +28,12 @@
   width: auto;
   height: 3px;
 }
-.blocks-block > .blocks-args > .blocks-gap:hover,
-.blocks-body > .blocks-args > .blocks-gap:hover {
-  width: auto;
-  height: 8px;
+.blocks-block > .blocks-args > .blocks-gap:hover::after,
+.blocks-body > .blocks-args > .blocks-gap:hover::after {
+  left: 0;
+  right: 0;
+  top: -2px;
+  bottom: -3px; /* (the 8px the hovered gap had, drawn over its neighbours, not pushing them) */
 }
 .blocks-function,
 .blocks-while,

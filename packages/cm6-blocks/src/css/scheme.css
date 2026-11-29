@@ -191,6 +191,10 @@
   border-style: inset;
   cursor: pointer;
 }
+.blocks-lang-scheme .blocks-gap:hover::after,
+.blocks-lang-scheme .blocks-gap.blocks-gap-active::after {
+  content: none; /* (scheme colours the gap itself, whose size is the same hovered or not) */
+}
 .blocks-lang-scheme .blocks-dragging .blocks-gap {
   width: auto;
   background: transparent;
