@@ -1343,33 +1343,6 @@ export function createLezerBlockEditor(
     program.to = len;
   }
 
-  /**
-   * The field value the live nodes (ranges, links, `doc.byId`) were last made for. The field edits the live nodes in place, so a state that is
-   * computed and never dispatched (a transaction filter that looks at `tr.state`, `state.update(...).state`) leaves them as that state has
-   * them, not as the view's. The next update of the field sees that its old value is not this one, and reads the old value's roots again
-   * from its tree (new nodes, new ids; the old ones are forgotten) before it goes on: the state that is applied is right, as it is after
-   * every transaction. Until then the live nodes are those of the dropped state.
-   */
-  let liveFor: LState | null = null;
-  const heal = (v: LState, s: string): LState => {
-    curDoc = s;
-    for (const r of v.roots) renderer.forget(r);
-    doc.byId.clear();
-    doc.byId.set(program.id, program);
-    const roots = language.fromTree(v.tree, s);
-    install(roots, s.length);
-    for (const r of roots) walk(r, (n) => doc.byId.set(n.id, n));
-    renderer.renumberSlot(rootsSlot);
-    return {
-      ...v,
-      roots,
-      decos: Decoration.set(
-        roots.filter(drawn).map((r) => decoFor(r).range(r.from, r.to)),
-        true
-      ),
-    };
-  };
-
   const field = StateField.define<LState>({
     create(state) {
       const s = state.doc.toString();
@@ -1378,7 +1351,7 @@ export function createLezerBlockEditor(
       const roots = language.fromTree(tree, s);
       install(roots, s.length);
       for (const r of roots) walk(r, (n) => doc.byId.set(n.id, n));
-      return (liveFor = {
+      return {
         tree,
         fragments: TreeFragment.addTree(tree),
         roots,
@@ -1387,12 +1360,10 @@ export function createLezerBlockEditor(
           roots.filter(drawn).map((r) => decoFor(r).range(r.from, r.to)),
           true
         ),
-      });
+      };
     },
-    update(v0, tr) {
-      const v =
-        liveFor && liveFor !== v0 ? heal(v0, tr.startState.doc.toString()) : v0;
-      if (!tr.docChanged) return (liveFor = v);
+    update(v, tr) {
+      if (!tr.docChanged) return v;
       stats.reparses++;
       const s = tr.newDoc.toString();
       curDoc = s;
@@ -1928,13 +1899,13 @@ export function createLezerBlockEditor(
         });
       }
       stats.restMs += performance.now() - tq;
-      return (liveFor = {
+      return {
         tree,
         fragments: TreeFragment.addTree(tree, frags),
         roots,
         decos,
         errs,
-      });
+      };
     },
   });
 

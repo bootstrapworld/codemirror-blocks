@@ -2985,7 +2985,6 @@ The editor keeps its state in about 34 closure variables of `createLezerBlockEdi
 | `soundOn`                                                                                                                                      | sounds on or off (option, toggled)                                 | STATE (small): a field with an effect                                        |
 | `lastNode`, `histPending`, `histUndo`, `histRedo`                                                                                              | last focused node; focus pairs for undo/redo                       | STATE if history is to be exact; today LEAVE (they mirror the history field) |
 | `curDoc`                                                                                                                                       | the text the tree was read from                                    | derived: heal resets it; `view.state.doc` once nodes are immutable           |
-| `liveFor`                                                                                                                                      | field value the live nodes were made for (purity guard)            | LEAVE (goes away with immutable nodes)                                       |
 | `lostBlockFocus`, `holdFocus`, `mouseHeld`, `moving`, `dry`, `lastLeaveGesture`                                                                | flags set around one gesture or one dispatch                       | LEAVE: imperative, not document state                                        |
 | `focusedEl`, `placed`, `notice`, `held`                                                                                                        | DOM element refs                                                   | VIEW/DOM                                                                     |
 | `retryTimer`, `redrawReset`, `sayTimer`, `queued`, `laterPending`, `gutterFrame`, `drawnFrame`, `redraws`, `gutterRepairs`, `repairTokens(At)` | timers, frames, counters of the height checks                      | VIEW/DOM (ViewPlugin material)                                               |
@@ -2996,10 +2995,10 @@ The editor keeps its state in about 34 closure variables of `createLezerBlockEdi
 Purity of `field` (spec/state-purity.test.ts): the field edits live BNodes in place (`install` writes parent/slot, `reconcile` rewrites old
 nodes, `shiftTree` moves kept roots, `doc.byId` and the renderer are changed, `curDoc` assigned). A state computed with `state.update(...)`
 and dropped therefore leaves the live nodes as that state has them: CORRUPTION IS REACHABLE (the test shows ranges, parents and byId of the
-dropped state). Made safe, not pure: the field remembers the value the live nodes were made for (`liveFor`); the next update whose old value
-is another one reads its roots again from its tree (`heal`: new nodes and ids) before going on, so every applied state is right. Until that
-update the live nodes are those of the dropped state. Pure would need persistent nodes (no in-place reconcile, ranges mapped lazily): see
-phase 2, a larger job than this.
+dropped state). NOT FIXED: a first version made it safe with a `liveFor` marker and a `heal` step (the next update re-read the roots from the
+view's tree), but no path in our code produces a dropped state (no `state.update` without a dispatch, our transaction filters do not read
+`tr.state`), and the heal lost ids; it was reverted on 2026-11-29 by the user's decision. Until the nodes are persistent (no in-place reconcile,
+ranges mapped lazily: see phase 2, a larger job), the corruption stays reachable for a state that something computes and drops.
 
 ### Phase 2 (design only): selection and collapse as fields of id sets
 
@@ -3008,8 +3007,7 @@ phase 2, a larger job than this.
   BNode objects and `renderer.forget` drops a node when its root goes: the same rule, with ids.
 - Two fields, `selectionField` and `collapsedField`, each a `ReadonlySet<number>` (copy on write), set by effects (`select`, `toggleFold`).
   On a document change: keep the ids that are still in `doc.byId` after the update (the field runs after the tree field and reads its roots),
-  so removed nodes drop out as `forget` does now. No mapping of positions is needed: ids are not positions. The heal above gives new ids,
-  and with them an empty selection: acceptable for a state that was dropped, and pinned by a test.
+  so removed nodes drop out as `forget` does now. No mapping of positions is needed: ids are not positions.
 - Undo: the old editor (packages/codemirror-blocks/src/state/reducers.ts) keeps `collapsedList` as string ids in a Redux store, outside CM's
   history, and filters the ids that no longer exist after a change. Collapse does not join undo there, and should not here (it is a view of
   the text, not an edit); selection neither. So the fields are not in the history, and an undo that brings a block back does not re-collapse it.
@@ -3021,4 +3019,4 @@ phase 2, a larger job than this.
   the height-check code owns.
 - Plan: one field + effect + ViewPlugin painter behind the existing `Renderer` methods (keep their signatures, make them dispatch/read),
   then delete the Sets. About 3 to 4 days with the soak: 1 for the fields and painter, 1 to 2 for the call sites and their tests, 1 for
-  the soak and the height interplay. Not recommended before the nodes themselves are immutable (the heal and `liveFor` go away then).
+  the soak and the height interplay. Not recommended before the nodes themselves are immutable.
