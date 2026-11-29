@@ -50,6 +50,7 @@ import {
 import { Tree, TreeFragment } from "@lezer/common";
 import type { Parser, SyntaxNode } from "@lezer/common";
 import { walk } from "./doc";
+import { modeField, setMode } from "./mode-state";
 import { userMarks } from "./user-marks";
 import { forwardView, ViewSurface } from "./view-surface";
 import {
@@ -1052,7 +1053,7 @@ export function createLezerBlockEditor(
   const drawnKey = {};
   /** a root of the viewport that has no element, or one outside the page (a read of the roots and of the page) */
   const rootUndrawn = (): boolean => {
-    if (!blockMode) return false;
+    if (!isBlockMode()) return false;
     const vp = view.viewport;
     const rs = rootsSlot.nodes;
     let lo = 0;
@@ -1102,7 +1103,7 @@ export function createLezerBlockEditor(
   const redrawIfUndrawn = (): void => {
     if (redraws >= 4 || typeof queueMicrotask === "undefined") return;
     queueMicrotask(() => {
-      if (gone || !blockMode || !viewportUndrawn()) return;
+      if (gone || !isBlockMode() || !viewportUndrawn()) return;
       redraws++;
       if (redrawReset === null && typeof requestAnimationFrame !== "undefined")
         redrawReset = requestAnimationFrame(() =>
@@ -1975,7 +1976,7 @@ export function createLezerBlockEditor(
       focusedEl &&
       focusedEl.isConnected &&
       !gone &&
-      blockMode &&
+      isBlockMode() &&
       !holdFocus
     ) {
       const d = view.dom.ownerDocument;
@@ -1988,7 +1989,7 @@ export function createLezerBlockEditor(
     if (!lostBlockFocus) return;
     lostBlockFocus = false;
     focusedEl = null;
-    if (gone || !blockMode || holdFocus) return;
+    if (gone || !isBlockMode() || holdFocus) return;
     const d = view.dom.ownerDocument;
     const a = d.activeElement;
     if (a && a !== d.body && a !== d.documentElement && a.isConnected) return;
@@ -2052,7 +2053,7 @@ export function createLezerBlockEditor(
     // reaches the document or the undo history
     EditorState.transactionFilter.of((tr) => {
       const hook = ed.topLevelInput;
-      if (!blockMode || !hook || !tr.docChanged) return tr;
+      if (!isBlockMode() || !hook || !tr.docChanged) return tr;
       const how = tr.isUserEvent("input.paste")
         ? "paste"
         : tr.isUserEvent("input.type")
@@ -2093,9 +2094,6 @@ export function createLezerBlockEditor(
       "aria-multiselectable": "true",
     }),
   ];
-  let blockMode = true;
-  /** the document when text mode was entered: the history starts over on the way back only if the text differs (an edit that nets to zero keeps it); only compared on the mode switch */
-  let textAtEntry: Text | null = null;
   const modeListeners = new Set<(m: "text" | "blocks") => void>();
   let gone = false;
   /** the listeners put on the editor's own elements: taken off by `destroy`, so that an element that something else still holds (a selector cache, a debugger) does not keep the editor alive through them */
@@ -2111,6 +2109,10 @@ export function createLezerBlockEditor(
   };
   // eslint-disable-next-line prefer-const -- read by closures made before the view exists
   let view: EditorView;
+  /** the mode, read from the view's state (the first mode, before there is a view, is blocks) */
+  function isBlockMode(): boolean {
+    return !view || view.state.field(modeField).mode === "blocks";
+  }
 
   /* ---- focus */
 
@@ -2299,7 +2301,8 @@ export function createLezerBlockEditor(
    * when blocks remain but none is drawn yet (a document replaced while scrolled far down: CodeMirror draws the new one after the update).
    */
   function keepFocusInEditor(s: Snap | null): void {
-    if (!s || (!s.node && s.boxPos === undefined) || gone || !blockMode) return;
+    if (!s || (!s.node && s.boxPos === undefined) || gone || !isBlockMode())
+      return;
     const doc_ = view.dom.ownerDocument;
     const active = doc_.activeElement;
     if (active && active !== doc_.body && view.dom.contains(active)) return;
@@ -2397,7 +2400,7 @@ export function createLezerBlockEditor(
   }
   /** an undo or redo puts focus on the block its history item remembers (when it is in the new text); false when there is none to go to */
   function focusFromHistory(path: PathStep[] | null | undefined): boolean {
-    if (!path || gone || !blockMode) return false;
+    if (!path || gone || !isBlockMode()) return false;
     const found = resolvePath(path);
     const target = found && nearestDrawn(found);
     if (!target || target.kind === "program") return false;
@@ -2832,7 +2835,7 @@ export function createLezerBlockEditor(
     return {
       format: 1,
       language: table.lang ?? "",
-      mode: blockMode ? "blocks" : "text",
+      mode: isBlockMode() ? "blocks" : "text",
       userAgent: parent.ownerDocument.defaultView?.navigator?.userAgent ?? "",
       code: view.state.doc.toString(),
       activity: recorder.export(),
@@ -3008,7 +3011,7 @@ export function createLezerBlockEditor(
     return renderer.nodeOf(active);
   };
   function switchMode(on: boolean): string | null {
-    if (blockMode === on) return null;
+    if (isBlockMode() === on) return null;
     if (gone) return null;
     if (on) {
       const why = modeProblem();
@@ -3021,14 +3024,14 @@ export function createLezerBlockEditor(
     );
     const editedAsText = !on
       ? false
-      : !!textAtEntry && !textAtEntry.eq(view.state.doc);
-    textAtEntry = on ? null : view.state.doc;
-    blockMode = on;
+      : !!view.state.field(modeField).entryDoc &&
+        !view.state.field(modeField).entryDoc?.eq(view.state.doc);
     done.length = 0;
     undone.length = 0;
     view.dispatch({
       effects: [
         view.scrollSnapshot(),
+        setMode.of(on ? "blocks" : "text"),
         compartment.reconfigure(on ? blockExtension : []),
       ],
       // (a block that had the focus: the text cursor goes to its start)
@@ -3044,7 +3047,7 @@ export function createLezerBlockEditor(
     if (inEditor && !on) view.focus();
     sayLater(`${on ? "Block" : "Text"} Mode Enabled`, 500);
     if (on) summarize();
-    for (const fn of [...modeListeners]) fn(blockMode ? "blocks" : "text");
+    for (const fn of [...modeListeners]) fn(isBlockMode() ? "blocks" : "text");
     return null;
   }
 
@@ -3276,7 +3279,7 @@ export function createLezerBlockEditor(
       const sorted = [...nodes].sort((x, y) => x.from - y.from || x.to - y.to);
       const node = sorted.find((n) => n.slot) as BNode;
       // where focus should go afterwards, if it is on a node (or inside one): the node now at the place of the first
-      const f = blockMode ? ed.focusedNode() : null; // (in text mode no block has the focus; the reader throws)
+      const f = isBlockMode() ? ed.focusedNode() : null; // (in text mode no block has the focus; the reader throws)
       let inside = false;
       for (let c: BNode | null = f; c; c = c.parent)
         if (sorted.includes(c)) inside = true;
@@ -3454,7 +3457,7 @@ export function createLezerBlockEditor(
       renderer.setCollapsed(node, on);
       remeasureHeights();
       // focus inside what is now hidden goes to the block that holds it
-      const f = blockMode ? ed.focusedNode() : null; // (in text mode no block has the focus; the reader throws)
+      const f = isBlockMode() ? ed.focusedNode() : null; // (in text mode no block has the focus; the reader throws)
       if (on && f && f !== node)
         for (let c = f.parent; c; c = c.parent)
           if (c === node) ed.focusNode(node);
@@ -3467,7 +3470,7 @@ export function createLezerBlockEditor(
         if (foldable(n)) renderer.setCollapsed(n, on);
       });
       remeasureHeights();
-      const f = blockMode ? ed.focusedNode() : null; // (in text mode no block has the focus; the reader throws)
+      const f = isBlockMode() ? ed.focusedNode() : null; // (in text mode no block has the focus; the reader throws)
       if (on && f) ed.focusNode(root);
     },
     clearSelection() {
@@ -3888,9 +3891,9 @@ export function createLezerBlockEditor(
         el.scrollIntoView({ block: "nearest", inline: "nearest" });
     },
     focusedNode: focusedBlock,
-    isBlockMode: () => blockMode,
+    isBlockMode: () => isBlockMode(),
     get mode() {
-      return blockMode ? "blocks" : "text";
+      return isBlockMode() ? "blocks" : "text";
     },
     setMode: (mode) => switchMode(mode === "blocks"),
     setBlockMode(on) {
@@ -3944,6 +3947,7 @@ export function createLezerBlockEditor(
         historyComp.of(history()),
         keymap.of([...defaultKeymap, ...historyKeymap]),
         field,
+        modeField,
         keepRangesOrdered,
         compartment.of(blockExtension),
         // (the heights are checked in text mode too: the gutter's numbers go stale there the same way)
@@ -3964,11 +3968,11 @@ export function createLezerBlockEditor(
       v.update(trs);
       // (a line next to a changed range that CodeMirror estimates again, and whose block did not change size, is not told about by the
       // observer of the roots: its height is read again once the page is laid out)
-      if (blockMode && snap) remeasureLater();
+      if (isBlockMode() && snap) remeasureLater();
       const histTarget = trackHistory(trs, before, focusBefore, v.state);
       if (histPending) queueMicrotask(settleHistoryFocus);
       // what undo and redo say they undid or redid: the words of the edit ("changed 22"), kept in two stacks in step with the history
-      if (blockMode)
+      if (isBlockMode())
         for (const t of trs) {
           if (!t.docChanged) continue;
           if (t.isUserEvent("undo")) {
@@ -4031,7 +4035,7 @@ export function createLezerBlockEditor(
   }) as EventListener);
   listen(view.dom, "focusout", ((e: FocusEvent) => {
     const t = e.target as HTMLElement | null;
-    if (blockMode && !e.relatedTarget && holdsFocus(t)) {
+    if (isBlockMode() && !e.relatedTarget && holdsFocus(t)) {
       lostBlockFocus = true;
       recoverFocusLater(t, performance.now() - lastLeaveGesture < 400);
     }
@@ -4056,7 +4060,7 @@ export function createLezerBlockEditor(
   function recoverFocusLater(t: HTMLElement, userLeft: boolean): void {
     if (userLeft) return;
     setTimeout(() => {
-      if (gone || !blockMode || holdFocus) return;
+      if (gone || !isBlockMode() || holdFocus) return;
       const d = view.dom.ownerDocument;
       const a = d.activeElement;
       if (a && a !== d.body && a !== d.documentElement && a.isConnected) return;
@@ -4228,7 +4232,7 @@ export function createLezerBlockEditor(
     const orig = ed[name] as () => unknown;
     unguarded[name] = orig;
     (ed as unknown as Record<string, () => unknown>)[name] = () => {
-      if (!blockMode)
+      if (!isBlockMode())
         throw new Error(`${name}() is only available in block mode`);
       return orig();
     };
@@ -4290,7 +4294,7 @@ export function createLezerBlockEditor(
     // the old editor: a block that can be edited in place says so, after a moment, unless something else is said or the focus moves
     if (
       n &&
-      blockMode &&
+      isBlockMode() &&
       n.slots.length === 0 &&
       (n.kind === "literal" || n.kind === "blank") &&
       !renderer.isCollapsed(n) &&
@@ -4301,7 +4305,7 @@ export function createLezerBlockEditor(
   summarize();
   if (options.collapseAll) ed.collapseAll(true);
   marks();
-  internals.set(whole, { field, blockMode: () => blockMode, unguarded });
+  internals.set(whole, { field, blockMode: () => isBlockMode(), unguarded });
   return whole;
 }
 
