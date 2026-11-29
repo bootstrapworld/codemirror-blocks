@@ -1048,33 +1048,45 @@ export function createLezerBlockEditor(
    * out of the page (soak seed 604247). A root of the viewport that has no element, or one outside the page, a moment after the editor went
    * quiet, is the sign (seed 4303813: a collapse of everything moved the viewport and the roots it took in were never drawn); an update of nothing draws the viewport again. One try per scroll or update.
    */
-  let drawnChecking = false;
+  let drawnFrame = false;
+  const drawnKey = {};
+  /** a root of the viewport that has no element, or one outside the page (a read of the roots and of the page) */
+  const rootUndrawn = (): boolean => {
+    if (!blockMode) return false;
+    const vp = view.viewport;
+    const rs = rootsSlot.nodes;
+    let lo = 0;
+    let hi = rs.length;
+    while (lo < hi) {
+      const m = (lo + hi) >> 1;
+      if (rs[m].from >= vp.from) hi = m;
+      else lo = m + 1;
+    }
+    for (let k = lo; k < rs.length && rs[k].to <= vp.to; k++) {
+      const r = rs[k];
+      if (!drawn(r)) continue;
+      if (!renderer.has(r) || !renderer.element(r).isConnected) return true;
+    }
+    return false;
+  };
+  /**
+   * The wait is a frame of its own and then a measure round of CodeMirror's (keyed): the read phase finds the root, and when one is
+   * undrawn the update of nothing is made once the round is over (a dispatch is refused inside it).
+   */
   const checkDrawnLater = (): void => {
-    if (drawnChecking || typeof requestAnimationFrame === "undefined") return;
-    drawnChecking = true;
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        drawnChecking = false;
-        if (gone || !blockMode) return;
-        const vp = view.viewport;
-        const rs = rootsSlot.nodes;
-        let lo = 0;
-        let hi = rs.length;
-        while (lo < hi) {
-          const m = (lo + hi) >> 1;
-          if (rs[m].from >= vp.from) hi = m;
-          else lo = m + 1;
-        }
-        for (let k = lo; k < rs.length && rs[k].to <= vp.to; k++) {
-          const r = rs[k];
-          if (!drawn(r)) continue;
-          if (!renderer.has(r) || !renderer.element(r).isConnected) {
-            view.dispatch({});
-            return;
-          }
-        }
-      })
-    );
+    if (drawnFrame || typeof requestAnimationFrame === "undefined") return;
+    drawnFrame = true;
+    requestAnimationFrame(() => {
+      drawnFrame = false;
+      if (gone) return;
+      view.requestMeasure({
+        key: drawnKey,
+        read: rootUndrawn,
+        write: (undrawn) => {
+          if (undrawn) afterMeasure(() => view.dispatch({}));
+        },
+      });
+    });
   };
   /**
    * The same failure, caught at once. CodeMirror's measure loop gives up after six rounds ("Viewport failed to stabilize": soak seed 8705528,
