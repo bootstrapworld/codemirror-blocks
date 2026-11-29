@@ -3,7 +3,17 @@
  * No framework, no virtual DOM: an operation says what changed and only that
  * is touched.
  */
+import type { EditorState, StateEffect } from "@codemirror/state";
+import { changeSelection, selectionField, setSelection } from "./id-state";
 import type { BNode, Language, Slot, TreeChange } from "./types";
+
+/** what an editor gives its renderer once it has a view: the state to read the marks from, and a way to change them (one effect, one transaction) */
+export interface MarkStore {
+  state(): EditorState;
+  dispatch(effect: StateEffect<unknown>): void;
+  /** the node of an id of the current tree */
+  resolve(id: number): BNode | undefined;
+}
 
 /** Does the element, or one inside it, have the focus? */
 export function containsFocus(el: Element): boolean {
@@ -68,8 +78,21 @@ export class Renderer {
   private els = new Map<BNode, HTMLElement>();
   private byId = new Map<number, BNode>();
   private stats: RenderStats = { created: 0, removed: 0, attrWrites: 0 };
-  /** the blocks that are selected (Space): drawn with aria-selected="true" and the class `blocks-selected` */
+  /**
+   * The blocks that are selected (Space): drawn with aria-selected="true" and the class `blocks-selected`. With an editor's store they are the
+   * ids of its `selectionField` (CodeMirror state: this is only a view of it); a renderer with no store (the old experiment's, the checker's
+   * fresh drawing, the unit tests') keeps its own set.
+   */
   private selection = new Set<BNode>();
+  private store: MarkStore | null = null;
+
+  /** the editor's view exists: the marks are read from its state from now on, and changed by transactions on it (what was set before is moved there) */
+  attach(store: MarkStore): void {
+    const sel = this.selection;
+    this.store = store;
+    this.selection = new Set();
+    if (sel.size) this.setSelectedMany(sel, true);
+  }
 
   /** the spoken label of a block: what the language says, and "with comment: ..." when a comment goes with it */
   labelOf(node: BNode): string {
@@ -140,12 +163,8 @@ export class Renderer {
     this.setAttr(el, "role", "treeitem");
     this.setAttr(el, "tabindex", "-1");
     this.setAttr(el, "aria-label", this.labelOf(node));
-    this.setAttr(
-      el,
-      "aria-selected",
-      this.selection.has(node) ? "true" : "false"
-    );
-    flagClass(el, "blocks-selected", this.selection.has(node));
+    this.setAttr(el, "aria-selected", this.isSelected(node) ? "true" : "false");
+    flagClass(el, "blocks-selected", this.isSelected(node));
     this.setAttr(el, "aria-level", String(this.level(node)));
     this.setAttr(el, "aria-expanded", "true");
     this.paintCollapsed(el, node);
@@ -213,20 +232,71 @@ export class Renderer {
 
   /** is the block selected? */
   isSelected(node: BNode): boolean {
-    return this.selection.has(node);
+    return this.store
+      ? this.store.state().field(selectionField).has(node.id)
+      : this.selection.has(node);
   }
 
   /** the selected blocks (a copy) */
   selected(): BNode[] {
-    return [...this.selection];
+    const st = this.store;
+    if (!st) return [...this.selection];
+    const out: BNode[] = [];
+    for (const id of st.state().field(selectionField)) {
+      const n = st.resolve(id);
+      if (n) out.push(n);
+    }
+    return out;
   }
 
   /** make `node` selected or not (a drawn block's element is patched at once; one that is not drawn yet is drawn selected) */
   setSelected(node: BNode, on: boolean): void {
-    if (on === this.selection.has(node)) return;
-    if (on) this.selection.add(node);
-    else this.selection.delete(node);
-    const el = this.els.get(node);
+    this.setSelectedMany([node], on);
+  }
+
+  /** the same for many blocks: ONE change (one transaction), whatever the number */
+  setSelectedMany(nodes: Iterable<BNode>, on: boolean): void {
+    const st = this.store;
+    if (!st) {
+      for (const node of nodes) {
+        if (on === this.selection.has(node)) continue;
+        if (on) this.selection.add(node);
+        else this.selection.delete(node);
+        const el = this.els.get(node);
+        if (el) this.paintSelected(el, on);
+      }
+      return;
+    }
+    const have = st.state().field(selectionField);
+    const ids: number[] = [];
+    for (const n of nodes) if (have.has(n.id) !== on) ids.push(n.id);
+    if (ids.length)
+      st.dispatch(changeSelection.of(on ? { add: ids } : { remove: ids }));
+  }
+
+  /** the whole selection replaced by `nodes` (one change) */
+  replaceSelection(nodes: Iterable<BNode>): void {
+    const st = this.store;
+    if (!st) {
+      for (const n of [...this.selection]) this.setSelected(n, false);
+      this.setSelectedMany(nodes, true);
+      return;
+    }
+    st.dispatch(setSelection.of(new Set([...nodes].map((n) => n.id))));
+  }
+
+  /** the editor's state changed from `before` to `after`: the blocks whose selection changed are painted (the ones that are drawn) */
+  paintMarks(before: EditorState, after: EditorState): void {
+    const a = before.field(selectionField);
+    const b = after.field(selectionField);
+    if (a === b) return;
+    for (const id of a) if (!b.has(id)) this.paintId(id, false);
+    for (const id of b) if (!a.has(id)) this.paintId(id, true);
+  }
+
+  private paintId(id: number, on: boolean): void {
+    const n = this.byId.get(id);
+    const el = n && this.els.get(n);
     if (el) this.paintSelected(el, on);
   }
 
@@ -256,7 +326,7 @@ export class Renderer {
 
   /** take the selection of another renderer (the checker's fresh drawing must show the same selection) */
   adoptSelection(other: Renderer): void {
-    this.selection = new Set(other.selection);
+    this.selection = new Set(other.selected());
     this.folded = new Set(other.folded);
   }
 
@@ -267,7 +337,7 @@ export class Renderer {
   }
 
   forget(node: BNode): void {
-    this.selection.delete(node);
+    this.selection.delete(node); // (with a store, the field drops the ids of the nodes that left the tree)
     this.folded.delete(node);
     this.marked.delete(node);
     const el = this.els.get(node);
@@ -471,11 +541,9 @@ export class Renderer {
     el.setAttribute("data-id", String(node.id));
     el.setAttribute("aria-label", this.labelOf(node));
     this.paintComment(el, node);
-    el.setAttribute(
-      "aria-selected",
-      this.selection.has(node) ? "true" : "false"
-    );
-    if (this.selection.has(node)) flagClass(el, "blocks-selected", true);
+    const picked = this.isSelected(node);
+    el.setAttribute("aria-selected", picked ? "true" : "false");
+    if (picked) flagClass(el, "blocks-selected", true);
     el.setAttribute("aria-level", String(this.level(node)));
     if (node.kind !== "comment") {
       // (a comment is not counted: it has no set size and no position)

@@ -50,6 +50,7 @@ import {
 import { Tree, TreeFragment } from "@lezer/common";
 import type { Parser, SyntaxNode } from "@lezer/common";
 import { walk } from "./doc";
+import { aliveIds, idStateFields } from "./id-state";
 import { modeField, setMode } from "./mode-state";
 import { userMarks } from "./user-marks";
 import { forwardView, ViewSurface } from "./view-surface";
@@ -3380,17 +3381,20 @@ export function createLezerBlockEditor(
       };
       if (renderer.isSelected(node)) {
         // unselect it, what is inside it, and its ancestors
-        for (const m of all(node)) renderer.setSelected(m, false);
-        for (let p = node.parent; p; p = p.parent)
-          renderer.setSelected(p, false);
+        const up: BNode[] = [];
+        for (let p = node.parent; p; p = p.parent) up.push(p);
+        renderer.setSelectedMany([...all(node), ...up], false);
         return "unselected";
       }
       if (sel.some((m) => inside(node, m))) {
         say("This node already has a selected ancestor");
         return "refused";
       }
-      for (const m of sel) if (inside(m, node)) renderer.setSelected(m, false);
-      for (const m of all(node)) renderer.setSelected(m, true);
+      renderer.setSelectedMany(
+        sel.filter((m) => inside(m, node)),
+        false
+      );
+      renderer.setSelectedMany(all(node), true);
       return "selected";
     },
     commentOf: (n) => commentOf(n),
@@ -3470,7 +3474,7 @@ export function createLezerBlockEditor(
       if (on && f) ed.focusNode(root);
     },
     clearSelection() {
-      for (const m of renderer.selected()) renderer.setSelected(m, false);
+      renderer.replaceSelection([]);
     },
     // (a comment that is listed with its block is in the block's text already)
     copyTexts: (nodes) =>
@@ -3946,10 +3950,17 @@ export function createLezerBlockEditor(
         keymap.of([...defaultKeymap, ...historyKeymap]),
         field,
         modeField,
+        // (after the tree field: they drop the ids of nodes that left the tree, which the tree field has just updated)
+        idStateFields,
+        aliveIds.of((st) => {
+          st.field(field); // (computes the tree field first, in the state being made)
+          return (id) => doc.byId.has(id);
+        }),
         keepRangesOrdered,
         compartment.of(blockExtension),
         // (the heights are checked in text mode too: the gutter's numbers go stale there the same way)
         EditorView.updateListener.of((u) => {
+          renderer.paintMarks(u.startState, u.state);
           if (u.heightChanged || u.viewportChanged || u.geometryChanged)
             checkGutterLater();
         }),
@@ -3986,10 +3997,6 @@ export function createLezerBlockEditor(
             undone.length = 0;
           }
         }
-      // a selected block that left the tree leaves the selection (the renderer forgets most of them; this is the net under it)
-      if (trs.some((t) => t.docChanged))
-        for (const n of renderer.selected())
-          if (doc.byId.get(n.id) !== n) renderer.setSelected(n, false);
       if (trs.some((t) => t.docChanged)) renderer.refreshComments();
       if (hadFocus && hadFocus.kind === "comment" && alive(hadFocus)) {
         const owner = isAttached(hadFocus) ? ownerOf(hadFocus) : null;
@@ -3997,9 +4004,14 @@ export function createLezerBlockEditor(
       }
       carryMarks(snap);
       // blocks that are new inside a selected block are selected with it
-      if (trs.some((t) => t.docChanged))
+      if (trs.some((t) => t.docChanged)) {
+        const add: BNode[] = [];
         for (const m of renderer.selected())
-          walk(m, (n) => renderer.setSelected(n, true));
+          walk(m, (n) => {
+            if (!renderer.isSelected(n)) add.push(n);
+          });
+        renderer.setSelectedMany(add, true);
+      }
       if (!focusFromHistory(histTarget)) restoreFocus(snap, trs);
       keepFocusInEditor(snap);
       // undo and redo scroll to the old selection (the top, for block edits): show what changed instead
@@ -4019,6 +4031,13 @@ export function createLezerBlockEditor(
         }
       }
     },
+  });
+  renderer.attach({
+    state: () => view.state,
+    dispatch: (effect) => {
+      if (!gone) view.dispatch({ effects: effect });
+    },
+    resolve: (id) => doc.byId.get(id),
   });
   // (an edit box, such as the pending one of a top-level entry, goes out of the page with a block when the scroll leaves it: its focus is
   // kept in the editor the same way; soak seed 1847)
