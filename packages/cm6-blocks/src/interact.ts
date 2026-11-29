@@ -1244,7 +1244,12 @@ export function attachInteraction(ed: LezerBlockEditor): {
       }
     },
   });
-  /** the insertion line of a drop on bare whitespace: out of the flow (absolute, in the editor's box), no pointer events, gone when the drag ends */
+  /**
+   * The drop caret of a drop on bare whitespace: a thin caret where the block will START, out of the flow (absolute, in the editor's box), no
+   * pointer events, gone when the drag ends. The write puts the block on a line of its own (see `dropLineAt`): at the start of the line
+   * below the text ("below"), at the start of the line whose text it goes before ("above"), at the start of the blank line ("here"): so the
+   * caret stands at the left edge of that line, one line high, never at the pointer's own column.
+   */
   let dropLine: HTMLElement | null = null;
   function showDropLine(at: number | null): void {
     if (at == null) {
@@ -1252,27 +1257,24 @@ export function attachInteraction(ed: LezerBlockEditor): {
       dropLine = null;
       return;
     }
+    const d = ed.view.state.doc;
     const c = ed.view.coordsAtPos(at);
-    if (!c) return showDropLine(null);
+    const s = c && ed.view.coordsAtPos(d.lineAt(at).from);
+    if (!c || !s) return showDropLine(null);
     const box = dom.getBoundingClientRect();
-    const where = dropLineAt(ed.view.state.doc.toString(), at);
-    const y =
-      where === "below"
-        ? c.bottom
-        : where === "above"
-          ? c.top
-          : (c.top + c.bottom) / 2;
-    const content = ed.view.contentDOM.getBoundingClientRect();
+    const where = dropLineAt(d.toString(), at);
+    const lineH = Math.max(c.bottom - c.top, 8);
+    const top = where === "below" ? c.bottom : c.top;
     if (!dropLine) {
       dropLine = doc.createElement("div");
-      dropLine.className = "blocks-drop-line";
+      dropLine.className = "blocks-drop-caret";
       dropLine.setAttribute("aria-hidden", "true");
       dom.appendChild(dropLine);
     }
     dropLine.dataset.where = where;
-    dropLine.style.left = `${content.left - box.left}px`;
-    dropLine.style.width = `${Math.max(40, content.width)}px`;
-    dropLine.style.top = `${y - box.top - 2}px`;
+    dropLine.style.left = `${s.left - box.left - 1}px`;
+    dropLine.style.top = `${top - box.top}px`;
+    dropLine.style.height = `${lineH}px`;
   }
   function retarget(
     d: { mark: Element | null; target?: AnyTarget | null },
