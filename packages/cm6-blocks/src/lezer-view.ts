@@ -1022,6 +1022,50 @@ export function createLezerBlockEditor(
       })
     );
   };
+  /**
+   * The same failure, caught at once. CodeMirror's measure loop gives up after six rounds ("Viewport failed to stabilize": soak seed 8705528,
+   * a collapse of everything in a long document, the blocks changing height as they are drawn) and leaves the viewport new and the lines of
+   * the old one on the page; nothing draws them until the next change, and CodeMirror's own mouse selection (a press on the text, a drag
+   * of a block) asks it for the position under the pointer in the meantime: `posAtCoords` finds no line for the block the height map
+   * puts there ("Cannot read properties of null (reading 'length')" in `scanTile`). The check above waits two frames; this one runs as
+   * soon as the update that ended in it has finished (a microtask, an update cannot start inside one), and draws again if no line of the
+   * page lies in the viewport. At most a few tries in a row (a viewport that never settles is CodeMirror's to settle).
+   */
+  let redraws = 0;
+  let redrawReset: ReturnType<typeof requestAnimationFrame> | null = null;
+  const redrawIfUndrawn = (): void => {
+    if (redraws >= 4 || typeof queueMicrotask === "undefined") return;
+    queueMicrotask(() => {
+      if (gone || !blockMode || !viewportUndrawn()) return;
+      redraws++;
+      if (redrawReset === null && typeof requestAnimationFrame !== "undefined")
+        redrawReset = requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            redrawReset = null;
+            redraws = 0;
+          })
+        );
+      view.dispatch({});
+    });
+  };
+  /** true when the page has lines, and none of them is one that the viewport holds */
+  const viewportUndrawn = (): boolean => {
+    const vp = view.viewport;
+    let any = false;
+    for (const el of Array.from(
+      view.contentDOM.querySelectorAll(":scope > .cm-line")
+    )) {
+      let pos: number;
+      try {
+        pos = view.posAtDOM(el, 0);
+      } catch (_) {
+        continue;
+      }
+      any = true;
+      if (pos >= vp.from && pos <= vp.to) return false;
+    }
+    return any && view.state.doc.length > 0;
+  };
   /** the text of the document as the tree stands now (the renderer asks where a comment sits) */
   let curDoc = text;
   /**
@@ -1904,7 +1948,10 @@ export function createLezerBlockEditor(
       marks();
       keepFocusOnScroll();
       if (u.heightChanged || u.viewportChanged) checkGutterLater();
-      if (u.viewportChanged) checkDrawnLater();
+      if (u.viewportChanged) {
+        checkDrawnLater();
+        redrawIfUndrawn();
+      }
     }),
     // typing or pasting at the top level (no block under the change) is held in a pending box, not written: nothing half-typed
     // reaches the document or the undo history

@@ -1128,7 +1128,13 @@ export function attachInteraction(ed: LezerBlockEditor): {
     const hit = renderer.nodeOf(el);
     if (!hit) {
       // not over any block: bare whitespace of the editor, a drop there writes the block at that spot (edited: the old editor's drop on whitespace)
-      const pos = ed.view.posAtCoords({ x, y }, false);
+      // (CodeMirror can throw here while its page and its viewport disagree for a moment: no target then, as for a point off the page)
+      let pos: number | null;
+      try {
+        pos = ed.view.posAtCoords({ x, y }, false);
+      } catch (_) {
+        return null;
+      }
       return pos != null && ed.isWhitespaceAt(pos)
         ? { target: { at: pos }, mark: null }
         : null;

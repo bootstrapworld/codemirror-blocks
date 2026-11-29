@@ -3543,3 +3543,187 @@ test("seed 7514823: a text change while the mouse button is down (a cut, then a 
   );
   expect(v).toBeNull();
 });
+
+test('seed 8705528: the measure loop gives up ("Viewport failed to stabilize") and leaves the old lines on the page: CodeMirror\'s mouse selection of a press on a block then finds no line under the pointer (scanTile), so the viewport is drawn again at once', async ({
+  browser,
+}) => {
+  const v = await runChromium(
+    browser,
+    {
+      engine: "chromium",
+      seed: 8705528,
+      language: "javascript",
+      code: 'null;\n[];\n"s4" ? lst + 36 : null;\nif ("s2") {\n  fact([n(total), "s3", h("s9", "s2", y)], y(null, [59, 22, y]), "s8" < null);\n}\n\nmodule.exports = getLanguageBundleConfig({\n  name: "example",\n  global: "CMBExample",\n  entry: "./src/index.ts",\n});\n\nh = n;\n// a b c\nif (null) {\n  if (f(acc(true), {a: 72, b: acc}, f("s3", null, true))) {\n    g = x(48 < g);\n    x = y;\n  } else {\n    const f = lst({a: true, b: "s4"} ? g("s3", total, lst) : h.x());\n  }\n  acc = "s9";\n} else {\n  null;\n}\ntrue;\nfunction n(n, y) {\n  while ("s1") {\n    true;\n    return lst(fact(g), y(true, acc, null), h());\n  }\n}\n({a: fact(true, lst(null, 49, true)), b: true * true + ["s7", null, "s2"]});\n// note\nclass A {\n  m() {\n    return 1;\n  }\n}\nnew A().m();\nconst REDUXFN =\n  /useSelector|useSyncExternalStore|selector|dispatch|subscribe|getSnapshot/i;\n\n/** Self time (ms) per bucket, plus inclusive time of some named functions. */\n// TODO\nimport "codemirror/lib/codemirror.css";\nimport "../lib/css/codemirror-blocks.css";\nimport "@bootstrapworld/wescheme/css/wescheme.css";\nimport "@bootstrapworld/routine/css/routine.css";\n(g) => null;\nlet lst = true;\nconst g = h([], true);\n\nvar f = null;\nwhile ({a: "s8" ? null : x, b: "s7"}) {\n  "s5";\n  if ([]) {\n    var f = "s4";\n    var y = f([], total(true) ? null * null : n(null, true, 74));\n    [n(fact(), f ? "s0" : total)];\n  }\n  h;\n}\n\n// a b c\nif (fact(total ? "s8" : "s3", (y) => null)) {\n  let x = fact((lst) => lst(f, "s3"), n(58 < "s9", true === "s2"), y(null, null));\n  while ("s2" ? null ? true : n : true + null) {\n    h();\n  }\n} else {\n  const h = (lst) => 64 ? [] : acc < "s8" === acc;\n  for (const lst of n + acc) {\n    total({a: x, b: "s6"}, acc(true, g(57, "s7")), null * null ? [] : fact);\n  }\n}\nh("s3", y([acc, 24, 94], f - 36));\nfor (const y of fact()) {\n  f = (n) => ({a: true, b: "s1"});\n  var n = g("s5");\n}\ntotal.g();\n\n// note\nfact([], 28);\n// note\nif (null + null ? lst("s3") : x) {\n  fact(30 * null, g("s8")) ? null ? [null, "s1"] : 65 : g(total(n), [true, total, y], [null, true]);\n}\nh.n((y) => null === true, lst);\ncontainer.id = "app";\n\nconst editor = CodeMirrorBlocks(\n  container,\n  {\n    collapseAll: false,\n    value: exampleCode,\n  },\n  WeScheme\n);\n\n// for debugging purposes\nx(h(11 < null, [lst, 88, null], "s3"), true + f, null);\nx;\nif ([true, null, 53] * "s9") {\n  for (const total of [h, "s3", 14]) {\n    var lst = x.fact("s2" * 38 * "s0", acc(["s7"]));\n    (lst) => g.f(93 ? null : 38, y());\n  }\n} else {\n  var y = {a: [true, y] < acc, b: [fact(5, "s1"), [0, true]]};\n}\nnull;\nif (total("s8" ? "s7" : 68, null)) {\n  let lst = f(acc(acc(true), 85, {a: h, b: g}));\n  acc = acc([g, 90]);\n}\nfor (const lst of x()) {\n  const y = "s8";\n  for (const y of x(g)) {\n    acc.acc(n(n));\n    var h = acc(56 + lst === true < null);\n    const total = n();\n  }\n  true;\n}\nlst = null;\n\nfor (const x of null) {\n  g + null;\n  (h) => [null, 95, null] ? null : 86;\n}\n(lst) => lst(null, 71 ? null : null, g(f, "s4"));\n// TODO\nmodule.exports = function gen(lines) {\n  const out = [];\n  for (let i = 0; out.length < lines; i++) out.push(...form(i));\n  return out.join("\\n");\n};\n\n\nlet f = true;\nlet n = fact() - (lst) => g(2);\n// a b c\ntrue;\n\nwhile (n()) {\n  while (f) {\n    const f = h;\n    const total = true;\n    const y = [];\n  }\n  lst;\n}\nconst acc = acc() ? acc === [] : [null, 25] ? f() : x;\nimport "codemirror/lib/codemirror.css";\nimport "../lib/css/codemirror-blocks.css";\nimport "@bootstrapworld/wescheme/css/wescheme.css";\nimport "@bootstrapworld/routine/css/routine.css";\n// TODO\nif ((g) => (g) => null) {\n  acc.fact("s2");\n  lst = f(45) - 42 + y;\n} else {\n  if (y({a: null, b: x})) {\n    let n = f(true);\n    let y = 79;\n  } else {\n    const f = "s5";\n  }\n  const acc = {a: fact(true ? true : 75), b: 33 === 24 - 1 - "s7"};\n}\nif (true) {\n  while ("s9") {\n    let n = null ? 90 : true - 89 * h(true + true, null, acc);\n    let g = n(x());\n  }\n  const acc = f({a: n(), b: null});\n  f();\n}\nn = null;\n// note\ndescribe("promoting a failure to a regression test", () => {\n  const replay = JSON.stringify({\n    code: "(f x)\\n(g)",\n    steps: [{ op: "cut", r: [1, 2, 3, 4] }],\n  });\n  const records = [\n    { seed: 7, signature: "cut :: bad", problem: "bad", shrunkTo: 3, replay },\n    { seed: 9, signature: "cut :: bad", problem: "bad", shrunkTo: 1, replay },\n    { type: "crash", seed: 7 },\n  ];\n\n  it("finds a failure by seed or by signature text (the smallest)", () => {\n    expect(lib.findForPromote(records, "7").shrunkTo).toBe(3);\n    expect(lib.findForPromote(records, "CUT").seed).toBe(9);\n    expect(lib.findForPromote(records, "nothing")).toBeNull();\n  });\n\n  it("prints an it() in the format of the once-broke block", () => {\n    expect(lib.promoteCase(records[0])).toBe(\n      [\n        \'  it("seed 7: bad", () => {\',\n        "    check({",\n        \'      code: "(f x)\\\\n(g)",\',\n        "      steps: [",\n        "        {",\n        \'          "op": "cut",\',\n        \'          "r": [\',\n        "            1,",\n        "            2,",\n        "            3,",\n        "            4",\n        "          ]",\n        "        }",\n        "      ],",\n        "    });",\n        "  }, 120_000);",\n      ].join("\\n")\n    );\n  });\n});\n\n// a b c\nvar lst = h(acc(h(true, "s4"), x(y, h)));\nif (n()) {\n  function lst(h, n) {\n    return {a: total("s9"), b: "s6"};\n    let n = x(lst, null, {a: n(null, null), b: null * "s0"});\n  }\n  null;\n  h = (g) => 10;\n}\n// note\nif ((f) => true) {\n  ({a: {a: 65, b: 22} ? total(true) : true, b: [f(), acc(total, "s6", 66), y(null, "s2", y)]});\n  for (const total of h(h, true)) {\n    let x = fact - true ? 13 : true;\n    let fact = y("s0" < "s8" ? h : "s8", x ? true ? "s7" : 7 : {a: "s9", b: true}, f(93, 70));\n    var n = fact.acc(fact(x(null, null, null), (h) => null, null), true);\n  }\n} else {\n  for (const fact of null ? null : true) {\n    let y = f;\n  }\n}\nx();\ng.x((f) => "s6" ? null : null, (n) => lst());\n// note\nx = {a: y(true, "s0", true), b: "s3" ? 50 : true};\nlst({a: 41 + acc, b: acc ? 97 : 94}, acc(), "s0");\nif (true) {\n  const f = fact(f, true);\n  g(y(), fact.total(), total(true, null)) ? true : (y) => [];\n  if (n) {\n    const total = 34;\n  } else {\n    n(y([21], n("s5", "s9")), x(true, "s7") ? f(true) : {a: 99, b: true}, lst(null, true, null) ? total() : 48);\n    const f = null;\n  }\n} else {\n  x(null === true < x("s0", 33, true), null);\n  var lst = null;\n  h();\n}\n// a comment\nfor (const x of [1, 2, 3]) {\n  total = total + x;\n}\nconsole.log(total, "done");\nmodule.exports = [devServerConfig, bundleConfig];\n\n// a b c\nif (59) {\n  ({a: 96 ? h - "s9" : {a: "s5", b: true}, b: g(lst, h(true, 72, h), n())});\n}\n\nfunction y(fact, fact) {\n  function total(total, f) {\n    const x = h ? 47 : {a: {a: true, b: 21}, b: lst(true, "s8")};\n    return null;\n    var h = y();\n  }\n  (lst) => x("s2", null) === f - true;\n}\n\n(n) => (n) => lst.lst("s2");\nif (24 ? true : 1 < {a: "s6", b: acc}) {\n  if (n ? "s3" : true) {\n    [lst(g) * true, acc(acc(77, lst, true), "s7" ? total : 88, total)];\n    let f = (lst) => null + f ? (y) => true : "s5";\n    var f = null;\n  }\n  while ("s4") {\n    const acc = f();\n    const g = n();\n    let x = lst() < {a: "s2", b: 60};\n  }\n  if (total(null, true) - 63 * g) {\n    let lst = total("s6", 20);\n    let f = (lst) => lst(fact(true, "s7", true), fact("s3", n), x.fact(null));\n    y();\n  }\n}\n"s2";\n// note\nlet g = h(true);\n({a: g(total(true, 1)), b: lst([true, null])});\nfor (const n of h) {\n  "s5" ? {a: f, b: null} ? y(null, 78) : true * fact : (x) => acc.n("s7", null);\n  58;\n  null;\n}\nf = null;\nlet fact = total();\nvar f = true;\n// a b c\nfor (const acc of 6) {\n  x = total(lst, "s7") ? fact() : total;\n  n;\n}\nfor (const y of "s1" ? "s4" : true) {\n  if (fact() < n + "s9") {\n    const g = 36;\n  } else {\n    fact = 61;\n    x = f(x);\n  }\n  "s4";\n}\nconst f = n("s9");\n\n',
+      steps: [
+        {
+          op: "select",
+          a: 0.5870122697670013,
+        },
+        {
+          op: "dragSelection",
+          a: 0.1680322743486613,
+          b: 0.15836936002597213,
+          n: 2,
+        },
+        {
+          op: "pasteMulti",
+          a: 0.7157037777360529,
+          text: '"s"\nx\n"s"\ntrue',
+          accept: false,
+        },
+        {
+          op: "key",
+          key: "End",
+          a: 0.3444152001757175,
+        },
+        {
+          op: "ime",
+          a: 0.01689042430371046,
+          target: "text",
+          parts: ["e", "é"],
+          final: "é",
+          cancel: true,
+          accept: true,
+          back: false,
+        },
+        {
+          op: "clipboard",
+          a: 0.4381546957883984,
+          b: 0.7497367078904063,
+          n: 1,
+          how: "copy",
+          to: "block",
+          accept: true,
+        },
+        {
+          op: "editBox",
+          a: 0.9043521923013031,
+          text: ")",
+          accept: false,
+        },
+        {
+          op: "resize",
+          w: 0.14218712621368468,
+          h: 0.254535443847999,
+          wrap: "on",
+        },
+        {
+          op: "resize",
+          w: 0.5370549268554896,
+          h: 0.28765891143120825,
+          wrap: "keep",
+        },
+        {
+          op: "scroll",
+          a: 0.2916698034387082,
+        },
+        {
+          op: "scroll",
+          a: 0.5503542746882886,
+        },
+        {
+          op: "toggleMode",
+          a: 0.6090206836815923,
+          rush: 0.1,
+        },
+        {
+          op: "typeIntoBlock",
+          a: 0.061212330823764205,
+          text: "7",
+          accept: true,
+        },
+        {
+          op: "dragTemplate",
+          t: 0.14318032655864954,
+          b: 0.29474143614061177,
+          where: "block",
+        },
+        {
+          op: "focus",
+          a: 0.10468011815100908,
+        },
+        {
+          op: "click",
+          a: 0.7785547634121031,
+          shift: false,
+        },
+        {
+          op: "scrollKey",
+          a: 0.9127726319711655,
+          key: "End",
+        },
+        {
+          op: "textEdit",
+          a: 0.1983259383123368,
+          len: 1,
+          w: "",
+        },
+        {
+          op: "focus",
+          a: 0.5875884818378836,
+        },
+        {
+          op: "ime",
+          a: 0.14624977204948664,
+          target: "box",
+          parts: ["(", "(a"],
+          final: "(a)",
+          cancel: false,
+          accept: false,
+          back: false,
+        },
+        {
+          op: "dragBlock",
+          a: 0.5953343976289034,
+          b: 0.9617488319054246,
+          where: "gap",
+        },
+        {
+          op: "scroll",
+          a: 0.8953410314861685,
+        },
+        {
+          op: "redo",
+        },
+        {
+          op: "collapseAllThen",
+          on: true,
+          a: 0.467677109176293,
+          text: "42",
+          accept: false,
+        },
+        {
+          op: "dragTemplate",
+          t: 0.4664200150873512,
+          b: 0.44583864556625485,
+          where: "gap",
+        },
+        {
+          op: "textEdit",
+          a: 0.9195595518685877,
+          len: 1,
+          w: "",
+        },
+        {
+          op: "dragBlock",
+          a: 0.3368783835321665,
+          b: 0.7768836941104382,
+          where: "trash",
+        },
+      ],
+      motion: "reduced",
+      editor: {
+        lineNumbers: true,
+        lineWrapping: false,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: true,
+        activityLimit: null,
+      },
+    },
+    { baseURL: `http://127.0.0.1:${process.env.CMB6_PORT || 8177}` }
+  );
+  expect(v).toBeNull();
+});
