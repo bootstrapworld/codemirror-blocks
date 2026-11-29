@@ -180,6 +180,9 @@ export interface HeightStats {
   falsePositives: number;
   /** repairs after which `heightsStale` still said stale (the repair did not help) */
   stillStale: number;
+  /** of the `stillStale` ones, those where the page was no longer stale 1 s after (a lag, e.g. a window resize at a high devicePixelRatio) and those where it still was */
+  stillStaleHealed: number;
+  stillStaleNever: number;
   /** checks that found something to repair (stale heights, or a gutter that disagrees with the lines) and did not, because `gutterRepairs` had reached its cap of 2 */
   capped: number;
   /** of those, the ones where the heights were stale (a repair `remeasureHeights` should have made) */
@@ -667,6 +670,8 @@ export function createLezerBlockEditor(
     repairs: 0,
     falsePositives: 0,
     stillStale: 0,
+    stillStaleHealed: 0,
+    stillStaleNever: 0,
     capped: 0,
     cappedStale: 0,
     gutterSyncs: 0,
@@ -953,12 +958,32 @@ export function createLezerBlockEditor(
           if (same) hstats.falsePositives++;
           if (stale) {
             hstats.stillStale++;
+            judgeLater();
             // (the page did not settle in two frames, e.g. a zoom still being applied: look again, the cap bounds the tries)
             retryCheckLater();
           }
         },
       });
     });
+  };
+  /**
+   * The judgement of the `stillStale` cases: one timer of 1 s, and a count of the cases waiting for it. When it fires the page is read once
+   * (a read only, it starts no repair) and all the waiting cases are counted as healed or as never healed by that one answer; a case that
+   * comes while the timer runs is judged by it too (so its wait is under 1 s), the next one after it starts a new timer.
+   */
+  let pendingJudge = 0;
+  let judgeTimer: ReturnType<typeof setTimeout> | null = null;
+  const judgeLater = (): void => {
+    pendingJudge++;
+    if (judgeTimer !== null || typeof setTimeout === "undefined") return;
+    judgeTimer = setTimeout(() => {
+      judgeTimer = null;
+      if (gone) return;
+      const n = pendingJudge;
+      pendingJudge = 0;
+      if (heightsStaleUntimed()) hstats.stillStaleNever += n;
+      else hstats.stillStaleHealed += n;
+    }, 1000);
   };
   /** a later check, after a quiet moment: used where a repair left the page stale and where the cap refused one (the cap is reset first) */
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -3914,6 +3939,8 @@ export function createLezerBlockEditor(
       if (sayTimer) clearTimeout(sayTimer);
       if (retryTimer !== null) clearTimeout(retryTimer);
       retryTimer = null;
+      if (judgeTimer !== null) clearTimeout(judgeTimer);
+      judgeTimer = null;
       unqueue();
       region.remove();
       interaction.detach();

@@ -88,3 +88,51 @@ test("a layout that flips every frame is not repaired every time", async ({
   expect(after.checks).toBeGreaterThan(before.checks);
   expect(after.repairs - before.repairs).toBeLessThan(20);
 });
+
+// A repair that leaves the page stale is counted (`stillStale`) and judged 1 s later by a read: the page is no longer stale then (a lag, such
+// as a window resize at a high devicePixelRatio: `contentDOMWidth` is old for a moment) or it still is. A lag cannot be made in a test, so
+// CodeMirror's height for a line is made to disagree with the page by `lineBlockAt` adding 20 px while `lie` is set.
+for (const [name, lieMs, healed] of [
+  ["healed", 600, true],
+  ["never", 0, false],
+] as const) {
+  test(`a repair that left the page stale is judged 1 s later: ${name}`, async ({
+    page,
+  }) => {
+    await page.goto("/index.html?lang=scheme");
+    await page.waitForFunction(() => !!(window as any).demo);
+    await page.evaluate(() => {
+      (window as any).demo.show("(f 1 2)\n(g 3)\n(h 4)\n");
+    });
+    await page.waitForTimeout(300);
+    const stats = () =>
+      page.evaluate(() => (window as any).demo.ed.heightStats());
+    const before = await stats();
+    await page.evaluate((lieMs) => {
+      const w = window as any;
+      const v = w.demo.ed.view;
+      const real = v.lineBlockAt.bind(v);
+      w.lie = true;
+      v.lineBlockAt = (pos: number) => {
+        const b = real(pos);
+        return w.lie
+          ? Object.create(b, { height: { value: b.height + 20 } })
+          : b;
+      };
+      if (lieMs) setTimeout(() => (w.lie = false), lieMs);
+      v.dispatch({ changes: { from: 0, insert: " " } });
+    }, lieMs);
+    await expect
+      .poll(async () => (await stats()).stillStale, { timeout: 5000 })
+      .toBeGreaterThan(before.stillStale);
+    await page.waitForTimeout(2500);
+    const end = await stats();
+    expect(end.stillStaleHealed + end.stillStaleNever).toBe(end.stillStale);
+    if (healed) {
+      expect(end.stillStaleHealed).toBeGreaterThan(0);
+      expect(end.stillStaleNever).toBe(0);
+    } else {
+      expect(end.stillStaleNever).toBeGreaterThan(0);
+    }
+  });
+}

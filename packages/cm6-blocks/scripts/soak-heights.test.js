@@ -9,7 +9,9 @@ describe("the height check's counters in the soak results", () => {
     remeasures: 4,
     repairs: 2,
     falsePositives: 1,
-    stillStale: 0,
+    stillStale: 3,
+    stillStaleHealed: 2,
+    stillStaleNever: 1,
     capped: 0,
     ...o,
   });
@@ -33,6 +35,9 @@ describe("the height check's counters in the soak results", () => {
       sequences: 2,
       repairs: 9,
       falsePositives: 2,
+      stillStale: 6,
+      stillStaleHealed: 4,
+      stillStaleNever: 2,
       maxRepairs: 7,
       maxRepairsSeed: 2,
       slow: 1,
@@ -52,6 +57,9 @@ describe("the height check's counters in the soak results", () => {
     );
     expect(md).toContain(
       "false positives (a repair that changed no height): 2"
+    );
+    expect(md).toContain(
+      "repairs after which the page was still stale: 6 (healed within 1 s: 4, never healed: 2)"
     );
     expect(md).toContain("SLOW: 1 sequences spent over 50 ms");
   });
