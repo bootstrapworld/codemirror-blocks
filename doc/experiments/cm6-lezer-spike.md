@@ -1,6 +1,6 @@
 # Experiment: CodeMirror 6 + Lezer (feasibility spike)
 
-Status: spike finished, nothing adopted. The spike code lives on the (unpushed at the time of writing) branch `claude/spike-cm6-4ab65b`, folder `spike-cm6/`.
+Status: spike finished, and its question is answered: `packages/cm6-blocks` is the port it asked about. The spike code was one commit (`e18048af`, folder `spike-cm6/`) on the branch `claude/spike-cm6-4ab65b`. On 2026-11-30 that branch was judged no longer needed, because this note holds the whole report; delete it freely. If the scripts are ever wanted, they are reachable only by that commit id until git collects it (tag it first to keep them).
 
 Question: would rebuilding on CodeMirror 6 and its Lezer parsers let the editor enforce "a program always parses", and make block/text modes one editor view? Verdict: **conditional go**: technically feasible, no blocker found, but it is a months-long rewrite and a major-version break.
 
