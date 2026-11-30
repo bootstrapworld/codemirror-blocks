@@ -660,7 +660,7 @@ const differsAround = (
 // (a root of no width, which the parser makes when it recovers from an error, has nothing to replace: CodeMirror refuses the decoration)
 /* ---- the stale-read detector (option `detectStale`) */
 
-/** the nodes that a later state of an editor has replaced (they are in no live tree) */
+/** the roots that a later state of an editor has replaced (they are in no live tree; every node in one is superseded with it) */
 const superseded = new WeakSet<BNode>();
 let allowing = 0;
 /** the reads of a superseded node that were made (and thrown), for a test or a soak that wants to see them all */
@@ -674,13 +674,13 @@ export function allowStale<T>(fn: () => T): T {
     allowing--;
   }
 }
-/** `from`, `to` and `parent` of a node become accessors that say when the node has been superseded and is read (the value is kept in the closure) */
-function watchStale(n: BNode): void {
+/** `from`, `to` and `parent` of a node become accessors that say when its root has been superseded and the node is read (the value is kept in the closure) */
+function watchStale(n: BNode, root: BNode): void {
   for (const key of ["from", "to", "parent"] as const) {
     const v = n[key];
     Object.defineProperty(n, key, {
       get(): unknown {
-        if (allowing === 0 && superseded.has(n)) {
+        if (allowing === 0 && superseded.has(root)) {
           const msg = `a stale read: ${n.kind}#${n.id}.${key} (a node of a state that a later state has replaced)`;
           staleReads.push(msg + "\n" + (new Error().stack ?? ""));
           throw new Error(msg);
@@ -695,10 +695,10 @@ function watchStale(n: BNode): void {
     });
   }
 }
-/** after the view has taken a state: the roots of the state before that the new one does not hold are superseded (with every node in them) */
+/** after the view has taken a state: the roots of the state before that the new one does not hold are superseded (a mark on the root, not on each node in it: an edit near the start drops every root) */
 function supersede(before: readonly BNode[], after: readonly BNode[]): void {
   const keep = new Set(after);
-  for (const r of before) if (!keep.has(r)) walk(r, (n) => superseded.add(n));
+  for (const r of before) if (!keep.has(r)) superseded.add(r);
 }
 
 const drawn = (n: BNode): boolean =>
@@ -1542,18 +1542,18 @@ export function createLezerBlockEditor(
     Decoration.replace({ widget: new RootWidget(n, renderer, counters) });
   const freezeRoots = (roots: BNode[]): BNode[] => {
     if (!options.freezeTrees) return roots;
-    const f = (n: BNode): void => {
+    const f = (n: BNode, root: BNode): void => {
       if (Object.isFrozen(n)) return; // (a root that two states share, and all that is in it, is frozen already)
-      if (options.detectStale) watchStale(n);
+      if (options.detectStale) watchStale(n, root);
       Object.freeze(n);
       for (const sl of n.slots) {
-        for (const c of sl.nodes) f(c);
+        for (const c of sl.nodes) f(c, root);
         Object.freeze(sl.nodes);
         Object.freeze(sl);
       }
       Object.freeze(n.slots);
     };
-    for (const r of roots) f(r);
+    for (const r of roots) f(r, r);
     return Object.freeze(roots) as BNode[];
   };
 
