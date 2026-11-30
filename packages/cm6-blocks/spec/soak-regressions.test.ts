@@ -2272,3 +2272,48 @@ it("seeds 9701702 and 9701538 (stage 1 of the immutable tree): a document with C
       } as Sequence),
     }).toEqual({ seed, v: null });
 }, 120_000);
+
+it("seed 9700348: collapse all while a box is open: a root's focus change writes the box's text, and the roots after it are looked up again (a node of the old state is not read)", () => {
+  expect(
+    runJsdom({
+      engine: "jsdom",
+      seed: 9700348,
+      language: "scheme",
+      code: '(y #f (let ([n (g "s4" (cond [#t acc] [else f]) (* 69 "s4"))]) #f) 62)\n12\n\n; TODO\n(define x (n #f))\n(define fact (- (h (let ([y y]) 5) \'a (let ([g #t]) 68)) \'a))\n; note\n(define (total fact) (f \'((fact) (fact 62 57 y) (total)) #t (x 35 (acc))))\n(define (g g) (* \'a (let ([acc (h 50 #t)]) (lst "s7"))))\nn\n(* (f) (lambda (x) (n #t (let ([n 55]) \'a))))',
+      steps: [
+        {
+          op: "pasteMulti",
+          a: 0.9298181275371462,
+          text: "(define y 2)\n#t\n#t",
+          accept: false,
+        },
+        {
+          op: "multiSelect",
+          a: 0.899828921072185,
+          n: 5,
+          then: "cutPaste",
+          b: 0.7584227924235165,
+        },
+        {
+          op: "collapseAllThen",
+          on: true,
+          a: 0.5808313654270023,
+          text: "foo",
+          accept: false,
+        },
+      ],
+      motion: "reduced",
+      editor: {
+        lineNumbers: true,
+        lineWrapping: false,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: true,
+        activityLimit: null,
+        freshParseBelow: 0,
+      },
+    } as Sequence)
+  ).toBeNull();
+}, 120_000);

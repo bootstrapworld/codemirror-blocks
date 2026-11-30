@@ -3749,7 +3749,11 @@ export function createLezerBlockEditor(
           if (foldable(n)) every.push(n);
         });
       renderer.setCollapsedMany(every, on);
-      for (const r of rootsSlot.nodes) ed.collapseRoot(r, on);
+      // (a root's focus change can close an edit box, whose text is written: the roots after it are looked up when their turn comes)
+      for (const id of rootsSlot.nodes.map((r) => r.id)) {
+        const r = byId(id);
+        if (r) ed.collapseRoot(r, on);
+      }
     },
     collapseRoot(root, on) {
       const many: BNode[] = [];
