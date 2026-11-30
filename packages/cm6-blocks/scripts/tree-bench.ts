@@ -11,6 +11,7 @@ import { installDom } from "./parse-fuzz";
 import { createLezerBlockEditor } from "../src/lezer-view";
 import { LANGS } from "../spec/steps";
 import { mulberry32 } from "../spec/soak-gen";
+import { walk } from "../src/doc";
 
 const arg = (k: string, d: string): string => {
   const i = process.argv.indexOf(`--${k}`);
@@ -62,7 +63,10 @@ function main(): void {
   const text = program(lines);
   const host = document.body.appendChild(document.createElement("div"));
   const t0 = performance.now();
-  const ed = createLezerBlockEditor(host, text, LANGS.scheme.opts);
+  const ed = createLezerBlockEditor(host, text, {
+    ...LANGS.scheme.opts,
+    freezeTrees: false, // (freezing is for tests: it costs a pass over the new nodes)
+  });
   const load = performance.now() - t0;
   if (gc) gc();
   const heap0 = process.memoryUsage().heapUsed;
@@ -94,6 +98,26 @@ function main(): void {
       `${place.padEnd(7)} n=${times.length}  p50 ${pct(times, 0.5).toFixed(2)}  p95 ${pct(times, 0.95).toFixed(2)}  max ${Math.max(...times).toFixed(2)} ms`
     );
   }
+  // the first look-up of a node by id after an edit (the index of a state is made when it is asked for: `doc.byId`), and of the roots' nodes
+  {
+    const idx: number[] = [];
+    const pos = text.indexOf("(define", Math.floor(text.length / 2)) + 8;
+    for (let e = 0; e < 40; e++) {
+      ed.view.dispatch({
+        changes:
+          e % 2 ? { from: pos, to: pos + 1 } : { from: pos, insert: "q" },
+      });
+      const a = performance.now();
+      ed.doc.byId.get(1);
+      idx.push(performance.now() - a);
+    }
+    rows.push(
+      `byId    n=${idx.length}  p50 ${pct(idx, 0.5).toFixed(2)}  p95 ${pct(idx, 0.95).toFixed(2)}  max ${Math.max(...idx).toFixed(2)} ms (first byId look-up after an edit; the one before the change had no index to build)`
+    );
+  }
+  let nodes = 0;
+  for (const r of ed.roots()) walk(r, () => nodes++);
+  rows.push(`${nodes} nodes in the tree`);
   if (ed.view.state.doc.toString() !== text)
     throw new Error("the text did not return to what it was");
   if (gc) gc();

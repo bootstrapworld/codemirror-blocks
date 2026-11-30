@@ -1408,27 +1408,33 @@ export function createLezerBlockEditor(
    */
   const current = (n: BNode): BNode | null => {
     if (n.kind === "program") return program;
+    const v = liveValue();
     let top = n;
     while (top.parent && top.parent.kind !== "program") top = top.parent;
-    if (!top.parent) return null;
-    const v = liveValue();
-    let m = rootIndexes.get(v);
-    if (!m) {
-      m = new Map();
-      for (const r of v.roots) m.set(r.id, r);
-      rootIndexes.set(v, m);
+    if (top.parent) {
+      let m = rootIndexes.get(v);
+      if (!m) {
+        m = new Map();
+        for (const r of v.roots) m.set(r.id, r);
+        rootIndexes.set(v, m);
+      }
+      const now = m.get(top.id);
+      if (now === top) return n;
+      if (now) {
+        let found: BNode | null = null;
+        const look = (x: BNode): void => {
+          if (x.id === n.id) found = x;
+          else
+            for (const sl of x.slots)
+              for (const c of sl.nodes) if (!found) look(c);
+        };
+        look(now);
+        if (found) return found;
+      }
     }
-    const now = m.get(top.id);
-    if (!now) return null;
-    if (now === top) return n;
-    let found: BNode | null = null;
-    const look = (x: BNode): void => {
-      if (x.id === n.id) found = x;
-      else
-        for (const sl of x.slots) for (const c of sl.nodes) if (!found) look(c);
-    };
-    look(now);
-    return found;
+    // (a block can have moved to another root: an anchor of a root that was read again is part of the new one. The whole index of the state,
+    // which is made once for it, tells; a node that is gone is the slow case)
+    return n.id >= 0 ? (treeIndex(v).get(n.id) ?? null) : null;
   };
   const decoFor = (n: BNode): Decoration =>
     Decoration.replace({ widget: new RootWidget(n, renderer, counters) });
@@ -4202,6 +4208,7 @@ export function createLezerBlockEditor(
       }
     },
   });
+  created = null; // (the editor has a view: the state it was made with is let go)
   renderer.attach({
     state: () => view.state,
     dispatch: (effect) => {

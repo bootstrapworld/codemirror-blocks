@@ -1140,13 +1140,13 @@ export function attachInteraction(ed: LezerBlockEditor): {
         ? { target: { at: pos }, mark: null }
         : null;
     }
-    if (ed.isBlank(hit) && hit !== node)
+    if (ed.isBlank(hit) && hit.id !== node?.id)
       return { target: { blank: hit }, mark: renderer.element(hit) };
     const root = rootsOf(hit);
     // (edited: the edge zones of top-level blocks are gone, the old editor has none) a drop on a value inside a top-level block replaces it: in the old editor only the nodes that are "normally editable" (a literal, a blank) are drop targets, a compound block is not
     if (
       hit !== root &&
-      hit !== node &&
+      hit.id !== node?.id &&
       hit.slots.length === 0 &&
       hit.kind !== "comment" &&
       !(node && isInside(hit, node))
@@ -1155,7 +1155,8 @@ export function attachInteraction(ed: LezerBlockEditor): {
     return null;
   }
   const isInside = (n: BNode, of: BNode): boolean => {
-    for (let c: BNode | null = n; c; c = c.parent) if (c === of) return true;
+    for (let c: BNode | null = n; c; c = c.parent)
+      if (c.id === of.id) return true;
     return false;
   };
   /** where a drop went, for the log: a gap (the slot and index) or a hole (its place) */
