@@ -260,6 +260,8 @@ export interface LezerStats {
   /** the maps of a root's own nodes that were made (when a root was first asked) and their inserts */
   indexRootsBuilt: number;
   indexRootInserts: number;
+  /** nodes looked at while searching a small root for an id */
+  indexNodesVisited: number;
   /** the maps of the roots of a state by id that were made (when a state was first asked) and their inserts */
   indexStatesBuilt: number;
   indexStateInserts: number;
@@ -1457,6 +1459,7 @@ export function createLezerBlockEditor(
     indexLookups: 0,
     indexRootsBuilt: 0,
     indexRootInserts: 0,
+    indexNodesVisited: 0,
     indexStatesBuilt: 0,
     indexStateInserts: 0,
   };
@@ -1466,6 +1469,7 @@ export function createLezerBlockEditor(
     widgetsBuilt: number;
     focusRestores: number;
     indexRootInserts: number;
+    indexNodesVisited: number;
     indexRootsBuilt: number;
     indexStateInserts: number;
     indexStatesBuilt: number;
@@ -1500,17 +1504,34 @@ export function createLezerBlockEditor(
    * root id are made once per state, when it is first asked.
    */
   const rootMaps = new WeakMap<BNode, Map<number, BNode>>();
+  /** a root with more nodes than this gets a map of its nodes (the first look-up that walks past this many makes it) */
+  const WALK_LIMIT = 64;
   const nodeInRoot = (r: BNode, id: number): BNode | undefined => {
     let m = rootMaps.get(r);
-    if (!m) {
-      const into = (m = new Map<number, BNode>());
-      walk(r, (n) => {
-        into.set(n.id, n);
-        counters.indexRootInserts++;
-      });
-      counters.indexRootsBuilt++;
-      rootMaps.set(r, m);
-    }
+    if (m) return m.get(id);
+    // (most roots are a few nodes: they are searched, which costs less than a map made for each copy of the root)
+    let found: BNode | undefined;
+    let seen = 0;
+    const look = (n: BNode): boolean => {
+      if (n.id === id) {
+        found = n;
+        return true;
+      }
+      if (++seen > WALK_LIMIT) return true;
+      for (const sl of n.slots)
+        for (const c of sl.nodes) if (look(c)) return true;
+      return false;
+    };
+    look(r);
+    counters.indexNodesVisited += seen;
+    if (seen <= WALK_LIMIT) return found;
+    const into = (m = new Map<number, BNode>());
+    walk(r, (n) => {
+      into.set(n.id, n);
+      counters.indexRootInserts++;
+    });
+    counters.indexRootsBuilt++;
+    rootMaps.set(r, m);
     return m.get(id);
   };
   /** the roots of each state by id (made when asked, for the state that is asked about) */
