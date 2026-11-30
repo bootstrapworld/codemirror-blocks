@@ -149,8 +149,13 @@ which slices the text between two nodes) was decided on the wrong offsets while 
 
 (the `pipe` literal got `blocks-has-comment` in the live drawing and not in the fresh one). Fix: `create` keeps the document's string
 (`createdText`), and `curText()` returns it until the view exists. All 24 records of the failing run pass on the fixed code and on the base (run in a
-temporary worktree of 9bdca0a6, removed). Tests: `spec/soak-regressions.test.ts` (seeds 9701702 and 9701538, with the editor options of the records) and
+temporary worktree of 9bdca0a6, removed). Tests: `spec/soak-regressions.test.ts` (seeds 9701702, 9701538 and 9724451, with the editor options of the records) and
 `spec/lezer-view.test.ts` ('a document with CR LF line breaks', JavaScript and Python).
+
+After the fix: all 34 records of the final failing run pass (jsdom replay). My own short jsdom soak in this worktree (seeds 9700000.., 0.25 h, 3 workers,
+3,360 sequences, the stage 2a build with the detector on): 0 consistency failures; 1 failure of another kind, found by the detector (seed 9700348, `a stale node`
+in `collapseAll`: it walked the roots of the state it started in while a root's focus change wrote an open box; it now looks each root up by id when its turn
+comes; test in `soak-regressions`). It is a smaller soak than the base's 26,960 sequences, so it says the regression is gone for those seeds, not more.
 
 # Stage 2a: ids and handles (branch `experiment/cm6-immutable-ids`, 2026-11-30)
 
@@ -219,3 +224,28 @@ they now read before the edit, or use `ed.latest`, or `allowStale`.
 One thing that is NOT a finding but a limit: the detector sees `from`, `to` and `parent` only; a read of `slots`, `nodes` or `value` of a snapshot
 (structure that does not change for the same id unless the block's content does) goes unseen, and a stale node whose id is still alive keeps
 `slots` that are the old copy's. `live` and `focusNode` compare the object with the current one by id, which covers what is passed through them.
+
+## Decisions for "the node is gone" (each was a stale object before, and now `byId` gives null)
+
+- Edit box, `check` (is the text refused?) of a block that is gone: no message. Commit: not reached, `dead()` closes the box first (as before).
+- Edit box closed, block gone: the focus goes to the neighbour at the place the block had (`focusHeld`), as `focusNode` of a gone node did.
+- Comment box on a host that is gone: nothing is written. Insertion box whose slot's owner is gone: throws the same `no longer in the tree` error (it lands in `lastError`).
+- A box's log entry (`ed.act`) when its block is gone: target null (before: the stale object's old numbers).
+- Drag: block gone at the drop: the log target is null; a drop of a group with a block gone is refused (`drop-refused`, as `moveNodes` refused a gone node); a trash drop takes only those still drawn.
+- Search dialog and help: a block gone gets no focus on close / the nearest block (search: the editor's last block, as before).
+- `lastFocused()` is null when the block is gone (before: the stale object came back).
+- `collapseAll`: a root that is gone by its turn is skipped.
+
+## Checks run on the final code
+
+`npm run typecheck` clean; eslint (0 errors) and prettier on the changed files; jest `packages/cm6-blocks` 2105 passed, 102 skipped (parent branch: 2099; +4
+regression and CR LF tests, +2 from the later records); the parse fuzzer 60 s (seed 3): 2,303 edits, run on the stage 2a build (its summary table lists
+failures of the fuzzer's own known classes; none is a crash); Chromium, the whole suite with the detector on (`CMB_DETECT=1`, port 8450): 399 passed, 5 skipped. No timing or
+benchmark number was taken or is to be trusted (the machine was loaded all along: load average 20+).
+
+## Verdict
+
+For the editor's own code the snapshot contract is gone: every piece of bookkeeping that outlives an update keeps an id (or a `Held` / `SlotHeld`), the editor
+calls a raw object that does not normalise, and the detector, on in jest, the soak and Chromium, found no read of a superseded node besides the sites listed
+(and `collapseAll`'s loop, found by the soak). What is left, by design: the public methods normalise by id (a page may hold a node), `focusNode(gone)` and
+`ed.act(gone)` read a gone node on purpose, and the detector cannot see reads of `slots` / `value` of a snapshot, nor code paths no test or soak reaches.
