@@ -71,6 +71,7 @@ const open = (): ReturnType<typeof createLezerBlockEditor> => {
   return createLezerBlockEditor(host, text, {
     ...LANGS.scheme.opts,
     freezeTrees: false,
+    detectStale: false, // (the detector is for tests: the bench measures what a page pays)
   });
 };
 const where = (frac: number): number =>
