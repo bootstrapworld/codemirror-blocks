@@ -8,6 +8,7 @@
  *   read1M:     ms for 1,000,000 reads of `node.from` over the nodes of the document (the same nodes in a loop: the hot case)
  *   passAll:    ms to read from, to and keywordTo of every node of the document once
  *   passAfter:  the same, right after an edit at the start (every root's start is asked again in the new state)
+ *   rootEdit:   ms (CPU, p50 / p95) of an edit that adds a root (`(x)` + a line break) and one that takes it out again, at the start / middle / end
  */
 import { installDom } from "./parse-fuzz";
 import { createLezerBlockEditor } from "../src/lezer-view";
@@ -101,6 +102,34 @@ function main(): void {
     after.push(pass());
   }
   out.passAfterEditMs = med(after);
+  const rootEdit: Record<string, unknown> = {};
+  for (const [place, frac] of [
+    ["start", 0],
+    ["middle", 0.5],
+    ["end", 1],
+  ] as const) {
+    const at =
+      Math.max(
+        text.indexOf(
+          "\n(define",
+          Math.floor(text.length * frac) - (frac === 1 ? 400 : 0)
+        ),
+        0
+      ) + 1;
+    const ts: number[] = [];
+    for (let i = 0; i < 100; i++) {
+      const c0 = process.cpuUsage();
+      ed.view.dispatch({
+        changes:
+          i % 2 ? { from: at, to: at + 4 } : { from: at, insert: "(x)\n" },
+      });
+      const c = process.cpuUsage(c0);
+      ts.push((c.user + c.system) / 1000);
+    }
+    ts.sort((a, b) => a - b);
+    rootEdit[place] = { p50: ts[50], p95: ts[95] };
+  }
+  out.rootEdit = rootEdit;
   out.sink = sink > 0;
   // eslint-disable-next-line no-console
   console.log(JSON.stringify(out));
