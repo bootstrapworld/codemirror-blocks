@@ -242,8 +242,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
     });
     let finished = false;
     // (an edit made elsewhere, or a replaced document, may take the block the box belongs to out of the tree: what is typed has nowhere to go)
-    const dead = (): boolean =>
-      !!log.target && ed.doc.byId.get(log.target.id) !== log.target;
+    const dead = (): boolean => !!log.target && !ed.doc.byId.has(log.target.id);
     const finish = (): void => {
       if (finished) return;
       finished = true;
@@ -497,9 +496,11 @@ export function attachInteraction(ed: LezerBlockEditor): {
           const had = slot.nodes.length;
           ed.insertText(slot, index, t);
           // focus goes to the block that was inserted, as in the old editor (its edit's focus hint), so that a redo comes back to it too
+          // (the slot is the one of the tree after the edit)
+          const now = ed.latest(slot);
           const made =
-            slot.nodes.length > had
-              ? slot.nodes[index + (slot.nodes.length - had) - 1]
+            now.nodes.length > had
+              ? now.nodes[index + (now.nodes.length - had) - 1]
               : null;
           if (made && made.kind !== "error") ed.focusNode(made);
           ed.say(`inserted ${t}`);

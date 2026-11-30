@@ -436,7 +436,7 @@ export function createSearch(
       dialog = null;
       release(); // (the page is shown again before the focus goes back to it)
       el.remove();
-      if (back && ed.doc.byId.get(back.id) === back) ed.focusNode(back);
+      if (back && ed.doc.byId.has(back.id)) ed.focusNode(back);
       else if (at !== undefined)
         ed.view.contentDOM.focus({ preventScroll: true });
       else ed.focusEditor();

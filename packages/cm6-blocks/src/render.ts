@@ -18,7 +18,9 @@ export interface MarkStore {
   state(): EditorState;
   dispatch(effect: StateEffect<unknown>): void;
   /** the node of an id of the current tree */
-  resolve(id: number): BNode | undefined;
+  resolve(id: number, state?: EditorState): BNode | undefined;
+  /** the roots of the current tree (the renderer walks the drawn ones, not the whole index) */
+  roots(): readonly BNode[];
 }
 
 /** Does the element, or one inside it, have the focus? */
@@ -81,26 +83,59 @@ export class Renderer {
   /** a root's element is drawn / taken out of the page: the editor watches its height (see `heightWatch` in lezer-view.ts) */
   watch?: (el: HTMLElement) => void;
   unwatch?: (el: HTMLElement) => void;
-  private els = new Map<BNode, HTMLElement>();
-  private byId = new Map<number, BNode>();
+  /** the element of a drawn block, by the block's id (a block that an edit copies keeps its id, and its element) */
+  private els = new Map<number, HTMLElement>();
+  /** the node each element was built for (the editor's own renderer asks its store for the current one instead) */
+  private nodes = new Map<number, BNode>();
   private stats: RenderStats = { created: 0, removed: 0, attrWrites: 0 };
   /**
    * The blocks that are selected (Space): drawn with aria-selected="true" and the class `blocks-selected`. With an editor's store they are the
    * ids of its `selectionField` (CodeMirror state: this is only a view of it); a renderer with no store (the old experiment's, the checker's
    * fresh drawing, the unit tests') keeps its own set.
    */
-  private selection = new Set<BNode>();
+  private selection = new Set<number>();
   private store: MarkStore | null = null;
 
   /** the editor's view exists: the marks are read from its state from now on, and changed by transactions on it (what was set before is moved there) */
   attach(store: MarkStore): void {
-    const sel = this.selection;
-    const folded = this.folded;
+    const sel = this.idsToNodes(this.selection);
+    const folded = this.idsToNodes(this.folded);
     this.store = store;
     this.selection = new Set();
     this.folded = new Set();
-    if (sel.size) this.setSelectedMany(sel, true);
-    if (folded.size) this.setCollapsedMany(folded, true);
+    if (sel.length) this.setSelectedMany(sel, true);
+    if (folded.length) this.setCollapsedMany(folded, true);
+  }
+
+  private idsToNodes(ids: Iterable<number>): BNode[] {
+    const out: BNode[] = [];
+    for (const id of ids) {
+      const n = this.liveId(id);
+      if (n) out.push(n);
+    }
+    return out;
+  }
+
+  /** the node of an id in the current tree (for a renderer with no store: the node the element was built for) */
+  private liveId(id: number, state?: EditorState): BNode | undefined {
+    return this.store ? this.store.resolve(id, state) : this.nodes.get(id);
+  }
+
+  /** the current version of a node (a held node can be an old copy of it, with the old offsets) */
+  live(node: BNode): BNode {
+    return (this.store && this.store.resolve(node.id)) || node;
+  }
+
+  /** the nodes that are drawn (each has an element), found from the roots that are drawn: not by a look at every node of the tree */
+  private drawnNodes(): BNode[] {
+    if (!this.store) return [...this.nodes.values()];
+    const out: BNode[] = [];
+    const visit = (n: BNode): void => {
+      if (this.els.has(n.id)) out.push(n);
+      for (const sl of n.slots) for (const c of sl.nodes) visit(c);
+    };
+    for (const r of this.store.roots()) if (this.els.has(r.id)) visit(r);
+    return out;
   }
 
   /** the spoken label of a block: what the language says, and "with comment: ..." when a comment goes with it */
@@ -112,7 +147,7 @@ export class Renderer {
 
   /** label and comment marker of a drawn block */
   relabel(node: BNode): void {
-    const el = this.els.get(node);
+    const el = this.els.get(node.id);
     if (!el) return;
     if (node.kind === "comment") return this.paintAttached(el, node);
     this.setAttr(el, "aria-label", this.labelOf(node));
@@ -120,13 +155,16 @@ export class Renderer {
   }
 
   /** the blocks drawn with a comment marker */
-  private marked = new Set<BNode>();
+  private marked = new Set<number>();
 
   /** after an edit: the drawn blocks next to a comment, and those that had a marker, may have changed (a kept block is not repainted otherwise) */
   refreshComments(all = false): void {
     // (`all`: after a stay in text mode, where a comment that came with an edit had no element, so no neighbour was found through it)
-    const todo = new Set<BNode>(all ? this.els.keys() : this.marked);
-    for (const n of this.els.keys()) {
+    const drawn = this.drawnNodes();
+    const todo = new Set<BNode>();
+    if (all) for (const n of drawn) todo.add(n);
+    else for (const n of drawn) if (this.marked.has(n.id)) todo.add(n);
+    for (const n of drawn) {
       if (n.kind === "comment") todo.add(n); // (it may have come to go with a block, or stopped)
       if (n.slots.length && this.mayHaveStrays(n))
         for (const s of n.slots) for (const c of s.nodes) todo.add(c);
@@ -143,7 +181,7 @@ export class Renderer {
       )
         todo.add(n);
     }
-    for (const n of todo) if (this.els.has(n)) this.relabel(n);
+    for (const n of todo) if (this.els.has(n.id)) this.relabel(n);
   }
 
   /**
@@ -181,8 +219,8 @@ export class Renderer {
 
   private paintComment(el: HTMLElement, node: BNode): void {
     const c = this.attached(node);
-    if (c) this.marked.add(node);
-    else this.marked.delete(node);
+    if (c) this.marked.add(node.id);
+    else this.marked.delete(node.id);
     flagClass(el, "blocks-has-comment", !!c);
     if (c) {
       const t = plainComment(c.value ?? "");
@@ -210,46 +248,46 @@ export class Renderer {
   private relabelAround(slot: Slot, index: number): void {
     for (let j = index - 1; j <= index + 1; j++) {
       const n = slot.nodes[j];
-      if (n && this.els.has(n)) this.relabel(n);
+      if (n && this.els.has(n.id)) this.relabel(n);
     }
   }
 
   /** the blocks that are collapsed (only their head is drawn) */
-  private folded = new Set<BNode>();
+  private folded = new Set<number>();
 
   constructor(private language: Language) {}
 
   element(node: BNode): HTMLElement {
     if (node.kind === "program")
       throw new Error("the program node is not drawn");
-    const have = this.els.get(node);
+    const have = this.els.get(node.id);
     if (have) return have;
     // (a block inside a block that is not drawn: its element is made with the others, in the drawing of the root. One made alone is not
     // in any block's element, and `apply` does not reach it, so its numbers (aria-setsize) went stale when the blocks around it changed)
     const parent = node.parent;
-    if (parent && parent.kind !== "program" && !this.els.has(parent)) {
+    if (parent && parent.kind !== "program" && !this.els.has(parent.id)) {
       this.element(parent);
-      const made = this.els.get(node);
+      const made = this.els.get(node.id);
       if (made) return made;
     }
     return this.build(node);
   }
 
   has(node: BNode): boolean {
-    return this.els.has(node);
+    return this.els.has(node.id);
   }
 
   /** is the block selected? */
   isSelected(node: BNode): boolean {
     return this.store
       ? this.store.state().field(selectionField).has(node.id)
-      : this.selection.has(node);
+      : this.selection.has(node.id);
   }
 
   /** the selected blocks (a copy) */
   selected(): BNode[] {
     const st = this.store;
-    if (!st) return [...this.selection];
+    if (!st) return this.idsToNodes(this.selection);
     const out: BNode[] = [];
     for (const id of st.state().field(selectionField)) {
       const n = st.resolve(id);
@@ -268,10 +306,10 @@ export class Renderer {
     const st = this.store;
     if (!st) {
       for (const node of nodes) {
-        if (on === this.selection.has(node)) continue;
-        if (on) this.selection.add(node);
-        else this.selection.delete(node);
-        const el = this.els.get(node);
+        if (on === this.selection.has(node.id)) continue;
+        if (on) this.selection.add(node.id);
+        else this.selection.delete(node.id);
+        const el = this.els.get(node.id);
         if (el) this.paintSelected(el, on);
       }
       return;
@@ -287,7 +325,8 @@ export class Renderer {
   replaceSelection(nodes: Iterable<BNode>): void {
     const st = this.store;
     if (!st) {
-      for (const n of [...this.selection]) this.setSelected(n, false);
+      for (const n of this.idsToNodes(this.selection))
+        this.setSelected(n, false);
       this.setSelectedMany(nodes, true);
       return;
     }
@@ -299,34 +338,40 @@ export class Renderer {
     const a = before.field(selectionField);
     const b = after.field(selectionField);
     if (a !== b) {
-      for (const id of a) if (!b.has(id)) this.paintId(id, false, false);
-      for (const id of b) if (!a.has(id)) this.paintId(id, true, false);
+      for (const id of a) if (!b.has(id)) this.paintId(id, false, false, after);
+      for (const id of b) if (!a.has(id)) this.paintId(id, true, false, after);
     }
     const c = before.field(collapsedField);
     const d = after.field(collapsedField);
     if (c !== d) {
-      for (const id of c) if (!d.has(id)) this.paintId(id, false, true);
-      for (const id of d) if (!c.has(id)) this.paintId(id, true, true);
+      for (const id of c) if (!d.has(id)) this.paintId(id, false, true, after);
+      for (const id of d) if (!c.has(id)) this.paintId(id, true, true, after);
     }
   }
 
-  private paintId(id: number, on: boolean, fold: boolean): void {
-    const n = this.byId.get(id);
-    const el = n && this.els.get(n);
-    if (!el || !n) return;
-    if (fold) this.paintCollapsed(el, n);
+  private paintId(
+    id: number,
+    on: boolean,
+    fold: boolean,
+    state?: EditorState
+  ): void {
+    const el = this.els.get(id);
+    if (!el) return;
+    const n = fold ? this.liveId(id, state) : undefined;
+    if (fold && !n) return;
+    if (fold && n) this.paintCollapsed(el, n);
     else this.paintSelected(el, on);
   }
 
   isCollapsed(node: BNode): boolean {
     return this.store
       ? this.store.state().field(collapsedField).has(node.id)
-      : this.folded.has(node);
+      : this.folded.has(node.id);
   }
 
   collapsedNodes(): BNode[] {
     const st = this.store;
-    if (!st) return [...this.folded];
+    if (!st) return this.idsToNodes(this.folded);
     const out: BNode[] = [];
     for (const id of st.state().field(collapsedField)) {
       const n = st.resolve(id);
@@ -344,10 +389,10 @@ export class Renderer {
     const st = this.store;
     if (!st) {
       for (const node of nodes) {
-        if (on === this.folded.has(node)) continue;
-        if (on) this.folded.add(node);
-        else this.folded.delete(node);
-        const el = this.els.get(node);
+        if (on === this.folded.has(node.id)) continue;
+        if (on) this.folded.add(node.id);
+        else this.folded.delete(node.id);
+        const el = this.els.get(node.id);
         if (el) this.paintCollapsed(el, node);
       }
       return;
@@ -369,8 +414,8 @@ export class Renderer {
 
   /** take the selection of another renderer (the checker's fresh drawing must show the same selection) */
   adoptSelection(other: Renderer): void {
-    this.selection = new Set(other.selected());
-    this.folded = new Set(other.collapsedNodes());
+    this.selection = new Set(other.selected().map((n) => n.id));
+    this.folded = new Set(other.collapsedNodes().map((n) => n.id));
   }
 
   private paintSelected(el: HTMLElement, on: boolean): void {
@@ -380,13 +425,13 @@ export class Renderer {
   }
 
   forget(node: BNode): void {
-    this.selection.delete(node); // (with a store, the field drops the ids of the nodes that left the tree)
-    this.folded.delete(node);
-    this.marked.delete(node);
-    const el = this.els.get(node);
+    this.selection.delete(node.id); // (with a store, the field drops the ids of the nodes that left the tree)
+    this.folded.delete(node.id);
+    this.marked.delete(node.id);
+    const el = this.els.get(node.id);
     if (el) {
-      this.els.delete(node);
-      this.byId.delete(node.id);
+      this.els.delete(node.id);
+      this.nodes.delete(node.id);
       this.stats.removed++;
     }
     for (const slot of node.slots) for (const c of slot.nodes) this.forget(c);
@@ -395,7 +440,7 @@ export class Renderer {
   nodeOf(el: Element | null): BNode | null {
     const hit = el ? el.closest(".blocks-node[data-id]") : null;
     if (!hit) return null;
-    return this.byId.get(Number(hit.getAttribute("data-id"))) ?? null;
+    return this.liveId(Number(hit.getAttribute("data-id"))) ?? null;
   }
 
   gapOf(el: Element | null): { slot: Slot; index: number } | null {
@@ -421,7 +466,7 @@ export class Renderer {
     const owner = slot.owner;
     const isRoot = owner.kind === "program";
     if (change.type === "replace") {
-      const oldEl = this.els.get(change.old);
+      const oldEl = this.els.get(change.old.id);
       this.forget(change.old);
       if (oldEl) {
         const el = this.element(change.node);
@@ -433,14 +478,14 @@ export class Renderer {
     } else if (change.type === "insert") {
       if (isRoot) {
         this.renumber(slot, 0);
-      } else if (this.els.has(owner)) {
+      } else if (this.els.has(owner.id)) {
         const container = this.containerOf(owner, slot);
         const el = this.element(change.node);
         if (container && slot.kind === "list") {
           const gap = this.makeGap(slot.name, change.index);
           // (the gap in front of the block that is now after it, else the one at the end: found from that block, not by counting the gaps)
           const next = slot.nodes[change.index + 1];
-          const nextEl = next && this.els.get(next);
+          const nextEl = next && this.els.get(next.id);
           const prev = nextEl?.previousElementSibling;
           const before =
             prev && nextEl.parentElement === container && isGap(prev)
@@ -454,11 +499,11 @@ export class Renderer {
         }
       }
     } else {
-      const el = this.els.get(change.node);
+      const el = this.els.get(change.node.id);
       this.forget(change.node);
       if (isRoot) {
         this.renumber(slot, 0);
-      } else if (this.els.has(owner)) {
+      } else if (this.els.has(owner.id)) {
         const container = this.containerOf(owner, slot);
         if (container && slot.kind === "list" && el) {
           const prev = el.previousElementSibling;
@@ -479,7 +524,7 @@ export class Renderer {
     }
     // labels of the ancestors may have changed (and the text pieces of those that have them)
     for (let n: BNode | null = owner; n && n.kind !== "program"; n = n.parent) {
-      const el = this.els.get(n);
+      const el = this.els.get(n.id);
       if (el) {
         this.setAttr(el, "aria-label", this.labelOf(n));
         this.paintComment(el, n);
@@ -529,7 +574,7 @@ export class Renderer {
 
   /** the spoken label of a drawn node, after what is inside it changed */
   refresh(node: BNode): void {
-    const el = this.els.get(node);
+    const el = this.els.get(node.id);
     if (el && node.kind === "comment") this.paintAttached(el, node);
     else if (el) {
       this.setAttr(el, "aria-label", this.labelOf(node));
@@ -575,8 +620,8 @@ export class Renderer {
       "span",
       `blocks-node blocks-${node.kind} ${compound ? "blocks-compound" : "blocks-value"}`
     );
-    this.els.set(node, el);
-    this.byId.set(node.id, node);
+    this.els.set(node.id, el);
+    this.nodes.set(node.id, node);
     el.id = `block-node-${node.id}`;
     el.setAttribute("role", "treeitem");
     el.setAttribute("tabindex", "-1");
@@ -662,7 +707,7 @@ export class Renderer {
   // ---- patching
 
   private containerOf(owner: BNode, slot: Slot): Element | null {
-    const el = this.els.get(owner);
+    const el = this.els.get(owner.id);
     if (!el) return null;
     for (const child of Array.from(el.children)) {
       if (child.getAttribute("data-slot") === slot.name) return child;
@@ -685,7 +730,7 @@ export class Renderer {
     slot.nodes.forEach((c, i) => {
       if (!counts(c, top)) return;
       pos++;
-      const el = this.els.get(c);
+      const el = this.els.get(c.id);
       if (!el) return;
       this.setAttr(el, "aria-setsize", String(n));
       if (i >= from) this.setAttr(el, "aria-posinset", String(pos));

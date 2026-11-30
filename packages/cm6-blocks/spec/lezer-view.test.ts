@@ -79,15 +79,16 @@ describe.each(Object.keys(LANGS))("lezer editor: %s", (name) => {
       changes: { from: first.to, insert: "\n" + L.snippets[0] },
     });
     ok(ed);
-    expect(ed.roots()[ed.roots().length - 1]).toBe(last);
-    expect(ed.renderer.element(last)).toBe(lastEl);
+    // (a root after the edit is a copy with new offsets: the same id and the same element)
+    expect(ed.roots()[ed.roots().length - 1].id).toBe(last.id);
+    expect(ed.renderer.element(ed.roots()[ed.roots().length - 1])).toBe(lastEl);
     expect(ed.roots().length).toBeGreaterThan(all.length);
     const second = ed.roots()[1];
     ed.view.dispatch({ changes: { from: second.from, insert: "x" } });
     ok(ed);
-    expect(ed.roots().includes(second)).toBe(false);
-    expect(ed.roots()[ed.roots().length - 1]).toBe(last);
-    expect(ed.renderer.element(last)).toBe(lastEl);
+    expect(ed.roots().some((r) => r.id === second.id)).toBe(false);
+    expect(ed.roots()[ed.roots().length - 1].id).toBe(last.id);
+    expect(ed.renderer.element(ed.roots()[ed.roots().length - 1])).toBe(lastEl);
   });
 
   test("insert and remove through the editor", () => {
@@ -167,7 +168,9 @@ describe.each(Object.keys(LANGS))("lezer editor: %s", (name) => {
     });
     ok(ed);
     const now = ed.roots();
-    const keptCount = now.filter((r) => roots.includes(r)).length;
+    const keptCount = now.filter((r) =>
+      roots.some((o) => o.id === r.id)
+    ).length;
     // the edited root and its next neighbour are read again and laid over the old nodes (reconcile.ts); the rest keep node and element untouched
     expect(keptCount).toBeGreaterThanOrEqual(roots.length - 2);
     expect(

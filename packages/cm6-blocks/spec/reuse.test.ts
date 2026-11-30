@@ -110,10 +110,11 @@ describe.each(Object.keys(OPTS))("node-level reuse: %s", (name) => {
     expect(s.nodesRebuilt).toBeLessThanOrEqual(2);
     const after = idsOf(ed);
     let same = 0;
-    for (const [id, n] of after) if (before.get(id) === n) same++;
+    // (a block that an edit moves is a copy with the same id: "the same" is the same id)
+    for (const id of after.keys()) if (before.has(id)) same++;
     expect(same).toBeGreaterThanOrEqual(total - 2);
     for (const [id, n] of after)
-      if (before.get(id) === n && els.get(id))
+      if (before.has(id) && els.get(id))
         expect(ed.renderer.element(n)).toBe(els.get(id));
   });
 

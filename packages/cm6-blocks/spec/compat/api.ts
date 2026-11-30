@@ -28,11 +28,15 @@ const offsetOf = (ed: LezerBlockEditor, p: Pos): number => {
 /** What the old tests call an ASTNode (`.id`, `.element`, `.from`, `.to` as {line, ch}, `.type`, `.value`, `.level`, `.children()`, `.parent`) */
 export class ASTNode {
   private readonly api!: CompatAPI;
-  readonly b!: BNode;
+  b!: BNode;
   constructor(api: CompatAPI, b: BNode) {
     // (not enumerable: a failing comparison of two nodes must not print, or serialise, the whole editor)
     Object.defineProperty(this, "api", { value: api, enumerable: false });
-    Object.defineProperty(this, "b", { value: b, enumerable: false });
+    Object.defineProperty(this, "b", {
+      value: b,
+      enumerable: false,
+      writable: true,
+    });
   }
   toJSON() {
     return { id: this.id, type: this.type, value: this.value };
@@ -139,6 +143,8 @@ export class CompatAPI {
   wrap(b: BNode): ASTNode {
     let w = this.wrapped.get(b.id);
     if (!w) this.wrapped.set(b.id, (w = new ASTNode(this, b)));
+    // (an edit gives a block that it moves a new copy of its node, with the same id: the wrapper of the old API is the same block)
+    else w.b = b;
     return w;
   }
   private unwrap(n: ASTNode | BNode): BNode {

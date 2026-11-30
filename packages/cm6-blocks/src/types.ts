@@ -45,6 +45,10 @@ export interface BNode {
   keyword?: string;
   /** the brackets it is written in: "()" or "[]" (compound nodes only) */
   brackets?: "()" | "[]";
+  /** (private to lezer.ts) the exact source the adapter built it from, the table row it came from, and whether it is or holds a Lezer error node */
+  src?: string;
+  rowKey?: string;
+  errored?: boolean;
 }
 
 /**

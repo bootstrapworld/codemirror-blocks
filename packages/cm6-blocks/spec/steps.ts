@@ -20,7 +20,11 @@ export type Lang = {
 };
 export const LANGS: Record<string, Lang> = {
   scheme: {
-    opts: { parser: schemeParser as never, table: schemeTable },
+    opts: {
+      parser: schemeParser as never,
+      table: schemeTable,
+      freezeTrees: true,
+    },
     start: [
       "(define x 5)\n(f 1 2)\n(if (> x 1) 2 3)",
       "(define (sq x) (* x x))\n(sq 3)\n(cond [(= x 2) 3] [else 4])\n42",
@@ -44,7 +48,11 @@ export const LANGS: Record<string, Lang> = {
     ],
   },
   javascript: {
-    opts: { parser: javascriptParser as never, table: javascriptTable },
+    opts: {
+      parser: javascriptParser as never,
+      table: javascriptTable,
+      freezeTrees: true,
+    },
     start: [
       "let x = 1 + 2;\nf(x, 3);\nwhile (x < 9) { x = x + 1; g(x); }",
       "function f(a, b) { return a * b; }\nf(1, 2);\nif (x) { f(1, 2); } else { g(); }",
@@ -69,7 +77,11 @@ export const LANGS: Record<string, Lang> = {
     ],
   },
   python: {
-    opts: { parser: pythonParser as never, table: pythonTable },
+    opts: {
+      parser: pythonParser as never,
+      table: pythonTable,
+      freezeTrees: true,
+    },
     start: [
       "x = 1 + 2\nf(x, 3)\nwhile x < 9:\n    x = x + 1\n    g(x)\ny = 2",
       "def f(a, b):\n    y = a\n    return y\nf(1, 2)\n",

@@ -56,6 +56,7 @@ export function mountCMB(
   const ed = createLezerBlockEditor(container, "", {
     parser: schemeParser as never,
     table: schemeTable,
+    freezeTrees: true,
     playSound: (sound: string) =>
       utils.playSound(sound === "wrap" ? utils.WRAP : utils.BEEP),
   } as never);

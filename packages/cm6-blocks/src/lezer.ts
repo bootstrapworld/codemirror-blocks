@@ -174,25 +174,69 @@ interface Cand {
   members?: Cand[];
 }
 
-/** the exact source of every node this adapter built (to print it again) */
-const sources = new WeakMap<BNode, string>();
-/** the source text a node was built from (undefined if this adapter did not build it) */
-export const sourceOf = (n: BNode): string | undefined => sources.get(n);
+/** the source text a node was built from (undefined if this adapter did not build it): the exact source of every node this adapter built (to print it again) */
+export const sourceOf = (n: BNode): string | undefined => n.src;
 /** the table key (or "@error" / "@opaque") a node was built from */
-const keys = new WeakMap<BNode, string>();
-export const keyOfNode = (n: BNode): string | undefined => keys.get(n);
+export const keyOfNode = (n: BNode): string | undefined => n.rowKey;
 /** nodes that are, or contain, a Lezer error node: their shape depends on the error recovery, which depends on the text around them */
-const dirty = new WeakSet<BNode>();
-export const hasError = (n: BNode): boolean => dirty.has(n);
+export const hasError = (n: BNode): boolean => n.errored === true;
 
 /** `old` takes over what the adapter remembers of `nw` (its source text and error flag); both were built from the same table row */
 export function adoptMeta(old: BNode, nw: BNode): void {
-  const s = sources.get(nw);
-  if (s === undefined) sources.delete(old);
-  else sources.set(old, s);
-  if (dirty.has(nw)) dirty.add(old);
-  else dirty.delete(old);
+  old.src = nw.src;
+  old.errored = nw.errored;
 }
+
+/**
+ * A copy of the tree under `n`, `d` characters further on, with the same ids (a new object for each node and slot, the adapter's marks
+ * copied). The copy is for a new state of the editor: the tree of the state before is never written to. The copy of `n` itself is a child of
+ * `parent` in `slot` (the parent's own slot object, already made).
+ */
+export function cloneTree(
+  n: BNode,
+  d: number,
+  parent: BNode | null,
+  slot: Slot | null
+): BNode {
+  const ss = n.slots;
+  // (every field is written, whether the node has it or not: all the copies have one shape, which is what makes this fast)
+  const c: BNode = {
+    id: n.id,
+    kind: n.kind,
+    from: n.from + d,
+    to: n.to + d,
+    parent,
+    slot,
+    slots: ss.length ? new Array<Slot>(ss.length) : NO_SLOTS,
+    value: n.value,
+    dataType: n.dataType,
+    keywordTo: n.keywordTo === undefined ? undefined : n.keywordTo + d,
+    modifier: n.modifier,
+    keyword: n.keyword,
+    brackets: n.brackets,
+    src: n.src,
+    rowKey: n.rowKey,
+    errored: n.errored,
+  };
+  for (let i = 0; i < ss.length; i++) {
+    const o = ss[i];
+    const ks = o.nodes;
+    const sl: Slot = {
+      name: o.name,
+      kind: o.kind,
+      owner: c,
+      nodes: new Array<BNode>(ks.length),
+      glue: o.glue,
+      pieces: o.pieces,
+    };
+    c.slots[i] = sl;
+    for (let j = 0; j < ks.length; j++)
+      sl.nodes[j] = cloneTree(ks[j], d, c, sl);
+  }
+  return c;
+}
+/** the slots of a leaf (shared: a leaf has none, and nothing adds one) */
+const NO_SLOTS: Slot[] = Object.freeze([]) as unknown as Slot[];
 
 export function lezerLanguage(
   parser: Parser,
@@ -436,7 +480,7 @@ export function lezerLanguage(
       value: src.trim(),
       ...extra,
     });
-    sources.set(b, src);
+    b.src = src;
     return b;
   }
 
@@ -448,12 +492,12 @@ export function lezerLanguage(
     } finally {
       level--;
     }
-    keys.set(b, c.key);
+    b.rowKey = c.key;
     if (
       b.kind === "error" ||
-      b.slots.some((s) => s.nodes.some((k) => dirty.has(k)))
+      b.slots.some((s) => s.nodes.some((k) => k.errored))
     )
-      dirty.add(b);
+      b.errored = true;
     return b;
   }
   function build1(c: Cand, text: string, offset: number): BNode {
@@ -496,7 +540,7 @@ export function lezerLanguage(
       if (sp.before?.trim()) b.slots[i].glue = sp.before.trim();
       if (sp.pieces) b.slots[i].pieces = true;
     });
-    sources.set(b, text.slice(n.from, n.to));
+    b.src = text.slice(n.from, n.to);
     const all: Cand[] = [];
     if (c.members) all.push(...c.members);
     else if (row.chunks) chunkCands(n, row.chunks, all, text);
@@ -568,14 +612,14 @@ export function lezerLanguage(
         (grow.slots ?? []).forEach((sp, i) => {
           if (sp.before?.trim()) gb.slots[i].glue = sp.before.trim();
         });
-        sources.set(gb, text.slice(first, last));
-        keys.set(gb, g.row);
+        gb.src = text.slice(first, last);
+        gb.rowKey = g.row;
         level++; // (a group is a block of its own between the node and its members)
         fill(gb, grow, gr.members, n, text, offset);
         level--;
         blanks(gb, grow);
-        if (gb.slots.some((q) => q.nodes.some((k) => dirty.has(k))))
-          dirty.add(gb);
+        if (gb.slots.some((q) => q.nodes.some((k) => k.errored)))
+          gb.errored = true;
         gb.parent = b;
         gb.slot = gs;
         gs.nodes.push(gb);
@@ -737,7 +781,7 @@ export function lezerLanguage(
       }
     },
     print(node) {
-      const s = sources.get(node);
+      const s = node.src;
       if (s !== undefined) return s;
       if (node.value !== undefined) return node.value;
       throw new Error(
@@ -746,14 +790,12 @@ export function lezerLanguage(
     },
     blank: () => makeNode("blank", [], { value: "..." }),
     describe(node) {
-      const key = keys.get(node);
+      const key = node.rowKey;
       const row = key ? table.nodes[key] : undefined;
       const label =
         row?.label ?? (node.kind === "error" ? "unparsed text" : node.kind);
       const short = (c: BNode): string => {
-        const t = (c.value ?? sources.get(c) ?? c.kind)
-          .replace(/\s+/g, " ")
-          .trim();
+        const t = (c.value ?? c.src ?? c.kind).replace(/\s+/g, " ").trim();
         return t.length > 28 ? t.slice(0, 27) + "..." : t;
       };
       if (row?.describe) {
@@ -1071,7 +1113,7 @@ export function insertEmptyChange(
 ): TextChange {
   const o = slot.owner;
   // a list with no brackets of its own (a `split`'s rest): right after its place, after a space
-  if (table && table.nodes[keys.get(o) ?? ""]?.openList)
+  if (table && table.nodes[o.rowKey ?? ""]?.openList)
     return { from: o.to, to: o.to, insert: " " + snippet };
   const close = text[o.to - 1];
   if (!close || !")]}".includes(close))

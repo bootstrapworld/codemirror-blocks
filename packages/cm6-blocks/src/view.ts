@@ -122,11 +122,15 @@ export class RootWidget extends WidgetType {
     super();
   }
   eq(other: RootWidget): boolean {
-    return other.node === this.node;
+    // (a block that an edit copied is the same block: it has the same id and the same element)
+    return other.node.id === this.node.id;
   }
   toDOM(): HTMLElement {
     if (this.counters) this.counters.widgetsBuilt++;
-    const el = this.renderer.element(this.node);
+    // (the node a widget holds can be an old copy of its block: an element that is to be made is made from the current one)
+    const el = this.renderer.has(this.node)
+      ? this.renderer.element(this.node)
+      : this.renderer.element(this.renderer.live(this.node));
     this.renderer.watch?.(el);
     return el;
   }

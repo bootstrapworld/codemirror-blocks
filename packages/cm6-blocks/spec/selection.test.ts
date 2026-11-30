@@ -235,14 +235,14 @@ describe.each(LANGS)("selection: %s", (l) => {
     expect(ed.selection().length).toBe(2);
     // an edit in another root (insert) and one typed in the same root, away from the selected block
     ed.replaceText(lit(ed, "4"), "44");
-    expect(ed.selection()).toContain(nine);
-    expect(ed.doc.byId.get(nine.id)).toBe(nine);
+    expect(ed.selection().map((n) => n.id)).toContain(nine.id);
+    expect(ed.doc.byId.get(nine.id)?.id).toBe(nine.id);
     expect(sel(ed, nine)).toBe("true");
     ok(ed);
-    expect(ed.selection().includes(one)).toBe(true);
+    expect(ed.selection().some((n) => n.id === one.id)).toBe(true);
     // remove a selected block by hand: it leaves
     ed.removeNode(one);
-    expect(ed.selection().includes(one)).toBe(false);
+    expect(ed.selection().some((n) => n.id === one.id)).toBe(false);
     expect(ed.selection().length).toBe(1);
     ok(ed);
     // its parent edited as text: everything inside is new, nothing stale stays

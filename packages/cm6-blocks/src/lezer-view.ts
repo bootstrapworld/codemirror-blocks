@@ -37,6 +37,7 @@ import {
   DecorationSet,
   EditorView,
   keymap,
+  ViewPlugin,
   WidgetType,
 } from "@codemirror/view";
 import {
@@ -67,6 +68,7 @@ import {
   separatorFor,
   keyOfNode,
   hasError,
+  cloneTree,
 } from "./lezer";
 import { Renderer } from "./render";
 import { RootWidget } from "./view";
@@ -134,6 +136,11 @@ export interface LezerOptions {
   fastErrors?: boolean;
   /** roots that no change is near are taken from the old tree without reading their part of the new one; false reads every top-level node of the new tree (for measuring) */
   skipRoots?: boolean;
+  /**
+   * Freeze every node, slot and list of each state's tree when the state is made (for tests: a write to a node of a published state
+   * throws at once, where it is made, instead of corrupting the state later). Off by default: it costs a pass over the new nodes.
+   */
+  freezeTrees?: boolean;
   /** Shift-Tab on a block calls this (the old editor moves the focus to its toolbar); without it the key does what the browser does */
   focusToolbar?: () => void;
   /** sounds (the old editor's beep and wrap sound) are played; false: none (also `ed.setSounds`). Default true */
@@ -260,6 +267,11 @@ export interface LezerBlockEditor extends ViewSurface {
   focusEditor(): void;
   /** the block that had focus last (it may have lost it to a toolbar), if it is still in the tree */
   lastFocused(): BNode | null;
+  /**
+   * The current version of a node or a slot you hold (or of those in an array or in a plain object): an edit gives the blocks that it
+   * moves a new copy, so what was held before it has the old offsets. The same id is the same block; one that is gone comes back as it was.
+   */
+  latest<T>(x: T): T;
   /** insert source text `snippet` as element `index` of a list slot (a text change, one undo step) */
   insertText(slot: Slot, index: number, snippet: string): void;
   /**
@@ -450,6 +462,12 @@ interface LState {
   decos: DecorationSet;
   /** where the Lezer error nodes of the tree are, [from, to] (sorted by from) */
   errs: [number, number][];
+  /** what is to be done to the page for the edits that made this state (and those before it that the page does not have yet), newest first */
+  patches: PatchList | null;
+}
+interface PatchList {
+  ops: (() => void)[];
+  prev: PatchList | null;
 }
 const errorsOf = (tree: Tree, from = 0): [number, number][] => {
   const out: [number, number][] = [];
@@ -1160,8 +1178,18 @@ export function createLezerBlockEditor(
     }
     return any && view.state.doc.length > 0;
   };
-  /** the text of the document as the tree stands now (the renderer asks where a comment sits) */
-  let curDoc = text;
+  /** the tree of the state the editor was made with, until it has a view */
+  let created: LState | null = null;
+  const liveValue = (): LState =>
+    view ? view.state.field(field) : (created as LState);
+  let docStr: { doc: unknown; str: string } | null = null;
+  /** the text of the document (as one string, kept while the document is the same one) */
+  const curText = (): string => {
+    if (!view) return text;
+    const d = view.state.doc;
+    if (!docStr || docStr.doc !== d) docStr = { doc: d, str: d.toString() };
+    return docStr.str;
+  };
   /**
    * The comment that goes with a block: a comment block that is the sibling directly above it (only a line break and indentation between,
    * and that comment is not the trailing comment of the block before it), or one on the same line after it. Comments stay blocks of their own.
@@ -1187,7 +1215,7 @@ export function createLezerBlockEditor(
     o.slots.every((s) => s.kind === "one" && !s.pieces);
   const strayComments = (owner: BNode): BNode[] => {
     if (!allOne(owner)) return [];
-    const src = curDoc.slice(owner.from, owner.to);
+    const src = curText().slice(owner.from, owner.to);
     if (!SIGNS.some((g) => src.includes(g))) return [];
     const have = strays.get(owner);
     if (have && have.src === src && have.at === owner.from) return have.list;
@@ -1207,7 +1235,7 @@ export function createLezerBlockEditor(
           parent: owner,
           slot: null,
           slots: [],
-          value: curDoc.slice(a, b),
+          value: curText().slice(a, b),
         });
       },
     });
@@ -1216,9 +1244,9 @@ export function createLezerBlockEditor(
   };
   /** the text change that removes a stray comment: it, and the line break and indentation after it (or the spaces before it) */
   const strayRemoval = (n: BNode): TextChange => {
-    const after = /^[ \t]*\r?\n[ \t]*/.exec(curDoc.slice(n.to, n.to + 400));
+    const after = /^[ \t]*\r?\n[ \t]*/.exec(curText().slice(n.to, n.to + 400));
     let from = n.from;
-    if (!after) while (from > 0 && /[ \t]/.test(curDoc[from - 1])) from--;
+    if (!after) while (from > 0 && /[ \t]/.test(curText()[from - 1])) from--;
     return { from, to: n.to + (after ? after[0].length : 0), insert: "" };
   };
   /** does this block have a comment of the kind above in its own text (the renderer repaints the children of such a block after an edit)? */
@@ -1236,7 +1264,9 @@ export function createLezerBlockEditor(
     return n.slot ? n.slot.nodes : null;
   };
   const trailing = (a: BNode | undefined, c: BNode): boolean =>
-    !!a && a.kind !== "comment" && /^[ \t,]*$/.test(curDoc.slice(a.to, c.from));
+    !!a &&
+    a.kind !== "comment" &&
+    /^[ \t,]*$/.test(curText().slice(a.to, c.from));
   /**
    * The ONE place that says which block a comment goes with (everything else asks `ownerOf` / `commentsOf`): the generic rule is the block
    * before it when the comment is after that block on its line, else the block directly after it (only a line break and indentation between).
@@ -1256,13 +1286,19 @@ export function createLezerBlockEditor(
         before: ok(prev) ? prev : null,
         after: ok(next) ? next : null,
         siblings: sibs,
-        text: { length: curDoc.length, slice: (a, b) => curDoc.slice(a, b) },
+        text: {
+          length: curText().length,
+          slice: (a, b) => curText().slice(a, b),
+        },
       });
       if (r === null) return null;
       if (r !== "default") return ok(r) && sibs.includes(r) ? r : null;
     }
     if (ok(prev) && trailing(prev, c)) return prev;
-    if (ok(next) && /^[ \t]*\r?\n[ \t]*$/.test(curDoc.slice(c.to, next.from)))
+    if (
+      ok(next) &&
+      /^[ \t]*\r?\n[ \t]*$/.test(curText().slice(c.to, next.from))
+    )
       return next;
     return null;
   };
@@ -1281,7 +1317,7 @@ export function createLezerBlockEditor(
   /** the last node of a block and its comments, not counting a comment after the block on its line (a paste goes before that) */
   const tailOf = (n: BNode): BNode => {
     const ns = groupOf(n).nodes.filter(
-      (c) => c === n || curDoc.slice(n.to, c.from).includes("\n")
+      (c) => c === n || curText().slice(n.to, c.from).includes("\n")
     );
     return ns[ns.length - 1];
   };
@@ -1323,52 +1359,127 @@ export function createLezerBlockEditor(
     widgetsBuilt: number;
     focusRestores: number;
   };
+  /**
+   * The program node and its one slot are the editor's HANDLE on the tree of the state it shows, not a part of any state: a root's `parent`
+   * and `slot` point here whatever state the root is in (so that a root that two states share is not written to), and `slot.nodes` and
+   * `to` are read from the current state (the roots and the length of the text; while a state is being made, from that one). Nothing
+   * writes them.
+   */
   const program = makeNode("program", [["roots", "list"]], {
     from: 0,
     to: text.length,
   });
+  const rootsSlot = program.slots[0];
+  Object.defineProperty(rootsSlot, "nodes", {
+    get: (): BNode[] => liveValue().roots,
+    enumerable: true,
+    configurable: true,
+  });
+  Object.defineProperty(program, "to", {
+    get: (): number => curText().length,
+    enumerable: true,
+    configurable: true,
+  });
+  /** the nodes of each state by id (made when asked, for the state that is asked about: a state is never written to, so it is never out of date) */
+  const indexes = new WeakMap<LState, Map<number, BNode>>();
+  const treeIndex = (v: LState): Map<number, BNode> => {
+    let m = indexes.get(v);
+    if (!m) {
+      m = new Map([[program.id, program]]);
+      const into = m;
+      for (const r of v.roots) walk(r, (n) => into.set(n.id, n));
+      indexes.set(v, m);
+    }
+    return m;
+  };
   const doc: Doc = {
     language,
     program,
-    byId: new Map([[program.id, program]]),
+    get byId(): Map<number, BNode> {
+      return treeIndex(liveValue());
+    },
   };
-  const rootsSlot = program.slots[0];
+  /** the roots of each state by id (for `current`) */
+  const rootIndexes = new WeakMap<LState, Map<number, BNode>>();
+  /**
+   * The node of the current tree that a node you hold stands for (the same id), or null if there is none now. A state's nodes are never
+   * written to, so an edit that moves a block gives the new state a COPY of it: what a caller held across the edit is the old copy, with
+   * the old offsets, and `current` finds the new one. A node of the current tree is its own answer.
+   */
+  const current = (n: BNode): BNode | null => {
+    if (n.kind === "program") return program;
+    let top = n;
+    while (top.parent && top.parent.kind !== "program") top = top.parent;
+    if (!top.parent) return null;
+    const v = liveValue();
+    let m = rootIndexes.get(v);
+    if (!m) {
+      m = new Map();
+      for (const r of v.roots) m.set(r.id, r);
+      rootIndexes.set(v, m);
+    }
+    const now = m.get(top.id);
+    if (!now) return null;
+    if (now === top) return n;
+    let found: BNode | null = null;
+    const look = (x: BNode): void => {
+      if (x.id === n.id) found = x;
+      else
+        for (const sl of x.slots) for (const c of sl.nodes) if (!found) look(c);
+    };
+    look(now);
+    return found;
+  };
   const decoFor = (n: BNode): Decoration =>
     Decoration.replace({ widget: new RootWidget(n, renderer, counters) });
-
-  function install(roots: BNode[], len: number): void {
-    rootsSlot.nodes = roots;
-    for (const r of roots) {
-      r.parent = program;
-      r.slot = rootsSlot;
-    }
-    program.to = len;
-  }
+  const freezeRoots = (roots: BNode[]): BNode[] => {
+    if (!options.freezeTrees) return roots;
+    const f = (n: BNode): void => {
+      if (Object.isFrozen(n)) return; // (a root that two states share, and all that is in it, is frozen already)
+      Object.freeze(n);
+      for (const sl of n.slots) {
+        for (const c of sl.nodes) f(c);
+        Object.freeze(sl.nodes);
+        Object.freeze(sl);
+      }
+      Object.freeze(n.slots);
+    };
+    for (const r of roots) f(r);
+    return Object.freeze(roots) as BNode[];
+  };
 
   const field = StateField.define<LState>({
     create(state) {
       const s = state.doc.toString();
-      curDoc = s;
       const tree = parser.parse(s);
       const roots = language.fromTree(tree, s);
-      install(roots, s.length);
-      for (const r of roots) walk(r, (n) => doc.byId.set(n.id, n));
-      return {
+      for (const r of roots) {
+        r.parent = program;
+        r.slot = rootsSlot;
+      }
+      return (created = {
         tree,
         fragments: TreeFragment.addTree(tree),
-        roots,
+        roots: freezeRoots(roots),
         errs: errorsOf(tree),
+        patches: null,
         decos: Decoration.set(
           roots.filter(drawn).map((r) => decoFor(r).range(r.from, r.to)),
           true
         ),
-      };
+      });
     },
     update(v, tr) {
       if (!tr.docChanged) return v;
+      return advance(v, tr, tr.newDoc.toString());
+    },
+  });
+  function advance(v: LState, tr: Transaction, s: string): LState {
+    {
       stats.reparses++;
-      const s = tr.newDoc.toString();
-      curDoc = s;
+      // The page is patched for what changed, but not here: a transaction that is made and dropped (a filter, a test) must leave the page
+      // as it is. The patches are kept with the new state and made once the view has taken it (`patchPage`, a plugin).
+      const ops: (() => void)[] = [];
       const cr: { fromA: number; toA: number; fromB: number; toB: number }[] =
         [];
       tr.changes.iterChangedRanges((fromA, toA, fromB, toB) =>
@@ -1664,6 +1775,14 @@ export function createLezerBlockEditor(
           if (rootErrs[j][1] >= a) return true;
         return false;
       };
+      // The old root that a touched root is laid over is COPIED (the old state is never written to): the copy is what the anchors are taken
+      // from and what `reconcile` changes, and what the new state holds.
+      const copies = new Map<BNode, BNode>();
+      const copyOf = (o: BNode): BNode => {
+        let c = copies.get(o);
+        if (!c) copies.set(o, (c = cloneTree(o, 0, program, rootsSlot)));
+        return c;
+      };
       let cur: { o: BNode; idx: Map<string, BNode | null> | null } | null =
         null;
       const indexOf = (o: BNode): Map<string, BNode | null> => {
@@ -1687,7 +1806,7 @@ export function createLezerBlockEditor(
         if (!useAnchors) return;
         const o = old.get(from);
         if (!o || o.node.kind === "error" || keyOfNode(o.node) !== key) return;
-        cur = { o: o.node, idx: null };
+        cur = { o: copyOf(o.node), idx: null };
         rootErrs = [];
         tree.iterate({
           from,
@@ -1775,14 +1894,18 @@ export function createLezerBlockEditor(
       // touched roots: the old nodes are kept as far as they are the same (reconcile.ts)
       const env: ReconcileEnv = {
         anchored: (n) => anchored.has(n),
-        apply: (c) => renderer.apply(c),
-        refresh: (n) => renderer.refresh(n),
+        // (the patch reads the list as it was when the change was made: the later changes of the same list are made after it)
+        apply: (c) => {
+          const slot = c.slot;
+          const as: Slot = { ...slot, nodes: slot.nodes.slice() };
+          ops.push(() => renderer.apply({ ...c, slot: as }));
+        },
+        refresh: (n) => ops.push(() => renderer.refresh(n)),
         added: (n) =>
           walkFresh(
             n,
             anchored,
-            (m) => {
-              doc.byId.set(m.id, m);
+            () => {
               stats.nodesRebuilt++;
             },
             () => {
@@ -1793,15 +1916,17 @@ export function createLezerBlockEditor(
           let hit = false;
           walk(n, (m) => {
             if (anchored.has(m)) hit = true;
-            doc.byId.delete(m.id);
           });
           if (hit) {
-            renderer.forget(n);
-            throw new Bail(); // an anchor inside a node that leaves (all of it is out of byId now; the new root puts its nodes back)
+            ops.push(() => renderer.forget(n));
+            throw new Bail(); // an anchor inside a node that leaves
           }
         },
       };
-      const reconciled = new Map<BNode, { from0: number; to0: number }>();
+      const reconciled = new Map<
+        BNode,
+        { from0: number; to0: number; node: BNode }
+      >();
       /** old roots dropped after a failed reconcile: their own positions were overwritten, these are where they were */
       const bailed = new Map<BNode, { from0: number; to0: number }>();
       for (let i = 0; i < roots.length; i++) {
@@ -1820,57 +1945,65 @@ export function createLezerBlockEditor(
         let fresh = 0;
         walkFresh(r, anchored, () => fresh++);
         stats.nodesCompared += fresh;
+        const target = copyOf(o.node);
+        const mark = ops.length;
         try {
-          reconcile(o.node, r, env);
+          reconcile(target, r, env);
         } catch (e) {
           if (!(e instanceof Bail)) throw e;
           // an anchor could not be placed: the old root is dropped, the new one (anchors and all) is used as it is
           stats.anchorBails++;
           relink(r);
+          // (the patches made so far were for the copy, which is dropped with the old root: the root's elements go with it, below)
+          ops.length = mark;
           bailed.set(o.node, { from0: o.from0, to0: o.to0 });
           continue;
         }
-        reconciled.set(o.node, { from0: o.from0, to0: o.to0 });
-        roots[i] = o.node;
+        reconciled.set(o.node, { from0: o.from0, to0: o.to0, node: target });
+        roots[i] = target;
         stats.rootsReconciled++;
       }
       const dropped = v.roots.filter((r) => !kept.has(r) && !reconciled.has(r));
-      for (const r of dropped) {
-        renderer.forget(r);
-        walk(r, (n) => doc.byId.delete(n.id));
-      }
+      for (const r of dropped) ops.push(() => renderer.forget(r));
       const fresh: BNode[] = [];
-      for (const r of roots) {
+      const placed = new Set(Array.from(reconciled.values(), (x) => x.node));
+      for (let i = 0; i < roots.length; i++) {
+        const r = roots[i];
         if (kept.has(r)) {
+          // (a root after the change is copied, with its new offsets: the one of the state before is not moved. One before it is shared.)
           const d = tr.changes.mapPos(r.from, 1) - r.from;
-          if (d !== 0) shiftTree(r, d);
+          if (d !== 0) roots[i] = cloneTree(r, d, program, rootsSlot);
           stats.rootsKept++;
-        } else if (!reconciled.has(r)) {
+        } else if (!placed.has(r)) {
           fresh.push(r);
+          r.parent = program;
+          r.slot = rootsSlot;
           const c = count(r);
           stats.rootsRebuilt++;
           stats.nodesRebuilt += c;
           if (c > stats.maxRootNodes) stats.maxRootNodes = c;
-          walk(r, (n) => doc.byId.set(n.id, n));
         }
       }
-      install(roots, s.length);
-      if (dropped.length || fresh.length) renderer.renumberSlot(rootsSlot);
+      if (dropped.length || fresh.length)
+        ops.push(() => renderer.renumberSlot(rootsSlot));
 
       let decos = v.decos.map(tr.changes);
-      const drop = new Set(dropped.filter(drawn));
+      // (the widgets are looked up by the id of their root: a root that was copied is the same block)
+      const drop = new Set(dropped.filter(drawn).map((r) => r.id));
       const add = fresh
         .filter(drawn)
         .map((r) => decoFor(r).range(r.from, r.to));
       let lo = Infinity;
       let hi = -Infinity;
-      for (const r of drop) {
+      for (const r of dropped) {
+        if (!drop.has(r.id)) continue;
         const b = bailed.get(r);
         lo = Math.min(lo, tr.changes.mapPos(b ? b.from0 : r.from, -1));
         hi = Math.max(hi, tr.changes.mapPos(b ? b.to0 : r.to, 1));
       }
       // a reconciled root keeps its widget, unless its range is no longer what the mapped decoration has
-      for (const [r, p] of reconciled) {
+      for (const p of reconciled.values()) {
+        const r = p.node;
         // (two or more separate changes inside one widget: CodeMirror's tiles for the lines after it come out the wrong length, so the
         // widget is set again then: a block moved into a block that is next to it, and the lines after them were not drawn)
         let inside = 0;
@@ -1884,7 +2017,7 @@ export function createLezerBlockEditor(
             tr.changes.mapPos(p.to0, -1) === r.to)
         )
           continue;
-        drop.add(r);
+        drop.add(r.id);
         add.push(decoFor(r).range(r.from, r.to));
         lo = Math.min(lo, tr.changes.mapPos(p.from0, -1));
         hi = Math.max(hi, tr.changes.mapPos(p.to0, 1), r.to);
@@ -1894,7 +2027,7 @@ export function createLezerBlockEditor(
           add,
           sort: true,
           filter: drop.size
-            ? (_f, _t, d) => !drop.has(widgetNode(d))
+            ? (_f, _t, d) => !drop.has(widgetNode(d).id)
             : undefined,
           filterFrom: drop.size ? lo : undefined,
           filterTo: drop.size ? hi : undefined,
@@ -1904,12 +2037,31 @@ export function createLezerBlockEditor(
       return {
         tree,
         fragments: TreeFragment.addTree(tree, frags),
-        roots,
+        roots: freezeRoots(roots),
         decos,
         errs,
+        patches: ops.length ? { ops, prev: v.patches } : v.patches,
       };
+    }
+  }
+  /** the patches that are already made, and what the plugin does with the ones that are not */
+  let patched: PatchList | null = null;
+  const patchPage = ViewPlugin.define(() => ({
+    update(u) {
+      if (!u.docChanged) return;
+      const list: PatchList[] = [];
+      for (let p = u.state.field(field).patches; p && p !== patched; p = p.prev)
+        list.push(p);
+      patched = u.state.field(field).patches;
+      for (let i = list.length - 1; i >= 0; i--) {
+        const ops = list[i].ops;
+        // (what is done is let go of: a patch holds nodes of the state it was made for, and the chain would hold every state there was)
+        list[i].ops = [];
+        list[i].prev = null;
+        for (const f of ops) f();
+      }
     },
-  });
+  }));
 
   const compartment = new Compartment();
   const userComp = new Compartment();
@@ -2150,13 +2302,12 @@ export function createLezerBlockEditor(
     }
     return steps;
   }
-  const alive = (n: BNode): boolean =>
-    n === program || doc.byId.get(n.id) === n;
+  const alive = (n: BNode): boolean => current(n) !== null;
   function resolvePlace(steps: Step[]): { node: BNode | null; exact: boolean } {
     let k = steps.length - 1;
     while (k >= 0 && !alive(steps[k].owner)) k--;
     if (k < 0) return { node: null, exact: false };
-    let owner = steps[k].owner;
+    let owner = current(steps[k].owner) as BNode;
     let node: BNode | null = owner === program ? null : owner;
     for (let i = k; i < steps.length; i++) {
       const st = steps[i];
@@ -2220,7 +2371,7 @@ export function createLezerBlockEditor(
       active && view.contentDOM.contains(active)
         ? renderer.nodeOf(active)
         : null;
-    const f = node && doc.byId.get(node.id) === node ? node : null;
+    const f = node && alive(node) ? node : null;
     const boxPos =
       !node && active && view.dom.contains(active) && active !== view.contentDOM
         ? (ed.pendingAt() ?? undefined)
@@ -2254,7 +2405,7 @@ export function createLezerBlockEditor(
       put: (n: BNode) => void
     ): void => {
       for (const m of list) {
-        if (doc.byId.get(m.node.id) === m.node) continue; // kept
+        if (alive(m.node)) continue; // kept
         // (a block inside one that is gone has nowhere to follow: its marks do not land on a neighbour of the gone one)
         if (m.place.length && !alive(m.place[m.place.length - 1].owner))
           continue;
@@ -2352,7 +2503,7 @@ export function createLezerBlockEditor(
       active && view.contentDOM.contains(active)
         ? renderer.nodeOf(active)
         : null;
-    return node && doc.byId.get(node.id) === node ? pathOf(node) : null;
+    return node && alive(node) ? pathOf(node) : null;
   }
   /** the focus the last edit left is what a redo goes back to: read it when the next thing happens, not while the edit is still going */
   function settleHistoryFocus(): void {
@@ -2430,7 +2581,7 @@ export function createLezerBlockEditor(
       return;
     }
     let target: BNode | null;
-    if (doc.byId.get(s.node.id) === s.node) target = s.node;
+    if (alive(s.node)) target = current(s.node);
     else {
       target = resolvePlace(s.place).node;
       if (!target) {
@@ -2564,7 +2715,7 @@ export function createLezerBlockEditor(
   }
   /** Nodes are only good until the next change that rebuilds their root: refuse a stale one (throws). */
   const live = (n: BNode): void => {
-    if (doc.byId.get(n.id) !== n)
+    if (!alive(n))
       throw new Error(
         `node ${n.id} (${n.kind}) is no longer in the tree: look it up again after an edit`
       );
@@ -3251,8 +3402,8 @@ export function createLezerBlockEditor(
     isWhitespaceAt,
     beginTemplateDrag: (e, name) => interaction.beginTemplateDrag(e, name),
     edit: (node, typed) => interaction.edit(node, typed),
-    lastFocused: () =>
-      lastNode && doc.byId.get(lastNode.id) === lastNode ? lastNode : null,
+    latest: (x) => x,
+    lastFocused: () => (lastNode ? current(lastNode) : null),
     focusEditor() {
       const n =
         ed.lastFocused() ??
@@ -3414,9 +3565,9 @@ export function createLezerBlockEditor(
           c.parent.from === c.from
         )
           c = c.parent;
-        const lineStart = curDoc.lastIndexOf("\n", c.from - 1) + 1;
+        const lineStart = curText().lastIndexOf("\n", c.from - 1) + 1;
         if (
-          /^[ \t]*$/.test(curDoc.slice(lineStart, c.from)) ||
+          /^[ \t]*$/.test(curText().slice(lineStart, c.from)) ||
           !c.parent ||
           c.parent.kind === "program"
         )
@@ -3437,7 +3588,7 @@ export function createLezerBlockEditor(
           else dispatch(strayRemoval(c));
           return;
         }
-        const raw = curDoc.slice(c.from, c.to);
+        const raw = curText().slice(c.from, c.to);
         const block = raw.startsWith(prefix)
           ? null
           : [raw.slice(0, 2), raw.slice(-2)];
@@ -3446,9 +3597,11 @@ export function createLezerBlockEditor(
         return;
       }
       if (!t) return;
-      const lineStart = curDoc.lastIndexOf("\n", host.from - 1) + 1;
+      const lineStart = curText().lastIndexOf("\n", host.from - 1) + 1;
       const indent = (
-        curDoc.slice(lineStart, host.from).match(/^[ \t]*/) as RegExpMatchArray
+        curText()
+          .slice(lineStart, host.from)
+          .match(/^[ \t]*/) as RegExpMatchArray
       )[0];
       dispatch({
         from: host.from,
@@ -3962,6 +4115,7 @@ export function createLezerBlockEditor(
         historyComp.of(history()),
         keymap.of([...defaultKeymap, ...historyKeymap]),
         field,
+        patchPage,
         modeField,
         soundField,
         soundsInitially.of(options.sounds !== false),
@@ -3969,7 +4123,8 @@ export function createLezerBlockEditor(
         idStateFields,
         aliveIds.of((st) => {
           st.field(field); // (computes the tree field first, in the state being made)
-          return (id) => doc.byId.has(id);
+          const idx = treeIndex(st.field(field));
+          return (id) => idx.has(id);
         }),
         keepRangesOrdered,
         compartment.of(blockExtension),
@@ -4052,7 +4207,8 @@ export function createLezerBlockEditor(
     dispatch: (effect) => {
       if (!gone) view.dispatch({ effects: effect });
     },
-    resolve: (id) => doc.byId.get(id),
+    resolve: (id, st) => treeIndex((st ?? view.state).field(field)).get(id),
+    roots: () => liveValue().roots,
   });
   // (an edit box, such as the pending one of a top-level entry, goes out of the page with a block when the scroll leaves it: its focus is
   // kept in the editor the same way; soak seed 1847)
@@ -4269,6 +4425,48 @@ export function createLezerBlockEditor(
       return orig();
     };
   }
+  // A node or a slot that a caller holds across an edit can be an old copy of the block (see `current`): every method takes the current ones
+  const fresh = (x: unknown): unknown => {
+    if (!x || typeof x !== "object") return x;
+    if (Array.isArray(x)) {
+      let any = false;
+      const out = x.map((y) => {
+        const z = fresh(y);
+        if (z !== y) any = true;
+        return z;
+      });
+      return any ? out : x;
+    }
+    const o = x as Record<string, unknown>;
+    if (typeof o.id === "number" && Array.isArray(o.slots) && "kind" in o)
+      return current(o as unknown as BNode) ?? x;
+    if (
+      typeof o.name === "string" &&
+      Array.isArray(o.nodes) &&
+      o.owner &&
+      "kind" in o
+    ) {
+      const sl = o as unknown as Slot;
+      const owner = current(sl.owner);
+      return owner && owner !== sl.owner
+        ? (owner.slots.find((q) => q.name === sl.name) ?? x)
+        : x;
+    }
+    if (Object.getPrototypeOf(o) !== Object.prototype) return x;
+    let out: Record<string, unknown> | null = null;
+    for (const k of Object.keys(o)) {
+      const z = fresh(o[k]);
+      if (z !== o[k]) (out ??= { ...o })[k] = z;
+    }
+    return out ?? x;
+  };
+  for (const name of Object.keys(ed) as (keyof typeof ed)[]) {
+    const desc = Object.getOwnPropertyDescriptor(ed, name);
+    const f = desc && "value" in desc ? desc.value : null;
+    if (typeof f !== "function" || name === "destroy") continue;
+    (ed as unknown as Record<string, unknown>)[name] = (...a: unknown[]) =>
+      (f as (...x: unknown[]) => unknown).apply(ed, a.map(fresh));
+  }
   const whole = forwardView(ed, () => view) as LezerBlockEditor;
   const interaction = attachInteraction(whole);
   // the active block, for assistive technology: the real attribute on the element with role="tree"
@@ -4339,6 +4537,18 @@ export function createLezerBlockEditor(
   marks();
   internals.set(whole, { field, blockMode: () => isBlockMode(), unguarded });
   return whole;
+}
+
+/**
+ * The roots of the block tree that `state` holds (a state of this editor's view, or one made from it with `state.update(...)`). A state's
+ * tree is never written to: this is how a test looks at an old state, or at one that was never applied.
+ */
+export function treeOf(
+  ed: LezerBlockEditor,
+  state: EditorState
+): readonly BNode[] {
+  const inner = internals.get(ed) as { field: StateField<LState> };
+  return state.field(inner.field).roots;
 }
 
 const internals = new WeakMap<
@@ -4533,13 +4743,13 @@ export function checkLezerEditor(ed: LezerBlockEditor): string[] {
     decos.push({ from, to, node: widgetNode(d) });
   });
   for (const d of decos)
-    if (!roots.includes(d.node))
+    if (!roots.some((r) => r.id === d.node.id))
       say(`a decoration for node ${d.node.id}, which is not a root`);
   const vp = ed.view.viewport;
   const on = inner.blockMode();
   let freshR: Renderer | null = null;
   for (const r of roots) {
-    const mine = decos.filter((d) => d.node === r);
+    const mine = decos.filter((d) => d.node.id === r.id);
     if (r.kind === "error" || !drawn(r)) {
       if (mine.length) say(`error root ${r.id} has a decoration`);
       continue;

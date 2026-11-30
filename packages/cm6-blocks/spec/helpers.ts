@@ -4,6 +4,7 @@ import {
   LezerBlockEditor,
   LezerOptions,
 } from "../src/lezer-view";
+import type { BNode } from "../src/types";
 import { schemeParser, schemeTable } from "../src/lang-scheme";
 import { javascriptParser, javascriptTable } from "../src/lang-javascript";
 import { pythonParser, pythonTable } from "../src/lang-python";
@@ -34,6 +35,27 @@ export const TEXT: Record<string, string> = {
   javascript: "f(1, g(2), 3);\nh(4);\nk(5);",
   python: "f(1, g(2), 3)\nh(4)\nk(5)",
 };
+/**
+ * A structural snapshot of a tree, for the test that a state's tree is never written to: every node's id, kind, offsets, the id of its
+ * parent, the name of its slot, and the ids of its children, one line each.
+ */
+export function snapshot(roots: readonly BNode[]): string[] {
+  const out: string[] = [];
+  const go = (n: BNode, path: string): void => {
+    out.push(
+      `${path} #${n.id} ${n.kind} ${n.from}-${n.to}${n.keywordTo === undefined ? "" : `/${n.keywordTo}`} parent=${n.parent?.id ?? "-"} slot=${n.slot?.name ?? "-"} ${n.value ?? ""} [${n.slots.map((s) => `${s.name}:${s.nodes.map((c) => c.id).join(",")}${s.owner === n ? "" : "!"}`).join(" ")}]`
+    );
+    n.slots.forEach((s) =>
+      s.nodes.forEach((c, i) => {
+        if (c.parent !== n || c.slot !== s)
+          out.push(`${path}.${s.name}${i} LINK BROKEN`);
+        go(c, `${path}.${s.name}${i}`);
+      })
+    );
+  };
+  roots.forEach((r, i) => go(r, `r${i}`));
+  return out;
+}
 const made: LezerBlockEditor[] = [];
 export function make(
   l: string,
@@ -42,8 +64,10 @@ export function make(
 ): LezerBlockEditor {
   const parent = document.createElement("div");
   document.body.appendChild(parent);
+  // (every node of every state is frozen: a write to a published tree throws where it is made)
   const ed = createLezerBlockEditor(parent, text ?? TEXT[l], {
     ...OPTS[l],
+    freezeTrees: true,
     ...extra,
   });
   made.push(ed);
