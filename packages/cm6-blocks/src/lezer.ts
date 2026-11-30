@@ -195,13 +195,17 @@ export function adoptMeta(old: BNode, nw: BNode): void {
 export function cloneTree(
   n: BNode,
   parent: BNode | null,
-  slot: Slot | null
+  slot: Slot | null,
+  /** where the root of `n` starts in the state `n` is of (the offsets of a published node are relative to it); absent for a node that is absolute */
+  start?: number
 ): BNode {
   const ss = n.slots;
   const c = new BlockNode(n.id, n.kind);
-  c.f = n.from;
-  c.t = n.to;
-  c.kt = n.keywordTo;
+  const b = n as BlockNode;
+  const d = b.ro && start !== undefined ? start : b.ro ? n.from - b.f : 0;
+  c.f = b.f + d;
+  c.t = b.t + d;
+  c.kt = b.kt === undefined ? undefined : b.kt + d;
   c.parent = parent;
   c.slot = slot;
   c.slots = ss.length ? new Array<Slot>(ss.length) : NO_SLOTS;
@@ -225,7 +229,8 @@ export function cloneTree(
       pieces: o.pieces,
     };
     c.slots[i] = sl;
-    for (let j = 0; j < ks.length; j++) sl.nodes[j] = cloneTree(ks[j], c, sl);
+    for (let j = 0; j < ks.length; j++)
+      sl.nodes[j] = cloneTree(ks[j], c, sl, start);
   }
   return c;
 }

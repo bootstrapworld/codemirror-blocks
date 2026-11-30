@@ -740,7 +740,8 @@ function supersede(before: readonly BNode[], after: readonly BNode[]): void {
 const isTop = (n: BNode): boolean =>
   !n.parent && n.id >= 0 && n.kind !== "program";
 const drawn = (n: BNode): boolean =>
-  n.kind !== "error" && !(n.to === n.from && isTop(n));
+  n.kind !== "error" &&
+  !((n as BlockNode).t === (n as BlockNode).f && isTop(n));
 const widgetNode = (d: Decoration): BNode => (d.spec.widget as RootWidget).node;
 const count = (n: BNode): number => {
   let c = 0;
@@ -1310,8 +1311,16 @@ export function createLezerBlockEditor(
   let stamps = 0;
   const heldState = (): LState | null =>
     forced ?? (view ? view.state.field(field) : created);
+  /** > 0 while `advance` makes a state: no position of a published node may be read from the held state then (it reads by rank, in `v`) */
+  let advancing = 0;
   const holder: StartHolder = {
-    stamp: () => heldState()?.stamp ?? -2,
+    stamp: () => {
+      if (advancing > 0)
+        throw new Error(
+          "a node's position was read from the held state while a state was being made (read it in the state that is being advanced)"
+        );
+      return heldState()?.stamp ?? -2;
+    },
     where(ref: RootRef): number | undefined {
       const st = heldState();
       if (!st) return undefined;
@@ -1730,20 +1739,26 @@ export function createLezerBlockEditor(
     },
   });
   /**
-   * The state after `tr`. The old roots are read AS THEY ARE IN `v` (the state this is made from, which is not always the one the view holds:
-   * a test makes a state from an old one): while it runs, `v` is the state that positions are read in. The new roots are not in any state
-   * yet: they hold absolute offsets until the end, where they are made relative to their starts.
+   * The state after `tr`, a pure function of `v` and `tr` (`v` is not always the state the view holds: a test or a filter makes a state from
+   * an old one). The old roots' positions are read from `v` by rank (`fromAt`, `oldFrom`); the new roots are in no state yet: they hold
+   * absolute offsets until the end, where they are made relative to their starts. Nothing here reads the editor's held state.
    */
   function advance(v: LState, tr: Transaction, s: string): LState {
-    const before = forced;
-    forced = v;
+    advancing++;
     try {
       return advanceIn(v, tr, s);
     } finally {
-      forced = before;
+      advancing--;
     }
   }
   function advanceIn(v: LState, tr: Transaction, s: string): LState {
+    // (the positions of the OLD roots are read from `v` by their rank: nothing here depends on which state the view holds)
+    const old = v.roots as BlockNode[];
+    const fromAt = (i: number): number => v.starts.startOf(i) + old[i].f;
+    const toAt = (i: number): number => v.starts.startOf(i) + old[i].t;
+    const rankV = (r: BNode): number => v.ranks.get(r.id) as number;
+    const oldFrom = (r: BNode): number => fromAt(rankV(r));
+    const oldTo = (r: BNode): number => toAt(rankV(r));
     {
       stats.reparses++;
       // The page is patched for what changed, but not here: a transaction that is made and dropped (a filter, a test) must leave the page
@@ -1795,10 +1810,10 @@ export function createLezerBlockEditor(
         let hi = v.roots.length;
         while (lo < hi) {
           const m = (lo + hi) >> 1;
-          if (v.roots[m].to >= first) hi = m;
+          if (toAt(m) >= first) hi = m;
           else lo = m + 1;
         }
-        if (lo > 1 && !sameBefore(v.tree, tree, v.roots[lo - 1].from)) {
+        if (lo > 1 && !sameBefore(v.tree, tree, fromAt(lo - 1))) {
           frags = [];
           tree = parser.parse(s);
         }
@@ -1842,7 +1857,7 @@ export function createLezerBlockEditor(
         let hi = rs.length;
         while (lo < hi) {
           const m = (lo + hi) >> 1;
-          if (rs[m].to >= c.fromA) hi = m;
+          if (toAt(m) >= c.fromA) hi = m;
           else lo = m + 1;
         }
         const first = lo;
@@ -1850,7 +1865,7 @@ export function createLezerBlockEditor(
         hi = rs.length;
         while (lo < hi) {
           const m = (lo + hi) >> 1;
-          if (rs[m].from > c.toA) hi = m;
+          if (fromAt(m) > c.toA) hi = m;
           else lo = m + 1;
         }
         const last = lo - 1;
@@ -1880,21 +1895,21 @@ export function createLezerBlockEditor(
           let hi = rs.length;
           while (lo < hi) {
             const m = (lo + hi) >> 1;
-            if (rs[m].from >= p) hi = m;
+            if (fromAt(m) >= p) hi = m;
             else lo = m + 1;
           }
           let o: Old | undefined;
           const r = rs[lo];
-          if (r && r.from === p) {
-            const from = tr.changes.mapPos(r.from, 1);
-            const to = tr.changes.mapPos(r.to, -1);
+          if (r && fromAt(lo) === p) {
+            const from = tr.changes.mapPos(fromAt(lo), 1);
+            const to = tr.changes.mapPos(toAt(lo), -1);
             if (from === nf && to > from)
               o = {
                 node: r,
                 to,
                 touched: affected.has(lo),
-                from0: r.from,
-                to0: r.to,
+                from0: fromAt(lo),
+                to0: toAt(lo),
               };
           }
           found.set(nf, o);
@@ -1927,8 +1942,8 @@ export function createLezerBlockEditor(
         let hi = 0;
         for (const c of cr) hi = Math.max(hi, c.toB);
         for (const k of affected) {
-          lo = Math.min(lo, tr.changes.mapPos(rs[k].from, 1));
-          hi = Math.max(hi, tr.changes.mapPos(rs[k].to, -1));
+          lo = Math.min(lo, tr.changes.mapPos(fromAt(k), 1));
+          hi = Math.max(hi, tr.changes.mapPos(toAt(k), -1));
         }
         // (the top-level node of the new tree that ends the touched part can be longer than the roots that were: an unclosed `(` makes the
         // parser read on over the roots after it, to where it recovers, with a zero-width error at the start of the next statement. The
@@ -1961,7 +1976,7 @@ export function createLezerBlockEditor(
         // change touches; that root is then not kept)
         for (const e of errorsOf(tree)) merged.set(e[0] + ":" + e[1], e);
         errs = [...merged.values()].sort((x, y) => x[0] - y[0] || x[1] - y[1]);
-        const oldB = lastAffected >= 0 ? rs[lastAffected].to : firstChangeA;
+        const oldB = lastAffected >= 0 ? toAt(lastAffected) : firstChangeA;
         const newB = tr.changes.mapPos(oldB, 1);
         const oldBeyond = v.errs
           .filter((e) => e[0] >= oldB)
@@ -1978,12 +1993,12 @@ export function createLezerBlockEditor(
         // (the roots between two touched ones, which a change in the first can make read differently: their errors, old and new)
         let sameInside = true;
         for (let k = 0; k < rs.length && sameInside; k++) {
-          if (affected.has(k) || rs[k].to < firstChangeA || k > lastAffected)
+          if (affected.has(k) || toAt(k) < firstChangeA || k > lastAffected)
             continue;
-          const a0 = tr.changes.mapPos(rs[k].from, 1);
-          const b0 = tr.changes.mapPos(rs[k].to, -1);
+          const a0 = tr.changes.mapPos(fromAt(k), 1);
+          const b0 = tr.changes.mapPos(toAt(k), -1);
           const was = v.errs
-            .filter((e) => e[0] >= rs[k].from && e[1] <= rs[k].to)
+            .filter((e) => e[0] >= fromAt(k) && e[1] <= toAt(k))
             .map((e) => [
               tr.changes.mapPos(e[0], 1),
               tr.changes.mapPos(e[1], -1),
@@ -2050,7 +2065,7 @@ export function createLezerBlockEditor(
       const copies = new Map<BNode, BNode>();
       const copyOf = (o: BNode): BNode => {
         let c = copies.get(o);
-        if (!c) copies.set(o, (c = cloneTree(o, null, null)));
+        if (!c) copies.set(o, (c = cloneTree(o, null, null, oldFrom(o))));
         return c;
       };
       let cur: { o: BNode; idx: Map<string, BNode | null> | null } | null =
@@ -2269,8 +2284,8 @@ export function createLezerBlockEditor(
       for (const r of dropped) {
         if (!drop.has(r.id)) continue;
         const b = bailed.get(r);
-        lo = Math.min(lo, tr.changes.mapPos(b ? b.from0 : r.from, -1));
-        hi = Math.max(hi, tr.changes.mapPos(b ? b.to0 : r.to, 1));
+        lo = Math.min(lo, tr.changes.mapPos(b ? b.from0 : oldFrom(r), -1));
+        hi = Math.max(hi, tr.changes.mapPos(b ? b.to0 : oldTo(r), 1));
       }
       // a reconciled root keeps its widget, unless its range is no longer what the mapped decoration has
       for (const p of reconciled.values()) {
@@ -2355,7 +2370,7 @@ export function createLezerBlockEditor(
       let prevStart = pre > 0 ? v.starts.startOf(pre - 1) : 0;
       for (let i = pre; i < newEnd; i++) {
         const r = roots[i];
-        const st = kept.has(r) ? tr.changes.mapPos(r.from, 1) : r.from;
+        const st = kept.has(r) ? tr.changes.mapPos(oldFrom(r), 1) : r.from;
         advs.push(st - prevStart);
         prevStart = st;
       }

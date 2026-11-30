@@ -121,6 +121,9 @@ describe.each(Object.keys(LANGS))("state-addressed reads (%s)", (name) => {
         see(st.update({ changes: edit(st.doc.length) }).state); // dropped
         ed.view.dispatch({ changes: edit(st.doc.length) });
         see(ed.view.state);
+        // a state made from an OLD one (not the one the view holds): no global is read, and it is as right as the others
+        const o = seen[Math.floor(rnd() * seen.length)].st;
+        see(o.update({ changes: edit(o.doc.length) }).state);
       }
       // the old states answer as they did, with their own roots
       for (const s of seen) {
