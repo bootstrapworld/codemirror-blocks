@@ -2237,3 +2237,38 @@ it("soak seed 6500875: an old root before the first change is not kept when the 
     })
   ).toBeNull();
 }, 120_000);
+
+it("seeds 9701702 and 9701538 (stage 1 of the immutable tree): a document with CR LF line breaks is drawn with its comments right at the start (the text before the view exists was the string that was passed in, not the document's own, whose offsets the nodes have)", () => {
+  for (const [seed, code] of [
+    [
+      9701702,
+      "var json = new needle.get(url, {parse: false})\r\n    // And now interpret the stream as JSON, returning only the\r\n    // title of all the posts.\r\n    .pipe(new JSONStream.parse('posts.*.title'));\r\n\r\n",
+    ],
+    [
+      9701538,
+      "var json = new needle.get(url, {parse: false})\r\n    // title of all the posts.\r\n    .pipe(new JSONStream.parse('posts.*.title'));\r",
+    ],
+  ] as const)
+    expect({
+      seed,
+      v: runJsdom({
+        engine: "jsdom",
+        seed,
+        language: "javascript",
+        code,
+        steps: [],
+        motion: "reduced",
+        editor: {
+          lineNumbers: false,
+          lineWrapping: false,
+          collapseAll: false,
+          reconcile: false,
+          anchors: true,
+          fastErrors: true,
+          skipRoots: true,
+          activityLimit: 20,
+          freshParseBelow: 0,
+        },
+      } as Sequence),
+    }).toEqual({ seed, v: null });
+}, 120_000);

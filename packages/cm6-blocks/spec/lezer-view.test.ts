@@ -272,3 +272,18 @@ function fuzz(
     );
   }
 }
+
+describe("a document with CR LF line breaks", () => {
+  test.each(["javascript", "python"] as const)(
+    "%s: the comments are drawn as the checker's fresh drawing has them (the nodes' offsets are the document's, in which CR LF is one break)",
+    (l) => {
+      const code =
+        l === "javascript"
+          ? "var a = f(1)\r\n    // note\r\n    .g(2);\r\n"
+          : "x = f(1)\r\n# note\r\ny = 2\r\n";
+      const ed = make(LANGS[l].opts, code);
+      ok(ed);
+      ed.destroy();
+    }
+  );
+});

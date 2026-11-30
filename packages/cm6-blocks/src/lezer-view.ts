@@ -1263,10 +1263,15 @@ export function createLezerBlockEditor(
   let created: LState | null = null;
   const liveValue = (): LState =>
     view ? view.state.field(field) : (created as LState);
+  /**
+   * The text of the state the editor was made with, before it has a view. It is the document's own string (CodeMirror reads a line break
+   * of CR LF as one LF), not the string that was passed in: the offsets of the nodes are those of the document.
+   */
+  let createdText: string | null = null;
   let docStr: { doc: unknown; str: string } | null = null;
   /** the text of the document (as one string, kept while the document is the same one) */
   const curText = (): string => {
-    if (!view) return text;
+    if (!view) return createdText ?? text;
     const d = view.state.doc;
     if (!docStr || docStr.doc !== d) docStr = { doc: d, str: d.toString() };
     return docStr.str;
@@ -1550,6 +1555,7 @@ export function createLezerBlockEditor(
   const field = StateField.define<LState>({
     create(state) {
       const s = state.doc.toString();
+      createdText = s;
       const tree = parser.parse(s);
       const roots = language.fromTree(tree, s);
       for (const r of roots) {
@@ -4341,6 +4347,7 @@ export function createLezerBlockEditor(
     },
   });
   created = null; // (the editor has a view: the state it was made with is let go)
+  createdText = null;
   renderer.attach({
     state: () => view.state,
     dispatch: (effect) => {

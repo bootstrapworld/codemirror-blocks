@@ -135,6 +135,23 @@ the shift it replaces, but it does not get better by itself: the win that makes 
 needs the stage 2 shape. So: keep the branch as the base of stage 2, and merge it alone only if the guarantee, or the frozen-node checks in the
 soak, is wanted for its own sake.
 
+## A stage 1 regression the soak found, and its fix
+
+Paired jsdom soaks (seeds 9700000.., 6,840 sequences each) gave 0 failures on the base (cm6-next 9bdca0a6) and 10 on stage 1 (e57a9c52), of two
+signatures, `consistency @ initial: root #: its DOM is not what a fresh drawing gives`, seeds 9701702 and 9701538, and the earlier 11130, 10574 and
+15682 (all JavaScript programs with comments). The cause was in none of the places suspected (widgets, `eq`, patches, `adoptMeta`): the failure is at
+the START, with no step. The programs have CR LF line breaks. CodeMirror reads CR LF as one break, so the document's own string (`doc.toString()`),
+which is what the nodes' offsets are of, is shorter than the string that was passed in. Stage 1 replaced `curDoc` (set to the document's string by the
+field's `create`) by `curText()`, which before the view exists returned the string that was passed in, so a comment's attachment (`commentOf`,
+which slices the text between two nodes) was decided on the wrong offsets while the first drawing was made. Smallest case (shrunk from 19 KB by line):
+
+    var json = new needle.get(url, {parse: false})\r\n    // title of all the posts.\r\n    .pipe(new JSONStream.parse('posts.*.title'));\r
+
+(the `pipe` literal got `blocks-has-comment` in the live drawing and not in the fresh one). Fix: `create` keeps the document's string
+(`createdText`), and `curText()` returns it until the view exists. All 24 records of the failing run pass on the fixed code and on the base (run in a
+temporary worktree of 9bdca0a6, removed). Tests: `spec/soak-regressions.test.ts` (seeds 9701702 and 9701538, with the editor options of the records) and
+`spec/lezer-view.test.ts` ('a document with CR LF line breaks', JavaScript and Python).
+
 # Stage 2a: ids and handles (branch `experiment/cm6-immutable-ids`, 2026-11-30)
 
 Stage 1 made a node held across an edit a SNAPSHOT, and papered over it at the door: every public method replaced its node and slot arguments by
