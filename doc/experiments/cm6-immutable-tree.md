@@ -265,3 +265,86 @@ map of that root's nodes made lazily and kept with the root object (a shared roo
 state by root id are made once per state when it is first asked (O(roots), not O(nodes)). Rejected: a persistent id -> node map (every copied
 root needs new entries: no cheaper than before, and a trie insert costs more than a `Map.set`); id ranges per root (ids are not contiguous);
 one `Map` per state copied from the state before (O(document) per edit).
+
+## Design as built
+
+- `src/persistent-index.ts` (162 lines, own unit tests): `IdMap`, a persistent 16-way trie from a non-negative integer to a number. `batch(f)` changes
+  many keys with the arrays that the batch made itself written in place (a transient), so the first state and a rebuilt root cost one write per key,
+  not a path copy per key. A map made from another shares every array that the change did not touch.
+- A state (`LState`) holds two of them. `ids`: node id -> id of the root that holds it. `ranks`: root id -> place in `roots`.
+- `field.update`: the ids of the old roots that were dropped or read again come out (only entries that still point at that root: an anchor can have
+  moved a node to another root), the ids of the rebuilt and reconciled roots go in; a root that is kept or only COPIED to shift it has the same ids and the same
+  root id, so it costs nothing. `ranks` changes for roots whose place changed: none after an edit inside a root, the roots after it when a root is added or removed.
+- Look-up of id X in a state: `ids.get(X)` (gone: null, nothing else looked at) -> root id -> `ranks.get` -> `roots[rank]` (checked; if the check ever failed, a
+  map of the state's roots is the fallback, and `indexStatesBuilt` counts it: it is 0 in the property test and in the bench) -> the node in that root: a
+  search of the root (a root is a few nodes), and past 64 nodes a `Map` of the root's nodes, cached on the root object (a `WeakMap`, so a shared root shares it and a
+  copy builds its own when asked).
+- `doc.byId` is now a small view (`get`, `has`, `size`) over that look-up; it is no longer a map of all the nodes. `aliveIds` is `ids.has`.
+
+Why this and not the others. A persistent id -> NODE map: an edit COPIES every root after it (same ids, new objects), so every node of those roots would need
+a new entry: as much work as the copy, and a trie insert costs more than `Map.set`. Id ranges per root: ids come from one global counter and a rebuilt or reconciled
+root mixes old and new ids, so they are not contiguous. A per-state `Map` copied from the state before: O(document) per edit. A `Map` of the state's roots by id made per
+state (first built version of this stage): 2,482 inserts per state on the first look-up, it was 75% of the remaining work, hence `ranks`.
+Ids are unique because the tree is (the property test checks it on every state), and the correctness of the shared maps is by the rule (b): a state holds its own `ids`
+and `ranks`, and these are never written to, so an old state, or a state computed and dropped, answers for its own nodes.
+
+## Tests
+
+`spec/persistent-index.test.ts` (6): the trie against a `Map`, every version kept, keys beyond 32 bits, sharing. `spec/state-purity.test.ts` (+18: 3 languages x 6 seeds):
+random edits, applied and dropped, 40 per run; every state seen so far, every 5 edits and at the end, agrees with a walk of its roots (same nodes by identity, null for every id
+that was ever alive and is not in that state, ids unique), `indexStatesBuilt` stays 0, and `checkLezerEditor` is clean (which now checks `ids.size` against the tree). The
+anchor-moved-to-another-root case is covered by `soak-regressions` (seed 500200) in the whole jest run.
+
+## Work counts (5,000 lines, 35,648 nodes, 2,482 roots; `scripts/index-bench.ts`, 200 one-character edits at each place, a look-up after each)
+
+| per edit, median           | before (76a4d9d4) | after |
+| -------------------------- | ----------------- | ----- |
+| index entries made, start  | 35,651            | 815   |
+| index entries made, middle | 35,649            | 838   |
+| index entries made, end    | 35,651            | 820   |
+
+("Made" = before: the entries of the whole `Map`, made at the first look-up of the state; after: trie writes + deletes + nodes looked at while searching roots, over the edit and
+1,001 look-ups. The edit's own part is about 95 sets and 94 deletes; the rest is the look-ups' search of a root: 0.75 node per look-up here, because the bench looks up the first
+child of a random root: a deep node of a big root costs up to 64 visits, or a root map once.) Nodes copied or made by an edit are the same before and after (35,650 / 17,495 / 55 at
+start / middle / end: stage 1's copies, which this stage does not change). Counters: `indexSets`, `indexDeletes`, `indexLookups`, `indexNodesVisited`, `indexRootsBuilt`,
+`indexRootInserts`, `indexStatesBuilt`, `indexStateInserts` in `ed.stats()`.
+
+## Time and memory (before 76a4d9d4 vs after; median of 3 runs each, interleaved, `node --expose-gc`, jsdom, no browser)
+
+The machine was NOT quiet: the soak that was running had ended, but other processes of another worktree were still using several cores (load average 11 to 14 during the runs). Timings
+are therefore indicative, and differences under about 20% are noise.
+
+| measure                                                                          | before                                             | after                                                               | after/before                                                      |
+| -------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| edit latency, start p50 / p95 (ms)                                               | 20.6 / 34.1                                        | 16.5 / 23.0                                                         | 0.80 / 0.67                                                       |
+| edit latency, middle p50 / p95 (ms)                                              | 12.7 / 14.7                                        | 11.6 / 14.5                                                         | 0.91 / 0.99                                                       |
+| edit latency, end p50 / p95 (ms)                                                 | 8.7 / 9.8                                          | 9.0 / 9.8                                                           | 1.03 / 1.01                                                       |
+| first look-up after an edit, middle p50 (ms)                                     | 2.72                                               | 0.0023                                                              | 0.001                                                             |
+| first look-up after an edit, end p50 (ms)                                        | 2.79                                               | 0.0043                                                              | 0.002                                                             |
+| first look-up after an edit, start p50 (ms)                                      | 0.0013 (the index is already made inside the edit) | 0.0032                                                              | 2.5 (worse, microseconds)                                         |
+| 1,000 look-ups after an edit, p50 (ms)                                           | 0.05 to 0.11                                       | 0.29 to 0.38                                                        | 3 to 7 (WORSE)                                                    |
+| index heap of one state, after one look-up (KB)                                  | 1,800                                              | 16 (the trie of one state: 353 KB for all 35,648 keys, built alone) | 0.01                                                              |
+| heap kept per state, edit at the end, look-up in each, last 50 / 500 states (KB) | 2,040 / 2,080                                      | 293 / 298                                                           | 0.14                                                              |
+| heap kept per state, edit at the end, no look-up                                 | 289 / 294                                          | 291 / 298                                                           | 1.01                                                              |
+| heap kept per state, edit at the start (50 states), KB                           | 11,600                                             | 9,870                                                               | 0.85 (the start edit also built the index inside the edit before) |
+| heap after building the document (MB, fresh process)                             | 57.14                                              | 58.09                                                               | 1.02 (+0.95 MB: `ids` and `ranks` of the first state)             |
+| heap growth per edit in a live editor: start / middle / end (KB)                 | 1,051 / 312 / 3.0                                  | 1,042 / 321 / 3.0                                                   | 0.99 / 1.03 / 1.0                                                 |
+
+What got worse: (1) a burst of look-ups is 3 to 7 times slower per look-up (about 0.3 microsecond instead of 0.05: a trie walk of about 5 levels, a rank, and a search of a root
+instead of one `Map.get`); (2) the first state costs 0.95 MB more (the trie); (3) the middle-edit growth per edit is 3% higher (a few arrays of the trie per edit); (4) code: +162 lines of
+new file and about +200 net in `lezer-view.ts`. A full-bench "heap after build" of 292 vs 355 MB (taken after the latency phase, in the same process) was NOT reproduced by a fresh-process
+build or by the per-edit growth above; it is not explained and is not used. The per-state heap of 290 KB at an end edit is the rest of a state (roots array, decorations, tree), not the index.
+
+## Checks run on the final code
+
+`npm run typecheck` clean; eslint (0 errors) and prettier on the changed files; jest `packages/cm6-blocks` 2128 passed, 102 skipped (parent 2104: +6 unit, +18 property tests); the parse
+fuzzer 60 s (seeds 5 and 9: 3,288 and 1,764 edits; the table lists the fuzzer's own known classes, no crash); Chromium, the whole suite with the detector on (`CMB_DETECT=1`, port 8471, run on the final code):
+399 passed, 5 skipped (same as the parent).
+
+## Verdict
+
+The look-up half of the goal is met: an edit does O(changed roots) index work (about 190 trie writes where it did 35,650 map inserts, 0.5% of the work), a look-up of a gone id costs one
+trie walk, and a state that nobody asks costs a few KB instead of 1.8 MB when it is asked. The price is a slower look-up in a hot loop (microseconds in total), 0.95 MB at the start and ~160 lines of
+a data structure. The benefit is real only where the first look-up after an edit was paid (it was: `aliveIds` when an id set is non-empty, focus restore, `byId`): 2.7 ms at middle and end edits in
+a 5,000-line document, and 1.7 MB per state kept (the undo history keeps them). It does NOT touch the larger cost of an edit near the start: stage 1's copy of every root after the edit (35,650 nodes, about 1 MB
+of heap per edit), which only a shape change (stage 2c: offsets relative to the parent) can remove. Keep it if documents of thousands of lines matter; for small documents it buys nothing measurable.

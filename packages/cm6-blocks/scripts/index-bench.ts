@@ -101,6 +101,32 @@ function main(): void {
   installDom();
   const out: Record<string, unknown> = {};
   let ed = open();
+  if (process.argv.includes("--build-only")) {
+    // eslint-disable-next-line no-console
+    console.log(JSON.stringify({ heapAfterBuildMB: heap() / 1048576 }));
+    process.exit(0);
+  }
+  if (process.argv.includes("--growth")) {
+    // the heap that 200 edits at each place leave behind in a live editor (the undo history and the rest of what an edit keeps)
+    const h0 = heap();
+    const res: Record<string, number> = {};
+    for (const [place, frac] of [
+      ["start", 0],
+      ["middle", 0.5],
+      ["end", 1],
+    ] as const) {
+      const at = where(frac);
+      const a = heap();
+      for (let e = 0; e < 200; e++)
+        ed.view.dispatch({
+          changes: e % 2 ? { from: at, to: at + 1 } : { from: at, insert: "q" },
+        });
+      res[place + "KBPerEdit"] = (heap() - a) / 1024 / 200;
+    }
+    // eslint-disable-next-line no-console
+    console.log(JSON.stringify({ h0MB: h0 / 1048576, ...res }));
+    process.exit(0);
+  }
   const total = count(ed.roots());
   out.nodes = total;
   out.roots = ed.roots().length;
