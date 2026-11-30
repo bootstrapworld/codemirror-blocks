@@ -1754,8 +1754,12 @@ export function createLezerBlockEditor(
   function advanceIn(v: LState, tr: Transaction, s: string): LState {
     // (the positions of the OLD roots are read from `v` by their rank: nothing here depends on which state the view holds)
     const old = v.roots as BlockNode[];
-    const fromAt = (i: number): number => v.starts.startOf(i) + old[i].f;
-    const toAt = (i: number): number => v.starts.startOf(i) + old[i].t;
+    // (a start is a walk of the persistent sums, O(log n): the binary searches over the roots ask the same ones again and again)
+    const startAt: number[] = new Array<number>(old.length);
+    const sAt = (i: number): number =>
+      startAt[i] ?? (startAt[i] = v.starts.startOf(i));
+    const fromAt = (i: number): number => sAt(i) + old[i].f;
+    const toAt = (i: number): number => sAt(i) + old[i].t;
     const rankV = (r: BNode): number => v.ranks.get(r.id) as number;
     const oldFrom = (r: BNode): number => fromAt(rankV(r));
     const oldTo = (r: BNode): number => toAt(rankV(r));
