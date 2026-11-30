@@ -61,15 +61,14 @@ describe("11. the content hash", () => {
       .find((n) => n.kind === "call")!
       .slots.flatMap((s) => s.nodes)
       .find((n) => n.value === "1")!;
-    ed.view.dispatch({ changes: { from: one.from, to: one.to, insert: "7" } });
+    const at = one.from; // (a block that the edit takes away: its place is read before)
+    ed.view.dispatch({ changes: { from: at, to: one.to, insert: "7" } });
     expect(checkLezerEditor(ed)).toEqual([]);
     const after = [h(ed, ed.roots()[0]), h(ed, ed.roots()[1])];
     expect(after[0]).not.toBe(before[0]); // the root changed
     expect(after[1]).toBe(before[1]); // another root did not
     // and a text change back gives the first hash again
-    ed.view.dispatch({
-      changes: { from: one.from, to: one.from + 1, insert: "1" },
-    });
+    ed.view.dispatch({ changes: { from: at, to: at + 1, insert: "1" } });
     expect(h(ed, ed.roots()[0])).toBe(before[0]);
   });
 

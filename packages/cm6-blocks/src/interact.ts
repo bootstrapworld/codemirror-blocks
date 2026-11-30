@@ -23,7 +23,7 @@
 import { createAutoScroll } from "./autoscroll";
 import { redo, undo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
-import type { LezerBlockEditor } from "./lezer-view";
+import type { Held, LezerBlockEditor } from "./lezer-view";
 import { plainComment } from "./render";
 import { Command, commandOf } from "./keys";
 import { Help, openHelp } from "./help";
@@ -162,11 +162,14 @@ export function attachInteraction(ed: LezerBlockEditor): {
     view.dispatch({
       effects: EditorView.scrollIntoView(n.from, { y: "center" }),
     });
+    // (the retries come after the page has had time to change: the block is held by its id)
+    const h = ed.hold(n);
     const again = (left: number) => () => {
       // (a switch to text mode can come before the retry: the block readers throw there)
       if (ed.mode === "text") return;
-      ed.focusNode(n);
-      if (ed.focusedNode() !== n && left > 0) setTimeout(again(left - 1), 30);
+      ed.focusHeld(h);
+      if (ed.focusedNode()?.id !== h.id && left > 0)
+        setTimeout(again(left - 1), 30);
     };
     setTimeout(again(5), 0);
   }
@@ -180,7 +183,8 @@ export function attachInteraction(ed: LezerBlockEditor): {
   /** `emptyEnterCommits`: Enter on an empty box commits (the comment box: emptying it removes the comment, a feature of this editor) */
   type Log = {
     action: string;
-    target: BNode | null;
+    /** the block the box belongs to (held by id: an edit elsewhere may copy it or take it away) */
+    target: Held | null;
     emptyEnterCommits?: boolean;
   };
   function box(
@@ -242,7 +246,10 @@ export function attachInteraction(ed: LezerBlockEditor): {
     });
     let finished = false;
     // (an edit made elsewhere, or a replaced document, may take the block the box belongs to out of the tree: what is typed has nowhere to go)
-    const dead = (): boolean => !!log.target && !ed.doc.byId.has(log.target.id);
+    const dead = (): boolean => !!log.target && !ed.held(log.target);
+    /** the block of the log entry, as it is now (null: gone, or no block) */
+    const target = (): BNode | null =>
+      log.target ? ed.held(log.target) : null;
     const finish = (): void => {
       if (finished) return;
       finished = true;
@@ -274,17 +281,17 @@ export function attachInteraction(ed: LezerBlockEditor): {
         if (t.trim() === "" && !log.emptyEnterCommits)
           ed.act(
             log.action + "Cancel",
-            log.target,
+            target(),
             { how: "enter-empty" },
             () => {}
           );
         else
-          ed.act(log.action, log.target, { how: "enter", text: t }, () =>
+          ed.act(log.action, target(), { how: "enter", text: t }, () =>
             commit(t)
           );
       } else if (e.key === "Escape" || (e.altKey && e.code === "KeyQ")) {
         e.preventDefault();
-        ed.act(log.action + "Cancel", log.target, {}, finish);
+        ed.act(log.action + "Cancel", target(), {}, finish);
       }
     }) as EventListener);
     // (blur commits, as in the old editor, unless the text is empty: that cancels. Focus goes where the click put it)
@@ -302,9 +309,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
       }
       finish();
       if (t.trim() !== "" && !dead())
-        ed.act(log.action, log.target, { how: "blur", text: t }, () =>
-          commit(t)
-        );
+        ed.act(log.action, target(), { how: "blur", text: t }, () => commit(t));
       if (to && to.isConnected && to.focus) to.focus();
     };
     input.addEventListener("blur", (e) => {
@@ -351,15 +356,16 @@ export function attachInteraction(ed: LezerBlockEditor): {
     // a node that is not drawn (outside the viewport) has no place for a box: it would sit in a detached element and show up later
     if (!el.isConnected) return;
     const text = el.firstElementChild as HTMLElement | null;
+    const h = ed.hold(node);
     const back = () => {
       if (text) text.classList.remove("blocks-text-hidden");
-      ed.focusNode(node);
+      ed.focusHeld(h);
     };
     ed.say(
       `editing ${typed ?? node.value ?? ""}.  Use Enter to save, and Alt-Q to cancel`
     );
     box(
-      { action: "edit", target: node },
+      { action: "edit", target: h },
       typed ?? (node.kind === "blank" ? "" : (node.value ?? "")),
       (input) => {
         if (text) {
@@ -369,14 +375,19 @@ export function attachInteraction(ed: LezerBlockEditor): {
       },
       back,
       (t) => {
-        if (t === (node.value ?? "")) return;
-        ed.replaceText(node, t);
+        // (the box is only committed while its block is in the tree: see `dead`)
+        const n = ed.held(h);
+        if (!n || t === (n.value ?? "")) return;
+        ed.replaceText(n, t);
         ed.say(`changed ${t}`);
       },
       typed === undefined,
       // (a text with line breaks, such as a docstring, goes in a textarea: an input would drop the breaks, and leaving the box would write that)
       (typed ?? node.value ?? "").includes("\n"),
-      (t) => (t === (node.value ?? "") ? null : ed.refuseReplace(node, t))
+      (t) => {
+        const n = ed.held(h);
+        return !n || t === (n.value ?? "") ? null : ed.refuseReplace(n, t);
+      }
     );
   }
 
@@ -389,6 +400,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
     const el = renderer.element(node);
     if (!el.isConnected) return;
     const initial = ed.copyText(node);
+    const h = ed.hold(node);
     const line = view.state.doc.lineAt(node.from);
     const indent = (
       line.text
@@ -400,18 +412,19 @@ export function attachInteraction(ed: LezerBlockEditor): {
     );
     // the text to write for what was typed (null: nothing to change)
     const allText = (t: string) => {
+      const n = ed.held(h);
       const v = t.replace(/\r\n?/g, "\n").replace(/\s+$/, "");
-      if (v.trim() === "" || v === initial) return null;
+      if (!n || v.trim() === "" || v === initial) return null;
       // (a Python statement's range ends with its newline: the text typed does not, so what the old range ended with stays)
       const tail = (
         view.state.doc
-          .sliceString(node.from, node.to)
+          .sliceString(n.from, n.to)
           .match(/\s*$/) as RegExpMatchArray
       )[0];
-      return { v, snippet: v.replace(/\n/g, "\n" + indent) + tail };
+      return { v, snippet: v.replace(/\n/g, "\n" + indent) + tail, node: n };
     };
     box(
-      { action: "editAll", target: node },
+      { action: "editAll", target: h },
       pasted?.text ?? initial,
       (field) => {
         el.classList.add("blocks-editing");
@@ -423,13 +436,13 @@ export function attachInteraction(ed: LezerBlockEditor): {
       },
       () => {
         el.classList.remove("blocks-editing");
-        ed.focusNode(node);
+        ed.focusHeld(h);
       },
       (t) => {
         const r = allText(t);
         if (!r) return;
         try {
-          ed.replaceText(node, r.snippet);
+          ed.replaceText(r.node, r.snippet);
           ed.say(`changed ${r.v.replace(/\s+/g, " ")}`);
         } catch (err) {
           ed.lastError = (err as Error).message;
@@ -439,7 +452,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
       true,
       (t) => {
         const r = allText(t);
-        return r ? ed.refuseReplace(node, r.snippet) : null;
+        return r ? ed.refuseReplace(r.node, r.snippet) : null;
       },
       pasted?.message
     );
@@ -458,17 +471,19 @@ export function attachInteraction(ed: LezerBlockEditor): {
         ? `editing comment: ${words}.  Use Enter to save, and Alt-Q to cancel`
         : "adding a comment.  Use Enter to save, and Alt-Q to cancel"
     );
+    const h = ed.hold(host);
     box(
-      { action: "comment", target: host, emptyEnterCommits: true },
+      { action: "comment", target: h, emptyEnterCommits: true },
       words,
       (input) =>
         renderer
           .element(host)
           .insertBefore(input, renderer.element(host).firstChild),
-      () => ed.focusNode(host),
+      () => ed.focusHeld(h),
       (t) => {
         try {
-          ed.setComment(host, t);
+          const n = ed.held(h);
+          if (n) ed.setComment(n, t);
         } catch (err) {
           ed.lastError = (err as Error).message;
         }
@@ -485,19 +500,29 @@ export function attachInteraction(ed: LezerBlockEditor): {
     pasted?: { text: string; message: string }
   ): void {
     ed.say("inserting.  Use Enter to save, and Alt-Q to cancel");
+    const a = ed.hold(anchor);
+    const sh = ed.holdSlot(slot);
+    const slotNow = (): Slot => {
+      const sl = ed.heldSlot(sh);
+      if (!sl)
+        throw new Error(
+          `node ${sh.ownerId} (${sh.ownerKind}) is no longer in the tree: look it up again after an edit`
+        );
+      return sl;
+    };
     box(
-      { action: "insert", target: anchor },
+      { action: "insert", target: a },
       pasted?.text ?? "",
       put,
-      () => ed.focusNode(anchor),
+      () => ed.focusHeld(a),
       (t) => {
         if (t.trim() === "") return;
         try {
-          const had = slot.nodes.length;
-          ed.insertText(slot, index, t);
+          const had = slotNow().nodes.length;
+          ed.insertText(slotNow(), index, t);
           // focus goes to the block that was inserted, as in the old editor (its edit's focus hint), so that a redo comes back to it too
           // (the slot is the one of the tree after the edit)
-          const now = ed.latest(slot);
+          const now = slotNow();
           const made =
             now.nodes.length > had
               ? now.nodes[index + (now.nodes.length - had) - 1]
@@ -510,7 +535,10 @@ export function attachInteraction(ed: LezerBlockEditor): {
       },
       !pasted,
       pasted?.text.includes("\n") ?? false,
-      (t) => (t.trim() === "" ? null : ed.refuseInsert(slot, index, t)),
+      (t) => {
+        const sl = ed.heldSlot(sh);
+        return t.trim() === "" || !sl ? null : ed.refuseInsert(sl, index, t);
+      },
       pasted?.message
     );
   }
@@ -641,10 +669,10 @@ export function attachInteraction(ed: LezerBlockEditor): {
     help: (n, _e, handled) => {
       handled();
       if (help) return;
-      const back = n;
+      const back = ed.hold(n);
       help = openHelp(view.dom.parentElement ?? view.dom, isMac(), () => {
         help = null;
-        ed.focusNode(back);
+        ed.focusHeld(back);
       });
     },
     // the old editor's "Shift Focus": the focus goes to the toolbar (Tab from there comes back: the page's toolbar calls `focusEditor`)
@@ -1086,13 +1114,13 @@ export function attachInteraction(ed: LezerBlockEditor): {
   type Trash = { trash: Element };
   type AnyTarget = Target | Trash;
   interface Drag {
-    node: BNode;
-    /** what moves: the selected blocks when the dragged one is selected, else just it */
-    group: BNode[];
+    /** the dragged block (its id: an edit during the drag can copy the block, or take it away) */
+    nodeId: number;
+    /** what moves: the selected blocks when the dragged one is selected, else just it (ids) */
+    group: number[];
     x: number;
     y: number;
     on: boolean;
-    target: AnyTarget | null;
     mark: Element | null;
     /** a finger: the drag starts after a long press (a quick swipe scrolls the page) */
     touch: boolean;
@@ -1102,6 +1130,10 @@ export function attachInteraction(ed: LezerBlockEditor): {
     /** where in the block the pointer took hold of it */
     grab?: { dx: number; dy: number };
   }
+  /** a block of the current state by its id (null: gone) */
+  const nodeNow = (id: number): BNode | null => ed.doc.byId.get(id) ?? null;
+  const nodesOf = (ids: number[]): BNode[] =>
+    ids.flatMap((id) => nodeNow(id) ?? []);
   const LONG_PRESS_MS = 350;
   let pressedFocused = false;
   let drag: Drag | null = null;
@@ -1117,7 +1149,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
   function targetAt(
     x: number,
     y: number,
-    node: BNode | null
+    nodeId: number | null
   ): { target: AnyTarget; mark: Element | null } | null {
     const el = doc.elementFromPoint(x, y);
     const can = el?.closest(".TrashCan");
@@ -1140,23 +1172,22 @@ export function attachInteraction(ed: LezerBlockEditor): {
         ? { target: { at: pos }, mark: null }
         : null;
     }
-    if (ed.isBlank(hit) && hit.id !== node?.id)
+    if (ed.isBlank(hit) && hit.id !== nodeId)
       return { target: { blank: hit }, mark: renderer.element(hit) };
     const root = rootsOf(hit);
     // (edited: the edge zones of top-level blocks are gone, the old editor has none) a drop on a value inside a top-level block replaces it: in the old editor only the nodes that are "normally editable" (a literal, a blank) are drop targets, a compound block is not
     if (
       hit !== root &&
-      hit.id !== node?.id &&
+      hit.id !== nodeId &&
       hit.slots.length === 0 &&
       hit.kind !== "comment" &&
-      !(node && isInside(hit, node))
+      !(nodeId !== null && isInside(hit, nodeId))
     )
       return { target: { blank: hit }, mark: renderer.element(hit) };
     return null;
   }
-  const isInside = (n: BNode, of: BNode): boolean => {
-    for (let c: BNode | null = n; c; c = c.parent)
-      if (c.id === of.id) return true;
+  const isInside = (n: BNode, of: number): boolean => {
+    for (let c: BNode | null = n; c; c = c.parent) if (c.id === of) return true;
     return false;
   };
   /** where a drop went, for the log: a gap (the slot and index) or a hole (its place) */
@@ -1237,8 +1268,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
       if (drag?.on) {
         if (drag.touch) markHoles(true);
         for (const g of drag.group)
-          if (renderer.has(g))
-            renderer.element(g).classList.add("blocks-drag-source");
+          renderer.elementOf(g)?.classList.add("blocks-drag-source");
         retarget(drag, pointer.x, pointer.y);
       } else if (tdrag?.on) {
         if (tdrag.touch) markHoles(true);
@@ -1282,12 +1312,8 @@ export function attachInteraction(ed: LezerBlockEditor): {
     dropLine.style.top = `${(top - outer.top + scroller.scrollTop * scaleY) / scaleY}px`;
     dropLine.style.height = `${lineH / scaleY}px`;
   }
-  function retarget(
-    d: { mark: Element | null; target?: AnyTarget | null },
-    x: number,
-    y: number
-  ): void {
-    const hit = targetAt(x, y, drag?.on ? drag.node : null);
+  function retarget(d: { mark: Element | null }, x: number, y: number): void {
+    const hit = targetAt(x, y, drag?.on ? drag.nodeId : null);
     showDropLine(hit && "at" in hit.target ? hit.target.at : null);
     if (hit?.mark !== d.mark) {
       d.mark?.classList.remove("blocks-drop-target", "blocks-drop-replace");
@@ -1296,7 +1322,6 @@ export function attachInteraction(ed: LezerBlockEditor): {
       if (hit && "blank" in hit.target)
         hit.mark?.classList.add("blocks-drop-replace");
     }
-    if ("target" in d) d.target = hit?.target ?? null;
     d.mark = hit?.mark ?? null;
   }
   /** Escape cancels a drag in progress (nothing is written; the click that the let-go would make is swallowed) */
@@ -1460,8 +1485,8 @@ export function attachInteraction(ed: LezerBlockEditor): {
   });
   /** a copy of the dragged block (more than one selected: the first, with a count) that follows the pointer, as the old editor's drag preview */
   function makeBlockGhost(d: Drag): HTMLElement | null {
-    if (!renderer.has(d.node)) return null;
-    const src = renderer.element(d.node);
+    const src = renderer.elementOf(d.nodeId);
+    if (!src) return null;
     const copy = src.cloneNode(true) as HTMLElement;
     copy.removeAttribute("id");
     copy.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
@@ -1495,8 +1520,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
     moveBlockGhost(d, d.x, d.y);
     dom.classList.add("blocks-dragging");
     for (const g of d.group)
-      if (renderer.has(g))
-        renderer.element(g).classList.add("blocks-drag-source");
+      renderer.elementOf(g)?.classList.add("blocks-drag-source");
     if (d.touch) {
       dom.classList.add("blocks-touch-drag");
       markHoles(true);
@@ -1515,8 +1539,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
       drag.ghost?.remove();
       drag.mark?.classList.remove("blocks-drop-target", "blocks-drop-replace");
       for (const g of drag.group)
-        if (renderer.has(g))
-          renderer.element(g).classList.remove("blocks-drag-source");
+        renderer.elementOf(g)?.classList.remove("blocks-drag-source");
     }
     showDropLine(null);
     dom.classList.remove("blocks-dragging");
@@ -1536,15 +1559,14 @@ export function attachInteraction(ed: LezerBlockEditor): {
     drag = {
       touch,
       timer: null,
-      node,
+      nodeId: node.id,
       group:
         renderer.isSelected(node) && ed.selectedBlocks().length
-          ? ed.selectedBlocks()
-          : [node],
+          ? ed.selectedBlocks().map((n) => n.id)
+          : [node.id],
       x: e.clientX,
       y: e.clientY,
       on: false,
-      target: null,
       mark: null,
       grab: (() => {
         const r = renderer.element(node).getBoundingClientRect();
@@ -1597,13 +1619,13 @@ export function attachInteraction(ed: LezerBlockEditor): {
     if (!drag) return;
     const d = drag;
     if (d.on) {
-      const hit = targetAt(e.clientX, e.clientY, d.node);
+      const hit = targetAt(e.clientX, e.clientY, d.nodeId);
       swallowClick = true;
       setTimeout(() => (swallowClick = false), 0);
       clearDrag();
       ed.act(
         "drag",
-        d.node,
+        nodeNow(d.nodeId),
         {
           to: hit ? describeTarget(hit.target) : null,
           count: d.group.length,
@@ -1618,7 +1640,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
               typing.blur();
             ed.clearSelection();
             ed.removeNodes(
-              d.group.filter((n) => renderer.has(n)),
+              nodesOf(d.group.filter((g) => renderer.elementOf(g))),
               true
             );
             // (a finger's long press focuses no block: with nothing focused afterwards, focus goes to the block that had it last, or the first)
@@ -1626,7 +1648,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
               ed.focusEditor();
           } else if (to) {
             try {
-              ed.moveNodes(d.group, to);
+              ed.moveNodes(nodesOf(d.group), to);
             } catch (err) {
               ed.lastError = (err as Error).message;
               beep("drop-refused");

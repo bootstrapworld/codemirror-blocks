@@ -1,5 +1,6 @@
 // shared by the jsdom specs of the Lezer editor
 import {
+  allowStale,
   createLezerBlockEditor,
   LezerBlockEditor,
   LezerOptions,
@@ -40,6 +41,9 @@ export const TEXT: Record<string, string> = {
  * parent, the name of its slot, and the ids of its children, one line each.
  */
 export function snapshot(roots: readonly BNode[]): string[] {
+  return allowStale(() => snapshotOf(roots)); // (it looks at states on purpose, old ones too)
+}
+function snapshotOf(roots: readonly BNode[]): string[] {
   const out: string[] = [];
   const go = (n: BNode, path: string): void => {
     out.push(
@@ -68,6 +72,7 @@ export function make(
   const ed = createLezerBlockEditor(parent, text ?? TEXT[l], {
     ...OPTS[l],
     freezeTrees: true,
+    detectStale: true,
     ...extra,
   });
   made.push(ed);

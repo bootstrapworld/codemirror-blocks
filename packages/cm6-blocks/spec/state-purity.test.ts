@@ -8,7 +8,7 @@
  */
 import { make, snapshot } from "./helpers";
 import { LANGS, mulberry32 } from "./steps";
-import { checkLezerEditor, treeOf } from "../src/lezer-view";
+import { allowStale, checkLezerEditor, treeOf } from "../src/lezer-view";
 import type { EditorState } from "@codemirror/state";
 
 const SRC = "(a 1)\n(b 2)\n(c 3)\n";
@@ -59,8 +59,8 @@ describe("a state that is computed and never applied", () => {
     const now = ed.roots()[3];
     expect(now.id).toBe(last.id);
     expect(now).not.toBe(last);
-    expect(now.from).toBe(last.from + 6);
-    expect(last.from).toBe(12);
+    expect(now.from).toBe(allowStale(() => last.from) + 6);
+    expect(allowStale(() => last.from)).toBe(12); // (the snapshot of the old state: read on purpose)
     expect(ed.latest(last)).toBe(now);
     // a root before the edit is shared by the two states
     const prev = treeOf(ed, ed.view.state);

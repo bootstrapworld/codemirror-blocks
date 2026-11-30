@@ -276,6 +276,10 @@ export class Renderer {
   has(node: BNode): boolean {
     return this.els.has(node.id);
   }
+  /** the element of the block with this id, if it is drawn (what something that holds an id asks) */
+  elementOf(id: number): HTMLElement | undefined {
+    return this.els.get(id);
+  }
 
   /** is the block selected? */
   isSelected(node: BNode): boolean {

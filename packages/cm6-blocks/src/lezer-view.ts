@@ -141,6 +141,13 @@ export interface LezerOptions {
    * throws at once, where it is made, instead of corrupting the state later). Off by default: it costs a pass over the new nodes.
    */
   freezeTrees?: boolean;
+  /**
+   * Find the reads of a node that a later state has replaced (for tests): a node of a state that a later state has superseded throws when
+   * `.from`, `.to` or `.parent` is read, unless the read is made through `ed.latest` or inside `allowStale`. Editor code keeps ids, not nodes
+   * (stage 2a of doc/experiments/cm6-immutable-tree.md): this finds the code that does not. Needs `freezeTrees`; off by default (it puts an
+   * accessor on every node).
+   */
+  detectStale?: boolean;
   /** Shift-Tab on a block calls this (the old editor moves the focus to its toolbar); without it the key does what the browser does */
   focusToolbar?: () => void;
   /** sounds (the old editor's beep and wrap sound) are played; false: none (also `ed.setSounds`). Default true */
@@ -200,6 +207,24 @@ export interface HeightStats {
   gutterSyncs: number;
   /** spacers for the lines CodeMirror does not draw that were set to the height of the lines they stand for */
   gapFixes: number;
+}
+
+/** the id of a block, and the place it had (one step per level, from the program): what is held across an edit instead of the node */
+export interface Held {
+  readonly id: number;
+  readonly kind: string;
+  readonly place: readonly {
+    readonly ownerId: number;
+    readonly slot: string;
+    readonly index: number;
+    readonly count: number;
+  }[];
+}
+/** a slot held across an edit: its owner's id (and kind, for a message) and its name */
+export interface SlotHeld {
+  readonly ownerId: number;
+  readonly ownerKind: string;
+  readonly name: string;
 }
 
 export interface LezerStats {
@@ -430,6 +455,19 @@ export interface LezerBlockEditor extends ViewSurface {
   /** apply one text change as one undo step */
   change(c: TextChange): void;
   focusNode(node: BNode): void;
+  /**
+   * A block that something holds while edits can come (an edit box, a dialog, a timer): its id, and where it was (the slot and index at
+   * each level), to find a neighbour when it is gone. Never the node: an edit gives the block a new copy, and a block can go.
+   */
+  hold(node: BNode): Held;
+  /** the block of the current state that `h` stands for, null if it is gone */
+  held(h: Held): BNode | null;
+  /** the same for a slot: the owner's id and the slot's name */
+  holdSlot(slot: Slot): SlotHeld;
+  /** the slot of the current state, null if its owner is gone */
+  heldSlot(h: SlotHeld): Slot | null;
+  /** focus the block that `h` stands for; if it is gone, the block nearest to the place it had (as `focusNode` does for a gone node) */
+  focusHeld(h: Held): void;
   focusedNode(): BNode | null;
   /**
    * The mode: "blocks" (the program drawn as blocks over the text) or "text" (plain CodeMirror text, no block layer, no block keys). `setMode` switches at
@@ -620,6 +658,49 @@ const differsAround = (
 };
 
 // (a root of no width, which the parser makes when it recovers from an error, has nothing to replace: CodeMirror refuses the decoration)
+/* ---- the stale-read detector (option `detectStale`) */
+
+/** the nodes that a later state of an editor has replaced (they are in no live tree) */
+const superseded = new WeakSet<BNode>();
+let allowing = 0;
+/** the reads of a superseded node that were made (and thrown), for a test or a soak that wants to see them all */
+export const staleReads: string[] = [];
+/** run `fn` with the detector off: a test that looks at an old state on purpose, or code that is about old nodes (`ed.latest`) */
+export function allowStale<T>(fn: () => T): T {
+  allowing++;
+  try {
+    return fn();
+  } finally {
+    allowing--;
+  }
+}
+/** `from`, `to` and `parent` of a node become accessors that say when the node has been superseded and is read (the value is kept in the closure) */
+function watchStale(n: BNode): void {
+  for (const key of ["from", "to", "parent"] as const) {
+    const v = n[key];
+    Object.defineProperty(n, key, {
+      get(): unknown {
+        if (allowing === 0 && superseded.has(n)) {
+          const msg = `a stale read: ${n.kind}#${n.id}.${key} (a node of a state that a later state has replaced)`;
+          staleReads.push(msg + "\n" + (new Error().stack ?? ""));
+          throw new Error(msg);
+        }
+        return v;
+      },
+      set(): void {
+        throw new TypeError(`${n.kind}#${n.id}.${key} is frozen`);
+      },
+      enumerable: true,
+      configurable: false,
+    });
+  }
+}
+/** after the view has taken a state: the roots of the state before that the new one does not hold are superseded (with every node in them) */
+function supersede(before: readonly BNode[], after: readonly BNode[]): void {
+  const keep = new Set(after);
+  for (const r of before) if (!keep.has(r)) walk(r, (n) => superseded.add(n));
+}
+
 const drawn = (n: BNode): boolean =>
   n.kind !== "error" && !(n.to === n.from && n.parent?.kind === "program");
 const widgetNode = (d: Decoration): BNode => (d.spec.widget as RootWidget).node;
@@ -1436,12 +1517,24 @@ export function createLezerBlockEditor(
     // which is made once for it, tells; a node that is gone is the slow case)
     return n.id >= 0 ? (treeIndex(v).get(n.id) ?? null) : null;
   };
+  /**
+   * What an entry of the activity log says about the block it is about. A block that is in the tree is read from the current one; one that
+   * is gone (a page's call with a node that an edit removed, which is then refused) is read as it was when it went.
+   */
+  const logTarget = (n: BNode): { kind: string; from: number; to: number } => {
+    notStale(n, byId(n.id));
+    return allowStale(() => ({ kind: n.kind, from: n.from, to: n.to }));
+  };
+  /** the node of the current state with this id, null if there is none (a block that an edit took out of the tree) */
+  const byId = (id: number): BNode | null =>
+    treeIndex(liveValue()).get(id) ?? null;
   const decoFor = (n: BNode): Decoration =>
     Decoration.replace({ widget: new RootWidget(n, renderer, counters) });
   const freezeRoots = (roots: BNode[]): BNode[] => {
     if (!options.freezeTrees) return roots;
     const f = (n: BNode): void => {
       if (Object.isFrozen(n)) return; // (a root that two states share, and all that is in it, is frozen already)
+      if (options.detectStale) watchStale(n);
       Object.freeze(n);
       for (const sl of n.slots) {
         for (const c of sl.nodes) f(c);
@@ -2055,6 +2148,8 @@ export function createLezerBlockEditor(
   const patchPage = ViewPlugin.define(() => ({
     update(u) {
       if (!u.docChanged) return;
+      if (options.detectStale)
+        supersede(u.startState.field(field).roots, u.state.field(field).roots);
       const list: PatchList[] = [];
       for (let p = u.state.field(field).patches; p && p !== patched; p = p.prev)
         list.push(p);
@@ -2280,19 +2375,23 @@ export function createLezerBlockEditor(
    * path could not be followed to its end.
    */
   interface Step {
-    owner: BNode;
+    /** the id of the block whose slot it is (a block is looked up by id in the current state: it may have been copied by an edit, or be gone) */
+    ownerId: number;
     slot: string;
     index: number;
     count: number;
   }
   interface Snap {
-    node: BNode;
+    /** the id of the focused block, null when the focus was in none */
+    id: number | null;
     pos: number;
     place: Step[];
-    /** the outermost selected blocks, each with its place */
-    sel: { node: BNode; place: Step[] }[];
-    /** the outermost collapsed blocks, each with its place */
-    folded: { node: BNode; place: Step[] }[];
+    /** the path of the focused block (for the undo history) */
+    path: PathStep[] | null;
+    /** the outermost selected blocks (by id), each with its place */
+    sel: { id: number; place: Step[] }[];
+    /** the outermost collapsed blocks (by id), each with its place */
+    folded: { id: number; place: Step[] }[];
     /** the focus was in a box that is no block's (the pending box of top-level typing): where it was; an edit that removes the box gives the focus to a block there */
     boxPos?: number;
   }
@@ -2300,7 +2399,7 @@ export function createLezerBlockEditor(
     const steps: Step[] = [];
     for (let c: BNode | null = node; c && c.parent && c.slot; c = c.parent) {
       steps.unshift({
-        owner: c.parent,
+        ownerId: c.parent.id,
         slot: c.slot.name,
         index: c.slot.nodes.indexOf(c),
         count: c.slot.nodes.length,
@@ -2308,12 +2407,12 @@ export function createLezerBlockEditor(
     }
     return steps;
   }
-  const alive = (n: BNode): boolean => current(n) !== null;
+  const alive = (n: BNode): boolean => byId(n.id) !== null;
   function resolvePlace(steps: Step[]): { node: BNode | null; exact: boolean } {
     let k = steps.length - 1;
-    while (k >= 0 && !alive(steps[k].owner)) k--;
+    while (k >= 0 && !byId(steps[k].ownerId)) k--;
     if (k < 0) return { node: null, exact: false };
-    let owner = current(steps[k].owner) as BNode;
+    let owner = byId(steps[k].ownerId) as BNode;
     let node: BNode | null = owner === program ? null : owner;
     for (let i = k; i < steps.length; i++) {
       const st = steps[i];
@@ -2363,11 +2462,11 @@ export function createLezerBlockEditor(
   }
 
   /** the outermost nodes of a set: those whose parent is not in it, each with its place */
-  function outermost(set: BNode[]): { node: BNode; place: Step[] }[] {
-    const all = new Set(set);
+  function outermost(set: BNode[]): { id: number; place: Step[] }[] {
+    const all = new Set(set.map((n) => n.id));
     return set
-      .filter((n) => !(n.parent && all.has(n.parent)))
-      .map((n) => ({ node: n, place: placeOf(n) }));
+      .filter((n) => !(n.parent && all.has(n.parent.id)))
+      .map((n) => ({ id: n.id, place: placeOf(n) }));
   }
 
   function takeSnapshot(): Snap | null {
@@ -2377,7 +2476,7 @@ export function createLezerBlockEditor(
       active && view.contentDOM.contains(active)
         ? renderer.nodeOf(active)
         : null;
-    const f = node && alive(node) ? node : null;
+    const f = node && alive(node) ? node : null; // (nodeOf answers from the current state: alive is a check of the element's id)
     const boxPos =
       !node && active && view.dom.contains(active) && active !== view.contentDOM
         ? (ed.pendingAt() ?? undefined)
@@ -2391,9 +2490,10 @@ export function createLezerBlockEditor(
     if (!f && !sel.length && !folded.length && boxPos === undefined)
       return null;
     return {
-      node: f as BNode,
+      id: f ? f.id : null,
       pos: f ? f.from : 0,
       place: f ? placeOf(f) : [],
+      path: f ? pathOf(f) : null,
       sel,
       folded,
       boxPos,
@@ -2411,9 +2511,9 @@ export function createLezerBlockEditor(
       put: (n: BNode) => void
     ): void => {
       for (const m of list) {
-        if (alive(m.node)) continue; // kept
+        if (byId(m.id)) continue; // kept
         // (a block inside one that is gone has nowhere to follow: its marks do not land on a neighbour of the gone one)
-        if (m.place.length && !alive(m.place[m.place.length - 1].owner))
+        if (m.place.length && !byId(m.place[m.place.length - 1].ownerId))
           continue;
         const r = resolvePlace(m.place);
         if (r.node && r.exact && !has(r.node)) put(r.node);
@@ -2456,7 +2556,12 @@ export function createLezerBlockEditor(
    * when blocks remain but none is drawn yet (a document replaced while scrolled far down: CodeMirror draws the new one after the update).
    */
   function keepFocusInEditor(s: Snap | null): void {
-    if (!s || (!s.node && s.boxPos === undefined) || gone || !isBlockMode())
+    if (
+      !s ||
+      (s.id === null && s.boxPos === undefined) ||
+      gone ||
+      !isBlockMode()
+    )
       return;
     const doc_ = view.dom.ownerDocument;
     const active = doc_.activeElement;
@@ -2509,7 +2614,7 @@ export function createLezerBlockEditor(
       active && view.contentDOM.contains(active)
         ? renderer.nodeOf(active)
         : null;
-    return node && alive(node) ? pathOf(node) : null;
+    return node ? pathOf(node) : null;
   }
   /** the focus the last edit left is what a redo goes back to: read it when the next thing happens, not while the edit is still going */
   function settleHistoryFocus(): void {
@@ -2574,7 +2679,7 @@ export function createLezerBlockEditor(
     const active = view.dom.ownerDocument.activeElement;
     if (active && view.contentDOM.contains(active) && renderer.nodeOf(active))
       return;
-    if (!s.node) {
+    if (s.id === null) {
       // the focus was in a box of the editor that is not a block's (the pending box): if the edit took the box away, a block at its place has it now
       if (s.boxPos === undefined || (active && view.dom.contains(active)))
         return;
@@ -2587,7 +2692,8 @@ export function createLezerBlockEditor(
       return;
     }
     let target: BNode | null;
-    if (alive(s.node)) target = current(s.node);
+    const kept = byId(s.id);
+    if (kept) target = kept;
     else {
       target = resolvePlace(s.place).node;
       if (!target) {
@@ -2620,7 +2726,8 @@ export function createLezerBlockEditor(
     });
   }
   const currentText = () => view.state.doc.toString();
-  let lastNode: BNode | null = null;
+  /** the id of the block that last took the focus (looked up in the current state when it is asked for) */
+  let lastId: number | null = null;
   /** the text change that writes `snippet` as element `index` of a list slot (an empty list too) */
   function changeFor(slot: Slot, index: number, snippet: string): TextChange {
     if (slot.pieces)
@@ -2721,9 +2828,18 @@ export function createLezerBlockEditor(
   }
   /** Nodes are only good until the next change that rebuilds their root: refuse a stale one (throws). */
   const live = (n: BNode): void => {
-    if (!alive(n))
+    const now = byId(n.id);
+    if (!now)
       throw new Error(
         `node ${n.id} (${n.kind}) is no longer in the tree: look it up again after an edit`
+      );
+    notStale(n, now);
+  };
+  /** under `detectStale`: the editor's own code passes the nodes of the current state, never one it kept (the public methods give a page's nodes the current ones) */
+  const notStale = (n: BNode, now: BNode | null): void => {
+    if (now && now !== n && options.detectStale && allowing === 0)
+      throw new Error(
+        `a stale node: ${n.kind}#${n.id} is not the node of the current state`
       );
   };
 
@@ -3409,7 +3525,7 @@ export function createLezerBlockEditor(
     beginTemplateDrag: (e, name) => interaction.beginTemplateDrag(e, name),
     edit: (node, typed) => interaction.edit(node, typed),
     latest: (x) => x,
-    lastFocused: () => (lastNode ? current(lastNode) : null),
+    lastFocused: () => (lastId !== null ? byId(lastId) : null),
     focusEditor() {
       const n =
         ed.lastFocused() ??
@@ -3473,13 +3589,7 @@ export function createLezerBlockEditor(
       return interaction.search;
     },
     act: (action, target, detail, fn, skip) =>
-      recorder.act(
-        action,
-        target ? { kind: target.kind, from: target.from, to: target.to } : null,
-        detail,
-        fn,
-        skip
-      ),
+      recorder.act(action, target ? logTarget(target) : null, detail, fn, skip),
     activityLog: () => recorder.entries(),
     clearActivityLog: () => recorder.clear(view.state.doc.toString()),
     exportActivity: () => recorder.export(),
@@ -4043,15 +4153,33 @@ export function createLezerBlockEditor(
       if (found) ed.focusNode(found);
     },
     change: dispatch,
+    hold: (node) => ({ id: node.id, kind: node.kind, place: placeOf(node) }),
+    held: (h) => byId(h.id),
+    holdSlot: (slot) => ({
+      ownerId: slot.owner.id,
+      ownerKind: slot.owner.kind,
+      name: slot.name,
+    }),
+    heldSlot: (h) =>
+      byId(h.ownerId)?.slots.find((q) => q.name === h.name) ?? null,
+    focusHeld(h) {
+      const now = byId(h.id);
+      if (now) return ed.focusNode(now);
+      const near = nearestDrawn(resolvePlace([...h.place]).node);
+      if (near) ed.focusNode(near);
+    },
     focusNode(node) {
       // (a comment that goes with a block is not a block: the focus goes to the block)
+      notStale(node, byId(node.id));
       if (alive(node) && isAttached(node)) node = ownerOf(node) ?? node;
       // (a block that an edit has taken out of the tree, such as the one an edit box was opened at, or a piece of text that did not parse,
       // which is no block: focus goes to the block at its place)
       // (or one inside a collapsed block, which has no place to be focused: the collapsed block that holds it)
       if (!alive(node) || !drawn(node) || hiddenByFold(node)) {
         const near = nearestDrawn(
-          alive(node) ? node : resolvePlace(placeOf(node)).node
+          alive(node)
+            ? node
+            : resolvePlace(allowStale(() => placeOf(node))).node // (a node a page gives that is gone: its own place, as it was)
         );
         if (!near) return;
         node = near;
@@ -4146,10 +4274,12 @@ export function createLezerBlockEditor(
       for (const t of trs) recorder.transaction(t);
       if (trs.some((t) => t.docChanged)) settleHistoryFocus();
       const snap = trs.some((t) => t.docChanged) ? takeSnapshot() : null;
-      const focusBefore = snap && snap.node ? pathOf(snap.node) : null;
+      const focusBefore = snap ? snap.path : null;
       const before = v.state;
       // (a comment that has the focus may come to go with a block, and is then hidden: the focus goes to that block)
       const hadFocus = trs.some((t) => t.docChanged) ? focusedBlock() : null;
+      const hadFocusId = hadFocus ? hadFocus.id : null;
+      const hadComment = !!hadFocus && hadFocus.kind === "comment";
       v.update(trs);
       // (a line next to a changed range that CodeMirror estimates again, and whose block did not change size, is not told about by the
       // observer of the roots: its height is read again once the page is laid out)
@@ -4174,8 +4304,10 @@ export function createLezerBlockEditor(
           }
         }
       if (trs.some((t) => t.docChanged)) renderer.refreshComments();
-      if (hadFocus && hadFocus.kind === "comment" && alive(hadFocus)) {
-        const owner = isAttached(hadFocus) ? ownerOf(hadFocus) : null;
+      const nowFocus =
+        hadComment && hadFocusId !== null ? byId(hadFocusId) : null;
+      if (nowFocus) {
+        const owner = isAttached(nowFocus) ? ownerOf(nowFocus) : null;
         if (owner && isDrawn(owner)) ed.focusNode(owner);
       }
       carryMarks(snap);
@@ -4467,15 +4599,51 @@ export function createLezerBlockEditor(
     }
     return out ?? x;
   };
-  for (const name of Object.keys(ed) as (keyof typeof ed)[]) {
-    const desc = Object.getOwnPropertyDescriptor(ed, name);
-    const f = desc && "value" in desc ? desc.value : null;
-    if (typeof f !== "function" || name === "destroy") continue;
-    (ed as unknown as Record<string, unknown>)[name] = (...a: unknown[]) =>
-      (f as (...x: unknown[]) => unknown).apply(ed, a.map(fresh));
+  // The editor's own code (the interaction layer, the search) works on `raw`, whose methods take what they are given as it is: they keep ids
+  // and look nodes up in the current state. What a page or a test calls is `whole`: the same methods, each taking the current version of the
+  // nodes and slots it is given (a caller may hold one across an edit). `lastError` and the other plain properties are forwarded.
+  const raw = forwardView(ed, () => view) as LezerBlockEditor;
+  const whole = {} as LezerBlockEditor;
+  for (const name of Reflect.ownKeys(raw)) {
+    const desc = Object.getOwnPropertyDescriptor(
+      raw,
+      name
+    ) as PropertyDescriptor;
+    const key = name as keyof LezerBlockEditor;
+    if ("value" in desc && typeof desc.value === "function") {
+      const f = desc.value as (...x: unknown[]) => unknown;
+      Object.defineProperty(whole, name, {
+        ...desc,
+        value:
+          name === "destroy"
+            ? f
+            : (...a: unknown[]) =>
+                f.apply(
+                  raw,
+                  allowStale(() => a.map(fresh))
+                ),
+      });
+    } else if ("value" in desc) {
+      Object.defineProperty(whole, name, {
+        get: () => raw[key],
+        set: (v) => {
+          (raw as unknown as Record<PropertyKey, unknown>)[key] = v;
+        },
+        enumerable: desc.enumerable,
+        configurable: true,
+      });
+    } else Object.defineProperty(whole, name, desc);
   }
-  const whole = forwardView(ed, () => view) as LezerBlockEditor;
-  const interaction = attachInteraction(whole);
+  // `say` is the hook of a page (the announcer, a test): what it sets on `whole` is what the editor's own code says through
+  const saySelf = raw.say;
+  raw.say = (text: string) => whole.say(text);
+  Object.defineProperty(whole, "say", {
+    value: saySelf,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
+  const interaction = attachInteraction(raw);
   // the active block, for assistive technology: the real attribute on the element with role="tree"
   // (cleared when the focus leaves the blocks), and the old editor's misspelling on the scroller
   const setActive = (id: string | null): void => {
@@ -4522,7 +4690,7 @@ export function createLezerBlockEditor(
   listen(view.scrollDOM, "scroll", checkDrawnLater);
   listen(view.dom, "focusin", ((e: FocusEvent) => {
     const n = renderer.nodeOf(e.target as Element);
-    if (n) lastNode = n;
+    if (n) lastId = n.id;
     const block = (e.target as Element).closest?.(".blocks-node[data-id]");
     setActive(n && block && view.contentDOM.contains(block) ? block.id : null);
     unqueue();

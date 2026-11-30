@@ -247,7 +247,7 @@ describe.each(LANGS)("comment blocks, orphan: %s", (l) => {
     const { ed, c } = rig(l);
     const n = ed.pasteText(c, CFG[l].call);
     expect(T(ed, n)).toBe(CFG[l].call);
-    expect(n!.from).toBeGreaterThan(c.to);
+    expect(n!.from).toBeGreaterThan(ed.latest(c).to);
     expect(ed.roots().filter((r) => r.kind === "comment").length).toBe(1);
     const ed2 = rig(l).ed;
     const c2 = ed2.roots().find((r) => r.kind === "comment")!;

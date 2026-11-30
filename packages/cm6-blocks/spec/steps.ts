@@ -24,6 +24,7 @@ export const LANGS: Record<string, Lang> = {
       parser: schemeParser as never,
       table: schemeTable,
       freezeTrees: true,
+      detectStale: true,
     },
     start: [
       "(define x 5)\n(f 1 2)\n(if (> x 1) 2 3)",
@@ -52,6 +53,7 @@ export const LANGS: Record<string, Lang> = {
       parser: javascriptParser as never,
       table: javascriptTable,
       freezeTrees: true,
+      detectStale: true,
     },
     start: [
       "let x = 1 + 2;\nf(x, 3);\nwhile (x < 9) { x = x + 1; g(x); }",
@@ -81,6 +83,7 @@ export const LANGS: Record<string, Lang> = {
       parser: pythonParser as never,
       table: pythonTable,
       freezeTrees: true,
+      detectStale: true,
     },
     start: [
       "x = 1 + 2\nf(x, 3)\nwhile x < 9:\n    x = x + 1\n    g(x)\ny = 2",

@@ -57,6 +57,7 @@ export function mountCMB(
     parser: schemeParser as never,
     table: schemeTable,
     freezeTrees: true,
+    detectStale: true,
     playSound: (sound: string) =>
       utils.playSound(sound === "wrap" ? utils.WRAP : utils.BEEP),
   } as never);
