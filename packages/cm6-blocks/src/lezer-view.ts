@@ -518,6 +518,8 @@ interface LState {
   patches: PatchList | null;
   /** node id -> id of the root that holds it (persistent: shared with the state before, changed for the roots that an edit rebuilds) */
   ids: IdMap;
+  /** root id -> where the root is in `roots` (persistent: changed for the roots that move, which is all those after a root that was added or removed) */
+  ranks: IdMap;
 }
 interface PatchList {
   ops: (() => void)[];
@@ -1500,8 +1502,8 @@ export function createLezerBlockEditor(
    * The id index (see 'Stage 2b' in doc/experiments/cm6-immutable-tree.md). Each state holds `ids`: a persistent map from the id of a node to
    * the id of the ROOT that holds it, which an edit changes only for the roots it rebuilds or reconciles (a root that is copied to shift its
    * offsets keeps all its ids, so it changes nothing here). The node itself is found in that state's root, in a map of the root's own nodes that
-   * is made when the root is first asked and kept with the root object (a copy makes its own, when it is asked). The roots of a state by
-   * root id are made once per state, when it is first asked.
+   * is made when the root is first asked and kept with the root object (a copy makes its own, when it is asked). Its place in the state's `roots` is in `ranks`
+   * (root id -> position), which changes only for the roots that move.
    */
   const rootMaps = new WeakMap<BNode, Map<number, BNode>>();
   /** a root with more nodes than this gets a map of its nodes (the first look-up that walks past this many makes it) */
@@ -1534,20 +1536,24 @@ export function createLezerBlockEditor(
     rootMaps.set(r, m);
     return m.get(id);
   };
-  /** the roots of each state by id (made when asked, for the state that is asked about) */
+  /** the roots of a state by id, as a fallback (made when asked: the ranks should always be right, so this is for a state that they are not) */
   const rootIndexes = new WeakMap<LState, Map<number, BNode>>();
-  const rootsOf = (v: LState): Map<number, BNode> => {
+  /** the root of the state `v` with this id: by its rank in the state's roots (checked: the fallback is a map of all the state's roots) */
+  const rootOf = (v: LState, rid: number): BNode | undefined => {
+    const at = v.ranks.get(rid);
+    const r = at === undefined ? undefined : v.roots[at];
+    if (r && r.id === rid) return r;
     let m = rootIndexes.get(v);
     if (!m) {
       const into = (m = new Map<number, BNode>());
-      for (const r of v.roots) {
-        into.set(r.id, r);
+      for (const x of v.roots) {
+        into.set(x.id, x);
         counters.indexStateInserts++;
       }
       counters.indexStatesBuilt++;
       rootIndexes.set(v, m);
     }
-    return m;
+    return m.get(rid);
   };
   /** the node of the state `v` with this id (null: it has none: an old state answers for its own nodes) */
   const lookup = (v: LState, id: number): BNode | null => {
@@ -1555,7 +1561,7 @@ export function createLezerBlockEditor(
     if (id === program.id) return program;
     const rid = v.ids.get(id);
     if (rid === undefined) return null; // (a gone id: no root is looked at)
-    const r = rootsOf(v).get(rid);
+    const r = rootOf(v, rid);
     return (r && nodeInRoot(r, id)) ?? null;
   };
   /** the part of `Map` that the editor's callers and tests use, for the live state, answered by `lookup` (it is no map of the nodes) */
@@ -1591,7 +1597,7 @@ export function createLezerBlockEditor(
     let top = n;
     while (top.parent && top.parent.kind !== "program") top = top.parent;
     if (top.parent) {
-      const now = rootsOf(v).get(top.id);
+      const now = rootOf(v, top.id);
       if (now === top) return n;
       if (now) {
         let found: BNode | null = null;
@@ -1653,6 +1659,10 @@ export function createLezerBlockEditor(
         roots: freezeRoots(roots),
         errs: errorsOf(tree),
         patches: null,
+        ranks: IdMap.empty.batch((b) => {
+          roots.forEach((r, i) => b.set(r.id, i));
+          stats.indexSets += roots.length;
+        }),
         ids: IdMap.empty.batch((b) => {
           for (const r of roots)
             walk(r, (n) => {
@@ -2250,8 +2260,20 @@ export function createLezerBlockEditor(
         for (const r of fresh) into(r);
         for (const r of placed) into(r);
       });
+      // where each root is: only the roots that are not where they were (after an edit inside a root: none; after a root was added or
+      // removed: those after it)
+      const gone = new Set(dropped.map((r) => r.id));
+      const ranks = v.ranks.batch((b) => {
+        for (const id of gone) b.delete(id);
+        for (let i = 0; i < roots.length; i++)
+          if (v.roots[i]?.id !== roots[i].id || gone.has(roots[i].id)) {
+            b.set(roots[i].id, i);
+            stats.indexSets++;
+          }
+      });
       stats.restMs += performance.now() - tq;
       return {
+        ranks,
         ids,
         tree,
         fragments: TreeFragment.addTree(tree, frags),

@@ -172,6 +172,8 @@ describe.each(Object.keys(LANGS))("id index of every state (%s)", (name) => {
       if (i % 5 === 4) for (const s of seen) agree(s);
     }
     for (const s of seen) agree(s);
+    // (the rank of a root always says where it is: the map of a state's roots, the fallback, was never needed)
+    expect(ed.stats().indexStatesBuilt).toBe(0);
     expect(checkLezerEditor(ed)).toEqual([]);
   });
 });
