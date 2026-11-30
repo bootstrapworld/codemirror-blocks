@@ -1530,6 +1530,11 @@ export function createLezerBlockEditor(
     notStale(n, byId(n.id));
     return allowStale(() => ({ kind: n.kind, from: n.from, to: n.to }));
   };
+  /** focus a block and give it back as it is after that: moving the focus can close an edit box, whose text is written (the block may be a new copy) */
+  const focusFound = (found: BNode): BNode => {
+    ed.focusNode(found);
+    return byId(found.id) ?? found;
+  };
   /** the node of the current state with this id, null if there is none (a block that an edit took out of the tree) */
   const byId = (id: number): BNode | null =>
     treeIndex(liveValue()).get(id) ?? null;
@@ -3737,9 +3742,13 @@ export function createLezerBlockEditor(
       remeasureHeights();
       // focus inside what is now hidden goes to the block that holds it
       const f = isBlockMode() ? ed.focusedNode() : null; // (in text mode no block has the focus; the reader throws)
-      if (on && f && f !== node)
+      if (on && f && f !== node) {
+        // (found first, then focused: moving the focus can close an edit box, whose text is written, and the parents of `f` are then old ones)
+        let inside = false;
         for (let c = f.parent; c; c = c.parent)
-          if (c === node) ed.focusNode(node);
+          if (c.id === node.id) inside = true;
+        if (inside) ed.focusNode(node);
+      }
     },
     collapseAll(on) {
       // (one change for every block: the loop below finds them set already)
@@ -3799,8 +3808,7 @@ export function createLezerBlockEditor(
           change.from + change.insert.indexOf(texts[0].split("\n")[0]),
           texts[0].length
         );
-      if (found) ed.focusNode(found);
-      return found;
+      return found ? focusFound(found) : found;
     },
     replaceWithTexts(node, texts) {
       live(node);
@@ -3840,8 +3848,7 @@ export function createLezerBlockEditor(
         found.to - found.from < texts[0].length
       )
         found = found.slot.nodes[found.slot.nodes.indexOf(found) + 1] ?? found;
-      if (found) ed.focusNode(found);
-      return found;
+      return found ? focusFound(found) : found;
     },
     replaceText(node, snippet) {
       live(node);
@@ -3879,8 +3886,7 @@ export function createLezerBlockEditor(
         const found =
           lastBlockIn(c.from, c.from + c.insert.length) ??
           blockAt(at, c.insert.length);
-        if (found) ed.focusNode(found);
-        return found;
+        return found ? focusFound(found) : found;
       }
       const where = pasteSpot(anchor, before);
       if (!where) throw new Error("no place for it beside this block");
@@ -3901,8 +3907,7 @@ export function createLezerBlockEditor(
         found.to - found.from < snippet.length
       )
         found = found.slot.nodes[found.slot.nodes.indexOf(found) + 1] ?? found;
-      if (found) ed.focusNode(found);
-      return found;
+      return found ? focusFound(found) : found;
     },
     moveNode(node, target) {
       ed.moveNodes([node], target);
