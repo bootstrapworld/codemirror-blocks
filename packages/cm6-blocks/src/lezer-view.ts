@@ -82,7 +82,9 @@ import {
   LogEntry,
 } from "./activity";
 import { browserPlayer, SoundEvent, SoundName, SoundPlayer } from "./sound";
-import { makeNode } from "./node";
+import { makeNode, relativize } from "./node";
+import type { RootRef, StartHolder } from "./node";
+import { Starts } from "./persistent-starts";
 import { contentHash } from "./hash";
 import { errorOf, RECENT_MS, reportText, watchUncaught } from "./error-report";
 import type { ErrorReport } from "./error-report";
@@ -520,6 +522,10 @@ interface LState {
   ids: IdMap;
   /** root id -> where the root is in `roots` (persistent: changed for the roots that move, which is all those after a root that was added or removed) */
   ranks: IdMap;
+  /** where each root starts (persistent: an edit changes the entries of the roots it touches and the one after them; the roots after that are shared as they are) */
+  starts: Starts;
+  /** a number that is this state's alone (a root's cached start says which state it was read for) */
+  stamp: number;
 }
 interface PatchList {
   ops: (() => void)[];
@@ -692,25 +698,31 @@ export function allowStale<T>(fn: () => T): T {
     allowing--;
   }
 }
-/** `from`, `to` and `parent` of a node become accessors that say when its root has been superseded and the node is read (the value is kept in the closure) */
+/** `parent` of a node becomes an accessor that says when its root has been superseded and the node is read (the value is kept in the closure); `from`, `to` and `keywordTo` say it through the root's start (`gone` of the editor's `StartHolder`) */
 function watchStale(n: BNode, root: BNode): void {
-  for (const key of ["from", "to", "parent"] as const) {
-    const v = n[key];
-    Object.defineProperty(n, key, {
-      get(): unknown {
-        if (allowing === 0 && superseded.has(root)) {
-          const msg = `a stale read: ${n.kind}#${n.id}.${key} (a node of a state that a later state has replaced)`;
-          staleReads.push(msg + "\n" + (new Error().stack ?? ""));
-          throw new Error(msg);
-        }
-        return v;
-      },
-      set(): void {
-        throw new TypeError(`${n.kind}#${n.id}.${key} is frozen`);
-      },
-      enumerable: true,
-      configurable: false,
-    });
+  const v = n.parent;
+  Object.defineProperty(n, "parent", {
+    get(): unknown {
+      if (allowing === 0 && superseded.has(root)) {
+        const msg = `a stale read: ${n.kind}#${n.id}.parent (a node of a state that a later state has replaced)`;
+        staleReads.push(msg + "\n" + (new Error().stack ?? ""));
+        throw new Error(msg);
+      }
+      return v;
+    },
+    set(): void {
+      throw new TypeError(`${n.kind}#${n.id}.parent is frozen`);
+    },
+    enumerable: true,
+    configurable: false,
+  });
+}
+/** a read of the position of a node of a root that a later state has replaced (see `StartHolder.gone`) */
+function staleStart(ref: RootRef): void {
+  if (allowing === 0 && superseded.has(ref.node)) {
+    const msg = `a stale read: ${ref.node.kind}#${ref.node.id}.from/to (a node of a state that a later state has replaced)`;
+    staleReads.push(msg + "\n" + (new Error().stack ?? ""));
+    throw new Error(msg);
   }
 }
 /** after the view has taken a state: the roots of the state before that the new one does not hold are superseded (a mark on the root, not on each node in it: an edit near the start drops every root) */
@@ -1282,6 +1294,25 @@ export function createLezerBlockEditor(
   const liveValue = (): LState =>
     view ? view.state.field(field) : (created as LState);
   /**
+   * Stage 2d. A node's position is its root's start, in THE STATE THE VIEW HOLDS (or the state `inState` puts forward, for a test that looks
+   * at another), plus its offset in the root. The roots' starts are in the state (`LState.starts`), the root's place in `ranks`.
+   */
+  let forced: LState | null = null;
+  let stamps = 0;
+  const heldState = (): LState | null =>
+    forced ?? (view ? view.state.field(field) : created);
+  const holder: StartHolder = {
+    stamp: () => heldState()?.stamp ?? -2,
+    where(ref: RootRef): number | undefined {
+      const st = heldState();
+      if (!st) return undefined;
+      const at = st.ranks.get(ref.id);
+      if (at === undefined || st.roots[at] !== ref.node) return undefined;
+      return st.starts.startOf(at);
+    },
+    gone: staleStart,
+  };
+  /**
    * The text of the state the editor was made with, before it has a view. It is the document's own string (CodeMirror reads a line break
    * of CR LF as one LF), not the string that was passed in: the offsets of the nodes are those of the document.
    */
@@ -1658,7 +1689,15 @@ export function createLezerBlockEditor(
         r.parent = program;
         r.slot = rootsSlot;
       }
+      const starts = Starts.of(roots.map((r) => r.from));
+      const decos = Decoration.set(
+        roots.filter(drawn).map((r) => decoFor(r).range(r.from, r.to)),
+        true
+      );
+      for (const r of roots) relativize(r, r.from, holder);
       return (created = {
+        starts,
+        stamp: ++stamps,
         tree,
         fragments: TreeFragment.addTree(tree),
         roots: freezeRoots(roots),
@@ -1675,10 +1714,7 @@ export function createLezerBlockEditor(
               stats.indexSets++;
             });
         }),
-        decos: Decoration.set(
-          roots.filter(drawn).map((r) => decoFor(r).range(r.from, r.to)),
-          true
-        ),
+        decos,
       });
     },
     update(v, tr) {
@@ -1686,7 +1722,21 @@ export function createLezerBlockEditor(
       return advance(v, tr, tr.newDoc.toString());
     },
   });
+  /**
+   * The state after `tr`. The old roots are read AS THEY ARE IN `v` (the state this is made from, which is not always the one the view holds:
+   * a test makes a state from an old one): while it runs, `v` is the state that positions are read in. The new roots are not in any state
+   * yet: they hold absolute offsets until the end, where they are made relative to their starts.
+   */
   function advance(v: LState, tr: Transaction, s: string): LState {
+    const before = forced;
+    forced = v;
+    try {
+      return advanceIn(v, tr, s);
+    } finally {
+      forced = before;
+    }
+  }
+  function advanceIn(v: LState, tr: Transaction, s: string): LState {
     {
       stats.reparses++;
       // The page is patched for what changed, but not here: a transaction that is made and dropped (a filter, a test) must leave the page
@@ -1992,7 +2042,7 @@ export function createLezerBlockEditor(
       const copies = new Map<BNode, BNode>();
       const copyOf = (o: BNode): BNode => {
         let c = copies.get(o);
-        if (!c) copies.set(o, (c = cloneTree(o, 0, program, rootsSlot)));
+        if (!c) copies.set(o, (c = cloneTree(o, program, rootsSlot)));
         return c;
       };
       let cur: { o: BNode; idx: Map<string, BNode | null> | null } | null =
@@ -2182,9 +2232,8 @@ export function createLezerBlockEditor(
       for (let i = 0; i < roots.length; i++) {
         const r = roots[i];
         if (kept.has(r)) {
-          // (a root after the change is copied, with its new offsets: the one of the state before is not moved. One before it is shared.)
-          const d = tr.changes.mapPos(r.from, 1) - r.from;
-          if (d !== 0) roots[i] = cloneTree(r, d, program, rootsSlot);
+          // (a kept root is SHARED, whether it is before the change or after it: its offsets are relative to its start, which the new state's
+          // `starts` has)
           stats.rootsKept++;
         } else if (!placed.has(r)) {
           fresh.push(r);
@@ -2276,8 +2325,37 @@ export function createLezerBlockEditor(
             stats.indexSets++;
           }
       });
+      // Where the roots start. The roots that are the same objects at the same places at the start and at the end of the list keep their entries;
+      // what is between (and the first root of the end, whose distance from the one before it changed) is worked out and spliced in. A kept root's
+      // new start is its old one mapped through the change (read in the state the view still holds: the old one); any other root is still in
+      // absolute offsets here, and is made relative below.
+      const old0 = v.roots;
+      const lim = Math.min(old0.length, roots.length);
+      let pre = 0;
+      while (pre < lim && old0[pre] === roots[pre]) pre++;
+      let suf = 0;
+      while (
+        suf < lim - pre &&
+        old0[old0.length - 1 - suf] === roots[roots.length - 1 - suf]
+      )
+        suf++;
+      const newEnd = roots.length - suf + (suf > 0 ? 1 : 0);
+      const oldEnd = old0.length - suf + (suf > 0 ? 1 : 0);
+      const advs: number[] = [];
+      let prevStart = pre > 0 ? v.starts.startOf(pre - 1) : 0;
+      for (let i = pre; i < newEnd; i++) {
+        const r = roots[i];
+        const st = kept.has(r) ? tr.changes.mapPos(r.from, 1) : r.from;
+        advs.push(st - prevStart);
+        prevStart = st;
+      }
+      const starts = v.starts.splice(pre, oldEnd - pre, advs);
+      for (const r of fresh) relativize(r, r.from, holder);
+      for (const r of placed) relativize(r, r.from, holder);
       stats.restMs += performance.now() - tq;
       return {
+        starts,
+        stamp: ++stamps,
         ranks,
         ids,
         tree,
@@ -4865,6 +4943,11 @@ export function createLezerBlockEditor(
   internals.set(whole, {
     lookup,
     field,
+    forceState: (v) => {
+      const was = forced;
+      forced = v;
+      return was;
+    },
     blockMode: () => isBlockMode(),
     unguarded,
   });
@@ -4881,6 +4964,27 @@ export function treeOf(
 ): readonly BNode[] {
   const inner = internals.get(ed) as { field: StateField<LState> };
   return state.field(inner.field).roots;
+}
+
+/**
+ * Run `fn` with the positions of nodes read in `state` (a state of this editor's view, made from it or old), not in the state the view holds. A
+ * node's `from` / `to` are relative to its root, and the root's start is in a state: this is how a test reads the offsets of another state.
+ */
+export function inState<T>(
+  ed: LezerBlockEditor,
+  state: EditorState,
+  fn: () => T
+): T {
+  const inner = internals.get(ed) as {
+    field: StateField<LState>;
+    forceState: (v: LState | null) => LState | null;
+  };
+  const prev = inner.forceState(state.field(inner.field));
+  try {
+    return fn();
+  } finally {
+    inner.forceState(prev);
+  }
 }
 
 /** the node with this id in the tree that `state` holds (null: it has none); the look-up is the editor's own, by the state's id index */
@@ -4901,6 +5005,7 @@ const internals = new WeakMap<
   {
     lookup: (v: LState, id: number) => BNode | null;
     field: StateField<LState>;
+    forceState: (v: LState | null) => LState | null;
     blockMode: () => boolean;
     unguarded: Record<string, () => unknown>;
   }

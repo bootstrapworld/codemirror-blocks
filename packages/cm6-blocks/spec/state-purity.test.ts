@@ -6,11 +6,11 @@
  * (Before 2026-11-30 the field edited the live nodes in place and this file pinned that the corruption was reachable: see the experiments
  * doc, 'Immutable tree, stage 1'.)
  */
-import { make, snapshot } from "./helpers";
+import { make, snapshot, snapshotIn } from "./helpers";
 import { LANGS, mulberry32 } from "./steps";
 import {
-  allowStale,
   checkLezerEditor,
+  inState,
   nodeInState,
   treeOf,
 } from "../src/lezer-view";
@@ -34,10 +34,10 @@ describe("a state that is computed and never applied", () => {
     expect(dropped.doc.length).toBeGreaterThan(live.doc.length);
     // the dropped state has a tree of its own, with the new text's offsets
     expect(treeOf(ed, dropped).length).toBe(4);
-    expect(snapshot(treeOf(ed, dropped))).not.toEqual(before);
+    expect(snapshotIn(ed, dropped)).not.toEqual(before);
     // the live one is as it was, through the editor and through its state
     expect(snapshot(ed.doc.program.slots[0].nodes)).toEqual(before);
-    expect(snapshot(treeOf(ed, live))).toEqual(before);
+    expect(snapshotIn(ed, live)).toEqual(before);
     expect(ed.doc.byId.size).toBeGreaterThan(0);
     expect(checkLezerEditor(ed)).toEqual([]);
     // and the editor goes on from the live state: an edit after the dropped one reads the live tree
@@ -58,16 +58,16 @@ describe("a state that is computed and never applied", () => {
   test("an applied transaction leaves the state before it as it was", () => {
     const ed = make("scheme", SRC);
     const s0 = ed.view.state;
-    const snap0 = snapshot(treeOf(ed, s0));
+    const snap0 = snapshotIn(ed, s0);
     const last = ed.roots()[2];
     ed.view.dispatch({ changes: { from: 0, insert: "(z 0)\n" } });
-    expect(snapshot(treeOf(ed, s0))).toEqual(snap0);
-    // the root after the edit is a copy: the same block, new offsets
+    expect(snapshotIn(ed, s0)).toEqual(snap0);
+    // the root after the edit is SHARED (stage 2d: its offsets are relative to its start, which the new state has): the same object, and
+    // its position is read in the state that is asked
     const now = ed.roots()[3];
-    expect(now.id).toBe(last.id);
-    expect(now).not.toBe(last);
-    expect(now.from).toBe(allowStale(() => last.from) + 6);
-    expect(allowStale(() => last.from)).toBe(12); // (the snapshot of the old state: read on purpose)
+    expect(now).toBe(last);
+    expect(now.from).toBe(18);
+    expect(inState(ed, s0, () => last.from)).toBe(12);
     expect(ed.latest(last)).toBe(now);
     // a root before the edit is shared by the two states
     const prev = treeOf(ed, ed.view.state);
@@ -98,7 +98,7 @@ describe.each(Object.keys(LANGS))("random edits (%s)", (name) => {
     const ed = make(name, L.start.join("\n"));
     const seen: { state: EditorState; snap: string[] }[] = [];
     const remember = (state: EditorState): void => {
-      seen.push({ state, snap: snapshot(treeOf(ed, state)) });
+      seen.push({ state, snap: snapshotIn(ed, state) });
     };
     remember(ed.view.state);
     const edit = (
@@ -125,8 +125,7 @@ describe.each(Object.keys(LANGS))("random edits (%s)", (name) => {
       }
       if (rnd() < 0.15 && ed.view.state.doc.length)
         ed.view.dispatch({ changes: { from: 0, to: 1 } });
-      for (const s of seen)
-        expect(snapshot(treeOf(ed, s.state))).toEqual(s.snap);
+      for (const s of seen) expect(snapshotIn(ed, s.state)).toEqual(s.snap);
       if (i % 8 === 7) expect(checkLezerEditor(ed)).toEqual([]);
     }
     expect(checkLezerEditor(ed)).toEqual([]);
@@ -181,7 +180,7 @@ describe.each(Object.keys(LANGS))("id index of every state (%s)", (name) => {
 
 describe("the stale-read detector", () => {
   const props = (n: { from: number }): PropertyDescriptor =>
-    Object.getOwnPropertyDescriptor(n, "from") as PropertyDescriptor;
+    Object.getOwnPropertyDescriptor(n, "parent") as PropertyDescriptor;
   test("off: a node's fields are plain values (no accessor is installed, so a read costs what it always did)", () => {
     const ed = make("scheme", SRC, { detectStale: false });
     ed.view.dispatch({ changes: { from: 0, insert: "(z 0)\n" } });

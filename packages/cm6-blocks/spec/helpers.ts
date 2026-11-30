@@ -2,9 +2,12 @@
 import {
   allowStale,
   createLezerBlockEditor,
+  inState,
   LezerBlockEditor,
   LezerOptions,
+  treeOf,
 } from "../src/lezer-view";
+import type { EditorState } from "@codemirror/state";
 import type { BNode } from "../src/types";
 import { schemeParser, schemeTable } from "../src/lang-scheme";
 import { javascriptParser, javascriptTable } from "../src/lang-javascript";
@@ -40,6 +43,9 @@ export const TEXT: Record<string, string> = {
  * A structural snapshot of a tree, for the test that a state's tree is never written to: every node's id, kind, offsets, the id of its
  * parent, the name of its slot, and the ids of its children, one line each.
  */
+export function snapshotIn(ed: LezerBlockEditor, state: EditorState): string[] {
+  return inState(ed, state, () => snapshot(treeOf(ed, state)));
+}
 export function snapshot(roots: readonly BNode[]): string[] {
   return allowStale(() => snapshotOf(roots)); // (it looks at states on purpose, old ones too)
 }

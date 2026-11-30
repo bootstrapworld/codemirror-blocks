@@ -7,7 +7,7 @@
  * `keyword` says what is drawn at the head).
  */
 import type { Parser, SyntaxNode, Tree } from "@lezer/common";
-import { makeNode } from "./node";
+import { BlockNode, makeNode } from "./node";
 import type { BNode, Language, Slot, TextChange, TextSource } from "./types";
 
 export interface BlockRow {
@@ -188,36 +188,31 @@ export function adoptMeta(old: BNode, nw: BNode): void {
 }
 
 /**
- * A copy of the tree under `n`, `d` characters further on, with the same ids (a new object for each node and slot, the adapter's marks
- * copied). The copy is for a new state of the editor: the tree of the state before is never written to. The copy of `n` itself is a child of
- * `parent` in `slot` (the parent's own slot object, already made).
+ * A copy of the tree under `n` with the same ids (a new object for each node and slot, the adapter's marks copied), in ABSOLUTE offsets
+ * (as the nodes are in the state `n` is read in: the copy has no root of its own yet). The copy is a PRIVATE one, for a reconcile or an
+ * anchor to work on; it is made only for a root that an edit touches. The copy of `n` itself is a child of `parent` in `slot`.
  */
 export function cloneTree(
   n: BNode,
-  d: number,
   parent: BNode | null,
   slot: Slot | null
 ): BNode {
   const ss = n.slots;
-  // (every field is written, whether the node has it or not: all the copies have one shape, which is what makes this fast)
-  const c: BNode = {
-    id: n.id,
-    kind: n.kind,
-    from: n.from + d,
-    to: n.to + d,
-    parent,
-    slot,
-    slots: ss.length ? new Array<Slot>(ss.length) : NO_SLOTS,
-    value: n.value,
-    dataType: n.dataType,
-    keywordTo: n.keywordTo === undefined ? undefined : n.keywordTo + d,
-    modifier: n.modifier,
-    keyword: n.keyword,
-    brackets: n.brackets,
-    src: n.src,
-    rowKey: n.rowKey,
-    errored: n.errored,
-  };
+  const c = new BlockNode(n.id, n.kind);
+  c.f = n.from;
+  c.t = n.to;
+  c.kt = n.keywordTo;
+  c.parent = parent;
+  c.slot = slot;
+  c.slots = ss.length ? new Array<Slot>(ss.length) : NO_SLOTS;
+  c.value = n.value;
+  c.dataType = n.dataType;
+  c.modifier = n.modifier;
+  c.keyword = n.keyword;
+  c.brackets = n.brackets;
+  c.src = n.src;
+  c.rowKey = n.rowKey;
+  c.errored = n.errored;
   for (let i = 0; i < ss.length; i++) {
     const o = ss[i];
     const ks = o.nodes;
@@ -230,8 +225,7 @@ export function cloneTree(
       pieces: o.pieces,
     };
     c.slots[i] = sl;
-    for (let j = 0; j < ks.length; j++)
-      sl.nodes[j] = cloneTree(ks[j], d, c, sl);
+    for (let j = 0; j < ks.length; j++) sl.nodes[j] = cloneTree(ks[j], c, sl);
   }
   return c;
 }

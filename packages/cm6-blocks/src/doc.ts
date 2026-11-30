@@ -169,7 +169,7 @@ function copyPositions(a: BNode, b: BNode): void {
   a.from = b.from;
   a.to = b.to;
   if (b.keywordTo !== undefined) a.keywordTo = b.keywordTo;
-  else delete a.keywordTo;
+  else a.keywordTo = undefined;
   for (let i = 0; i < a.slots.length; i++) {
     for (let j = 0; j < a.slots[i].nodes.length; j++) {
       copyPositions(a.slots[i].nodes[j], b.slots[i].nodes[j]);
