@@ -261,3 +261,38 @@ box was written: they now return the current one (`focusFound`). Regression test
 jest: 2107 passed, 102 skipped. A 20-minute jsdom soak of the result (seeds 9700000.., 8 workers): 16,680 sequences, 0 failures (it ends before seed 9716810, and
 9727446 lies beyond: those two are covered by their regression tests only). Rule for new code: after anything that can move the focus or dispatch, nothing is read
 from a node taken before it. (Correction to the 'Checks run' paragraph above: the whole-suite number before this fix was 2103 passed, not 2105.)
+
+## Stage 2a: the edit slowdown (branch `experiment/cm6-immutable-perf`, 2026-11-30)
+
+Measured earlier: a start-of-document edit of a 5,000-line (35,648-node) Scheme document in jsdom was 33% slower at p50 and 67% at p95 on the stage 2a tip than on
+stage 1, a middle edit 28% slower. Finding: **the cost is the detector being ON in the bench, not anything stage 2a adds to the path with it off.**
+`scripts/index-bench.ts` opens the editor with `LANGS.scheme.opts` (spec/steps.ts), which since stage 2a sets `detectStale: true`. With the detector on, the update
+listener ran `supersede`, which walks every node of every root that the edit dropped and adds it to a WeakSet: an edit near the start drops (copies) every root, so 35,650
+WeakSet inserts per edit.
+
+**Bisect** (new bench `scripts/edit-bench.ts`; CPU time = `process.cpuUsage()` user+system around one `view.dispatch`; detector off; median of 5 interleaved runs of 100 edits after
+20 warm-up edits; one 10-way interleave in one session on a loaded machine, load average 6 to 9; p50 ms):
+
+| commit             | start | middle | end |
+| ------------------ | ----- | ------ | --- |
+| e57a9c52 (stage 1) | 17.0  | 10.5   | 8.9 |
+| d8fbb50e ids       | 17.4  | 10.5   | 8.9 |
+| 17fe2a0b           | 17.1  | 10.4   | 8.9 |
+| a2c3eeed           | 17.0  | 10.4   | 8.8 |
+| df643f49           | 17.5  | 10.4   | 8.9 |
+| 3a2ae6ad           | 17.3  | 10.5   | 9.0 |
+| 40a756b3           | 17.2  | 10.3   | 9.0 |
+| 76a4d9d4           | 17.4  | 10.5   | 8.9 |
+| 7679dd9e           | 17.2  | 10.5   | 8.8 |
+| 5b7dc69a (2a tip)  | 17.0  | 10.3   | 8.9 |
+
+No commit adds time with `detectStale` off (all within 3%, which is noise; the p95 column moves by more than that from run to run under load and is not used). The accessors are installed
+only under `freezeTrees && detectStale` (`freezeRoots`); `spec/state-purity.test.ts` now pins that with the detector off the fields are plain data properties (no getter).
+
+**Profile** (`node --cpu-prof`, 200 start edits, self time of the whole run, ms): stage 1: iterate 836, cloneTree 583, walk 179. Tip, detector off: iterate 831, cloneTree 616,
+walk 185 (the same). Tip, detector on: an anonymous function (the `supersede` walk callback, `superseded.add`) 1144 and walk 540 (up from 185), GC 498 (up from 212); total 6.4 s against 4.4 s.
+
+**Fix.** With the detector on, a node is superseded when its ROOT is: `supersede` adds the dropped roots only (O(roots)), and `watchStale(n, root)` asks `superseded.has(root)`.
+(A node belongs to one root, so this says what the per-node mark said.) Detector on, start edit: 22.6 -> 17.4 ms p50, middle 13.2 -> 10.6, end unchanged (the profile: `supersede` 91 ms
+of 4.6 s). Same session, 5 interleaved runs, CPU p50 ms (start / middle / end): stage 1 17.0 / 10.5 / 8.9; tip, off 17.2 / 10.3 / 9.0; tip, on 22.6 / 13.2 / 9.1; fixed, on 17.4 / 10.6 / 9.0;
+fixed, off 17.4 / 10.5 / 9.0. Caveat: a loaded machine (a soak ran beside it), so only differences above 10% mean anything.
