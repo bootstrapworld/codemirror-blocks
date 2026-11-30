@@ -134,3 +134,71 @@ O(nodes) for a block that an anchor moved to another root), and any caller that 
 the shift it replaces, but it does not get better by itself: the win that makes the cost worth paying (roots after the edit shared, not copied)
 needs the stage 2 shape. So: keep the branch as the base of stage 2, and merge it alone only if the guarantee, or the frozen-node checks in the
 soak, is wanted for its own sake.
+
+# Stage 2a: ids and handles (branch `experiment/cm6-immutable-ids`, 2026-11-30)
+
+Stage 1 made a node held across an edit a SNAPSHOT, and papered over it at the door: every public method replaced its node and slot arguments by
+the current ones (`current`). That left the editor's own bookkeeping holding snapshots. Stage 2a removes the snapshot contract from the inside:
+whatever the editor keeps across an update is an id (a slot: owner id + name), and it is looked up in the CURRENT state when it is used.
+The shape of a node is unchanged (stage 2b would do that).
+
+## The inventory
+
+| #   | site                                                                                                      | what was held                                                                                    | replaced by                                                                                                                                                                                          |
+| --- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `lezer-view.ts` `lastNode` (set on `focusin`, read by `lastFocused`)                                      | the node that last had the focus                                                                 | `lastId`; `lastFocused()` is `byId(lastId)` (null when it is gone)                                                                                                                                   |
+| 2   | `Snap.node` (the focus snapshot taken before every doc-changing dispatch)                                 | the focused node                                                                                 | `Snap.id`; the path for the undo history is computed when the snapshot is taken (`Snap.path`)                                                                                                        |
+| 3   | `Snap.sel`, `Snap.folded` (outermost selected / collapsed blocks)                                         | `{ node, place }`                                                                                | `{ id, place }`                                                                                                                                                                                      |
+| 4   | `Step.owner` of a `place` (the path that finds a neighbour when a block is gone)                          | the owner node of each level                                                                     | `Step.ownerId`; `resolvePlace`, `carryMarks`, `restoreFocus` look it up with `byId`                                                                                                                  |
+| 5   | `dispatchTransactions`: `hadFocus` (a comment that had the focus)                                         | the node, read after `v.update`                                                                  | its id and kind, looked up after the update                                                                                                                                                          |
+| 6   | `alive`, `live`, `focusedPath`                                                                            | `current(n)` (walked the held node's parents)                                                    | `byId(n.id)`; `live` also says (under `detectStale`) when it is handed a node that is not the current object                                                                                         |
+| 7   | `interact.ts` edit boxes: `Log.target`, the closures of `editLeaf`, `editAll`, `editComment`, `insertBox` | the block (and, for `insertBox`, the slot and the anchor) of the box, kept while the box is open | `Held` (`ed.hold`: id, kind, place) and `SlotHeld` (`ed.holdSlot`: owner id, kind, slot name); looked up by `ed.held` / `ed.heldSlot` at commit, at check, and by `ed.focusHeld` when the box closes |
+| 8   | `interact.ts` help dialog (`back`)                                                                        | the node the help was opened from                                                                | `Held`, `ed.focusHeld`                                                                                                                                                                               |
+| 9   | `interact.ts` `focusSoon` (retry timers, up to 5 x 30 ms)                                                 | the node to focus                                                                                | `Held`                                                                                                                                                                                               |
+| 10  | `interact.ts` mouse drag: `Drag.node`, `Drag.group`, `Drag.target`                                        | the dragged node, the moved group, the last drop target                                          | `nodeId`, `group: number[]` (resolved at the drop and at each ghost / class update); `target` was written and never read: removed                                                                    |
+| 11  | `interact.ts` template drag (`TDrag`), `targetAt`                                                         | (the target slot of the last move is used in the same call that finds it)                        | nothing to hold; `targetAt` / `isInside` take the dragged id                                                                                                                                         |
+| 12  | `search.ts` dialog `back`                                                                                 | the node to give the focus back to                                                               | `Held`; a block that is gone gets no focus (as before: the editor's last block or the text)                                                                                                          |
+| 13  | `ed.act` (the activity log's target)                                                                      | read `target.kind/from/to` of whatever it was given                                              | `logTarget`: the current node, or (a page's node that is gone) the values it had when it went (read on purpose)                                                                                      |
+| 14  | public methods: `fresh` / `current`                                                                       | (the stage 1 normalisation, reached by the editor's own calls too)                               | kept, for a page and a test only: the editor's own code (`interact.ts`, `search.ts`) now calls the raw object, which takes nodes as given                                                            |
+| 15  | `renderer.has` / `element` with a node, in the drag                                                       | the dragged and group nodes                                                                      | `renderer.elementOf(id)`                                                                                                                                                                             |
+
+15 sites, 11 groups of code. The hard ones: **7** (five closures per box, and the box can outlive its block: what is typed has nowhere to go, the
+focus has to land near where the block was) and **2 to 4** (the snapshot: its `place` was built from the PARENT CHAIN OF A GONE NODE, which is a read of a
+superseded node by definition; it is now built when the snapshot is taken, from ids). **10** was easy once `Drag.target` turned out to be dead.
+
+### What is NOT converted, and why
+
+- `RootWidget.node` (`view.ts`): a part of the state's decorations. CodeMirror may keep an old widget for a new decoration (`eq` is true), so the node it holds
+  can be a snapshot; it reads only `id` (`eq`, `updateDOM`, `toDOM` through `renderer.has` / `live`, which are by id).
+- The `PatchList` closures (`field.update`): hold the nodes of the state they were made for, and run in the view update that takes that state. A
+  second state in the same update would run them with a state's nodes that is no longer the last one; they read ids and the nodes they were
+  made with, not the offsets of anything older. (Not detected as a read of a stale node: they run before the new state is marked.)
+- `field.update` / `reconcile` locals (`reconciled`, `bailed`, `kept`): the private copy and the new tree of one update.
+- `strays` (lezer-view.ts) and `hash.ts` WeakMaps: caches keyed by the node object, valid for exactly that object (a node is never written to).
+- A renderer with no store (the checker's fresh drawing, unit tests): keeps the node it was built for, by design.
+- `view.ts` / `doc.ts` (the older direct-tree editor): not the field's path; not touched.
+- Reading a node a PAGE gives that is gone: `focusNode(gone)` finds its neighbour from the gone node's own `place`, and `ed.act(.., gone, ..)` logs its
+  last values. Both are reads of a superseded node, done on purpose under `allowStale`; they are the documented answer for "a page holds a node that
+  an edit removed".
+
+## The detector
+
+`detectStale: true` (needs `freezeTrees`; on in `spec/helpers.ts`, `spec/steps.ts`, the compat mount, and in the Chromium run through
+`CMB_DETECT=1` in `e2e/playwright.config.ts`, which sets `localStorage.cmbDetectStale` that `demo/demo.ts` reads):
+when the state is made, `from`, `to` and `parent` of each of its nodes are turned into accessors (the values are kept in the closure; a write throws,
+as a frozen node's does); when the view has taken a later state (the `patchPage` plugin), every node of a root that the later state does not hold is added to a
+`WeakSet` `superseded`. A read of one of those three properties of a node in that set throws `a stale read: kind#id.key` (and records the message and
+the stack in the exported `staleReads`) unless it is inside `allowStale(fn)`. Off, nothing changes (no accessors, no set, no plugin work).
+The public methods run their argument normalisation inside `allowStale`, and `ed.latest` is the way for a test to ask for the current node.
+The editor's own code is given a RAW object (`attachInteraction(raw)`): without the normalisation, a node the editor itself kept would reach a method
+as a snapshot, and either throw (a read) or fail `live`'s identity check, instead of being quietly replaced.
+
+The jest suite with the detector on found, in the editor: nothing more than the sites above once those were converted (its first run: 499 failures,
+nearly all from `alive` / `current` / `placeOf` of the focus snapshot and the edit box; the second run, after 1-6: 61, from the box, the drag, the `act` target
+and `say`; the third, 5, all in tests). In the tests it found six places that held a node across an edit and read it (`snapshot()` of a
+state that was replaced on purpose, `last.from` of the old state in `state-purity`, `c.to` after a paste in `comment-audit`, `one.from` in `thirteenth`):
+they now read before the edit, or use `ed.latest`, or `allowStale`.
+
+One thing that is NOT a finding but a limit: the detector sees `from`, `to` and `parent` only; a read of `slots`, `nodes` or `value` of a snapshot
+(structure that does not change for the same id unless the block's content does) goes unseen, and a stale node whose id is still alive keeps
+`slots` that are the old copy's. `live` and `focusNode` compare the object with the current one by id, which covers what is passed through them.
