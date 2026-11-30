@@ -869,7 +869,11 @@ export async function runChromium(
           const ed = (window as any).demo.ed;
           const sel = ed.selectedBlocks();
           const f = ed.focusedNode();
-          const nodes = sel.length ? sel : f && f.slot && !cut ? [f] : [];
+          const nodes = sel.length
+            ? sel
+            : f && ed.slotOfNode(f) && !cut
+              ? [f]
+              : [];
           return nodes.length ? ed.copyTexts(nodes).join("\n") : null;
         }, s.how === "cut");
         const before = await text();

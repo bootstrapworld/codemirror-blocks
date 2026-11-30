@@ -82,7 +82,7 @@ import {
   LogEntry,
 } from "./activity";
 import { browserPlayer, SoundEvent, SoundName, SoundPlayer } from "./sound";
-import { BlockNode, makeNode, relativize } from "./node";
+import { BlockNode, nextId, relativize } from "./node";
 import type { RootRef, StartHolder } from "./node";
 import { Starts } from "./persistent-starts";
 import { contentHash } from "./hash";
@@ -284,6 +284,9 @@ export interface LezerBlockEditor extends ViewSurface {
   /** the message of the last edit the keyboard or mouse could not make (e.g. insert into an empty list) */
   lastError: string | null;
   roots(): BNode[];
+  /** the parent / slot of a node in the state the view holds (a root's are the state's program node and its slot) */
+  parentOfNode(n: BNode): BNode | null;
+  slotOfNode(n: BNode): Slot | null;
   /** the templates of the language (the table's), in the order written */
   templates(): { name: string; kind: string; stmt: boolean }[];
   /**
@@ -733,8 +736,11 @@ function supersede(before: readonly BNode[], after: readonly BNode[]): void {
   for (const r of before) if (!keep.has(r)) superseded.add(r);
 }
 
+/** a root of a state (a node with no parent that is no program and no made-up comment): its parent and slot are the state's program node and its slot, which `parentOf` / `slotOf` give */
+const isTop = (n: BNode): boolean =>
+  !n.parent && n.id >= 0 && n.kind !== "program";
 const drawn = (n: BNode): boolean =>
-  n.kind !== "error" && !(n.to === n.from && n.parent?.kind === "program");
+  n.kind !== "error" && !(n.to === n.from && isTop(n));
 const widgetNode = (d: Decoration): BNode => (d.spec.widget as RootWidget).node;
 const count = (n: BNode): number => {
   let c = 0;
@@ -793,6 +799,7 @@ export function createLezerBlockEditor(
   const { parser, table } = options;
   const language = lezerLanguage(parser, table);
   const renderer = new Renderer(language);
+  renderer.slotOf = (n) => slotOfN(n);
   /** a block's height changed without a document change (collapse, expand): CodeMirror re-reads the line heights only when its content's height changed or a redraw happened, and the editor box has a fixed height, so it is told (`mustMeasureContent`, the flag its own redraw sets) or the gutter's line numbers keep the old heights */
   const hstats: HeightStats = {
     checks: 0,
@@ -1213,7 +1220,7 @@ export function createLezerBlockEditor(
   const rootUndrawn = (): boolean => {
     if (!isBlockMode()) return false;
     const vp = view.viewport;
-    const rs = rootsSlot.nodes;
+    const rs = liveValue().roots;
     let lo = 0;
     let hi = rs.length;
     while (lo < hi) {
@@ -1390,7 +1397,7 @@ export function createLezerBlockEditor(
   const hasStrays = (o: BNode): boolean => strayComments(o).length > 0;
   /** the siblings of a block or comment, in order (the made-up comments of an all-"one" owner among them) */
   const sibsOf = (n: BNode): BNode[] | null => {
-    const owner = n.parent;
+    const owner = parentOfN(n);
     if (owner && allOne(owner)) {
       const st = strayComments(owner);
       if (!st.length) return null;
@@ -1398,7 +1405,7 @@ export function createLezerBlockEditor(
         (a, b) => a.from - b.from
       );
     }
-    return n.slot ? n.slot.nodes : null;
+    return slotOfN(n) ? slotOfN(n)!.nodes : null;
   };
   const trailing = (a: BNode | undefined, c: BNode): boolean =>
     !!a &&
@@ -1414,7 +1421,7 @@ export function createLezerBlockEditor(
     if (!sibs) return null;
     const j = sibs.indexOf(c);
     const ok = (x: BNode | undefined): x is BNode =>
-      !!x && x.kind !== "comment" && x.kind !== "error" && !!x.slot;
+      !!x && x.kind !== "comment" && x.kind !== "error" && !!slotOfN(x);
     const prev = sibs[j - 1];
     const next = sibs[j + 1];
     if (table.attach) {
@@ -1441,7 +1448,7 @@ export function createLezerBlockEditor(
   };
   /** the comments that go with a block, in text order (the one above it, then the one after it on its line) */
   const commentsOf = (n: BNode): BNode[] => {
-    if (!n.slot || n.kind === "comment" || n.kind === "error") return [];
+    if (!slotOfN(n) || n.kind === "comment" || n.kind === "error") return [];
     const sibs = sibsOf(n);
     if (!sibs) return [];
     const i = sibs.indexOf(n);
@@ -1463,13 +1470,13 @@ export function createLezerBlockEditor(
     n.kind !== "program" && (n.slots.length > 0 || n.kind === "comment");
   /** a block with the comments that go with it (those in a list: made-up ones are in its text already): the text range and the nodes */
   const groupOf = (n: BNode): { from: number; to: number; nodes: BNode[] } => {
-    const cs = commentsOf(n).filter((c) => c.slot);
+    const cs = commentsOf(n).filter((c) => slotOfN(c));
     const nodes = [...cs, n].sort((a, b) => a.from - b.from);
     return { from: nodes[0].from, to: nodes[nodes.length - 1].to, nodes };
   };
   /** a comment that goes with a block: it is drawn only as that block's popup */
   const isAttached = (n: BNode): boolean =>
-    n.kind === "comment" && !!n.slot && ownerOf(n) !== null;
+    n.kind === "comment" && !!slotOfN(n) && ownerOf(n) !== null;
   renderer.attached = commentOf;
   renderer.isAttached = isAttached;
   renderer.mayHaveStrays = hasStrays;
@@ -1510,27 +1517,8 @@ export function createLezerBlockEditor(
     indexStatesBuilt: number;
     indexLookups: number;
   };
-  /**
-   * The program node and its one slot are the editor's HANDLE on the tree of the state it shows, not a part of any state: a root's `parent`
-   * and `slot` point here whatever state the root is in (so that a root that two states share is not written to), and `slot.nodes` and
-   * `to` are read from the current state (the roots and the length of the text; while a state is being made, from that one). Nothing
-   * writes them.
-   */
-  const program = makeNode("program", [["roots", "list"]], {
-    from: 0,
-    to: text.length,
-  });
-  const rootsSlot = program.slots[0];
-  Object.defineProperty(rootsSlot, "nodes", {
-    get: (): BNode[] => liveValue().roots,
-    enumerable: true,
-    configurable: true,
-  });
-  Object.defineProperty(program, "to", {
-    get: (): number => curText().length,
-    enumerable: true,
-    configurable: true,
-  });
+  /** the id every state's program node has (stage 2c: a state's program node is its own; this is only its id) */
+  const programId = nextId();
   /**
    * The id index (see 'Stage 2b' in doc/experiments/cm6-immutable-tree.md). Each state holds `ids`: a persistent map from the id of a node to
    * the id of the ROOT that holds it, which an edit changes only for the roots it rebuilds or reconciles (a root that is copied to shift its
@@ -1591,7 +1579,7 @@ export function createLezerBlockEditor(
   /** the node of the state `v` with this id (null: it has none: an old state answers for its own nodes) */
   const lookup = (v: LState, id: number): BNode | null => {
     counters.indexLookups++;
-    if (id === program.id) return program;
+    if (id === programId) return v.prog;
     const rid = v.ids.get(id);
     if (rid === undefined) return null; // (a gone id: no root is looked at)
     const r = rootOf(v, rid);
@@ -1614,14 +1602,21 @@ export function createLezerBlockEditor(
   }
   const doc: Doc = {
     language,
-    program,
+    get program(): BNode {
+      return liveValue().prog;
+    },
     get byId(): Map<number, BNode> {
       return new IdView(liveValue());
     },
   };
+  /** the parent / slot of a node in the state the view holds (a root's are the state's program node and its one slot) */
+  const parentOfN = (n: BNode): BNode | null =>
+    n.parent ?? (isTop(n) ? liveValue().prog : null);
+  const slotOfN = (n: BNode): Slot | null =>
+    n.slot ?? (isTop(n) ? liveValue().prog.slots[0] : null);
   /** the program node of a state (stage 2c): a small node of its own, with the state's roots as its one slot and the text's length as its end */
   const mkProg = (roots: BNode[], len: number): BNode => {
-    const p = new BlockNode(program.id, "program");
+    const p = new BlockNode(programId, "program");
     p.t = len;
     p.slots.push({ name: "roots", kind: "list", owner: p, nodes: roots });
     if (options.freezeTrees) {
@@ -1637,11 +1632,11 @@ export function createLezerBlockEditor(
    * the old offsets, and `current` finds the new one. A node of the current tree is its own answer.
    */
   const current = (n: BNode): BNode | null => {
-    if (n.kind === "program") return program;
+    if (n.kind === "program") return liveValue().prog;
     const v = liveValue();
     let top = n;
-    while (top.parent && top.parent.kind !== "program") top = top.parent;
-    if (top.parent) {
+    while (top.parent) top = top.parent;
+    if (isTop(top)) {
       const now = rootOf(v, top.id);
       if (now === top) return n;
       if (now) {
@@ -1699,10 +1694,6 @@ export function createLezerBlockEditor(
       createdText = s;
       const tree = parser.parse(s);
       const roots = language.fromTree(tree, s);
-      for (const r of roots) {
-        r.parent = program;
-        r.slot = rootsSlot;
-      }
       const starts = Starts.of(roots.map((r) => r.from));
       const decos = Decoration.set(
         roots.filter(drawn).map((r) => decoFor(r).range(r.from, r.to)),
@@ -1758,6 +1749,7 @@ export function createLezerBlockEditor(
       // The page is patched for what changed, but not here: a transaction that is made and dropped (a filter, a test) must leave the page
       // as it is. The patches are kept with the new state and made once the view has taken it (`patchPage`, a plugin).
       const ops: (() => void)[] = [];
+      let progSlot: Slot | null = null;
       const cr: { fromA: number; toA: number; fromB: number; toB: number }[] =
         [];
       tr.changes.iterChangedRanges((fromA, toA, fromB, toB) =>
@@ -2058,7 +2050,7 @@ export function createLezerBlockEditor(
       const copies = new Map<BNode, BNode>();
       const copyOf = (o: BNode): BNode => {
         let c = copies.get(o);
-        if (!c) copies.set(o, (c = cloneTree(o, program, rootsSlot)));
+        if (!c) copies.set(o, (c = cloneTree(o, null, null)));
         return c;
       };
       let cur: { o: BNode; idx: Map<string, BNode | null> | null } | null =
@@ -2112,7 +2104,11 @@ export function createLezerBlockEditor(
         );
         if (!k || hasError(k) || anchored.has(k)) return null;
         let lv = 0; // (the old level: the new tree puts it as deep as `c.level`)
-        for (let p: BNode | null = k; p && p.kind !== "program"; p = p.parent)
+        for (
+          let p: BNode | null = k;
+          p && p.kind !== "program";
+          p = parentOfN(p)
+        )
           lv++;
         if (lv !== c.level) return null;
         const d = c.from - k.from;
@@ -2253,8 +2249,6 @@ export function createLezerBlockEditor(
           stats.rootsKept++;
         } else if (!placed.has(r)) {
           fresh.push(r);
-          r.parent = program;
-          r.slot = rootsSlot;
           const c = count(r);
           stats.rootsRebuilt++;
           stats.nodesRebuilt += c;
@@ -2262,7 +2256,7 @@ export function createLezerBlockEditor(
         }
       }
       if (dropped.length || fresh.length)
-        ops.push(() => renderer.renumberSlot(rootsSlot));
+        ops.push(() => renderer.renumberSlot(progSlot as Slot));
 
       let decos = v.decos.map(tr.changes);
       // (the widgets are looked up by the id of their root: a root that was copied is the same block)
@@ -2370,8 +2364,10 @@ export function createLezerBlockEditor(
       for (const r of placed) relativize(r, r.from, holder);
       stats.restMs += performance.now() - tq;
       const frozen = freezeRoots(roots);
+      const prog = mkProg(frozen, s.length);
+      progSlot = prog.slots[0];
       return {
-        prog: mkProg(frozen, s.length),
+        prog,
         starts,
         stamp: ++stamps,
         ranks,
@@ -2450,7 +2446,7 @@ export function createLezerBlockEditor(
   const marks = userMarks(
     () => view,
     renderer,
-    () => rootsSlot.nodes,
+    () => liveValue().roots,
     () => [view.state.field(field).decos, view.state.field(pendingField)]
   );
   /**
@@ -2565,7 +2561,7 @@ export function createLezerBlockEditor(
       });
       if (n !== 1 || text.trim() === "") return tr;
       if (
-        rootsSlot.nodes.some(
+        liveValue().roots.some(
           (r) =>
             (from < r.to && to > r.from) ||
             (from === to && r.from < from && from < r.to)
@@ -2639,12 +2635,16 @@ export function createLezerBlockEditor(
   }
   function placeOf(node: BNode): Step[] {
     const steps: Step[] = [];
-    for (let c: BNode | null = node; c && c.parent && c.slot; c = c.parent) {
+    for (
+      let c: BNode | null = node;
+      c && parentOfN(c) && slotOfN(c);
+      c = parentOfN(c)
+    ) {
       steps.unshift({
-        ownerId: c.parent.id,
-        slot: c.slot.name,
-        index: c.slot.nodes.indexOf(c),
-        count: c.slot.nodes.length,
+        ownerId: parentOfN(c)!.id,
+        slot: slotOfN(c)!.name,
+        index: slotOfN(c)!.nodes.indexOf(c),
+        count: slotOfN(c)!.nodes.length,
       });
     }
     return steps;
@@ -2655,7 +2655,7 @@ export function createLezerBlockEditor(
     while (k >= 0 && !byId(steps[k].ownerId)) k--;
     if (k < 0) return { node: null, exact: false };
     let owner = byId(steps[k].ownerId) as BNode;
-    let node: BNode | null = owner === program ? null : owner;
+    let node: BNode | null = owner.kind === "program" ? null : owner;
     for (let i = k; i < steps.length; i++) {
       const st = steps[i];
       const sl = owner.slots.find((q) => q.name === st.slot);
@@ -2679,13 +2679,13 @@ export function createLezerBlockEditor(
     let c = node;
     while (c && c.kind !== "program") {
       if (isDrawn(c)) return c;
-      const sibs = c.slot ? c.slot.nodes : [];
+      const sibs = slotOfN(c) ? slotOfN(c)!.nodes : [];
       const i = sibs.indexOf(c);
       for (let d = 1; d < sibs.length; d++) {
         for (const j of [i - d, i + d])
           if (sibs[j] && isDrawn(sibs[j])) return sibs[j];
       }
-      c = c.parent;
+      c = parentOfN(c);
     }
     return null;
   }
@@ -2698,7 +2698,7 @@ export function createLezerBlockEditor(
     !hiddenByFold(n);
   /** is the block inside one that is collapsed (its element is in the page but not shown, and cannot take the focus)? */
   function hiddenByFold(n: BNode): boolean {
-    for (let p = n.parent; p && p.kind !== "program"; p = p.parent)
+    for (let p = parentOfN(n); p && p.kind !== "program"; p = parentOfN(p))
       if (renderer.isCollapsed(p)) return true;
     return false;
   }
@@ -2707,7 +2707,7 @@ export function createLezerBlockEditor(
   function outermost(set: BNode[]): { id: number; place: Step[] }[] {
     const all = new Set(set.map((n) => n.id));
     return set
-      .filter((n) => !(n.parent && all.has(n.parent.id)))
+      .filter((n) => !(parentOfN(n) && all.has(parentOfN(n)!.id)))
       .map((n) => ({ id: n.id, place: placeOf(n) }));
   }
 
@@ -2775,13 +2775,13 @@ export function createLezerBlockEditor(
 
   /** the deepest node containing `pos`, else the nearest root before it */
   function deepestAt(pos: number): BNode | null {
-    let owner: BNode = program;
+    let owner: BNode = liveValue().prog;
     let best: BNode | null = null;
     for (;;) {
       const kids = owner.slots.flatMap((s) => s.nodes);
       const hit =
         kids.find((k) => k.from <= pos && pos < k.to) ??
-        (owner === program
+        (owner.kind === "program"
           ? ([...kids].reverse().find((k) => k.to <= pos) ?? kids[0])
           : undefined);
       if (!hit) return best;
@@ -2810,7 +2810,7 @@ export function createLezerBlockEditor(
     if (active && active !== doc_.body && view.dom.contains(active)) return;
     if (active && active !== doc_.body && active !== doc_.documentElement)
       return; // (the focus went somewhere on purpose)
-    if (rootsSlot.nodes.some((r) => r.kind !== "error" && isDrawn(r))) return;
+    if (liveValue().roots.some((r) => r.kind !== "error" && isDrawn(r))) return;
     view.contentDOM.focus({ preventScroll: true });
   }
 
@@ -2834,12 +2834,19 @@ export function createLezerBlockEditor(
   let histPending: HistFocus | null = null;
   function pathOf(node: BNode): PathStep[] {
     const steps: PathStep[] = [];
-    for (let c: BNode | null = node; c && c.parent && c.slot; c = c.parent)
-      steps.unshift({ slot: c.slot.name, index: c.slot.nodes.indexOf(c) });
+    for (
+      let c: BNode | null = node;
+      c && parentOfN(c) && slotOfN(c);
+      c = parentOfN(c)
+    )
+      steps.unshift({
+        slot: slotOfN(c)!.name,
+        index: slotOfN(c)!.nodes.indexOf(c),
+      });
     return steps;
   }
   function resolvePath(steps: PathStep[]): BNode | null {
-    let owner: BNode = program;
+    let owner: BNode = liveValue().prog;
     let node: BNode | null = null;
     for (const st of steps) {
       const sl = owner.slots.find((q) => q.name === st.slot);
@@ -2977,7 +2984,7 @@ export function createLezerBlockEditor(
         `nothing can be inserted into the ${slot.name} of a ${slot.owner.kind}: it is text with blocks in it`
       );
     if (slot.nodes.length === 0) {
-      if (slot.owner === program)
+      if (slot.owner.kind === "program")
         return {
           from: 0,
           to: 0,
@@ -3058,7 +3065,7 @@ export function createLezerBlockEditor(
    * contains the position), else a new root at that place in the list.
    */
   function topLevelChange(at: number, snippet: string): TextChange {
-    const roots = rootsSlot.nodes;
+    const roots = liveValue().roots;
     const t = currentText();
     const ls = t.lastIndexOf("\n", at - 1) + 1;
     const le = t.indexOf("\n", at);
@@ -3066,7 +3073,7 @@ export function createLezerBlockEditor(
     if (!line.trim() && !roots.some((r) => r.from < at && at < r.to))
       return { from: at, to: at, insert: snippet };
     const index = roots.filter((r) => r.to <= at).length;
-    return ownLineChange(rootsSlot, index, snippet);
+    return ownLineChange(liveValue().prog.slots[0], index, snippet);
   }
   /** Nodes are only good until the next change that rebuilds their root: refuse a stale one (throws). */
   const live = (n: BNode): void => {
@@ -3111,8 +3118,11 @@ export function createLezerBlockEditor(
     if (node.from !== node.to)
       return { from: node.from, to: node.to, insert: snippet };
     const t = currentText();
-    const row = node.parent && table.nodes[keyOfNode(node.parent) ?? ""];
-    const before = row?.slots?.find((q) => q.name === node.slot?.name)?.before;
+    const row =
+      parentOfN(node) && table.nodes[keyOfNode(parentOfN(node)!) ?? ""];
+    const before = row?.slots?.find(
+      (q) => q.name === slotOfN(node)?.name
+    )?.before;
     const prev = t[node.from - 1] ?? "";
     const next = t[node.to] ?? "";
     const left = before ?? (prev === "" || /[\s([{]/.test(prev) ? "" : " ");
@@ -3123,7 +3133,7 @@ export function createLezerBlockEditor(
   const isWhitespaceAt = (pos: number): boolean =>
     pos >= 0 &&
     pos <= view.state.doc.length &&
-    !rootsSlot.nodes.some((r) => r.from < pos && pos < r.to);
+    !liveValue().roots.some((r) => r.from < pos && pos < r.to);
   /** the change that writes `snippet` at a bare-whitespace position, as the old editor's drop on whitespace: exactly there; a line break is added only where text of the same line would run into it (the old editor did not, and glued the blocks together) */
   function atChange(pos: number, snippet: string): TextChange {
     if (!isWhitespaceAt(pos)) throw new Error("not between blocks");
@@ -3149,7 +3159,7 @@ export function createLezerBlockEditor(
     const pos =
       change.from + change.insert.indexOf(snippet) + Math.max(hole, 0);
     let found: BNode | null = null;
-    for (const r of rootsSlot.nodes) {
+    for (const r of liveValue().roots) {
       walk(r, (n) => {
         if (
           n.slots.length === 0 &&
@@ -3168,7 +3178,7 @@ export function createLezerBlockEditor(
   /** the last of the outermost blocks (comments aside) that lie wholly inside [from, to): where focus goes after several blocks go in, as in the old editor */
   function lastBlockIn(from: number, to: number): BNode | null {
     const inside = new Set<BNode>();
-    for (const r of rootsSlot.nodes)
+    for (const r of liveValue().roots)
       if (r.to >= from && r.from <= to)
         walk(r, (n) => {
           if (
@@ -3182,13 +3192,16 @@ export function createLezerBlockEditor(
         });
     let best: BNode | null = null;
     for (const n of inside)
-      if (!(n.parent && inside.has(n.parent)) && (!best || n.from > best.from))
+      if (
+        !(parentOfN(n) && inside.has(parentOfN(n)!)) &&
+        (!best || n.from > best.from)
+      )
         best = n;
     return best;
   }
   function blockAt(pos: number, len: number): BNode | null {
     let best: BNode | null = null;
-    for (const r of rootsSlot.nodes) {
+    for (const r of liveValue().roots) {
       if (r.to < pos || r.from > pos + len) continue;
       walk(r, (n) => {
         if (
@@ -3242,21 +3255,27 @@ export function createLezerBlockEditor(
     anchor: BNode | null,
     before = false
   ): { slot: Slot; index: number; indent: string } | null {
-    let slot = rootsSlot;
-    let ref: BNode | null = rootsSlot.nodes[rootsSlot.nodes.length - 1] ?? null;
-    let index = rootsSlot.nodes.length;
-    for (let n: BNode | null = anchor; n; n = n.parent) {
-      if (n.slot && n.slot.kind === "list" && !n.slot.pieces) {
-        slot = n.slot;
+    let slot = liveValue().prog.slots[0];
+    let ref: BNode | null =
+      liveValue().roots[liveValue().roots.length - 1] ?? null;
+    let index = liveValue().roots.length;
+    for (let n: BNode | null = anchor; n; n = parentOfN(n)) {
+      if (slotOfN(n) && slotOfN(n)!.kind === "list" && !slotOfN(n)!.pieces) {
+        slot = slotOfN(n)!;
         ref = n;
         // (before a block that has a comment is above it, after is below it: the comments go with the block)
         const at = n !== anchor ? n : before ? groupOf(n).nodes[0] : tailOf(n);
-        index = n.slot.nodes.indexOf(at) + (before ? 0 : 1);
+        index = slotOfN(n)!.nodes.indexOf(at) + (before ? 0 : 1);
         break;
       }
-      if (n === anchor && n.slot && n.slot.kind === "one" && n.parent) {
-        const p = n.parent;
-        const at = p.slots.indexOf(n.slot);
+      if (
+        n === anchor &&
+        slotOfN(n) &&
+        slotOfN(n)!.kind === "one" &&
+        parentOfN(n)
+      ) {
+        const p = parentOfN(n)!;
+        const at = p.slots.indexOf(slotOfN(n)!);
         const step = before ? -1 : 1;
         for (let i = at + step; i >= 0 && i < p.slots.length; i += step) {
           const s = p.slots[i];
@@ -3336,7 +3355,8 @@ export function createLezerBlockEditor(
   /** how deep a block is: 1 for a top-level one */
   const levelOf = (n: BNode): number => {
     let c = 0;
-    for (let p: BNode | null = n; p && p.kind !== "program"; p = p.parent) c++;
+    for (let p: BNode | null = n; p && p.kind !== "program"; p = parentOfN(p))
+      c++;
     return c;
   };
 
@@ -3484,7 +3504,7 @@ export function createLezerBlockEditor(
   };
   /** "At the top level, this program contains 2 definitions and 1 call.", or null when there is nothing but comments; the comments never count */
   const programSummary = (): string | null =>
-    summarizeProgram(rootsSlot.nodes.map(kindOf));
+    summarizeProgram(liveValue().roots.map(kindOf));
   /** the first time the program is drawn as blocks: say it (once: after that the person knows their way around) */
   let summarized = false;
   function summarize(): void {
@@ -3578,7 +3598,9 @@ export function createLezerBlockEditor(
     reconfigure: (extensions) =>
       view.dispatch({ effects: userComp.reconfigure(extensions) }),
     lastError: null,
-    roots: () => rootsSlot.nodes,
+    roots: () => liveValue().roots,
+    parentOfNode: parentOfN,
+    slotOfNode: slotOfN,
     insertText(slot, index, snippet) {
       live(slot.owner);
       dispatch(ownLineChange(slot, index, snippet));
@@ -3675,15 +3697,15 @@ export function createLezerBlockEditor(
         (!t.stmt ||
           !table.statementSlots ||
           table.statementSlots.includes(sl.name));
-      let slot = rootsSlot;
+      let slot = liveValue().prog.slots[0];
       let ref: BNode | null =
-        rootsSlot.nodes[rootsSlot.nodes.length - 1] ?? null;
-      let index = rootsSlot.nodes.length;
-      for (let n: BNode | null = anchor ?? null; n; n = n.parent) {
-        if (n.slot && takes(n.slot)) {
-          slot = n.slot;
+        liveValue().roots[liveValue().roots.length - 1] ?? null;
+      let index = liveValue().roots.length;
+      for (let n: BNode | null = anchor ?? null; n; n = parentOfN(n)) {
+        if (slotOfN(n) && takes(slotOfN(n)!)) {
+          slot = slotOfN(n)!;
           ref = n;
-          index = n.slot.nodes.indexOf(n) + 1;
+          index = slotOfN(n)!.nodes.indexOf(n) + 1;
           break;
         }
       }
@@ -3728,8 +3750,8 @@ export function createLezerBlockEditor(
           t.stmt &&
           table.statementSlots &&
           !(
-            target.blank.slot &&
-            table.statementSlots.includes(target.blank.slot.name)
+            slotOfN(target.blank) &&
+            table.statementSlots.includes(slotOfN(target.blank)!.name)
           )
         )
           throw new Error("a statement does not go there");
@@ -3771,7 +3793,7 @@ export function createLezerBlockEditor(
     focusEditor() {
       const n =
         ed.lastFocused() ??
-        rootsSlot.nodes.find((r) => r.kind !== "error") ??
+        liveValue().roots.find((r) => r.kind !== "error") ??
         null;
       if (n) ed.focusNode(n);
     },
@@ -3782,7 +3804,7 @@ export function createLezerBlockEditor(
       if (!nodes.length) return;
       for (const n of nodes) {
         live(n);
-        if (!n.slot) throw new Error("not removable");
+        if (!slotOfN(n)) throw new Error("not removable");
       }
       if (withComments) {
         // (cut takes the comment that goes with a block; delete leaves it, as the old editor does)
@@ -3792,21 +3814,21 @@ export function createLezerBlockEditor(
         nodes = [...nodes, ...new Set(more)];
       }
       const sorted = [...nodes].sort((x, y) => x.from - y.from || x.to - y.to);
-      const node = sorted.find((n) => n.slot) as BNode;
+      const node = sorted.find((n) => slotOfN(n)) as BNode;
       // where focus should go afterwards, if it is on a node (or inside one): the node now at the place of the first
       const f = isBlockMode() ? ed.focusedNode() : null; // (in text mode no block has the focus; the reader throws)
       let inside = false;
-      for (let c: BNode | null = f; c; c = c.parent)
+      for (let c: BNode | null = f; c; c = parentOfN(c))
         if (sorted.includes(c)) inside = true;
       const place = placeOf(node);
       const t = currentText();
       const inList = (n: BNode): boolean =>
-        !!n.slot && n.slot.kind !== "one" && !n.slot.pieces;
+        !!slotOfN(n) && slotOfN(n)!.kind !== "one" && !slotOfN(n)!.pieces;
       const cs: TextChange[] = [
         ...sorted
           .filter((n) => !inList(n))
           .map((n): TextChange =>
-            !n.slot
+            !slotOfN(n)
               ? strayRemoval(n)
               : { from: n.from, to: n.to, insert: table.blank ?? "..." }
           ),
@@ -3815,7 +3837,7 @@ export function createLezerBlockEditor(
       holdFocus = inside;
       // (the old editor beeps when a delete leaves a hole where a block has to be)
       const leaves = sorted.some(
-        (n) => n.slot && (n.slot.kind === "one" || n.slot.pieces)
+        (n) => slotOfN(n) && (slotOfN(n)!.kind === "one" || slotOfN(n)!.pieces)
       );
       try {
         dispatchAll(mergeChanges(cs));
@@ -3846,7 +3868,7 @@ export function createLezerBlockEditor(
     },
     readAncestors(node) {
       const parts = [ed.language.describe(node)];
-      for (let p = node.parent; p && p.kind !== "program"; p = p.parent)
+      for (let p = parentOfN(node); p && p.kind !== "program"; p = parentOfN(p))
         parts.push(ed.language.describe(p) + ", at level " + levelOf(p));
       return parts.length > 1 ? parts.join(", inside ") : null;
     },
@@ -3874,7 +3896,8 @@ export function createLezerBlockEditor(
       const sel = new Set(renderer.selected());
       return sortedNodes(
         [...sel].filter((n) => {
-          for (let p = n.parent; p; p = p.parent) if (sel.has(p)) return false;
+          for (let p = parentOfN(n); p; p = parentOfN(p))
+            if (sel.has(p)) return false;
           return true;
         })
       );
@@ -3883,7 +3906,7 @@ export function createLezerBlockEditor(
       live(node);
       const sel = renderer.selected();
       const inside = (n: BNode, anc: BNode): boolean => {
-        for (let p: BNode | null = n; p; p = p.parent)
+        for (let p: BNode | null = n; p; p = parentOfN(p))
           if (p === anc) return true;
         return false;
       };
@@ -3895,7 +3918,7 @@ export function createLezerBlockEditor(
       if (renderer.isSelected(node)) {
         // unselect it, what is inside it, and its ancestors
         const up: BNode[] = [];
-        for (let p = node.parent; p; p = p.parent) up.push(p);
+        for (let p = parentOfN(node); p; p = parentOfN(p)) up.push(p);
         renderer.setSelectedMany([...all(node), ...up], false);
         return "unselected";
       }
@@ -3918,19 +3941,19 @@ export function createLezerBlockEditor(
       let c = n;
       for (;;) {
         while (
-          c.parent &&
-          c.parent.kind !== "program" &&
-          c.parent.from === c.from
+          parentOfN(c) &&
+          parentOfN(c)!.kind !== "program" &&
+          parentOfN(c)!.from === c.from
         )
-          c = c.parent;
+          c = parentOfN(c)!;
         const lineStart = curText().lastIndexOf("\n", c.from - 1) + 1;
         if (
           /^[ \t]*$/.test(curText().slice(lineStart, c.from)) ||
-          !c.parent ||
-          c.parent.kind === "program"
+          !parentOfN(c) ||
+          parentOfN(c)!.kind === "program"
         )
           return c;
-        c = c.parent;
+        c = parentOfN(c)!;
       }
     },
     setComment(node, words) {
@@ -3942,7 +3965,7 @@ export function createLezerBlockEditor(
       const prefix = table.lineComment ?? "#";
       if (c) {
         if (!t) {
-          if (c.slot) ed.removeNode(c);
+          if (slotOfN(c)) ed.removeNode(c);
           else dispatch(strayRemoval(c));
           return;
         }
@@ -3976,7 +3999,7 @@ export function createLezerBlockEditor(
       if (on && f && f !== node) {
         // (found first, then focused: moving the focus can close an edit box, whose text is written, and the parents of `f` are then old ones)
         let inside = false;
-        for (let c = f.parent; c; c = c.parent)
+        for (let c = parentOfN(f); c; c = parentOfN(c))
           if (c.id === node.id) inside = true;
         if (inside) ed.focusNode(node);
       }
@@ -3984,13 +4007,13 @@ export function createLezerBlockEditor(
     collapseAll(on) {
       // (one change for every block: the loop below finds them set already)
       const every: BNode[] = [];
-      for (const r of rootsSlot.nodes)
+      for (const r of liveValue().roots)
         walk(r, (n) => {
           if (foldable(n)) every.push(n);
         });
       renderer.setCollapsedMany(every, on);
       // (a root's focus change can close an edit box, whose text is written: the roots after it are looked up when their turn comes)
-      for (const id of rootsSlot.nodes.map((r) => r.id)) {
+      for (const id of liveValue().roots.map((r) => r.id)) {
         const r = byId(id);
         if (r) ed.collapseRoot(r, on);
       }
@@ -4029,7 +4052,7 @@ export function createLezerBlockEditor(
         .map((x) => x.replace(/\n/g, "\n" + where.indent))
         .join(separatorFor(table, currentText(), where.slot));
       const change =
-        anchor && anchor.slot === rootsSlot
+        anchor && isTop(anchor)
           ? rootPasteChange(anchor, !!before, joined)
           : changeFor(where.slot, where.index, joined);
       dispatch(change);
@@ -4043,7 +4066,7 @@ export function createLezerBlockEditor(
     },
     replaceWithTexts(node, texts) {
       live(node);
-      const slot = node.slot;
+      const slot = slotOfN(node);
       if (!slot || node.kind === "error" || !texts.length)
         throw new Error("nothing to replace");
       if (texts.length > 1 && (slot.kind !== "list" || slot.pieces))
@@ -4075,10 +4098,12 @@ export function createLezerBlockEditor(
       else if (
         found &&
         found.kind === "comment" &&
-        found.slot &&
+        slotOfN(found) &&
         found.to - found.from < texts[0].length
       )
-        found = found.slot.nodes[found.slot.nodes.indexOf(found) + 1] ?? found;
+        found =
+          slotOfN(found)!.nodes[slotOfN(found)!.nodes.indexOf(found) + 1] ??
+          found;
       return found ? focusFound(found) : found;
     },
     replaceText(node, snippet) {
@@ -4123,7 +4148,7 @@ export function createLezerBlockEditor(
       if (!where) throw new Error("no place for it beside this block");
       const snippet = text.replace(/\n/g, "\n" + where.indent);
       const change =
-        anchor && anchor.slot === rootsSlot
+        anchor && isTop(anchor)
           ? rootPasteChange(anchor, !!before, snippet)
           : changeFor(where.slot, where.index, snippet);
       dispatch(change);
@@ -4134,10 +4159,12 @@ export function createLezerBlockEditor(
       if (
         found &&
         found.kind === "comment" &&
-        found.slot &&
+        slotOfN(found) &&
         found.to - found.from < snippet.length
       )
-        found = found.slot.nodes[found.slot.nodes.indexOf(found) + 1] ?? found;
+        found =
+          slotOfN(found)!.nodes[slotOfN(found)!.nodes.indexOf(found) + 1] ??
+          found;
       return found ? focusFound(found) : found;
     },
     moveNode(node, target) {
@@ -4146,7 +4173,7 @@ export function createLezerBlockEditor(
     moveNodes(nodes, target) {
       for (const n of nodes) {
         live(n);
-        if (!n.slot) throw new Error("not movable");
+        if (!slotOfN(n)) throw new Error("not movable");
       }
       if (!nodes.length) return;
       const sorted = [...nodes].sort((x, y) => x.from - y.from || x.to - y.to);
@@ -4160,16 +4187,16 @@ export function createLezerBlockEditor(
       if (dest) {
         live(dest);
         for (const n of sorted)
-          for (let c: BNode | null = dest; c; c = c.parent)
+          for (let c: BNode | null = dest; c; c = parentOfN(c))
             if (c === n) throw new Error("a block cannot go inside itself");
       }
       if (sorted.length > 1 && "blank" in target)
         throw new Error("a hole takes one block");
       if (sorted.length === 1) {
-        const i = node.slot!.nodes.indexOf(node);
+        const i = slotOfN(node)!.nodes.indexOf(node);
         if (
           "slot" in target &&
-          target.slot === node.slot &&
+          target.slot === slotOfN(node) &&
           (target.index === i || target.index === i + 1)
         )
           return; // where it is
@@ -4181,14 +4208,14 @@ export function createLezerBlockEditor(
       if (!("blank" in target))
         for (const n of sorted) {
           for (const c of commentsOf(n))
-            if (c.slot && !moved.includes(c)) moved.push(c);
+            if (slotOfN(c) && !moved.includes(c)) moved.push(c);
         }
       moved.sort((x, y) => x.from - y.from || x.to - y.to);
       const snippets = moved.map((n) =>
         dedent(t.slice(n.from, n.to), indentAt(n.from)).replace(/\s+$/, "")
       );
       const inList = (n: BNode): boolean =>
-        n.slot!.kind !== "one" && !n.slot!.pieces;
+        slotOfN(n)!.kind !== "one" && !slotOfN(n)!.pieces;
       // (the comment after a block on its line goes after it on that line)
       const glue = (i: number): string | null =>
         moved[i + 1] &&
@@ -4346,15 +4373,19 @@ export function createLezerBlockEditor(
       // collapsed blocks inside the moved ones (each with its path down from the moved block) stay collapsed at the new place
       const pathDown = (top: BNode, n: BNode): number[] => {
         const p: number[] = [];
-        for (let c: BNode = n; c !== top; c = c.parent as BNode)
-          p.unshift(c.parent!.slots.flatMap((q) => q.nodes).indexOf(c));
+        for (let c: BNode = n; c !== top; c = parentOfN(c) as BNode)
+          p.unshift(
+            parentOfN(c)!
+              .slots.flatMap((q) => q.nodes)
+              .indexOf(c)
+          );
         return p;
       };
       const folded = moved.map((m) =>
         renderer
           .collapsedNodes()
           .filter((c) => {
-            for (let a: BNode | null = c; a; a = a.parent)
+            for (let a: BNode | null = c; a; a = parentOfN(a))
               if (a === m) return true;
             return false;
           })
@@ -4504,7 +4535,7 @@ export function createLezerBlockEditor(
         aliveIds.of((st) => {
           st.field(field); // (computes the tree field first, in the state being made)
           const v = st.field(field);
-          return (id) => id === program.id || v.ids.has(id);
+          return (id) => id === programId || v.ids.has(id);
         }),
         keepRangesOrdered,
         compartment.of(blockExtension),
@@ -5338,7 +5369,15 @@ export function checkLezerEditor(ed: LezerBlockEditor): string[] {
     for (const slot of n.slots) {
       if (slot.owner !== n) say(`${path}.${slot.name}: slot owner wrong`);
       slot.nodes.forEach((c, i) => {
-        if (c.parent !== n || c.slot !== slot)
+        // (a root has no parent and no slot of its own: the state's program node and slot are found with `parentOf` / `slotOf`)
+        const top = n.kind === "program";
+        if (
+          (top
+            ? c.parent !== null || c.slot !== null
+            : c.parent !== n || c.slot !== slot) ||
+          (top && ed.slotOfNode(c) !== slot) ||
+          (top && ed.parentOfNode(c) !== n)
+        )
           say(`${path}.${slot.name}[${i}]: parent/slot link wrong`);
         links(c, `${path}.${slot.name}[${i}]`);
       });
@@ -5387,6 +5426,7 @@ export function checkLezerEditor(ed: LezerBlockEditor): string[] {
       );
     if (!freshR) {
       freshR = new Renderer(ed.language);
+      freshR.slotOf = ed.renderer.slotOf;
       freshR.attached = ed.renderer.attached;
       freshR.isAttached = ed.renderer.isAttached;
       freshR.adoptSelection(ed.renderer);

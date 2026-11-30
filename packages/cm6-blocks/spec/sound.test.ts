@@ -130,7 +130,7 @@ describe.each(LANGS)("sounds: %s", (l) => {
     const { ed, heard } = rig(l);
     ed.insertText(
       ed.roots().find((r) => r.kind === "program")?.slots[0] ??
-        top(ed)[0].parent!.slots[0],
+        ed.doc.program.slots[0],
       0,
       "7"
     );

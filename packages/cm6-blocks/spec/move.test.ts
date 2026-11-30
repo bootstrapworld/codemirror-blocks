@@ -220,7 +220,7 @@ describe("moving statements (Python): indentation follows the target", () => {
     ok(ed);
     const fn2 = ed.roots()[0];
     const body2 = fn2.slots.find((s) => s.name === "body")!.nodes[0].slots[0];
-    ed.moveNode(body2.nodes[1], { slot: ed.roots()[0].slot!, index: 1 });
+    ed.moveNode(body2.nodes[1], { slot: ed.doc.program.slots[0], index: 1 });
     expect(text(ed).trimEnd()).toBe("def f():\n    a = 1\n    b = 2\nc = 3");
     ok(ed);
   });

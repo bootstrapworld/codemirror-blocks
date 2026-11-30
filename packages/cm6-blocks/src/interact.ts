@@ -93,7 +93,8 @@ export function lastBlock(
 export function nextBlock(
   n: BNode,
   closed: (n: BNode) => boolean = () => false,
-  hide: Hide = none
+  hide: Hide = none,
+  roots?: readonly BNode[]
 ): BNode | null {
   let c: BNode | null = n;
   while (c) {
@@ -101,9 +102,11 @@ export function nextBlock(
     let r: BNode | null = null;
     if (k.length) r = k[0];
     else {
-      for (let up: BNode = c; up.parent && !r; up = up.parent) {
-        const sibs = kids(up.parent);
-        const i = sibs.indexOf(up);
+      for (let up: BNode | null = c; up && !r; up = up.parent) {
+        const sibs: BNode[] = up.parent
+          ? kids(up.parent)
+          : [...(roots ?? [up])];
+        const i: number = sibs.indexOf(up);
         if (i + 1 < sibs.length) r = sibs[i + 1];
       }
     }
@@ -116,13 +119,13 @@ export function nextBlock(
 export function prevBlock(
   n: BNode,
   closed: (n: BNode) => boolean = () => false,
-  hide: Hide = none
+  hide: Hide = none,
+  roots?: readonly BNode[]
 ): BNode | null {
   let c: BNode | null = n;
   while (c) {
     const p: BNode | null = c.parent;
-    if (!p) return null;
-    const sibs = kids(p);
+    const sibs: BNode[] = p ? kids(p) : [...(roots ?? [c])];
     const i = sibs.indexOf(c);
     let r: BNode | null;
     if (i > 0) {
@@ -133,7 +136,8 @@ export function prevBlock(
         k = closed(r) ? [] : kids(r)
       )
         r = k[k.length - 1];
-    } else r = p;
+    } else if (p) r = p;
+    else return null;
     c = r;
     if (c && c.kind === "program") return null;
     if (c && drawable(c) && !hide(c)) return c;
@@ -552,11 +556,12 @@ export function attachInteraction(ed: LezerBlockEditor): {
     after: boolean,
     pasted?: { text: string; message: string }
   ): void {
-    let slot = node.slot;
+    let slot = ed.slotOfNode(node);
     let first = false; // (to the right of a call's function name: the first argument)
     if (slot && slot.kind === "one" && after && !slot.pieces) {
-      const k = node.parent?.slots.indexOf(slot) ?? -1;
-      const next = k < 0 ? undefined : node.parent!.slots[k + 1];
+      const par = ed.parentOfNode(node);
+      const k = par?.slots.indexOf(slot) ?? -1;
+      const next = k < 0 ? undefined : par!.slots[k + 1];
       if (next?.kind === "list" && !next.pieces) {
         slot = next;
         first = true;
@@ -578,7 +583,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
       after ? i + 1 : i,
       node,
       (input) => {
-        if (node.parent && node.parent.kind !== "program" && el.parentElement) {
+        if (node.parent && el.parentElement) {
           el.parentElement.insertBefore(input, after ? el.nextSibling : el);
         } else {
           // a root: the box goes inside its own element (the line belongs to CodeMirror)
@@ -707,8 +712,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
       handled();
       // (the old editor: a top-level block that is collapsed already or has nothing in it only beeps; a comment block is expandable, so it collapses)
       if (
-        n.parent &&
-        n.parent.kind === "program" &&
+        !n.parent &&
         (renderer.isCollapsed(n) ||
           (n.slots.length === 0 && n.kind !== "comment"))
       )
@@ -803,13 +807,13 @@ export function attachInteraction(ed: LezerBlockEditor): {
     },
     next: (n, _e, handled) => {
       handled();
-      const x = nextBlock(n, isClosed, hid);
+      const x = nextBlock(n, isClosed, hid, ed.roots());
       if (x) focusSoon(x);
       else beep("no-next");
     },
     previous: (n, _e, handled) => {
       handled();
-      const x = prevBlock(n, isClosed, hid);
+      const x = prevBlock(n, isClosed, hid, ed.roots());
       if (x) focusSoon(x);
       else beep("no-previous");
     },
@@ -829,7 +833,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
         !renderer.isCollapsed(n)
       )
         ed.collapse(n, true);
-      else if (n.parent && n.parent.kind !== "program") focusSoon(n.parent);
+      else if (n.parent) focusSoon(n.parent);
       else beep("no-parent");
     },
     delete: (_n, _e, handled) => {
@@ -986,7 +990,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
   /** the selected blocks, else the focused one: what copy and cut take (in document order) */
   const takes = (node: BNode): BNode[] => {
     const sel = ed.selectedBlocks();
-    return sel.length ? sel : node.slot ? [node] : [];
+    return sel.length ? sel : ed.slotOfNode(node) ? [node] : [];
   };
   function onCopy(
     e: ClipboardEvent,
@@ -1154,7 +1158,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
   const doc = dom.ownerDocument;
   const rootsOf = (n: BNode): BNode => {
     let r = n;
-    while (r.parent && r.parent.kind !== "program") r = r.parent;
+    while (r.parent) r = r.parent;
     return r;
   };
 
@@ -1567,7 +1571,8 @@ export function attachInteraction(ed: LezerBlockEditor): {
     const node = renderer.nodeOf(e.target as Element);
     // (the press focuses the block before the click comes: remember whether it already had the focus)
     pressedFocused = !!node && ed.focusedNode() === node;
-    if (!node || !node.slot || renderer.gapOf(e.target as Element)) return;
+    if (!node || !ed.slotOfNode(node) || renderer.gapOf(e.target as Element))
+      return;
     const touch = e.pointerType === "touch";
     drag = {
       touch,

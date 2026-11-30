@@ -76,6 +76,8 @@ function drawnIn(slot: Slot): BNode[] {
 export class Renderer {
   /** the comment that goes with a block (the editor says which: see `commentOf` in lezer-view.ts) */
   attached: (node: BNode) => BNode | null = () => null;
+  /** the slot that holds a node (the editor says: a root's is its state's program slot; the node's own `slot` is null for a root) */
+  slotOf: (node: BNode) => Slot | null = (n) => n.slot;
   /** is the node a comment that goes with a block? It is not drawn as a block (no treeitem): the block shows it as a popup. */
   isAttached: (node: BNode) => boolean = () => false;
   /** does the block hold comments that are no blocks (it has no list to hold them)? Its children are repainted after each edit. */
@@ -168,16 +170,15 @@ export class Renderer {
       if (n.kind === "comment") todo.add(n); // (it may have come to go with a block, or stopped)
       if (n.slots.length && this.mayHaveStrays(n))
         for (const s of n.slots) for (const c of s.nodes) todo.add(c);
-      if (!n.slot || (n.kind !== "comment" && n.slot.nodes.length < 2))
-        continue;
-      const i = n.slot.nodes.indexOf(n);
+      const sl = this.slotOf(n);
+      if (!sl || (n.kind !== "comment" && sl.nodes.length < 2)) continue;
+      const i = sl.nodes.indexOf(n);
       if (n.kind === "comment") {
-        for (const m of [n.slot.nodes[i - 1], n.slot.nodes[i + 1]])
-          if (m) todo.add(m);
+        for (const m of [sl.nodes[i - 1], sl.nodes[i + 1]]) if (m) todo.add(m);
       } else if (
         // (a comment next to a drawn block that is outside what CodeMirror draws has no element to be found through: the block is)
-        n.slot.nodes[i - 1]?.kind === "comment" ||
-        n.slot.nodes[i + 1]?.kind === "comment"
+        sl.nodes[i - 1]?.kind === "comment" ||
+        sl.nodes[i + 1]?.kind === "comment"
       )
         todo.add(n);
     }
@@ -585,8 +586,9 @@ export class Renderer {
       this.paintComment(el, node);
       this.repaintPieces(node);
     }
-    if (node.kind === "comment" && node.slot)
-      this.relabelAround(node.slot, node.slot.nodes.indexOf(node));
+    const sl = this.slotOf(node);
+    if (node.kind === "comment" && sl)
+      this.relabelAround(sl, sl.nodes.indexOf(node));
   }
 
   /** aria-setsize / aria-posinset of every drawn node of a slot (after nodes were added or removed around them) */
@@ -639,7 +641,8 @@ export class Renderer {
     el.setAttribute("aria-level", String(this.level(node)));
     if (node.kind !== "comment") {
       // (a comment is not counted: it has no set size and no position)
-      const siblings = node.slot ? drawnIn(node.slot) : [node];
+      const sl = this.slotOf(node);
+      const siblings = sl ? drawnIn(sl) : [node];
       el.setAttribute("aria-setsize", String(siblings.length));
       el.setAttribute(
         "aria-posinset",

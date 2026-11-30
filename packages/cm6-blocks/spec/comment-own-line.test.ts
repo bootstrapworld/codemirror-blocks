@@ -69,7 +69,7 @@ describe("a line comment of a moved block goes on its own line above it when it 
   });
   test("a comment that already ends its line, and a block comment, stay as they are", () => {
     const ed = make("python", "x = 1  # the x\ny = 2\n");
-    ed.moveNode(find(ed, "x = 1"), { slot: ed.roots()[0].slot!, index: 2 });
+    ed.moveNode(find(ed, "x = 1"), { slot: ed.doc.program.slots[0], index: 2 });
     expect(text(ed)).toContain("x = 1 # the x");
     expect(checkLezerEditor(ed)).toEqual([]);
     const js = make("javascript", "f(\n  a, /* the a */\n  b\n);\ng(1, 2);\n");

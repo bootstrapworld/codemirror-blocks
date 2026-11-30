@@ -119,7 +119,11 @@ describe.each(Object.keys(LANGS))("keys and mouse: %s", (l) => {
   test("ArrowDown / ArrowUp walk the blocks in document order", () => {
     const ed = make(l);
     const order: BNode[] = [];
-    for (let n: BNode | null = ed.roots()[0]; n; n = nextBlock(n))
+    for (
+      let n: BNode | null = ed.roots()[0];
+      n;
+      n = nextBlock(n, undefined, undefined, ed.roots())
+    )
       order.push(n);
     expect(order.length).toBeGreaterThan(8);
     expect(order.map((n) => n.from)).toEqual(

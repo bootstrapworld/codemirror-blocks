@@ -989,9 +989,9 @@ export function removeChange(node: BNode, text?: string): TextChange {
  */
 export function removeChanges(nodes: BNode[], text?: string): TextChange[] {
   const out: TextChange[] = [];
-  const roots = nodes.filter((n) => n.slot!.owner.kind === "program");
+  const roots = nodes.filter((n) => !n.slot);
   if (roots.length) out.push(...rootRemovals(roots, text).values());
-  const rest = nodes.filter((n) => n.slot!.owner.kind !== "program");
+  const rest = nodes.filter((n) => !!n.slot);
   const slots = new Set(rest.map((n) => n.slot!));
   for (const slot of slots) {
     const ns = slot.nodes;

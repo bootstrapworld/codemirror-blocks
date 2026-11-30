@@ -253,7 +253,7 @@ describe("twenty-fifth round: after several blocks go in, focus is on the last",
   test("moving several blocks focuses the last of them", () => {
     const ed = make("scheme", "a b c d");
     const [a, b, , d] = ed.roots();
-    ed.moveNodes([a, b], { slot: d.slot!, index: 4 });
+    ed.moveNodes([a, b], { slot: ed.slotOfNode(d)!, index: 4 });
     const f = ed.focusedNode()!;
     expect(textOf(ed).slice(f.from, f.to)).toBe("b");
     ok(ed);
@@ -267,12 +267,12 @@ describe("twenty-fifth round: a moved collapsed block stays collapsed", () => {
     const h = kids(g)[1];
     ed.collapse(f, true);
     ed.collapse(h, true);
-    ed.moveNode(f, { slot: x.slot!, index: 3 });
+    ed.moveNode(f, { slot: ed.slotOfNode(x)!, index: 3 });
     const [g2, x2, f2] = ed.roots();
     expect(ed.renderer.isCollapsed(f2)).toBe(true);
     expect(ed.renderer.isCollapsed(kids(g2)[1])).toBe(true);
     expect(ed.renderer.isCollapsed(x2)).toBe(false);
-    ed.moveNode(g2, { slot: x2.slot!, index: 3 });
+    ed.moveNode(g2, { slot: ed.slotOfNode(x2)!, index: 3 });
     const g3 = ed.roots()[2];
     expect(ed.renderer.isCollapsed(kids(g3)[1])).toBe(true);
     expect(ed.renderer.isCollapsed(g3)).toBe(false);

@@ -120,7 +120,7 @@ describe("comments inside a block that has no list (a Scheme define)", () => {
         found = n;
       for (const s of n.slots) for (const c of s.nodes) go(c);
     };
-    go(ed.roots()[0].parent!);
+    go(ed.doc.program);
     return found!;
   };
   test("a comment after a child on its line, and one above a child, are drawn with that child and said in its label", () => {
