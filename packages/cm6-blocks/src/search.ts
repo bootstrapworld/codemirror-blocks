@@ -283,11 +283,13 @@ export function createSearch(
   function open1(at?: number): void {
     const host = ui.host();
     const doc = host.ownerDocument;
-    const back =
+    // (held by id: an edit made while the dialog is up may copy the block, or take it away)
+    const focused =
       at !== undefined
         ? null
         : ((ed.mode === "blocks" ? ed.focusedNode() : null) ??
           ed.lastFocused()); // (opened from the text: the focus goes back to the text)
+    const back = focused ? ed.hold(focused) : null;
     const el = doc.createElement("div");
     el.className = "blocks-help blocks-search";
     el.setAttribute("role", "dialog");
@@ -436,7 +438,7 @@ export function createSearch(
       dialog = null;
       release(); // (the page is shown again before the focus goes back to it)
       el.remove();
-      if (back && ed.doc.byId.has(back.id)) ed.focusNode(back);
+      if (back && ed.held(back)) ed.focusHeld(back);
       else if (at !== undefined)
         ed.view.contentDOM.focus({ preventScroll: true });
       else ed.focusEditor();

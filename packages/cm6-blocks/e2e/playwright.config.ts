@@ -13,6 +13,20 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     viewport: { width: 1100, height: 800 },
+    // CMB_DETECT=1: every state frozen and the stale-read detector on (see `detectStale` of lezer-view.ts)
+    ...(process.env.CMB_DETECT
+      ? {
+          storageState: {
+            cookies: [],
+            origins: [
+              {
+                origin: `http://127.0.0.1:${port}`,
+                localStorage: [{ name: "cmbDetectStale", value: "1" }],
+              },
+            ],
+          },
+        }
+      : {}),
   },
   webServer: {
     command:

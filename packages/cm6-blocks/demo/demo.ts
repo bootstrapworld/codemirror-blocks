@@ -89,6 +89,14 @@ interface ShowOptions {
   freshParseBelow?: number | null;
 }
 
+function detectStale(): boolean {
+  try {
+    return localStorage.getItem("cmbDetectStale") === "1";
+  } catch {
+    return false;
+  }
+}
+
 function show(
   text: string,
   reconcile = true,
@@ -108,6 +116,8 @@ function show(
     ],
     reconcile,
     anchors,
+    // (the browser tests set this, to run with every state frozen and the stale-read detector on: `CMB_DETECT=1` in e2e/playwright.config.ts)
+    ...(detectStale() ? { freezeTrees: true, detectStale: true } : {}),
     ...(more.collapseAll ? { collapseAll: true } : {}),
     ...(more.fastErrors === false ? { fastErrors: false } : {}),
     ...(more.skipRoots === false ? { skipRoots: false } : {}),
