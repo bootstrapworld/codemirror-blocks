@@ -249,3 +249,15 @@ For the editor's own code the snapshot contract is gone: every piece of bookkeep
 calls a raw object that does not normalise, and the detector, on in jest, the soak and Chromium, found no read of a superseded node besides the sites listed
 (and `collapseAll`'s loop, found by the soak). What is left, by design: the public methods normalise by id (a page may hold a node), `focusNode(gone)` and
 `ed.act(gone)` read a gone node on purpose, and the detector cannot see reads of `slots` / `value` of a snapshot, nor code paths no test or soak reaches.
+
+## The collapse family (seeds 9716810, 9719473, 9727446)
+
+A one-hour soak of the branch (43,080 sequences) found 3 more detector failures, all `a stale read: .parent` in a collapse step: the fix for `collapseAll` was
+too narrow. The pattern is one: code takes nodes from the state, then MOVES THE FOCUS (`focusNode`, `el.focus()`), which blurs an open edit box, which writes its
+text, which replaces the nodes, and the code goes on with the old ones. Fixed everywhere found, by looking the block up again by id after the focus change:
+`collapse` (it went on walking `f.parent` after `focusNode`; the walk is done first, by id), `focusSoon`, `editLeaf`, `editAll`, the click handler, and the four
+collapse / expand keys (they keep the root's id). The paste, replace and insert methods returned the block they had just focused, which can be a new copy after the
+box was written: they now return the current one (`focusFound`). Regression tests for the three seeds in `spec/soak-regressions.test.ts` (each fails without the fix).
+jest: 2107 passed, 102 skipped. A 20-minute jsdom soak of the result (seeds 9700000.., 8 workers): 16,680 sequences, 0 failures (it ends before seed 9716810, and
+9727446 lies beyond: those two are covered by their regression tests only). Rule for new code: after anything that can move the focus or dispatch, nothing is read
+from a node taken before it. (Correction to the 'Checks run' paragraph above: the whole-suite number before this fix was 2103 passed, not 2105.)
