@@ -395,3 +395,162 @@ walk 185 (the same). Tip, detector on: an anonymous function (the `supersede` wa
 (A node belongs to one root, so this says what the per-node mark said.) Detector on, start edit: 22.6 -> 17.4 ms p50, middle 13.2 -> 10.6, end unchanged (the profile: `supersede` 91 ms
 of 4.6 s). Same session, 5 interleaved runs, CPU p50 ms (start / middle / end): stage 1 17.0 / 10.5 / 8.9; tip, off 17.2 / 10.3 / 9.0; tip, on 22.6 / 13.2 / 9.1; fixed, on 17.4 / 10.6 / 9.0;
 fixed, off 17.4 / 10.5 / 9.0. Caveat: a loaded machine (a soak ran beside it), so only differences above 10% mean anything.
+
+# Stage 2d: relative offsets at root granularity (branch `experiment/cm6-immutable-offsets`, 2026-11-30)
+
+## Plan (written from reading the code, before the numbers)
+
+Stage 1 copies every root after an edit, because a node holds ABSOLUTE `from` / `to` and the roots after the edit move. Stage 2d takes the root's start
+out of its nodes: the cost of an edit that does not change the number of roots should no longer depend on how many roots lie after it.
+
+**The contract (read this).** A node's `from`, `to` and `keywordTo` are, for a node of a published root, `offset in the root + start of the root`, and
+the start is read **in the state the view holds**. A node's absolute position is therefore defined only for a node of that state. This is stage 2a's
+contract (a node of a state the view no longer holds is a stale read) made precise: the position of a node that is in two states (a root that an edit
+did not touch is now SHARED, whatever lies before it) is the position it has in the state that is asked. Reading a node's position in another state is
+done with `inState(ed, state, fn)` (tests and tools); reading it with no `inState` gives the held state's number, which for a root that the held
+state does not have is the last start that was read for it (what a stale snapshot has always given), or throws under the detector.
+
+**Data structure.** `src/persistent-starts.ts`: `Starts`, a persistent sequence of numbers with prefix sums (an AVL tree by position, sizes and sums in
+each node, `join`-based split and concat). Entry i is the distance from the start of root i-1 to the start of root i (entry 0: the start of root 0), so
+the start of root i is the sum of the first i+1 entries, in O(log n). An edit inside root j changes the entry of root j+1 (and j's own, when the edit is
+in the gap before it): `splice(at, del, entries)` is O(log n + entries) new tree nodes, and the old `Starts` is untouched. Where a root IS in the
+sequence comes from the stage 2b `ranks` (root id -> position); `LState` gets `starts` and a `stamp`.
+
+**Storage and accessors.** `BlockNode` (`src/node.ts`) is the one shape of a node; `f`, `t`, `kt` hold the offsets, `from` / `to` / `keywordTo` are
+accessors on the prototype (the ~570 readers in `src/` are not touched). A node has `ro`: null while it is BUILT (a parse in progress, a private copy that
+a reconcile works on, a made-up stray comment, a node of the direct-tree editor): then `f`, `t`, `kt` are absolute and the accessors are plain reads. When
+`field.update` publishes a root, `relativize(root, start, holder)` subtracts the start from every node and points `ro` at one `RootRef` (shared by the
+nodes of that root: the root's id and object, the editor's `StartHolder`, and a cache of `{stamp, start}`). A read is: `ro`, compare the cache's stamp with
+the stamp of the state held, add. On a miss: `ranks.get(id)`, check `roots[rank] === root`, `starts.startOf(rank)`, O(log n). The cache is a number
+(never the state: a root that lives for a thousand edits must not keep a state alive).
+
+**What `field.update` does.** Kept roots (before and after the edit) are shared as they are; a touched root is copied (`cloneTree`, now only for touched roots,
+and in ABSOLUTE offsets, a private copy), reconciled or rebuilt as before, all in absolute offsets, and made relative at the end. The new `starts` is the old one
+with the stretch between the first and the last root that is not the same object spliced (plus the first root after it, whose distance from the one before
+changed), each new entry computed from the roots' new starts: a kept root's is its old start mapped through the change, any other root's is its absolute `from`.
+`shiftTree` is left for the anchors inside a private copy.
+
+**Explicit starts, and where I deviated.** The brief asked that `field.update` use explicit state-based functions where it reads positions of the state it is
+building, never a global. What it reads falls in two kinds: (1) nodes of the OLD state (`rs[m].from` of the binary searches, `copyOf`, `indexOf`, the
+mapped `from0` / `to0`); (2) nodes of the NEW state, which are all in absolute offsets until the last step, so they need no start. For (1) I did not thread a
+`Starts` through the ~30 reads: `advance` runs with the editor's `forced` state set to `v`, the state it is made from (restored in a `finally`, so a
+transaction that is dropped, or that throws, leaves the view's own state as it was; `spec/state-purity.test.ts` pins it, with the property tests). The
+reads of kept roots' new positions are explicit (`mapPos(old start)`). The cost of this choice: a read of a kept root's position that is MEANT to be the new
+one, made inside `advance` before the end, would silently give the old one; there is none (checked by reading every use of `.from` / `.to` in `advance`, and by the
+property test below), but nothing stops a future one.
+
+## Absolute positions held anywhere (the table)
+
+| holder                                                                          | what it holds                                               | in stage 2d                                                                                                                                              |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BNode.from`, `to`                                                              | offsets                                                     | relative to the root (`f`, `t`), accessors add the root's start                                                                                          |
+| `BNode.keywordTo`                                                               | offset                                                      | relative (`kt`), accessor                                                                                                                                |
+| `Slot.pieces`                                                                   | a flag, not an offset                                       | nothing to do; `render.ts` computes the pieces' ranges from the owner's and the children's accessors, each time                                          |
+| `src` (source text), `rowKey`, `errored` (`dirty`)                              | strings and a flag                                          | no offsets                                                                                                                                               |
+| the stray comments of an all-"one" owner (`strays`, made-up nodes with `id` -1) | absolute `from` / `to`, and `at` = the owner's `from`       | they stay ABSOLUTE (`ro` null); a cached list is used only while `at === owner.from`, so a moved owner recomputes it                                     |
+| `Step` / `Held` / `Snap.place`                                                  | owner id, slot name, index, count                           | no offsets                                                                                                                                               |
+| `Snap.pos`, `Snap.boxPos`                                                       | document positions (CodeMirror's)                           | unchanged: CodeMirror positions, mapped through the changes at the boundary                                                                              |
+| widget decorations (`LState.decos`)                                             | document positions                                          | unchanged: CodeMirror's `DecorationSet`, mapped by `tr.changes`; added for rebuilt roots from their absolute `from` / `to` before they are made relative |
+| `LState.errs`, the Lezer `tree`, `fragments`                                    | document positions                                          | unchanged (Lezer's and the parser's, not the nodes')                                                                                                     |
+| `commentOf`, `ownerOf`, `groupOf`, `tailOf`, `lastBlockIn`, `blockAt`           | nothing held: derived from the nodes and the text each time | read in the held state; run from the page's handlers and the view's updates, never inside `field.update`                                                 |
+| search matches (`search.ts`: `key: node.from`)                                  | a number, per query                                         | recomputed per query from the held state                                                                                                                 |
+| `activity.ts` log targets (`{kind, from, to}`)                                  | numbers copied when the entry is made                       | unchanged                                                                                                                                                |
+| `ReconcileEnv`, `reconciled`, `bailed`, `from0`/`to0`                           | numbers of the OLD state, read before the edit              | read with `forced = v`; absolute private copies                                                                                                          |
+| the renderer's elements                                                         | no offsets (`data-id`, `data-slot`, `data-index`)           | none                                                                                                                                                     |
+
+## Risks (what could be wrong, and what looks at it)
+
+1. A node of a state that was made and never held (`state.update(...).state`) is read with no `inState`: it gives the held state's number for a shared root,
+   and the number it was published with for a root of its own. Looked at by: `spec/state-purity.test.ts` and `spec/relative-offsets.test.ts`, which read every state
+   they keep through `inState`. Not detectable by the stale-read detector (the root is not superseded).
+2. A root's start changes between two reads inside one handler (an edit between them): a handler that holds a node and reads its position twice around a
+   dispatch now gets two different numbers for a root that is shared (before: the same old number, from a stale copy). Stage 2a's rule (read nothing from a node
+   taken before something that can dispatch) is what keeps this out; the detector no longer throws for it, because the root is not superseded.
+3. The cache on `RootRef` is a write to an object that two states share. It is a pure cache (keyed by the state's stamp), never read for anything else.
+4. `Starts` entries are computed from the first and last roots that are not the same object. A kept root that is between two touched ones is recomputed
+   (correct, O(roots between)); that two kept roots with nothing between them are never separated by a change is the invariant of `affected` (a change makes
+   its neighbours touched). The property test checks every node of every state against a fresh parse.
+5. `ranks` (stage 2b) is still rewritten for every root after a root that is ADDED or REMOVED (one trie write per root after it): an edit that changes the
+   number of roots near the start is not O(log n) yet. Measured below.
+
+## Tests
+
+`spec/persistent-starts.test.ts` (4): the sequence against an array through 600 random splices, every version kept and checked again, balance and sums
+checked, sharing, `range`. `spec/relative-offsets.test.ts` (22: 3 languages x 6 seeds x 40 rounds, and 4 targeted ones): after random edits, applied and dropped,
+the position the editor reports for EVERY node of EVERY state it has kept (read with `inState`) equals the position in a fresh parse of that state's text (when
+neither has a Lezer error node), and for every node the text between its offsets is the source it was built from (always: also for texts with errors). The targeted
+ones: a root grows, shrinks, is inserted and deleted at the start, in the middle and at the end; roots merge and split; edits in the gaps and in comments; a CR LF
+document. (Checked that it can fail: with the entry of the first root after the changed stretch left out of the splice, 8 of the 22 fail.) `spec/state-purity.test.ts`
+(42, was 42) is changed where it said what it must say differently: states are read with `inState` (`snapshotIn`), the root after an edit is now THE SAME OBJECT, and
+the detector's 'off' test looks for an instance accessor on `parent` (the positions are prototype accessors now).
+
+## Checks run on the final code
+
+jest `packages/cm6-blocks`: 2159 passed, 102 skipped (parent 2133 / 102: +4 +22 new tests); `npm run typecheck -w @bootstrapworld/cm6-blocks` clean; eslint and prettier
+on the changed files clean; `npm run fuzz:parse -- --seconds 60 --seed 3`: 2,796 edits, 0 escaped in the three languages; Chromium, the whole suite with the detector on
+(`CMB_DETECT=1`, port 8502): 399 passed, 5 skipped (same as the parent).
+
+## Numbers
+
+Parent = 19dc10b5 (temporary worktree `off-parent`, removed afterwards), mine = the tip. 5,000-line Scheme document, 35,648 nodes, 2,482 roots, jsdom, detector off, nodes
+not frozen; `scripts/index-bench.ts` and `scripts/offsets-bench.ts`; median of 5 runs, the parent's and mine run one after the other, five rounds, in one session.
+**Caveat: the machine was not quiet.** The load average was 2.4 to 3.2 at the start of most runs (other applications of the user's, which I could not stop) and rose to 6.8
+and 10.9 during two of the ten pairs; those two pairs are in the medians. Differences under about 10% are not to be trusted; the start / middle copy counts and the heap are
+counts, not timings.
+
+| measure                                                       | parent (19dc10b5)     | stage 2d                       | note                                                           |
+| ------------------------------------------------------------- | --------------------- | ------------------------------ | -------------------------------------------------------------- |
+| edit, start: p50 / p95 / max (ms)                             | 11.35 / 15.26 / 152.6 | 9.20 / 10.98 / 151.8           | 0.81x / 0.72x (max: the first, warm-up edit)                   |
+| edit, middle: p50 / p95 / max                                 | 9.09 / 10.21 / 17.1   | 8.43 / 9.30 / 10.8             | 0.93x / 0.91x                                                  |
+| edit, end: p50 / p95 / max                                    | 7.73 / 8.57 / 9.8     | 8.42 / 9.13 / 15.7             | **1.09x / 1.07x (worse)**                                      |
+| nodes copied or made per edit: start / middle / end           | 35,650 / 17,495 / 55  | 32 / 42 / 33                   | counts                                                         |
+| heap kept per state, edit at the START (50 states), KB        | 9,866                 | 693                            | (the mutable base: 680)                                        |
+| heap kept per state, edit at the END (50 / 500 states), KB    | 293 / 298             | 289 / 289 (294 with a look-up) | the rest of a state (roots array, decorations, index)          |
+| heap after building the document (MB, in the bench's process) | 226.7                 | 233.2                          | taken after the latency phase: only comparable with each other |
+| 1,000 id look-ups after an edit, p50 (ms)                     | 0.288 / 0.276 / 0.257 | 0.250 / 0.241 / 0.234          | the look-up path is the same; noise                            |
+| time to build the editor (parse, tree, first draw), ms        | 134.2                 | 140.6                          | +4.8%                                                          |
+| 1,000,000 reads of `node.from` in a loop (ms)                 | 10.3                  | 19.8                           | **1.9x (worse): 10 ns to 20 ns a read**                        |
+| one pass reading from, to, keywordTo of every node (ms)       | 1.16                  | 1.57                           | **1.35x (worse)**                                              |
+| the same pass right after an edit at the start (ms)           | 1.25                  | 2.13                           | **1.7x (worse): every root's start is asked again, once**      |
+| edit that ADDS or removes a root at the start, CPU p50 / p95  | 7.77 / 40.9           | 4.21 / 13.9                    | 0.54x / 0.34x                                                  |
+| the same in the middle                                        | 3.92 / 11.7           | 3.51 / 21.4                    | p95 is noisy (two loaded runs)                                 |
+| the same at the end                                           | 2.26 / 5.95           | 2.89 / 6.86                    | 1.28x (worse)                                                  |
+
+(The root add/remove edits are CPU time of a dispatch that inserts `(x)` + a line break and takes it out again, so they are not comparable with the one-character rows.)
+
+What got worse, and by how much: (1) a position read is twice as slow in a hot loop (10 to 20 ns): the accessor, the stamp compare through the holder's closure and the
+`view.state.field(...)` it calls, and one add; a pass over every node costs 35% more, 70% more right after an edit (a start per root is looked up again, about 150 ns each, 2,482
+roots). (2) An edit at the END is about 0.7 ms (9%) slower: nothing is saved there (the stage 1 copy was 55 nodes), and the edit reads positions of old roots hundreds of times
+inside `field.update` and `fromTree`'s keepers, each through the accessor; the profile (600 end edits) has `startOf` and the `from` getter at about 0.4 ms an edit that the parent
+does not have, and the rest the same (Lezer's `iterate` is 40% of both). Priming every root's cache at the start of an edit from one walk of the starts did not help (tried, taken out).
+(3) The build is 5% slower (every node's position is computed once while the first state is made). (4) Code: +150 lines of data structure, a class for a node, `forced` / `inState`, and a
+detector that is a little less precise (below).
+
+## What the detector sees now
+
+`from`, `to`, `keywordTo` of a node of a root that the held state does not have (a dropped root: its copy was replaced) throw under `detectStale`, as before, through
+`StartHolder.gone` (the root's cache stamp is old and the state's `ranks` do not have this object). `parent` still has the instance accessor. What it no longer throws for: a node of a
+root that is in both the old and the new state (shared), which has a position in the held state; the number it gives is the new one. A node of a state that was made and never held is not
+detected at all (see risk 1).
+
+## Verdict
+
+It works, and the claim of the stage holds: an edit near the start no longer copies the document. Nodes copied per start edit 35,650 -> 32, heap kept per state after a start edit 9.9 MB
+-> 0.69 MB (the mutable base was 0.68 MB), start edit p50 -11% and p95 -28% (and a root-adding edit at the start about half the CPU), correctness proved by the
+property test and by the whole jest, fuzzer and Chromium suites (the detector on). The prices: every position read costs twice as much (10 -> 20 ns) and the first read of a root after an edit
+costs a rank look-up and a walk of the starts (a full pass over the document right after an edit: 1.25 -> 2.13 ms); an edit at the end of the document is about 9% slower (0.7 ms of 8 ms); the
+contract is looser (a node's position is the one in the held state, so a handler that reads a node's position around a dispatch can see it change, and the detector does not
+catch that); and a position of a node of a never-held state is wrong silently unless it is read with `inState`. The gain is real for large documents edited near the start, in time (2 ms) and a
+lot in memory (the undo history keeps a state per edit: 9.2 MB less each); for a small document, or edits near the end, it is a small loss with no gain. Worth keeping if documents of thousands of
+lines and long histories matter, which is what the earlier stages were for.
+
+The remaining O(roots) work in an edit: `fromTree` visits every top-level child of the Lezer tree, `field.update` walks `roots` for the prefix/suffix and the keepers, `freezeRoots` freezes a new array,
+the `ranks` map is rewritten for every root after one that is added or removed. That is what makes the edit at the end cost 8 ms: the numbers above are dominated by the parse and by CodeMirror, not by the tree.
+
+## What stage 2c (no parent pointers) would still need
+
+A shared root's `parent` and `slot` point at the editor's ONE program node and its ONE `roots` slot, a handle that reads `roots` and the length of the text from the held state. That is still
+what makes sharing sound, and still what ties a root to an editor. Without parent pointers a node's parent is found from a cursor (root, path), which also removes `current()`'s walk up the
+parents, `relink`, and the instance accessor on `parent` that the detector installs. It would need: a `Cursor` (root, path of slot index and child index) as the editor's way of holding a place
+instead of a node; `owner` of a `Slot` and `slot` of a node replaced by it (~120 readers of `.parent`, `.slot`, `.slot.owner` in `src/`); the program as a real part of the state (its slot's `nodes`
+read from the state). A position read would then be computed from the cursor too, which is where the root pointer `ro` and its reference could go.
