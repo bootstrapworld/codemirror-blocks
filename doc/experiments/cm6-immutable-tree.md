@@ -554,3 +554,53 @@ what makes sharing sound, and still what ties a root to an editor. Without paren
 parents, `relink`, and the instance accessor on `parent` that the detector installs. It would need: a `Cursor` (root, path of slot index and child index) as the editor's way of holding a place
 instead of a node; `owner` of a `Slot` and `slot` of a node replaced by it (~120 readers of `.parent`, `.slot`, `.slot.owner` in `src/`); the program as a real part of the state (its slot's `nodes`
 read from the state). A position read would then be computed from the cursor too, which is where the root pointer `ro` and its reference could go.
+
+# Stage 2c: pure, immutable state (branch `experiment/cm6-immutable-parents`, 2026-11-30)
+
+## Design
+
+- **The program node is part of the state.** `LState.prog` is a small node made with each state (O(1): one node, one slot whose `nodes` is the state's frozen roots array,
+  `t` = the text's length). The editor's live handle (`program`, `rootsSlot` with accessors onto the current roots) is gone: `ed.doc.program` is a getter for the held state's.
+- **A root has no `parent` and no `slot`** (both null). The place of a node is found from the STATE: `parentOf`, `slotOf`, `placeOf(state, node|id)` -> `{rank, root, path of (slot index, index)}`.
+  The roots' place is the stage 2b `ranks`; below a root the path is read from the root's own links. An old state keeps answering with its own roots (`programOf(old).slots[0].nodes === treeOf(old)`).
+- **Pointers INSIDE a root are kept, on purpose.** Choice by cost: a per-root id -> (parent, slot) map would be one entry per node, built for every parsed or copied root, about doubling the heap of a root,
+  to hold a fact that never changes after the root is published (the root is frozen, its interior is the same object graph in every state that shares it). That is as pure as the `slots` arrays themselves.
+  What was impure was the ROOT's pointer to a live, mutable handle; that one is gone. So: ~120 readers were NOT all rewritten; the ~75 sites that can meet a root go through `parentOfN` / `slotOfN`
+  (the held-state convenience over `parentOf` / `slotOf`; a root's answer is the held state's program) and the renderer's `slotOf` hook; the rest read `.parent` / `.slot` of a node inside a root as before.
+- **State-addressed positions.** `posOf`, `rangeOf`, `nodeAt(state, pos)` are functions of (state, node) over the persistent `starts` and `ranks`; no global and no `inState`.
+- **`advance` no longer reads the held state.** It read the old roots' positions through `forced = v`; now it reads them by rank in `v` (`fromAt`/`toAt`/`oldFrom`, with the starts cached per call, which
+  keeps the root binary searches O(log n)); `cloneTree` takes the root's start; `drawn` compares the relative `f`/`t`. A read of a published node's position from the held state while a state is being made THROWS
+  (`advancing` in the holder), so the 2d risk ('nothing stops a future one') is now closed.
+- Readers changed: `lezer-view.ts` (75 sites, mostly mechanical), `interact.ts` (`nextBlock`/`prevBlock` take the roots; 9 sites), `render.ts` (3, through `slotOf`), `lezer.ts` (`removeChanges`, `cloneTree`),
+  `checkLezerEditor`, 6 spec files (a root's `.slot`/`.parent` -> `ed.doc.program.slots[0]` / `ed.slotOfNode`), and one e2e line.
+
+## Tests
+
+`spec/state-addressed.test.ts` (12): for every state seen in 30 random edits per seed, 3 languages: applied, made and dropped, and made from an OLD state (not the held one),
+`parentOf/slotOf/placeOf/posOf/rangeOf/nodeAt` agree with a brute-force walk of that state's roots, `nodeAt` at EVERY position, and (without Lezer errors) with a fresh parse, all WITHOUT `inState`; then every old state is
+asked again after all the edits and answers the same. Mutate-checked (an off-by-one in `toAt` fails 32 tests; in `rangeOf`/`nodeAt` all 12). Jest 2171 passed / 102 skipped (parent 2159 + 12), typecheck, eslint, prettier, parse fuzzer 60 s (0 escaped), Chromium e2e with `CMB_DETECT=1`: 399 passed / 5 skipped.
+
+## Numbers (5,000 lines, median of 3 interleaved runs, quiet machine, detector off; parent 9634c273 vs this)
+
+|                                                 | parent              | 2c                  |
+| ----------------------------------------------- | ------------------- | ------------------- |
+| edit p50 start / middle / end (ms)              | 9.25 / 8.42 / 8.52  | 9.06 / 8.23 / 8.32  |
+| edit p95 start / middle / end                   | 11.28 / 9.67 / 9.34 | 10.69 / 9.21 / 9.28 |
+| heap per kept state, start edit / end edit (KB) | 692 / 289           | 693 / 289           |
+| 1M `.from` reads (ms)                           | 19.7                | 19.5                |
+| build (ms)                                      | 139.5               | 142.9               |
+| root-adding edit p50 start / middle / end       | 3.95 / 3.75 / 3.01  | 4.59 / 3.63 / 2.83  |
+
+(A first version of `advance` that asked `starts.startOf` at every probe of the root binary searches cost +1 ms per edit, 12%; the per-call cache removed it.)
+
+## Still impure or global
+
+- `.from` / `.to` / `.keywordTo` of a published node (and `ed.parentOfNode`, `ed.slotOfNode`, `byId`, `ed.roots()`) are conveniences over THE STATE THE VIEW HOLDS (or the one `inState` puts forward): the accessor must read a state from somewhere, and 570 readers use it. The pure ones are the exported state-addressed functions.
+  Removing the accessor would mean `posOf(state, n)` at every one of those readers; not done.
+- Parent/slot pointers inside a root (above). A node of a replaced root is still caught by the stale-read detector (on `parent` and on the position).
+- The `patches` chain, `stats`, the `strays`/`hash` caches and the string cache of the held document: unchanged from 2d.
+
+## Verdict
+
+The state is now pure in the sense that matters for sharing: no node of a state points at anything outside its root, a state's program node and its roots belong to that state, `advance` is a function of `(v, tr)` and enforces it, and a position or place of
+any state is answered from that state alone. It costs nothing measurable (numbers above are within noise, build +2%). It is not the literal 'no pointers at all': that would double per-root memory for no change in behaviour.
