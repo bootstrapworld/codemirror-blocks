@@ -82,7 +82,7 @@ import {
   LogEntry,
 } from "./activity";
 import { browserPlayer, SoundEvent, SoundName, SoundPlayer } from "./sound";
-import { makeNode, relativize } from "./node";
+import { BlockNode, makeNode, relativize } from "./node";
 import type { RootRef, StartHolder } from "./node";
 import { Starts } from "./persistent-starts";
 import { contentHash } from "./hash";
@@ -526,6 +526,8 @@ interface LState {
   starts: Starts;
   /** a number that is this state's alone (a root's cached start says which state it was read for) */
   stamp: number;
+  /** the program node OF THIS STATE: its one slot holds this state's roots (frozen with them), its range is the text of this state. Stage 2c */
+  prog: BNode;
 }
 interface PatchList {
   ops: (() => void)[];
@@ -1617,6 +1619,18 @@ export function createLezerBlockEditor(
       return new IdView(liveValue());
     },
   };
+  /** the program node of a state (stage 2c): a small node of its own, with the state's roots as its one slot and the text's length as its end */
+  const mkProg = (roots: BNode[], len: number): BNode => {
+    const p = new BlockNode(program.id, "program");
+    p.t = len;
+    p.slots.push({ name: "roots", kind: "list", owner: p, nodes: roots });
+    if (options.freezeTrees) {
+      Object.freeze(p.slots[0]);
+      Object.freeze(p.slots);
+      Object.freeze(p);
+    }
+    return p;
+  };
   /**
    * The node of the current tree that a node you hold stands for (the same id), or null if there is none now. A state's nodes are never
    * written to, so an edit that moves a block gives the new state a COPY of it: what a caller held across the edit is the old copy, with
@@ -1695,12 +1709,14 @@ export function createLezerBlockEditor(
         true
       );
       for (const r of roots) relativize(r, r.from, holder);
+      const frozen = freezeRoots(roots);
       return (created = {
+        prog: mkProg(frozen, s.length),
         starts,
         stamp: ++stamps,
         tree,
         fragments: TreeFragment.addTree(tree),
-        roots: freezeRoots(roots),
+        roots: frozen,
         errs: errorsOf(tree),
         patches: null,
         ranks: IdMap.empty.batch((b) => {
@@ -2353,14 +2369,16 @@ export function createLezerBlockEditor(
       for (const r of fresh) relativize(r, r.from, holder);
       for (const r of placed) relativize(r, r.from, holder);
       stats.restMs += performance.now() - tq;
+      const frozen = freezeRoots(roots);
       return {
+        prog: mkProg(frozen, s.length),
         starts,
         stamp: ++stamps,
         ranks,
         ids,
         tree,
         fragments: TreeFragment.addTree(tree, frags),
-        roots: freezeRoots(roots),
+        roots: frozen,
         decos,
         errs,
         patches: ops.length ? { ops, prev: v.patches } : v.patches,
@@ -4998,6 +5016,150 @@ export function nodeInState(
     field: StateField<LState>;
   };
   return inner.lookup(state.field(inner.field), id);
+}
+
+/*
+ * Stage 2c: the state-addressed reads. Each is a pure function of a state and a node (or id or position): no editor global, no `inState`.
+ * A node answers for the state it is asked in; a node that the state does not hold (a root that state does not have, or anything in it)
+ * is "not there": null.
+ */
+const lstate = (ed: LezerBlockEditor, state: EditorState): LState =>
+  state.field((internals.get(ed) as { field: StateField<LState> }).field);
+/** the parent pointer of a node, read on purpose whatever state the node is of (the answer is then checked against the state asked) */
+const up = (n: BNode): BNode | null => {
+  const p = allowStale(() => n.parent);
+  return p && p.kind !== "program" ? p : null;
+};
+/** the root that holds `n` (by the parent pointers inside the root) */
+const topOf = (n: BNode): BNode => {
+  let t = n;
+  for (let p = up(t); p; p = up(t)) t = p;
+  return t;
+};
+/** where the root `r` is in the state's roots (undefined: this state does not hold that root) */
+const rankIn = (v: LState, r: BNode): number | undefined => {
+  const at = v.ranks.get(r.id);
+  return at !== undefined && v.roots[at] === r ? at : undefined;
+};
+const asNode = (
+  ed: LezerBlockEditor,
+  state: EditorState,
+  n: BNode | number
+): BNode | null => {
+  if (typeof n === "number") return nodeInState(ed, state, n);
+  const v = lstate(ed, state);
+  if (n.kind === "program") return n === v.prog ? n : null;
+  return rankIn(v, topOf(n)) === undefined ? null : n;
+};
+/** the program node of `state` (its one slot holds the state's roots) */
+export function programOf(ed: LezerBlockEditor, state: EditorState): BNode {
+  return lstate(ed, state).prog;
+}
+/** the parent of a node in `state` (a root's is the state's program node); null for the program, and for a node that `state` does not hold */
+export function parentOf(
+  ed: LezerBlockEditor,
+  state: EditorState,
+  n: BNode | number
+): BNode | null {
+  const m = asNode(ed, state, n);
+  if (!m || m.kind === "program") return null;
+  return up(m) ?? lstate(ed, state).prog;
+}
+/** the slot of the parent that holds the node, in `state` */
+export function slotOf(
+  ed: LezerBlockEditor,
+  state: EditorState,
+  n: BNode | number
+): Slot | null {
+  const m = asNode(ed, state, n);
+  if (!m || m.kind === "program") return null;
+  return up(m) ? (m.slot as Slot) : lstate(ed, state).prog.slots[0];
+}
+/** the place of a node in `state`: its root (and the root's position in the roots) and the steps down from the root, each a slot index and an index in the slot */
+export function placeOf(
+  ed: LezerBlockEditor,
+  state: EditorState,
+  n: BNode | number
+): {
+  rank: number;
+  root: BNode;
+  path: { slot: number; index: number }[];
+} | null {
+  const m = asNode(ed, state, n);
+  if (!m || m.kind === "program") return null;
+  const path: { slot: number; index: number }[] = [];
+  let c = m;
+  for (let p = up(c); p; p = up(c)) {
+    path.unshift({
+      slot: p.slots.indexOf(c.slot as Slot),
+      index: (c.slot as Slot).nodes.indexOf(c),
+    });
+    c = p;
+  }
+  return { rank: rankIn(lstate(ed, state), c) as number, root: c, path };
+}
+/** where the root of a node starts in `state` (undefined: the state does not hold that root) */
+const rootStart = (v: LState, n: BlockNode): number | undefined => {
+  if (!n.ro) return 0;
+  const at = v.ranks.get(n.ro.id);
+  return at !== undefined && v.roots[at] === n.ro.node
+    ? v.starts.startOf(at)
+    : undefined;
+};
+/** the range of a node in `state`: [from, to) (null: the state does not hold it). The program's is the whole text */
+export function rangeOf(
+  ed: LezerBlockEditor,
+  state: EditorState,
+  n: BNode | number
+): { from: number; to: number } | null {
+  const v = lstate(ed, state);
+  const m = asNode(ed, state, n);
+  if (!m) return null;
+  if (m.kind === "program") return { from: 0, to: state.doc.length };
+  const b = m as BlockNode;
+  const st = rootStart(v, b);
+  return st === undefined ? null : { from: b.f + st, to: b.t + st };
+}
+/** the start of a node in `state` (null: the state does not hold it) */
+export function posOf(
+  ed: LezerBlockEditor,
+  state: EditorState,
+  n: BNode | number
+): number | null {
+  return rangeOf(ed, state, n)?.from ?? null;
+}
+/** the innermost node of `state` that has `from <= pos < to` (null: none; the program is never answered) */
+export function nodeAt(
+  ed: LezerBlockEditor,
+  state: EditorState,
+  pos: number
+): BNode | null {
+  const v = lstate(ed, state);
+  let lo = 0;
+  let hi = v.roots.length - 1;
+  let i = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (v.starts.startOf(mid) <= pos) {
+      i = mid;
+      lo = mid + 1;
+    } else hi = mid - 1;
+  }
+  while (i >= 0 && (v.roots[i] as BlockNode).t === 0) i--;
+  if (i < 0) return null;
+  const start = v.starts.startOf(i);
+  let n = v.roots[i];
+  if (pos >= (n as BlockNode).t + start) return null;
+  for (;;) {
+    let inner: BNode | null = null;
+    for (const sl of n.slots)
+      for (const c of sl.nodes) {
+        const b = c as BlockNode;
+        if (!inner && b.f + start <= pos && pos < b.t + start) inner = c;
+      }
+    if (!inner) return n;
+    n = inner;
+  }
 }
 
 const internals = new WeakMap<
