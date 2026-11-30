@@ -17,3 +17,4 @@ playwright-report
 soak-results/
 packages/cm6-blocks/scripts/parse-fuzz.build.cjs
 packages/cm6-blocks/scripts/leak-check.build.cjs
+packages/cm6-blocks/scripts/tree-bench.build.cjs
