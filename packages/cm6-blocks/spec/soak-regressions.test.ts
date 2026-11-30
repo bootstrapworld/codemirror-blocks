@@ -2340,3 +2340,116 @@ it("seed 9724451: the same CR LF cause, in a 10 KB JavaScript program (a comment
     } as Sequence)
   ).toBeNull();
 }, 120_000);
+
+it("seed 9716810: collapse (burst) with an open box: moving the focus writes the box, and what the collapse goes on with is looked up again, not read from the nodes of the state before", () => {
+  expect(
+    runJsdom({
+      engine: "jsdom",
+      seed: 9716810,
+      language: "python",
+      code: "class Codec(codecs.Codec):\n\n    def encode(self,input,errors='strict'):\n        return codecs.charmap_encode(input,errors,encoding_table)\n\n    def decode(self,input,errors='strict'):\n        return codecs.charmap_decode(input,errors,decoding_table)\n\n",
+      steps: [
+        {
+          op: "topLevelType",
+          a: 0.8675499218516052,
+          text: "42",
+          accept: true,
+          how: "type",
+        },
+        {
+          op: "multiSelect",
+          a: 0.0572652209084481,
+          n: 3,
+          then: "cut",
+          b: 0.910106006776914,
+        },
+        { op: "collapseBurst", a: 0.6413472564890981, n: 7, on: true },
+      ],
+      motion: "reduced",
+      editor: {
+        lineNumbers: false,
+        lineWrapping: false,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: true,
+        activityLimit: null,
+      },
+    } as Sequence)
+  ).toBeNull();
+}, 120_000);
+
+it("seed 9719473: collapse (burst) with an open box: moving the focus writes the box, and what the collapse goes on with is looked up again, not read from the nodes of the state before", () => {
+  expect(
+    runJsdom({
+      engine: "jsdom",
+      seed: 9719473,
+      language: "javascript",
+      code: 'if (x(n(true, true, 90))) {\n  if (g([null, null], ["s6", true, x])) {\n    let n = true;\n    y;\n    21;\n  } else {\n    var x = "s3";\n    89;\n    var acc = {a: ["s3" ? null : "s6", lst("s6"), fact()], b: (x) => "s7"};\n  }\n} else {\n  x = total(lst);\n  while (acc) {\n    var x = [g("s4", "s6" ? 78 : true, []), [null, lst]];\n    let acc = [lst([g, null])];\n    fact * (total) => g();\n  }\n}\n16;\n// TODO\n"s3";\n// TODO\nconst n = "s5";\ng(x - true ? "s7" : true);\n\n// TODO\nwhile ([]) {\n  if (true === [true, null, true]) {\n    ({a: null, b: true});\n  }\n}\n\nlet n = n("s4", y ? 84 : true + y("s0", null, "s0"));',
+      steps: [
+        { op: "textEdit", a: 0.037887012818828225, len: 3, w: "/*" },
+        {
+          op: "multiSelect",
+          a: 0.6900910884141922,
+          n: 3,
+          then: "cutPaste",
+          b: 0.6954067519400269,
+        },
+        { op: "collapse", a: 0.10675168759189546, on: true },
+      ],
+      motion: "reduced",
+      editor: {
+        lineNumbers: false,
+        lineWrapping: false,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: true,
+        activityLimit: null,
+      },
+    } as Sequence)
+  ).toBeNull();
+}, 120_000);
+
+it("seed 9727446: collapse (burst) with an open box: moving the focus writes the box, and what the collapse goes on with is looked up again, not read from the nodes of the state before", () => {
+  expect(
+    runJsdom({
+      engine: "jsdom",
+      seed: 9727446,
+      language: "scheme",
+      code: "(cond\n  [a 1]\n\n  #| apart |#\n\n  [b 2])\n",
+      steps: [
+        { op: "toggleMode", a: 0.9746753636281937 },
+        { op: "toggleMode", a: 0.9072253631893545 },
+        {
+          op: "insertTemplateAt",
+          t: 0.31253760517574847,
+          a: 0.4415703951381147,
+          b: 0.4747415822930634,
+        },
+        { op: "comment", a: 0.834624832496047, text: "x; y", accept: true },
+        {
+          op: "multiSelect",
+          a: 0.5718540393281728,
+          n: 4,
+          then: "copyPaste",
+          b: 0.9802476614713669,
+        },
+        { op: "collapseBurst", a: 0.050087261479347944, n: 7, on: true },
+      ],
+      motion: "reduced",
+      editor: {
+        lineNumbers: false,
+        lineWrapping: false,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: true,
+        activityLimit: null,
+      },
+    } as Sequence)
+  ).toBeNull();
+}, 120_000);

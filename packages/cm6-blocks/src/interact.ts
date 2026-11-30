@@ -157,13 +157,15 @@ export function attachInteraction(ed: LezerBlockEditor): {
 
   function focusSoon(n: BNode): void {
     ed.focusNode(n);
-    if (ed.mode === "text" || ed.focusedNode() === n) return;
+    // (moving the focus can close an edit box, whose text is written: the block is looked up again)
+    const now = ed.doc.byId.get(n.id);
+    if (!now || ed.mode === "text" || ed.focusedNode()?.id === now.id) return;
     // a root that is not drawn yet (outside the viewport): scroll to it, then try again
     view.dispatch({
-      effects: EditorView.scrollIntoView(n.from, { y: "center" }),
+      effects: EditorView.scrollIntoView(now.from, { y: "center" }),
     });
     // (the retries come after the page has had time to change: the block is held by its id)
-    const h = ed.hold(n);
+    const h = ed.hold(now);
     const again = (left: number) => () => {
       // (a switch to text mode can come before the retry: the block readers throw there)
       if (ed.mode === "text") return;
@@ -352,6 +354,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
     // (a box that is open in this block goes first: its input is the first child, which the new one would be put before)
     open?.cancel();
     ed.focusNode(node);
+    node = ed.doc.byId.get(node.id) ?? node; // (the focus change can close another box, whose text is written)
     const el = renderer.element(node);
     // a node that is not drawn (outside the viewport) has no place for a box: it would sit in a detached element and show up later
     if (!el.isConnected) return;
@@ -397,6 +400,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
     pasted?: { text: string; message: string }
   ): void {
     ed.focusNode(node);
+    node = ed.doc.byId.get(node.id) ?? node;
     const el = renderer.element(node);
     if (!el.isConnected) return;
     const initial = ed.copyText(node);
@@ -654,6 +658,11 @@ export function attachInteraction(ed: LezerBlockEditor): {
     pendingBox(from, to, text);
   };
 
+  /** focus the root with this id, as it is now (a collapse can move the focus, which closes an edit box and writes its text: the roots are new copies then) */
+  function focusRoot(id: number): void {
+    const r = ed.doc.byId.get(id);
+    if (r) focusSoon(r);
+  }
   type Handler = (node: BNode, e: KeyboardEvent, handled: () => void) => void;
   let help: Help | null = null;
   /** one handler for each command of the key table (keys.ts): a command without one does not compile */
@@ -684,13 +693,15 @@ export function attachInteraction(ed: LezerBlockEditor): {
     // collapse / expand: all blocks, or the current root and what is in it; focus goes to the root
     collapseAll: (n, _e, handled) => {
       handled();
+      const r = rootsOf(n).id;
       ed.collapseAll(true);
-      focusSoon(rootsOf(n));
+      focusRoot(r);
     },
     expandAll: (n, _e, handled) => {
       handled();
+      const r = rootsOf(n).id;
       ed.collapseAll(false);
-      focusSoon(rootsOf(n));
+      focusRoot(r);
     },
     collapseRoot: (n, _e, handled) => {
       handled();
@@ -702,13 +713,15 @@ export function attachInteraction(ed: LezerBlockEditor): {
           (n.slots.length === 0 && n.kind !== "comment"))
       )
         return beep("collapse-root");
+      const r = rootsOf(n).id;
       ed.collapseRoot(rootsOf(n), true);
-      focusSoon(rootsOf(n));
+      focusRoot(r);
     },
     expandRoot: (n, _e, handled) => {
       handled();
+      const r = rootsOf(n).id;
       ed.collapseRoot(rootsOf(n), false);
-      focusSoon(rootsOf(n));
+      focusRoot(r);
     },
     editAll: (n, _e, handled) => {
       handled();
@@ -1702,13 +1715,14 @@ export function attachInteraction(ed: LezerBlockEditor): {
       );
       return;
     }
-    const node = renderer.nodeOf(t);
+    let node = renderer.nodeOf(t);
     if (!node) return;
     // a tap on the block that already has the focus edits it (a finger has no Enter key): a leaf its text, any other block its whole text
     const touch = (e as PointerEvent).pointerType === "touch";
     const again = touch && pressedFocused;
     pressedFocused = false;
     ed.focusNode(node);
+    node = ed.doc.byId.get(node.id) ?? node; // (the focus change can close an edit box, whose text is written)
     // a click (not a drag: that one is swallowed above; not a touch: that is the second-tap rule below; not the second click of a
     // double click) on a literal opens its edit box, focused or not, as in the old editor (`normallyEditable`); a compound block only gets focus
     if (

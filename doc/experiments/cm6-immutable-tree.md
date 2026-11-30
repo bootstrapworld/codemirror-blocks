@@ -348,3 +348,15 @@ trie walk, and a state that nobody asks costs a few KB instead of 1.8 MB when it
 a data structure. The benefit is real only where the first look-up after an edit was paid (it was: `aliveIds` when an id set is non-empty, focus restore, `byId`): 2.7 ms at middle and end edits in
 a 5,000-line document, and 1.7 MB per state kept (the undo history keeps them). It does NOT touch the larger cost of an edit near the start: stage 1's copy of every root after the edit (35,650 nodes, about 1 MB
 of heap per edit), which only a shape change (stage 2c: offsets relative to the parent) can remove. Keep it if documents of thousands of lines matter; for small documents it buys nothing measurable.
+
+## The collapse family (seeds 9716810, 9719473, 9727446)
+
+A one-hour soak of the branch (43,080 sequences) found 3 more detector failures, all `a stale read: .parent` in a collapse step: the fix for `collapseAll` was
+too narrow. The pattern is one: code takes nodes from the state, then MOVES THE FOCUS (`focusNode`, `el.focus()`), which blurs an open edit box, which writes its
+text, which replaces the nodes, and the code goes on with the old ones. Fixed everywhere found, by looking the block up again by id after the focus change:
+`collapse` (it went on walking `f.parent` after `focusNode`; the walk is done first, by id), `focusSoon`, `editLeaf`, `editAll`, the click handler, and the four
+collapse / expand keys (they keep the root's id). The paste, replace and insert methods returned the block they had just focused, which can be a new copy after the
+box was written: they now return the current one (`focusFound`). Regression tests for the three seeds in `spec/soak-regressions.test.ts` (each fails without the fix).
+jest: 2107 passed, 102 skipped. A 20-minute jsdom soak of the result (seeds 9700000.., 8 workers): 16,680 sequences, 0 failures (it ends before seed 9716810, and
+9727446 lies beyond: those two are covered by their regression tests only). Rule for new code: after anything that can move the focus or dispatch, nothing is read
+from a node taken before it. (Correction to the 'Checks run' paragraph above: the whole-suite number before this fix was 2103 passed, not 2105.)
