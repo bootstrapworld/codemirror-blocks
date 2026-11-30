@@ -16,6 +16,7 @@ import {
 } from "../src/lezer-view";
 import { walk } from "../src/doc";
 import type { EditorState } from "@codemirror/state";
+import type { BNode } from "../src/types";
 
 const SRC = "(a 1)\n(b 2)\n(c 3)\n";
 
@@ -175,5 +176,39 @@ describe.each(Object.keys(LANGS))("id index of every state (%s)", (name) => {
     // (the rank of a root always says where it is: the map of a state's roots, the fallback, was never needed)
     expect(ed.stats().indexStatesBuilt).toBe(0);
     expect(checkLezerEditor(ed)).toEqual([]);
+  });
+});
+
+describe("the stale-read detector", () => {
+  const props = (n: { from: number }): PropertyDescriptor =>
+    Object.getOwnPropertyDescriptor(n, "from") as PropertyDescriptor;
+  test("off: a node's fields are plain values (no accessor is installed, so a read costs what it always did)", () => {
+    const ed = make("scheme", SRC, { detectStale: false });
+    ed.view.dispatch({ changes: { from: 0, insert: "(z 0)\n" } });
+    const all: { from: number }[] = [];
+    for (const r of ed.roots()) {
+      const go = (n: BNode): void => {
+        all.push(n);
+        n.slots.forEach((s) => s.nodes.forEach(go));
+      };
+      go(r);
+    }
+    expect(all.length).toBeGreaterThan(4);
+    for (const n of all) {
+      expect(props(n).get).toBeUndefined();
+      expect("value" in props(n)).toBe(true);
+    }
+  });
+  test("on: a node of a replaced root throws when read, a node of a kept root does not", () => {
+    const ed = make("scheme", SRC);
+    const [first, , last] = ed.roots();
+    const inner = last.slots[0].nodes[0];
+    expect(props(inner).get).toBeDefined();
+    ed.view.dispatch({ changes: { from: SRC.length - 3, insert: "z" } });
+    expect(ed.roots()).not.toContain(last);
+    expect(() => inner.from).toThrow(/a stale read/);
+    expect(() => last.to).toThrow(/a stale read/);
+    expect(ed.roots()).toContain(first);
+    expect(() => first.from).not.toThrow();
   });
 });
