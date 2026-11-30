@@ -249,3 +249,19 @@ For the editor's own code the snapshot contract is gone: every piece of bookkeep
 calls a raw object that does not normalise, and the detector, on in jest, the soak and Chromium, found no read of a superseded node besides the sites listed
 (and `collapseAll`'s loop, found by the soak). What is left, by design: the public methods normalise by id (a page may hold a node), `focusNode(gone)` and
 `ed.act(gone)` read a gone node on purpose, and the detector cannot see reads of `slots` / `value` of a snapshot, nor code paths no test or soak reaches.
+
+# Stage 2b: a persistent id index (branch `experiment/cm6-immutable-index`, 2026-11-30)
+
+## Plan (written before the code)
+
+Before: `doc.byId` was a whole `Map<id, node>` made per state when first asked (one insert per node: about 35,000 for a 5,000-line document), kept
+in a `WeakMap` by state; the `aliveIds` facet read the same map. The point of the stage is that an edit should not pay for the whole document.
+Facts that decide the shape: ids come from one global counter (`nextId`), so the ids of a root are NOT a range; a root that an edit only
+shifts is COPIED (new objects, same ids), so a map from id to NODE has to change for every node after the edit (as much work as the copy itself),
+whereas a map from id to ROOT ID does not change at all for a copied root, and a root's id is the same in all its copies. So: (1) each state
+holds `ids`, a persistent map (a 16-way trie, `src/persistent-index.ts`) from node id to the id of the root that holds it; an edit changes it only
+for the roots that are rebuilt or reconciled (old ids that went out, new ones that came in); (2) the node is found in the state's own root, in a
+map of that root's nodes made lazily and kept with the root object (a shared root shares it, a copy builds its own when asked); (3) the roots of a
+state by root id are made once per state when it is first asked (O(roots), not O(nodes)). Rejected: a persistent id -> node map (every copied
+root needs new entries: no cheaper than before, and a trie insert costs more than a `Map.set`); id ranges per root (ids are not contiguous);
+one `Map` per state copied from the state before (O(document) per edit).

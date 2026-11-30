@@ -8,7 +8,13 @@
  */
 import { make, snapshot } from "./helpers";
 import { LANGS, mulberry32 } from "./steps";
-import { allowStale, checkLezerEditor, treeOf } from "../src/lezer-view";
+import {
+  allowStale,
+  checkLezerEditor,
+  nodeInState,
+  treeOf,
+} from "../src/lezer-view";
+import { walk } from "../src/doc";
 import type { EditorState } from "@codemirror/state";
 
 const SRC = "(a 1)\n(b 2)\n(c 3)\n";
@@ -122,6 +128,50 @@ describe.each(Object.keys(LANGS))("random edits (%s)", (name) => {
         expect(snapshot(treeOf(ed, s.state))).toEqual(s.snap);
       if (i % 8 === 7) expect(checkLezerEditor(ed)).toEqual([]);
     }
+    expect(checkLezerEditor(ed)).toEqual([]);
+  });
+});
+
+/** the id index of every state agrees with a walk of that state's roots (the same nodes, and null for an id the state does not have) */
+describe.each(Object.keys(LANGS))("id index of every state (%s)", (name) => {
+  const L = LANGS[name];
+  test.each([1, 2, 3, 4, 5, 6])("seed %i", (seed) => {
+    const rnd = mulberry32(seed * 104729);
+    const ed = make(name, L.start.join("\n"));
+    const seen: EditorState[] = [ed.view.state];
+    const everId = new Set<number>();
+    const agree = (st: EditorState): void => {
+      const truth = new Map<number, unknown>();
+      for (const r of treeOf(ed, st))
+        walk(r, (n) => {
+          expect(truth.has(n.id)).toBe(false); // (ids are unique)
+          truth.set(n.id, n);
+          everId.add(n.id);
+        });
+      for (const [id, n] of truth) expect(nodeInState(ed, st, id)).toBe(n);
+      for (const id of everId)
+        if (!truth.has(id)) expect(nodeInState(ed, st, id)).toBeNull();
+    };
+    for (let i = 0; i < 40; i++) {
+      const st = ed.view.state;
+      const len = st.doc.length;
+      const from = Math.floor(rnd() * (len + 1));
+      const pool = [...L.snippets, " ", "\n", "(", ")", "", "x"];
+      const e = {
+        from,
+        to: Math.min(len, from + (rnd() < 0.5 ? 0 : Math.floor(rnd() * 6))),
+        insert: pool[Math.floor(rnd() * pool.length)],
+      };
+      seen.push(st.update({ changes: e }).state); // (made and dropped)
+      if (rnd() < 0.6) {
+        ed.view.dispatch({ changes: e });
+        seen.push(ed.view.state);
+      }
+      if (rnd() < 0.15 && ed.view.state.doc.length)
+        ed.view.dispatch({ changes: { from: 0, to: 1 } });
+      if (i % 5 === 4) for (const s of seen) agree(s);
+    }
+    for (const s of seen) agree(s);
     expect(checkLezerEditor(ed)).toEqual([]);
   });
 });
