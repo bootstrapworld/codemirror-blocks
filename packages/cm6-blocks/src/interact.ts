@@ -1648,7 +1648,13 @@ export function attachInteraction(ed: LezerBlockEditor): {
               ed.focusEditor();
           } else if (to) {
             try {
-              ed.moveNodes(nodesOf(d.group), to);
+              const group = nodesOf(d.group);
+              // (a block that an edit took out of the tree during the drag: refused, as moveNodes refuses a node that is gone)
+              if (group.length !== d.group.length)
+                throw new Error(
+                  `node ${d.group.find((g) => !nodeNow(g))} is no longer in the tree: look it up again after an edit`
+                );
+              ed.moveNodes(group, to);
             } catch (err) {
               ed.lastError = (err as Error).message;
               beep("drop-refused");

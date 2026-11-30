@@ -80,14 +80,15 @@ for (const [lang, label, text] of cases) {
             rootInView:
               ed.renderer.has(big) && ed.renderer.element(big).isConnected,
           };
+          const bigFrom = big.from; // (the edits below replace the node: its place is read now)
           const kinds: Record<string, () => void> = {
             typedSpace: () => {
-              const r = ed.roots().find((x: any) => x.from === big.from);
+              const r = ed.roots().find((x: any) => x.from === bigFrom);
               const at = Math.floor((r.from + r.to) / 2);
               ed.view.dispatch({ changes: { from: at, insert: " " } });
             },
             typedCharInLeaf: () => {
-              const r = ed.roots().find((x: any) => x.from === big.from);
+              const r = ed.roots().find((x: any) => x.from === bigFrom);
               const l = leafIn(r);
               ed.view.dispatch({ changes: { from: l.to, insert: "1" } });
             },
@@ -129,7 +130,7 @@ for (const [lang, label, text] of cases) {
             if (!n.slots.length && n.kind === "literal") leaves.push(n);
             n.slots.forEach((s: any) => s.nodes.forEach(w));
           };
-          const r0 = ed.roots().find((x: any) => x.from === big.from);
+          const r0 = ed.roots().find((x: any) => x.from === bigFrom);
           w(r0);
           const keep = leaves[leaves.length - 1];
           ed.focusNode(keep);
