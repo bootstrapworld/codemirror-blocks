@@ -923,6 +923,55 @@ export async function runChromium(
         editsMade++;
         return;
       }
+      case "structuredType": {
+        // structured mode, real keys: typed text, or a complete gesture (paste, cut, delete of a range) that must leave a parseable text parseable
+        if (blocks) await toggleAndSettle();
+        const bad = await evaluate((a: any) => {
+          const d = (window as any).demo;
+          const v = d.ed.view;
+          d.ed.setMode("structured");
+          const len = v.state.doc.length;
+          const from = Math.min(len, Math.floor(a.a * (len + 1)));
+          v.focus();
+          v.dispatch({
+            selection: { anchor: from, head: Math.min(len, from + a.len) },
+          });
+          return d.ed.modeProblem?.() ?? null;
+        }, s as any);
+        if (s.how === "type") await page.keyboard.type(String(s.w));
+        else if (s.how === "backspace") await press("Backspace");
+        else {
+          await evaluate((a: any) => {
+            const v = (window as any).demo.ed.view;
+            const r = v.state.selection.main;
+            v.dispatch({
+              changes: {
+                from: r.from,
+                to: r.to,
+                insert: a.how === "paste" ? a.w : "",
+              },
+              selection: {
+                anchor: r.from + (a.how === "paste" ? a.w.length : 0),
+              },
+              userEvent:
+                a.how === "paste"
+                  ? "input.paste"
+                  : a.how === "cut"
+                    ? "delete.cut"
+                    : "delete.selection",
+            });
+          }, s as any);
+          const now = await evaluate(
+            () => (window as any).demo.ed.modeProblem?.() ?? null
+          );
+          if (bad === null && now !== null)
+            throw new Error(
+              `structured ${s.how} broke a program that parsed: ${now}`
+            );
+        }
+        editsMade++;
+        return;
+      }
       case "undoRun":
         for (let k = 0; k < Number(s.n); k++)
           await press(s.redo ? "Mod+Shift+z" : "Mod+z");

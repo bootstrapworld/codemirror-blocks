@@ -728,6 +728,58 @@ const COMMON: Table = [
     }),
   ],
 ];
+/** what structured mode's typing step types or pastes: balanced and unbalanced fragments (stage D of doc/experiments/cm6-plain-mode.md) */
+export const TYPED: Record<Lang, string[]> = {
+  scheme: [
+    "(",
+    ")",
+    "[",
+    "]",
+    "x",
+    " ",
+    "(f ",
+    "1) ",
+    "(define (g x) (+ x 1))",
+    "(a (b",
+    "))",
+    '"s',
+    "; c\n",
+  ],
+  javascript: [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    "x",
+    " ",
+    "f(",
+    "1) ",
+    "g([1, {a: 2}]);",
+    "f(a, [b",
+    "}}",
+    "'a",
+    "// c\n",
+  ],
+  python: [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    "x",
+    " ",
+    "f(",
+    "1) ",
+    "g([1, {1: 2}])\n",
+    "f(a, [b",
+    "))",
+    "'a",
+    "# c\n",
+  ],
+};
 /** wider operations (forty-sixth round) that both engines run */
 const WIDE: Table = [
   // several forms pasted at the top level (a multi-line paste)
@@ -749,6 +801,17 @@ const WIDE: Table = [
       w: pick(r, BROKEN[l]),
       nl: r() < 0.5,
       back: r() < 0.7,
+    }),
+  ],
+  // structured mode (stage D): typed or pasted fragments, a deletion of a range, an empty-pair delete; a complete gesture must not leave more errors
+  [
+    4,
+    (r, l) => ({
+      op: "structuredType",
+      a: f(r),
+      len: r() < 0.6 ? 0 : int(r, 1, 8),
+      how: pick(r, ["type", "type", "paste", "cut", "delete", "backspace"]),
+      w: pick(r, TYPED[l]),
     }),
   ],
   [3, (r) => ({ op: "undoRun", n: 2 + int(r, 0, 3), redo: r() < 0.35 })],

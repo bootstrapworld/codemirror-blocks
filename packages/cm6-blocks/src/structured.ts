@@ -241,6 +241,9 @@ export function foldAround(
   return null;
 }
 
+/** the value of the folds in a state: it changes when they do */
+export const foldKeyOf = (state: EditorState): unknown =>
+  state.field(foldField, false) ?? null;
 /** is the node folded (its own fold, the one the gutter and the keys make)? */
 export function isClosed(h: Host, state: EditorState, n: BNode): boolean {
   if (!n.slots.length) return false;

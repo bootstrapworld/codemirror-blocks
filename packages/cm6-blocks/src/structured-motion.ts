@@ -26,6 +26,8 @@ export interface MotionHost {
   attached(n: BNode): boolean;
   /** is the node folded (block mode: collapsed)? What is inside a closed node is skipped by next / previous, as in block mode */
   closed(state: EditorState, n: BNode): boolean;
+  /** what the folds of a state are, as one value that changes when they do (the list of visible nodes is cached by it, per tree); absent: no caching */
+  foldKey?(state: EditorState): unknown;
 }
 export interface Sel {
   anchor: number;
@@ -127,6 +129,20 @@ interface Entry {
  * its only child) is one node to the eye and is listed once, as the outer one.
  */
 export function visibleNodes(h: MotionHost, s: EditorState): Entry[] {
+  // stage D: a key press that only moves the selection leaves the tree and the folds as they were; 30 ms a press on 3000 lines before
+  const roots = h.roots(s);
+  const key = h.foldKey?.(s);
+  const hit = key === undefined ? undefined : listCache.get(roots);
+  if (hit && hit.key === key && hit.doc === s.doc) return hit.list;
+  const out = build(h, s);
+  if (key !== undefined) listCache.set(roots, { key, doc: s.doc, list: out });
+  return out;
+}
+const listCache = new WeakMap<
+  readonly BNode[],
+  { key: unknown; doc: unknown; list: Entry[] }
+>();
+function build(h: MotionHost, s: EditorState): Entry[] {
   const out: Entry[] = [];
   const go = (n: BNode): void => {
     const r = h.rangeOf(s, n);

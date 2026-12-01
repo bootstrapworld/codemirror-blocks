@@ -3,7 +3,7 @@
  * its key handlers, with the invariants checked after EVERY step. `runJsdom` returns the first violation, or null.
  */
 import { redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
-import { EditorView, lineNumbers } from "@codemirror/view";
+import { EditorView, lineNumbers, runScopeHandlers } from "@codemirror/view";
 import { walk } from "../src/doc";
 import {
   checkLezerEditor,
@@ -11,6 +11,7 @@ import {
   createLezerBlockEditor,
   LezerBlockEditor,
   LezerOptions,
+  structureOf,
 } from "../src/lezer-view";
 import type { BNode, Slot } from "../src/types";
 import { removeOracle, LANGS, shape } from "./steps";
@@ -348,6 +349,60 @@ export function runJsdom(
           changes: { from, insert: (s.nl ? "\n" : "") + String(s.w) },
         });
         if (s.back) switchMode("blocks");
+        return;
+      }
+      case "structuredType": {
+        // structured mode: typed characters (mid-edit: anything goes), or a COMPLETE gesture (paste, cut, deletion of a range), which must
+        // not leave more parse errors than it found (repaired or refused)
+        if (blocks) switchMode("text");
+        ed!.setMode("structured");
+        const len = view.state.doc.length;
+        const from = Math.min(len, Math.floor(Number(s.a) * (len + 1)));
+        const to = Math.min(len, from + Number(s.len));
+        view.dispatch({ selection: { anchor: from, head: to } });
+        const before = structureOf(ed!).errorCount(view.state);
+        const text = String(s.w);
+        if (s.how === "type") {
+          for (const c of text) {
+            const r = view.state.selection.main;
+            const hs = view.state.facet(EditorView.inputHandler);
+            if (
+              !hs.some((h) =>
+                h(view, r.from, r.to, c, () => view.state.update({}))
+              )
+            )
+              view.dispatch({
+                changes: { from: r.from, to: r.to, insert: c },
+                selection: { anchor: r.from + 1 },
+                userEvent: "input.type",
+              });
+          }
+          return;
+        }
+        if (s.how === "backspace") {
+          runScopeHandlers(
+            view,
+            new KeyboardEvent("keydown", { key: "Backspace" }),
+            "editor"
+          );
+          return;
+        }
+        if (s.how === "paste")
+          view.dispatch({
+            changes: { from, to, insert: text },
+            selection: { anchor: from + text.length },
+            userEvent: "input.paste",
+          });
+        else if (to > from)
+          view.dispatch({
+            changes: { from, to },
+            userEvent: s.how === "cut" ? "delete.cut" : "delete.selection",
+          });
+        const after = structureOf(ed!).errorCount(view.state);
+        if (after > before)
+          throw new Error(
+            `structured gesture ${String(s.how)} left ${after} parse errors, was ${before}`
+          );
         return;
       }
       case "undoRun":

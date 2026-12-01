@@ -91,6 +91,7 @@ import type { ErrorReport } from "./error-report";
 import { describeKinds, summarizeProgram } from "./summary";
 import type { Kind } from "./summary";
 import { structuredView, type Host } from "./structured";
+import { structuredTyping, type Lexical } from "./structured-typing";
 import * as structured from "./structured";
 import { END_MESSAGE, errorsIn, explainError, place, refusal } from "./explain";
 import { Bail, compatible, reconcile, ReconcileEnv } from "./reconcile";
@@ -2555,6 +2556,20 @@ export function createLezerBlockEditor(
   const structuredPresentation = structuredView(
     structureHost(() => structuredHost.whole)
   );
+  // structured mode only: pairs, step-over, whole-pair delete and the gesture filter (stage D); a block's edit box keeps its own rules
+  const structuredEditing = structuredTyping({
+    ready: () => !!structuredHost.whole && internals.has(structuredHost.whole),
+    lang: () => options.table.lang ?? "",
+    lexical: (s, pos) =>
+      lexicalAt(structuredHost.whole as LezerBlockEditor, s, pos),
+    errorCount: (s) =>
+      lstate(structuredHost.whole as LezerBlockEditor, s).errs.length,
+    refuse: (m) => {
+      const e = structuredHost.whole as LezerBlockEditor;
+      e.sound("beep", "paste-refused");
+      e.say(m);
+    },
+  });
   const blockExtension: Extension = [
     structuredExtension,
     pendingField,
@@ -3628,7 +3643,7 @@ export function createLezerBlockEditor(
     return m === "blocks"
       ? blockExtension
       : m === "structured"
-        ? [structuredExtension, structuredPresentation]
+        ? [structuredExtension, structuredPresentation, structuredEditing]
         : [];
   }
   const asMode = (m: Mode | boolean): Mode =>
@@ -5500,6 +5515,7 @@ function structureHost(get0: () => LezerBlockEditor | undefined): Host {
   const host: Host = {
     attached: (n) => get().isAttachedComment(n),
     closed: (s, n) => structured.isClosed(host, s, n),
+    foldKey: (s) => structured.foldKeyOf(s),
     ready: () => {
       const e = get0();
       return !!e && internals.has(e);
@@ -5552,6 +5568,36 @@ export function errorRangesIn(
   }
   return out;
 }
+/** is `pos` in code, a string or a comment, by the Lezer tree (point queries only) */
+function lexicalAt(
+  ed: LezerBlockEditor,
+  state: EditorState,
+  pos: number
+): Lexical {
+  const doc = state.doc;
+  for (
+    let n = lstate(ed, state).tree.resolveInner(pos, -1) as SyntaxNode | null;
+    n;
+    n = n.parent
+  ) {
+    const name = n.name;
+    if (/Comment/.test(name)) {
+      // (a line comment holds the end of its line; a block comment does not hold its end)
+      if (n.from < pos && (pos < n.to || (pos === n.to && !/Block/.test(name))))
+        return "comment";
+    } else if (/String/.test(name)) {
+      if (n.from < pos && pos < n.to) return "string";
+      // (an unterminated string holds its end)
+      if (pos === n.to && n.to - n.from < 2) return "string";
+      if (
+        pos === n.to &&
+        doc.sliceString(n.to - 1, n.to) !== doc.sliceString(n.from, n.from + 1)
+      )
+        return "string";
+    }
+  }
+  return "code";
+}
 /** the structured mode's pure reads, bound to an editor: each is a function of a state and a position */
 export function structureOf(ed: LezerBlockEditor) {
   const h = structureHost(() => ed);
@@ -5569,5 +5615,7 @@ export function structureOf(ed: LezerBlockEditor) {
       structured.foldAtLine(h, s, lineStart),
     errors: (s: EditorState, from = 0, to = s.doc.length) =>
       h.errors(s, from, to),
+    /** how many parse errors the state has (what the typing filter compares; O(1)) */
+    errorCount: (s: EditorState) => lstate(ed, s).errs.length,
   };
 }
