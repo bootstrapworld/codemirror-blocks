@@ -75,3 +75,22 @@ What changed (about 220 lines added, 40 removed, six source files plus the spec)
 The leak count (the stage's measurement): in `lezer-view.ts`, 17 sites read `isBlockMode()` as a guard and are right for structured unchanged (they mean "blocks only"); no site needed `!isBlockMode()` to be split into text versus structured. Sites that really assumed two modes: 3 bool-to-string mappings (error report, listener call, `mode` getter), `switchMode` itself (boolean parameter, `[]` extension, the announcement text), the `setMode` recorder entry, and the toolbar pane's `aria-hidden` (text only; now not-blocks) in `mode.ts`; outside the library, the demo's first-paint poll (`mode === "text"`; now `!== "blocks"`). So about 6 sites in `lezer-view.ts` and 3 elsewhere. The split of the block layer is cheap so far because structured is empty; the real cost shows when stage B puts decorations in `structuredExtension`.
 
 Surprises: none in the code; the e2e web server needs `CMB6_PORT` when something else holds 8177. The recorded `setMode` action now carries `{ mode }` instead of `{ blocks }` (nothing read the old key). Folds are not touched by the Compartment swap (tested).
+
+## Stage B: result
+
+Jest (all of cm6-blocks): 2205 passed, 102 skipped, 0 failed (21 new in `spec/structured.test.ts`); typecheck clean; Chromium `e2e/structured.e2e.ts` green (breadcrumb, one announcement per kind change, quiet typing, nothing in text mode).
+
+Built (about 505 lines in the new `src/structured.ts`, 83 added in `lezer-view.ts`, 229 in the spec, 70 e2e). Pure functions over a `Host` of the state-addressed queries (`nodeAt/rangeOf/parentOf/slotOf`): `highlightRange`, `pathLabels`, `bracketPairs`, `announcement`, `shouldAnnounce` (the quiet rule), `foldAtLine`/`foldAround`; `structureOf(ed)` binds them for tests. The extension `structuredView(host)` draws them.
+
+- **Scope choice:** presentation is in structured mode ONLY (`extensionOf("structured") = [structuredExtension, structuredPresentation]`); `structuredExtension` itself stays the shared empty layer, so block mode and its tests are unchanged.
+- Node highlight `cmb-struct-node` on the innermost node at the caret (the node ending at the caret when none holds it), empty selections only.
+- Brackets `cmb-struct-match`: the node's own closer (its last character) and its first matching opener outside its children (so `f(...)` in JS/Python pairs although the node starts at the name); caret before or after either one.
+- Breadcrumb: `role=status aria-live=off`, `program > define > call` from the table labels, in a CM bottom panel. Live region (visually hidden, `aria-live=polite`) in the same panel: debounced 150 ms, says `describe`, `n of m` (when the slot has more than one) and `at level L`; silent while the document changes, and for a move to the same kind (`rowKey ?? kind`).
+- Folds: **not** the block collapsed-ids field (it is owned by the renderer, which draws blocks); a simple CM replace decoration field (`...` placeholder, click to unfold) with a gutter marker on any line where a multi-line node starts, click toggles; key `Mod-Alt-[` folds or unfolds the node around the caret (block mode uses Ctrl-[ and Ctrl-], not this). Folds are dropped when the mode leaves structured (the field is part of the extension).
+- Error marks `cmb-struct-error`: the parser's unparsed ranges plus error nodes, found by `errorRangesIn` (binary search to the first root in the viewport; no whole-tree scan); a missing closer (empty range) marks the last character.
+
+Bench (`edit-bench.ts`, new `--mode`, 5000-line Scheme, p95 ms, start/middle/end): text 21.1/13.2/11.8, structured 21.8/14.4/12.9 (about +1 ms, within run noise; p50 +0.3 ms). Decorations are one `nodeAt` plus a few parent steps per selection or doc change.
+
+Surprises: the extension is built before the editor object exists, so the host has `ready()` (a structured-at-startup view draws nothing until its first update); jsdom has empty `visibleRanges`, so errors use `view.viewport`; the parser reports each error twice (range and node), de-duplicated.
+
+Decision for the user: should blocks mode also show the breadcrumb (it is harmless there)? I left it out.

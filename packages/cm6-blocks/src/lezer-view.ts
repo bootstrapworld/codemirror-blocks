@@ -90,6 +90,8 @@ import { errorOf, RECENT_MS, reportText, watchUncaught } from "./error-report";
 import type { ErrorReport } from "./error-report";
 import { describeKinds, summarizeProgram } from "./summary";
 import type { Kind } from "./summary";
+import { structuredView, type Host } from "./structured";
+import * as structured from "./structured";
 import { END_MESSAGE, errorsIn, explainError, place, refusal } from "./explain";
 import { Bail, compatible, reconcile, ReconcileEnv } from "./reconcile";
 import type { BNode, Doc, Slot, TextChange } from "./types";
@@ -2547,7 +2549,12 @@ export function createLezerBlockEditor(
     );
   };
   // what the structured and the blocks modes share (stage A: nothing yet; text uses neither); blocks adds its layer on top
+  const structuredHost: { whole?: LezerBlockEditor } = {};
   const structuredExtension: Extension = [];
+  // structured mode only: the tree shown through the text (block mode draws it itself)
+  const structuredPresentation = structuredView(
+    structureHost(() => structuredHost.whole)
+  );
   const blockExtension: Extension = [
     structuredExtension,
     pendingField,
@@ -3621,7 +3628,7 @@ export function createLezerBlockEditor(
     return m === "blocks"
       ? blockExtension
       : m === "structured"
-        ? structuredExtension
+        ? [structuredExtension, structuredPresentation]
         : [];
   }
   const asMode = (m: Mode | boolean): Mode =>
@@ -4924,6 +4931,7 @@ export function createLezerBlockEditor(
   // nodes and slots it is given (a caller may hold one across an edit). `lastError` and the other plain properties are forwarded.
   const raw = forwardView(ed, () => view) as LezerBlockEditor;
   const whole = {} as LezerBlockEditor;
+  structuredHost.whole = whole;
   for (const name of Reflect.ownKeys(raw)) {
     const desc = Object.getOwnPropertyDescriptor(
       raw,
@@ -5484,4 +5492,77 @@ export function checkLezerEditor(ed: LezerBlockEditor): string[] {
       say(`root ${r.id}: its DOM is not what a fresh drawing gives (${why})`);
   }
   return problems;
+}
+
+/** the queries of the structured mode's presentation, for the editor `get()` returns (read at call time) */
+function structureHost(get0: () => LezerBlockEditor | undefined): Host {
+  const get = (): LezerBlockEditor => get0() as LezerBlockEditor;
+  return {
+    ready: () => {
+      const e = get0();
+      return !!e && internals.has(e);
+    },
+    nodeAt: (s, pos) => nodeAt(get(), s, pos),
+    rangeOf: (s, n) => rangeOf(get(), s, n),
+    parentOf: (s, n) => parentOf(get(), s, n),
+    slotOf: (s, n) => slotOf(get(), s, n),
+    label: (n) => {
+      const row = get().options.table.nodes[n.rowKey ?? ""];
+      return n.kind === "error" ? "unparsed text" : (row?.label ?? n.kind);
+    },
+    describe: (n) => get().language.describe(n),
+    errors: (s, from, to) => errorRangesIn(get(), s, from, to),
+  };
+}
+/** the error ranges of `state` that touch [from, to]: the parser's unparsed ranges, and the error nodes of the roots there (range-limited: only roots that touch the range are walked) */
+export function errorRangesIn(
+  ed: LezerBlockEditor,
+  state: EditorState,
+  from: number,
+  to: number
+): [number, number][] {
+  const v = lstate(ed, state);
+  const out: [number, number][] = [];
+  for (const [a, b] of v.errs) if (b >= from && a <= to) out.push([a, b]);
+  let lo = 0;
+  let hi = v.roots.length - 1;
+  let i = v.roots.length;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (v.starts.startOf(mid) + (v.roots[mid] as BlockNode).t < from)
+      lo = mid + 1;
+    else {
+      i = mid;
+      hi = mid - 1;
+    }
+  }
+  const walk = (n: BNode, start: number): void => {
+    const b = n as BlockNode;
+    if (n.kind === "error") out.push([b.f + start, b.t + start]);
+    for (const sl of n.slots) for (const c of sl.nodes) walk(c, start);
+  };
+  for (; i < v.roots.length; i++) {
+    const start = v.starts.startOf(i);
+    if (start > to) break;
+    walk(v.roots[i], start);
+  }
+  return out;
+}
+/** the structured mode's pure reads, bound to an editor: each is a function of a state and a position */
+export function structureOf(ed: LezerBlockEditor) {
+  const h = structureHost(() => ed);
+  return {
+    pathLabels: (s: EditorState, pos: number) =>
+      structured.pathLabels(h, s, pos),
+    highlightRange: (s: EditorState, pos: number) =>
+      structured.highlightRange(h, s, pos),
+    bracketPairs: (s: EditorState, pos: number) =>
+      structured.bracketPairs(h, s, pos),
+    announcement: (s: EditorState, pos: number) =>
+      structured.announcement(h, s, pos),
+    foldAtLine: (s: EditorState, lineStart: number) =>
+      structured.foldAtLine(h, s, lineStart),
+    errors: (s: EditorState, from = 0, to = s.doc.length) =>
+      h.errors(s, from, to),
+  };
 }

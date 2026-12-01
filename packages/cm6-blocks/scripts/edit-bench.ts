@@ -66,6 +66,8 @@ const ed = createLezerBlockEditor(host, text, {
   freezeTrees: false,
   detectStale: process.argv.includes("--detect"),
 } as never);
+if (arg("mode", "blocks") !== "blocks")
+  ed.setMode(arg("mode", "blocks") as never); // (--mode text|structured)
 const res: Record<string, unknown> = {};
 for (const [place, frac] of [
   ["start", 0],
