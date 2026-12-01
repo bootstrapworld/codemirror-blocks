@@ -53,7 +53,7 @@ import type { Parser, SyntaxNode } from "@lezer/common";
 import { walk } from "./doc";
 import { IdMap } from "./persistent-index";
 import { aliveIds, idStateFields } from "./id-state";
-import { modeField, setMode } from "./mode-state";
+import { modeField, setMode, type Mode } from "./mode-state";
 import { setSoundsOn, soundField, soundsInitially } from "./sound-state";
 import { userMarks } from "./user-marks";
 import { forwardView, ViewSurface } from "./view-surface";
@@ -489,17 +489,18 @@ export interface LezerBlockEditor extends ViewSurface {
   focusHeld(h: Held): void;
   focusedNode(): BNode | null;
   /**
-   * The mode: "blocks" (the program drawn as blocks over the text) or "text" (plain CodeMirror text, no block layer, no block keys). `setMode` switches at
+   * The mode: "blocks" (the program drawn as blocks over the text), "text" (plain CodeMirror text, no block layer, no block keys) or "structured"
+   * (stage A of doc/experiments/cm6-plain-mode.md: the middle state, which for now behaves exactly like text; it needs no parse). `setMode` switches at
    * once, with no animation (`mountModeToggle` of mode.ts has the animated switch and the button). Going to blocks needs text that parses: a text with
    * a parse error stays in text mode, and the answer is the message that says why (null when the mode is the one asked for). Focus and scroll position
    * are kept; going back to blocks after the text was edited in text mode starts the undo history over (the old editor's rule).
    */
-  setMode(mode: "text" | "blocks"): string | null;
-  readonly mode: "text" | "blocks";
+  setMode(mode: Mode | boolean): string | null;
+  readonly mode: Mode;
   /** why the text cannot be shown as blocks now (the parser's message), or null when it can */
   modeProblem(): string | null;
   /** `fn` is called after each switch of the mode; returns the function that stops it */
-  onModeChange(fn: (mode: "text" | "blocks") => void): () => void;
+  onModeChange(fn: (mode: Mode) => void): () => void;
   /** forget the undo and redo history (the text stays) */
   clearHistory(): void;
   /** `setMode` for a boolean (the old editor's name); a switch refused for a parse error is silent here: ask `modeProblem` or use `setMode` */
@@ -2545,7 +2546,10 @@ export function createLezerBlockEditor(
       new MouseEvent("mousemove", { buttons: 0 })
     );
   };
+  // what the structured and the blocks modes share (stage A: nothing yet; text uses neither); blocks adds its layer on top
+  const structuredExtension: Extension = [];
   const blockExtension: Extension = [
+    structuredExtension,
     pendingField,
     EditorView.updateListener.of((u) => {
       if (u.docChanged && mouseHeld) endMouseSelection();
@@ -2602,7 +2606,7 @@ export function createLezerBlockEditor(
       "aria-multiselectable": "true",
     }),
   ];
-  const modeListeners = new Set<(m: "text" | "blocks") => void>();
+  const modeListeners = new Set<(m: Mode) => void>();
   let gone = false;
   /** the listeners put on the editor's own elements: taken off by `destroy`, so that an element that something else still holds (a selector cache, a debugger) does not keep the editor alive through them */
   const ownListeners: (() => void)[] = [];
@@ -2619,7 +2623,10 @@ export function createLezerBlockEditor(
   let view: EditorView;
   /** the mode, read from the view's state (the first mode, before there is a view, is blocks) */
   function isBlockMode(): boolean {
-    return !view || view.state.field(modeField).mode === "blocks";
+    return currentMode() === "blocks";
+  }
+  function currentMode(): Mode {
+    return view ? view.state.field(modeField).mode : "blocks";
   }
 
   /* ---- focus */
@@ -3389,7 +3396,7 @@ export function createLezerBlockEditor(
     return {
       format: 1,
       language: table.lang ?? "",
-      mode: isBlockMode() ? "blocks" : "text",
+      mode: currentMode(),
       userAgent: parent.ownerDocument.defaultView?.navigator?.userAgent ?? "",
       code: view.state.doc.toString(),
       activity: recorder.export(),
@@ -3564,9 +3571,12 @@ export function createLezerBlockEditor(
     if (!active || !view.contentDOM.contains(active)) return null;
     return renderer.nodeOf(active);
   };
-  function switchMode(on: boolean): string | null {
-    if (isBlockMode() === on) return null;
+  function switchMode(to: Mode): string | null {
+    const from = currentMode();
+    if (from === to) return null;
     if (gone) return null;
+    const on = to === "blocks";
+    // (only blocks needs a program that parses; structured does not in stage A)
     if (on) {
       const why = modeProblem();
       if (why) return why;
@@ -3585,8 +3595,8 @@ export function createLezerBlockEditor(
     view.dispatch({
       effects: [
         view.scrollSnapshot(),
-        setMode.of(on ? "blocks" : "text"),
-        compartment.reconfigure(on ? blockExtension : []),
+        setMode.of(to),
+        compartment.reconfigure(extensionOf(to)),
       ],
       // (a block that had the focus: the text cursor goes to its start)
       selection: !on && had ? EditorSelection.cursor(had.from) : undefined,
@@ -3599,11 +3609,23 @@ export function createLezerBlockEditor(
     // (edits made as text may have brought a comment next to a block that stayed drawn)
     if (on) renderer.refreshComments(true);
     if (inEditor && !on) view.focus();
-    sayLater(`${on ? "Block" : "Text"} Mode Enabled`, 500);
+    sayLater(
+      `${on ? "Block" : to === "structured" ? "Structured" : "Text"} Mode Enabled`,
+      500
+    );
     if (on) summarize();
-    for (const fn of [...modeListeners]) fn(isBlockMode() ? "blocks" : "text");
+    for (const fn of [...modeListeners]) fn(currentMode());
     return null;
   }
+  function extensionOf(m: Mode): Extension {
+    return m === "blocks"
+      ? blockExtension
+      : m === "structured"
+        ? structuredExtension
+        : [];
+  }
+  const asMode = (m: Mode | boolean): Mode =>
+    m === true ? "blocks" : m === false ? "text" : m;
 
   // (the members of the view are added by `forwardView`, once the view exists)
   const ed: Omit<LezerBlockEditor, keyof ViewSurface> = {
@@ -4489,11 +4511,11 @@ export function createLezerBlockEditor(
     focusedNode: focusedBlock,
     isBlockMode: () => isBlockMode(),
     get mode() {
-      return isBlockMode() ? "blocks" : "text";
+      return currentMode();
     },
-    setMode: (mode) => switchMode(mode === "blocks"),
+    setMode: (mode) => switchMode(asMode(mode)),
     setBlockMode(on) {
-      switchMode(on);
+      switchMode(asMode(on));
     },
     modeProblem,
     onModeChange(fn) {
@@ -4801,7 +4823,7 @@ export function createLezerBlockEditor(
     "setMode",
     () => "mode",
     () => null,
-    ((mode: string) => ({ blocks: mode === "blocks" })) as never
+    ((mode: Mode | boolean) => ({ mode: asMode(mode) })) as never
   );
   named(
     "collapse",

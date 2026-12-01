@@ -129,7 +129,9 @@ function show(
       ($("templates").querySelector("button") as HTMLElement | null)?.focus(),
   });
   ed.setMode(mode);
-  toggle = mountModeToggle(ed, $("app"));
+  toggle = mountModeToggle(ed, $("app"), {
+    cycle: location.search.includes("structured"), // (?structured: the button cycles text, structured, blocks)
+  });
   const ms = performance.now() - t0;
   const demo = {
     ed,
@@ -149,7 +151,7 @@ function show(
   const poll = () => {
     if (
       document.querySelector(".cm-content .blocks-node") ||
-      ed?.mode === "text"
+      (ed && ed.mode !== "blocks")
     ) {
       demo.firstDrawMs = performance.now();
       requestAnimationFrame(() =>

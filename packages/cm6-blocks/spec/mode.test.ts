@@ -184,3 +184,132 @@ describe("the toggle button", () => {
     expect(document.activeElement).toBe(toggle.button);
   });
 });
+
+describe("three modes (stage A of cm6-plain-mode.md)", () => {
+  type M = "text" | "structured" | "blocks";
+  const modes: M[] = ["text", "structured", "blocks"];
+  const pairs = modes.flatMap((a) =>
+    modes.filter((b) => b !== a).map((b) => [a, b] as [M, M])
+  );
+
+  test.each(pairs)(
+    "%s -> %s keeps the document, selection, history and folds, and says so",
+    (a, b) => {
+      const ed = make("scheme", SRC);
+      ed.removeNode(ed.roots()[0]);
+      const depth = undoDepth(ed.view.state);
+      if (a !== "blocks") ed.setMode(a);
+      ed.view.dispatch({ selection: { anchor: 1, head: 3 } });
+      const doc = ed.view.state.doc.toString();
+      const seen: M[] = [];
+      ed.onModeChange((m) => seen.push(m));
+      expect(ed.setMode(b)).toBeNull();
+      expect(ed.mode).toBe(b);
+      expect(seen).toEqual([b]);
+      expect(ed.isBlockMode()).toBe(b === "blocks");
+      expect(ed.view.state.doc.toString()).toBe(doc);
+      expect(undoDepth(ed.view.state)).toBe(depth);
+      if (b !== "blocks") {
+        const s = ed.view.state.selection.main;
+        expect([s.anchor, s.head]).toEqual([1, 3]);
+      }
+      expect(ed.view.dom.querySelector(".blocks-node") !== null).toBe(
+        b === "blocks"
+      );
+    }
+  );
+
+  test("folds survive a round through every mode", () => {
+    const ed = make("scheme", SRC);
+    ed.collapseRoot(ed.roots()[0], true);
+    for (const m of ["text", "structured", "text", "blocks"] as const)
+      ed.setMode(m);
+    expect(ed.renderer.isCollapsed(ed.roots()[0])).toBe(true);
+    expect(ed.renderer.isCollapsed(ed.roots()[1])).toBe(false);
+  });
+
+  test("structured looks and keys like text, and needs no parse; blocks does", () => {
+    const ed = make("scheme", SRC);
+    ed.setMode("structured");
+    expect(ed.view.contentDOM.getAttribute("role")).toBe("textbox");
+    ed.view.dispatch({ changes: { from: 0, to: SRC.length, insert: "(((" } });
+    expect(ed.modeProblem()).not.toBeNull();
+    expect(ed.setMode("blocks")).toMatch(/Missing|Unexpected/);
+    expect(ed.mode).toBe("structured");
+    expect(ed.setMode("text")).toBeNull();
+    expect(ed.setMode("structured")).toBeNull();
+    ed.view.dispatch({ changes: { from: 0, to: 3, insert: "(f x)" } });
+    expect(ed.setMode("blocks")).toBeNull();
+  });
+
+  test("the old boolean calls keep their meaning", () => {
+    const ed = make("scheme", SRC);
+    ed.setMode(false);
+    expect(ed.mode).toBe("text");
+    ed.setMode(true);
+    expect(ed.mode).toBe("blocks");
+    ed.setMode("structured");
+    ed.setBlockMode(true);
+    expect(ed.mode).toBe("blocks");
+  });
+
+  test("the net-zero rule: edits since blocks was left count, across text and structured", () => {
+    const ed = make("scheme", SRC);
+    ed.removeNode(ed.roots()[0]);
+    const depth = undoDepth(ed.view.state);
+    ed.setMode("structured");
+    ed.view.dispatch({ changes: { from: 0, insert: " " } });
+    ed.setMode("text");
+    ed.view.dispatch({ changes: { from: 0, to: 1 } });
+    ed.setMode("structured");
+    ed.setMode("blocks");
+    expect(undoDepth(ed.view.state)).toBeGreaterThanOrEqual(depth);
+    ed.setMode("structured");
+    ed.view.dispatch({ changes: { from: 0, insert: " " } });
+    ed.setMode("text");
+    ed.setMode("blocks");
+    expect(undoDepth(ed.view.state)).toBe(0);
+  });
+
+  test("the announcements name the mode", () => {
+    jest.useFakeTimers();
+    const ed = make("scheme", SRC);
+    const say = (m: M) => {
+      ed.setMode(m);
+      jest.advanceTimersByTime(600);
+      return document.body.textContent;
+    };
+    expect(say("structured")).toContain("Structured Mode Enabled");
+    expect(say("text")).toContain("Text Mode Enabled");
+    expect(say("blocks")).toContain("Block Mode Enabled");
+    jest.useRealTimers();
+  });
+
+  test("the cycling button: text, structured, blocks, text; classes and labels follow", () => {
+    const ed = make("scheme", SRC);
+    const root = ed.view.dom.parentElement as HTMLElement;
+    const t = mountModeToggle(ed, root, { cycle: true });
+    ed.setMode("text");
+    expect(t.button.textContent).toContain("Switch to structured mode");
+    press(t.button);
+    expect(ed.mode).toBe("structured");
+    expect(root.classList.contains("structured")).toBe(true);
+    expect(root.classList.contains("text")).toBe(false);
+    expect(t.button.textContent).toContain("Switch to blocks mode");
+    press(t.button);
+    expect(ed.mode).toBe("blocks");
+    expect(root.classList.contains("blocks")).toBe(true);
+    press(t.button);
+    expect(ed.mode).toBe("text");
+  });
+
+  test("the plain button keeps the old pair, and takes structured to blocks", () => {
+    const ed = make("scheme", SRC);
+    const root = ed.view.dom.parentElement as HTMLElement;
+    const t = mountModeToggle(ed, root);
+    ed.setMode("structured");
+    expect(t.button.textContent).toContain("Switch to blocks mode");
+    press(t.button);
+    expect(ed.mode).toBe("blocks");
+  });
+});

@@ -9,6 +9,12 @@
 import type { LezerBlockEditor } from "./lezer-view";
 import { endMorph, morphing, switchWithMorph } from "./morph";
 import { modalOpen, trapTab } from "./modal";
+import type { Mode } from "./mode-state";
+
+export interface ModeToggleOptions {
+  /** the button cycles text -> structured -> blocks -> text (stage A of cm6-plain-mode.md); without it, the old pair: text <-> blocks (structured goes to blocks) */
+  cycle?: boolean;
+}
 
 export interface ModeToggle {
   readonly button: HTMLButtonElement;
@@ -71,8 +77,10 @@ export function openModeError(
  */
 export function mountModeToggle(
   ed: LezerBlockEditor,
-  root: HTMLElement
+  root: HTMLElement,
+  options: ModeToggleOptions = {}
 ): ModeToggle {
+  const cycle = !!options.cycle;
   const doc = root.ownerDocument;
   const button = doc.createElement("button");
   button.className = "blocks-toggle-btn btn btn-default btn-sm";
@@ -86,23 +94,42 @@ export function mountModeToggle(
   root.insertBefore(button, root.firstChild);
   let dialog: { close(): void } | null = null;
 
-  const show = (mode: "text" | "blocks"): void => {
+  /** the mode a press leads to */
+  const nextOf = (m: Mode): Mode =>
+    cycle
+      ? m === "text"
+        ? "structured"
+        : m === "structured"
+          ? "blocks"
+          : "text"
+      : m === "blocks"
+        ? "text"
+        : "blocks";
+  const show = (mode: Mode): void => {
     root.classList.toggle("blocks", mode === "blocks");
     root.classList.toggle("text", mode === "text");
-    icon.textContent = mode === "blocks" ? "✏️" : "\u{1F9F1}";
-    title.textContent = `Switch to ${mode === "blocks" ? "text" : "blocks"} mode`;
+    root.classList.toggle("structured", mode === "structured");
+    const next = nextOf(mode);
+    icon.textContent =
+      next === "text"
+        ? "✏️"
+        : next === "structured"
+          ? "\u{1F9E9}"
+          : "\u{1F9F1}";
+    title.textContent = `Switch to ${next} mode`;
     // (the toolbar of a text is closed: not heard, not reached)
     const pane = root.querySelector(":scope > .toolbar-pane");
     if (pane) {
-      pane.setAttribute("aria-hidden", String(mode === "text"));
-      pane.toggleAttribute("inert", mode === "text");
+      pane.setAttribute("aria-hidden", String(mode !== "blocks"));
+      pane.toggleAttribute("inert", mode !== "blocks");
     }
   };
   show(ed.mode);
   const stopListening = ed.onModeChange(show);
 
   const toggle = (): void => {
-    const toBlocks = ed.mode === "text";
+    const next = nextOf(ed.mode);
+    const toBlocks = next === "blocks";
     const problem = toBlocks ? ed.modeProblem() : null;
     if (problem) {
       // (a program that is not one cannot be made blocks, and says so at once)
@@ -110,15 +137,15 @@ export function mountModeToggle(
       dialog = openModeError(root, problem, () => (dialog = null));
       return;
     }
-    switchWithMorph(
-      root,
-      toBlocks,
-      () => ed.setMode(toBlocks ? "blocks" : "text") === null,
-      {
-        scroller: ed.view.scrollDOM,
-        lines: ed.view.contentDOM,
-      }
-    );
+    // (the morph is between text and blocks, and between structured and blocks; text <-> structured is at once)
+    if (ed.mode !== "blocks" && !toBlocks) {
+      ed.setMode(next);
+      return;
+    }
+    switchWithMorph(root, toBlocks, () => ed.setMode(next) === null, {
+      scroller: ed.view.scrollDOM,
+      lines: ed.view.contentDOM,
+    });
   };
   const onClick = (): void => {
     // (Safari does not focus a button that is clicked, and the press took the focus from the editor: it is on the page body then. Chrome

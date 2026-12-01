@@ -61,3 +61,17 @@ Stages A and B are the spike's question ("does the split work and does the tree 
 ## Verification plan
 
 Each stage: jest, typecheck, the Chromium e2e, then a paired soak (jsdom 1 h, Chromium 1 h, WebKit 1 h) with fresh seeds; a failure is replayed on the previous stage's tip before it is called a regression.
+
+## Stage A: result
+
+Built on `experiment/cm6-structured-mode`. Jest (all of cm6-blocks): 2184 passed, 102 skipped, 0 failed; typecheck clean; Chromium e2e `morph`, `dialogs`, `motion-sequences` (28) green. `spec/mode.test.ts` gained 14 tests (all six transitions with doc/selection/history, folds through every mode, structured needs no parse, boolean compat, net-zero rule across text and structured, announcements, the cycling button, the plain button).
+
+What changed (about 220 lines added, 40 removed, six source files plus the spec):
+
+- `mode-state.ts`: `Mode = "text" | "structured" | "blocks"`. **entryDoc rule:** set when blocks is left (to text or structured), kept while moving between text and structured, null on entering blocks. Text <-> blocks is exactly as before; edits made over text then structured then blocks count as one stretch of text editing.
+- `lezer-view.ts`: `ed.mode` is a `Mode`; `setMode(Mode | boolean)` (`false` is text, `true` is blocks); `setBlockMode` goes through the same path; `isBlockMode()` is true only for blocks; `onModeChange` gets the new value. The Compartment holds `structuredExtension` (empty, wired) for structured, and `blockExtension` (which includes it) for blocks; text holds nothing. `switchMode(to: Mode)`: the parse-error refusal applies only to entering blocks (structured needs no parse in stage A). Announcements: "Text/Structured/Block Mode Enabled".
+- `mode.ts`: `mountModeToggle(ed, root, { cycle })`. **Decision:** the existing e2e and tests press the button once from text and expect blocks, so the three-way cycle (text, structured, blocks, text) is opt-in (`cycle: true`; the demo turns it on with `?structured`). Without it the button is the old pair, and structured goes to blocks. Classes `structured`/`text`/`blocks` beside `Editor`; the morph runs for any switch that involves blocks; text <-> structured is at once.
+
+The leak count (the stage's measurement): in `lezer-view.ts`, 17 sites read `isBlockMode()` as a guard and are right for structured unchanged (they mean "blocks only"); no site needed `!isBlockMode()` to be split into text versus structured. Sites that really assumed two modes: 3 bool-to-string mappings (error report, listener call, `mode` getter), `switchMode` itself (boolean parameter, `[]` extension, the announcement text), the `setMode` recorder entry, and the toolbar pane's `aria-hidden` (text only; now not-blocks) in `mode.ts`; outside the library, the demo's first-paint poll (`mode === "text"`; now `!== "blocks"`). So about 6 sites in `lezer-view.ts` and 3 elsewhere. The split of the block layer is cheap so far because structured is empty; the real cost shows when stage B puts decorations in `structuredExtension`.
+
+Surprises: none in the code; the e2e web server needs `CMB6_PORT` when something else holds 8177. The recorded `setMode` action now carries `{ mode }` instead of `{ blocks }` (nothing read the old key). Folds are not touched by the Compartment swap (tested).

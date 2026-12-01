@@ -14,7 +14,7 @@ export interface ErrorReport {
   format: 1;
   /** the grammar's name (the table's `lang`), or "" */
   language: string;
-  mode: "blocks" | "text";
+  mode: "blocks" | "structured" | "text";
   userAgent: string;
   /** the document when the report was made */
   code: string;
