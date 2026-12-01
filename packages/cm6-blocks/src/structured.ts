@@ -24,9 +24,10 @@ import {
   showPanel,
 } from "@codemirror/view";
 import type { BNode, Slot } from "./types";
+import { structuredMotion, type MotionHost } from "./structured-motion";
 
 /** what the structure needs from the editor: the state-addressed queries (passed in, so this file does not import lezer-view) */
-export interface Host {
+export interface Host extends MotionHost {
   /** the editor can answer (it is not still being built) */
   ready(): boolean;
   nodeAt(state: EditorState, pos: number): BNode | null;
@@ -520,6 +521,11 @@ export function structuredView(h: Host): Extension {
   });
 
   return [
+    structuredMotion(
+      h,
+      typeof navigator !== "undefined" &&
+        /Mac|iPhone|iPad/.test(navigator.platform || "")
+    ),
     theme,
     foldField,
     marks,

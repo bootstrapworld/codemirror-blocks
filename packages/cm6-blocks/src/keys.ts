@@ -342,3 +342,114 @@ export function commandOf(e: KeyboardEvent, mac: boolean): Command | null {
 export function writeKey(key: string, mac: boolean): string {
   return key.replace(/\bMod\b/g, mac ? "Cmd" : "Ctrl");
 }
+
+/**
+ * Structured mode (a plain text view that knows the tree) shares block mode's navigation commands. A block key that is also a text-editing
+ * key of a plain view (the arrows, Home, End, Space) cannot be used as it is, so the structured key is the nearest chord CodeMirror's default
+ * keymap does not use (see spec/structured-motion.test.ts, which checks that none overlaps CodeMirror or another structured key). Written in
+ * CodeMirror's syntax: `mac` and `other` (Mod is Cmd on a Mac, Ctrl elsewhere).
+ */
+export type StructuredCommand =
+  | "next"
+  | "previous"
+  | "expandOrChild"
+  | "collapseOrParent"
+  | "first"
+  | "last"
+  | "toggleSelection"
+  | "grow"
+  | "shrink"
+  | "extendNext"
+  | "extendPrevious"
+  | "selectSiblings";
+
+export interface StructuredKeySpec {
+  command: StructuredCommand;
+  description: string;
+  mac: string;
+  other: string;
+  /** the block command it shares (same id, same meaning); absent for commands block mode has no key for */
+  block?: Command;
+}
+
+export const STRUCTURED_KEYS: StructuredKeySpec[] = [
+  {
+    command: "next",
+    description: "Next sibling",
+    block: "next",
+    mac: "Ctrl-Alt-ArrowDown",
+    other: "Ctrl-Alt-PageDown",
+  },
+  {
+    command: "previous",
+    description: "Previous sibling",
+    block: "previous",
+    mac: "Ctrl-Alt-ArrowUp",
+    other: "Ctrl-Alt-PageUp",
+  },
+  {
+    command: "expandOrChild",
+    description: "Into the first child",
+    block: "expandOrChild",
+    mac: "Ctrl-Alt-ArrowRight",
+    other: "Ctrl-Alt-ArrowRight",
+  },
+  {
+    command: "collapseOrParent",
+    description: "Out to the parent",
+    block: "collapseOrParent",
+    mac: "Ctrl-Alt-ArrowLeft",
+    other: "Ctrl-Alt-ArrowLeft",
+  },
+  {
+    command: "first",
+    description: "First sibling",
+    block: "first",
+    mac: "Alt-Home",
+    other: "Alt-Home",
+  },
+  {
+    command: "last",
+    description: "Last sibling",
+    block: "last",
+    mac: "Alt-End",
+    other: "Alt-End",
+  },
+  {
+    command: "toggleSelection",
+    description: "Select the node at the caret",
+    block: "toggleSelection",
+    mac: "Alt-Space",
+    other: "Alt-Space",
+  },
+  {
+    command: "grow",
+    description: "Grow the selection to the parent",
+    mac: "Alt-=",
+    other: "Alt-=",
+  },
+  {
+    command: "shrink",
+    description: "Shrink the selection to the previous one",
+    mac: "Alt--",
+    other: "Alt--",
+  },
+  {
+    command: "extendNext",
+    description: "Extend the selection by the next sibling",
+    mac: "Shift-Ctrl-Alt-ArrowDown",
+    other: "Shift-Ctrl-Alt-PageDown",
+  },
+  {
+    command: "extendPrevious",
+    description: "Extend the selection by the previous sibling",
+    mac: "Shift-Ctrl-Alt-ArrowUp",
+    other: "Shift-Ctrl-Alt-PageUp",
+  },
+  {
+    command: "selectSiblings",
+    description: "Select all the siblings",
+    mac: "Alt-s",
+    other: "Alt-s",
+  },
+];

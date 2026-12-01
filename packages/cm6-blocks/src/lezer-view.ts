@@ -5506,6 +5506,7 @@ function structureHost(get0: () => LezerBlockEditor | undefined): Host {
     rangeOf: (s, n) => rangeOf(get(), s, n),
     parentOf: (s, n) => parentOf(get(), s, n),
     slotOf: (s, n) => slotOf(get(), s, n),
+    roots: (s) => treeOf(get(), s),
     label: (n) => {
       const row = get().options.table.nodes[n.rowKey ?? ""];
       return n.kind === "error" ? "unparsed text" : (row?.label ?? n.kind);
@@ -5552,6 +5553,7 @@ export function errorRangesIn(
 export function structureOf(ed: LezerBlockEditor) {
   const h = structureHost(() => ed);
   return {
+    host: h,
     pathLabels: (s: EditorState, pos: number) =>
       structured.pathLabels(h, s, pos),
     highlightRange: (s: EditorState, pos: number) =>
