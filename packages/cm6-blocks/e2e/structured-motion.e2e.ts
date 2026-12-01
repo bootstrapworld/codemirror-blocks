@@ -47,6 +47,11 @@ test("structured mode: structural keys select nodes, plain arrows move the caret
   expect(await sel()).toEqual([3, 4, "1"]);
   await page.keyboard.press(next);
   expect(await sel()).toEqual([5, 10, "(g 2)"]);
+  // (the order of block mode's Down: from a node on to its first child, and back)
+  await page.keyboard.press(next);
+  expect(await sel()).toEqual([6, 7, "g"]);
+  await page.keyboard.press(prev);
+  expect(await sel()).toEqual([5, 10, "(g 2)"]);
   await page.keyboard.press("Control+Alt+ArrowRight");
   expect(await sel()).toEqual([6, 7, "g"]);
   await page.keyboard.press("Control+Alt+ArrowLeft");
@@ -61,6 +66,9 @@ test("structured mode: structural keys select nodes, plain arrows move the caret
   expect(await sel()).toEqual([3, 4, "1"]);
   await page.keyboard.press("Alt+End");
   expect(await sel()).toEqual([11, 12, "3"]);
+  await page.keyboard.press("Alt+Home");
+  expect(await sel()).toEqual([0, 13, "(f 1 (g 2) 3)"]);
+  await page.keyboard.press("Alt+End");
   await page.keyboard.press("Alt+s");
   expect((await sel())[2]).toBe("1 (g 2) 3");
 });

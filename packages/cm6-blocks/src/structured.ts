@@ -241,6 +241,15 @@ export function foldAround(
   return null;
 }
 
+/** is the node folded (its own fold, the one the gutter and the keys make)? */
+export function isClosed(h: Host, state: EditorState, n: BNode): boolean {
+  if (!n.slots.length) return false;
+  const r = h.rangeOf(state, n);
+  const f = r && foldOf(h, state, n, state.doc.lineAt(r.from).to);
+  const w = f && foldedAt(state, f.from);
+  return !!w && w.to === f.to;
+}
+
 const foldEffect = StateEffect.define<{ from: number; to: number }>();
 const unfoldEffect = StateEffect.define<{ from: number; to: number }>();
 class Placeholder extends WidgetType {
@@ -290,7 +299,7 @@ const foldedAt = (
   from: number
 ): { from: number; to: number } | null => {
   let found: { from: number; to: number } | null = null;
-  state.field(foldField).between(from, from, (f, t) => {
+  state.field(foldField, false)?.between(from, from, (f, t) => {
     if (f === from) found = { from: f, to: t };
   });
   return found;

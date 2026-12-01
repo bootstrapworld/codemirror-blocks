@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 /* Seventh round, step 3: the help dialog is made from the key table; every command of the table has a handler (the type says so) and a key that means it. */
-import { commandOf, KEYS, writeKey } from "../src/keys";
+import { commandOf, KEYS, STRUCTURED_KEYS, writeKey } from "../src/keys";
 import { make } from "./helpers";
 import { walk } from "../src/doc";
 import type { BNode } from "../src/types";
@@ -65,6 +65,23 @@ test("every command in the table that can be pressed is found by commandOf from 
     PageUp: { key: "PageUp" },
     "Ctrl-F3": { key: "F3", ctrlKey: true },
     "Shift-Ctrl-F3": { key: "F3", ctrlKey: true, shiftKey: true },
+    "Alt-Space": { key: " ", altKey: true },
+    "Ctrl-Alt-Right": { key: "ArrowRight", ctrlKey: true, altKey: true },
+    "Ctrl-Alt-Left": { key: "ArrowLeft", ctrlKey: true, altKey: true },
+    "Alt-=": { key: "=", altKey: true, code: "Equal" },
+    "Alt--": { key: "-", altKey: true, code: "Minus" },
+    "Alt-S": { key: "s", altKey: true, code: "KeyS" },
+    ...Object.fromEntries(
+      (["Down", "PageDown", "Up", "PageUp"] as const).map((d) => [
+        `Shift-Ctrl-Alt-${d}`,
+        {
+          key: d.startsWith("Page") ? d : `Arrow${d}`,
+          ctrlKey: true,
+          altKey: true,
+          shiftKey: true,
+        },
+      ])
+    ),
   };
   for (const k of KEYS) {
     if (k.command === "copy" || k.command === "cut") continue; // (the browser's own events)
@@ -92,9 +109,16 @@ describe.each(LANGS)("help dialog: %s", (l) => {
     const dlg = document.querySelector(".blocks-help") as HTMLElement;
     expect(dlg).not.toBeNull();
     expect(dlg.getAttribute("role")).toBe("dialog");
-    const rows = Array.from(dlg.querySelectorAll("tr"));
+    const rows = Array.from(
+      dlg.querySelectorAll("table:not(.structured-shortcuts) tr")
+    );
     expect(rows.length).toBe(KEYS.length);
     for (const k of KEYS) expect(dlg.textContent).toContain(k.description);
+    // (and a section for structured mode, from its own table)
+    expect(dlg.querySelectorAll(".structured-shortcuts tr").length).toBe(
+      STRUCTURED_KEYS.length
+    );
+    expect(dlg.textContent).toContain("Alt-Space");
     expect(dlg.textContent).toContain("Ctrl-Enter"); // (jsdom's platform is not a Mac)
     key(dlg, "Escape");
     expect(document.querySelector(".blocks-help")).toBeNull();

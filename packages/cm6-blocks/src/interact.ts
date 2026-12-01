@@ -669,6 +669,66 @@ export function attachInteraction(ed: LezerBlockEditor): {
     if (r) focusSoon(r);
   }
   type Handler = (node: BNode, e: KeyboardEvent, handled: () => void) => void;
+  /* ---- selection by structure (grow / shrink / extend / select siblings): the selection is the set of block ids, as Space makes it */
+  const shown = (n: BNode): boolean => drawable(n) && !hid(n);
+  const inside = (n: BNode, anc: BNode): boolean => {
+    for (let p: BNode | null = n; p; p = p.parent) if (p === anc) return true;
+    return false;
+  };
+  const flat = (n: BNode): BNode[] => [
+    n,
+    ...kids(n)
+      .filter((c) => c.kind !== "error")
+      .flatMap(flat),
+  ];
+  /** select exactly these blocks, and what is inside them (one change) */
+  const selectOnly = (nodes: BNode[]): void =>
+    renderer.replaceSelection(nodes.flatMap(flat));
+  const siblingsOf = (n: BNode): BNode[] =>
+    (n.parent && n.parent.kind !== "program"
+      ? kids(n.parent)
+      : ed.roots()
+    ).filter(shown);
+  /** the selected blocks, or the focused one when none is */
+  const currentSelection = (n: BNode): BNode[] => {
+    const sel = ed.selectedBlocks();
+    return sel.length ? sel : [n];
+  };
+  const selectionKey = (): string =>
+    ed
+      .selectedBlocks()
+      .map((b) => b.id)
+      .join(",");
+  /** the selections Alt-= grew from (Alt-- restores the last exactly); valid while the selection is what the last grow / shrink left */
+  const growHistory = {
+    stack: [] as number[][],
+    at: "",
+    push(prev: number[], now: string): void {
+      this.stack.push(prev);
+      this.at = now;
+    },
+    pop(now: string): number[] | null {
+      if (!this.stack.length || this.at !== now) return null;
+      const r = this.stack.pop()!;
+      this.at = r.join(",");
+      return r;
+    },
+    clear(): void {
+      this.stack = [];
+    },
+  };
+  /** add the next (or previous) sibling of the selected siblings (or of the focused block) to the selection; false at the edge or when the selection is not siblings */
+  function extendBy(n: BNode, dir: 1 | -1): boolean {
+    const cur = currentSelection(n);
+    if (cur.some((c) => c.parent !== cur[0].parent)) return false;
+    const sl = siblingsOf(cur[0]);
+    const idx = cur.map((c) => sl.indexOf(c));
+    if (idx.some((i) => i < 0)) return false;
+    const add = sl[dir === 1 ? Math.max(...idx) + 1 : Math.min(...idx) - 1];
+    if (!add) return false;
+    selectOnly([...cur, add]);
+    return true;
+  }
   let help: Help | null = null;
   /** one handler for each command of the key table (keys.ts): a command without one does not compile */
   const run: Record<Command, Handler> = {
@@ -848,6 +908,49 @@ export function attachInteraction(ed: LezerBlockEditor): {
         ed.collapse(n, true);
       else if (n.parent) focusSoon(n.parent);
       else beep("no-parent");
+    },
+    grow: (n, _e, handled) => {
+      handled();
+      const cur = currentSelection(n);
+      const all = (x: BNode): BNode | null => {
+        for (let p = x.parent; p; p = p.parent)
+          if (shown(p) && cur.every((c) => inside(c, p) && c !== p)) return p;
+        return null;
+      };
+      // (nothing selected: the block itself first, as a caret first takes its node)
+      const target = ed.selectedBlocks().length ? all(cur[0]) : n;
+      if (!target) return beep("no-parent");
+      if (growHistory.at !== selectionKey()) growHistory.clear(); // (the selection was changed by something else: its history is not ours)
+      const before = ed.selectedBlocks();
+      selectOnly([target]);
+      growHistory.push(
+        before.map((b) => b.id),
+        selectionKey()
+      );
+    },
+    shrink: (_n, _e, handled) => {
+      handled();
+      const to = growHistory.pop(selectionKey());
+      if (!to) return beep("select-refused");
+      const nodes = to.map((id) => ed.doc.byId.get(id));
+      if (nodes.some((x) => !x)) {
+        growHistory.clear();
+        return beep("select-refused");
+      }
+      selectOnly(nodes as BNode[]);
+    },
+    extendNext: (n, _e, handled) => {
+      handled();
+      if (!extendBy(n, 1)) beep("select-refused");
+    },
+    extendPrevious: (n, _e, handled) => {
+      handled();
+      if (!extendBy(n, -1)) beep("select-refused");
+    },
+    selectSiblings: (n, _e, handled) => {
+      handled();
+      const sl = siblingsOf(n);
+      if (sl.length > 1 || !ed.selectedBlocks().includes(n)) selectOnly(sl);
     },
     delete: (_n, _e, handled) => {
       handled();

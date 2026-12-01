@@ -10,8 +10,11 @@ import { make } from "./helpers";
 import { LANGS, mulberry32 } from "./steps";
 import { rangeOf, structureOf, treeOf } from "../src/lezer-view";
 import { KEYS, STRUCTURED_KEYS } from "../src/keys";
+import { nextBlock, prevBlock, lastBlock } from "../src/interact";
 import {
   MOTIONS,
+  SIBLING_MOTIONS,
+  visibleNodes,
   historyField,
   motionCommands,
   wholeNodes,
@@ -108,7 +111,7 @@ describe.each(names)("structured motion (%s)", (name) => {
   );
 
   test.each(seeds)(
-    "seed %i: next / previous visit the siblings in order and stop at the ends",
+    "seed %i: the (unbound) sibling motions visit the siblings in order and stop at the ends",
     (seed) => {
       const ed = make(name, LANGS[name].start[seed % LANGS[name].start.length]);
       const h = structureOf(ed).host;
@@ -126,7 +129,7 @@ describe.each(names)("structured motion (%s)", (name) => {
         let sel: Sel = { anchor: cur.from, head: cur.to };
         seen.push([cur.from, cur.to]);
         for (let k = 0; k < sl.length + 2; k++) {
-          const nx = MOTIONS.next(h, s, sel);
+          const nx = SIBLING_MOTIONS.next(h, s, sel);
           if (!nx) break;
           sel = nx;
           seen.push([nx.anchor, nx.head]);
@@ -135,9 +138,9 @@ describe.each(names)("structured motion (%s)", (name) => {
         expect(seen).toEqual(
           sl.map((m) => [rangeOf(ed, s, m)!.from, rangeOf(ed, s, m)!.to])
         );
-        expect(MOTIONS.next(h, s, sel)).toBeNull();
+        expect(SIBLING_MOTIONS.next(h, s, sel)).toBeNull();
         while (true) {
-          const pv = MOTIONS.previous(h, s, sel);
+          const pv = SIBLING_MOTIONS.previous(h, s, sel);
           if (!pv) break;
           sel = pv;
         }
@@ -187,9 +190,10 @@ test("a motion at an edge or outside any node is a no-op, not an error", () => {
   const s = ed.view.state;
   expect(MOTIONS.collapseOrParent(h, s, { anchor: 0, head: 5 })).toBeNull();
   expect(MOTIONS.expandOrChild(h, s, { anchor: 6, head: 6 })).toBeNull();
+  // (tree order: the node before the empty line is the last node of the first form, drilled down)
   expect(MOTIONS.previous(h, s, { anchor: 6, head: 6 })).toEqual({
-    anchor: 0,
-    head: 5,
+    anchor: 3,
+    head: 4,
   });
   expect(MOTIONS.next(h, s, { anchor: 6, head: 6 })).toEqual({
     anchor: 7,
@@ -225,6 +229,123 @@ function cmKeys(mac: boolean): Set<string> {
 const sKey = (k: (typeof STRUCTURED_KEYS)[number], mac: boolean): string =>
   mac ? k.mac : k.other;
 
+const FOLDY: Record<string, string> = {
+  scheme:
+    "(define (f x)\n  (let ((a 1))\n    (g a)\n    (h x)))\n(k 1)\n(m\n  (n 2)\n  3)",
+  javascript:
+    "function f(x) {\n  if (x) {\n    g(x);\n  }\n  return h(x);\n}\nk(1);",
+  python: "def f(a):\n    if a:\n        g(a)\n    return a\nf(1)",
+};
+const rk = (r: { from: number; to: number }): string => `${r.from}-${r.to}`;
+/** the ranges of a block editor's blocks in the order of Down from the first block, one entry for blocks of the same range */
+function blockOrder(ed: ReturnType<typeof make>): string[] {
+  const hid = (n: BNode): boolean => ed.isAttachedComment(n);
+  const closed = (n: BNode): boolean => ed.renderer.isCollapsed(n);
+  const out: string[] = [];
+  for (
+    let n: BNode | null = ed.roots()[0];
+    n;
+    n = nextBlock(n, closed, hid, ed.roots())
+  )
+    if (out[out.length - 1] !== rk(n)) out.push(rk(n));
+  return out;
+}
+
+describe.each(names)(
+  "structured next / previous follow block mode (%s)",
+  (name) => {
+    test.each([0, 1, 2, 3, 4, 5, 6, 7])(
+      "seed %i: the walk equals block mode's Down order, with folded content skipped; Home / End agree",
+      (seed) => {
+        const text = seed % 2 ? FOLDY[name] : LANGS[name].start[seed % 3];
+        const a = make(name, text);
+        a.setMode("structured");
+        const h = structureOf(a).host;
+        const rnd = mulberry32(seed * 7919);
+        for (let i = 0; i < (seed >> 1) * 2; i++) {
+          const p = Math.floor(rnd() * text.length);
+          a.view.dispatch({ selection: { anchor: p } });
+          a.view.contentDOM.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              key: "{",
+              ctrlKey: true,
+              shiftKey: true,
+              bubbles: true,
+              cancelable: true,
+            })
+          );
+        }
+        const s = a.view.state;
+        const folded = everyNode(a, s)
+          .filter((n) => h.closed(s, n))
+          .map((n) => rk(rangeOf(a, s, n)!));
+        const b = make(name, text);
+        for (const k of folded) {
+          const n = (() => {
+            const o: BNode[] = [];
+            const go = (m: BNode): void => {
+              o.push(m);
+              m.slots.forEach((q) => q.nodes.forEach(go));
+            };
+            b.roots().forEach(go);
+            return o.find((m) => m.slots.length && rk(m) === k);
+          })();
+          if (n) b.collapse(n, true);
+        }
+        const expected = blockOrder(b);
+        const order = visibleNodes(h, s).map((e) => rk(e));
+        expect(order).toEqual(expected);
+        expect(order.length).toBeGreaterThan(3);
+        // stepping with the motions: next from the first to the last, previous back
+        let sel = MOTIONS.first(h, s, { anchor: 0, head: 0 })!;
+        const walked = [rk({ from: sel.anchor, to: sel.head })];
+        for (
+          let nx = MOTIONS.next(h, s, sel);
+          nx;
+          nx = MOTIONS.next(h, s, sel)
+        ) {
+          sel = nx;
+          walked.push(rk({ from: sel.anchor, to: sel.head }));
+        }
+        expect(walked).toEqual(expected);
+        expect(MOTIONS.last(h, s, { anchor: 0, head: 0 })).toEqual({
+          anchor: sel.anchor,
+          head: sel.head,
+        });
+        const lb = lastBlock(
+          b.roots(),
+          (n) => b.renderer.isCollapsed(n),
+          (n) => b.isAttachedComment(n)
+        )!;
+        expect(rk(lb)).toBe(expected[expected.length - 1]);
+        const back = [rk({ from: sel.anchor, to: sel.head })];
+        for (
+          let pv = MOTIONS.previous(h, s, sel);
+          pv;
+          pv = MOTIONS.previous(h, s, sel)
+        ) {
+          sel = pv;
+          back.push(rk({ from: sel.anchor, to: sel.head }));
+        }
+        expect(back).toEqual([...expected].reverse());
+        // (block mode's own Up agrees: from the last, prevBlock walks the same list)
+        let c: BNode | null = lb;
+        const up: string[] = [];
+        while (c) {
+          if (up[up.length - 1] !== rk(c)) up.push(rk(c));
+          c = prevBlock(
+            c,
+            (n) => b.renderer.isCollapsed(n),
+            (n) => b.isAttachedComment(n),
+            b.roots()
+          );
+        }
+        expect(up).toEqual(back);
+      }
+    );
+  }
+);
+
 describe("the structured key table", () => {
   test.each([true, false])(
     "mac=%s: no key overlaps CodeMirror's defaults or another structured key",
@@ -246,10 +367,7 @@ describe("the structured key table", () => {
   });
   test("shared commands exist in the block table, with the same id", () => {
     const ids = new Set(KEYS.map((k) => k.command));
-    for (const k of STRUCTURED_KEYS)
-      if (k.block) expect(ids.has(k.block)).toBe(true);
-    for (const k of STRUCTURED_KEYS)
-      if (k.block) expect(k.block).toBe(k.command);
+    for (const k of STRUCTURED_KEYS) expect(ids.has(k.command)).toBe(true);
     expect(new Set(STRUCTURED_KEYS.map((k) => k.command)).size).toBe(
       STRUCTURED_KEYS.length
     );

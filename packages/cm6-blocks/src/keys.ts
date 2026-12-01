@@ -33,6 +33,11 @@ export type Command =
   | "previous"
   | "expandOrChild"
   | "collapseOrParent"
+  | "grow"
+  | "shrink"
+  | "extendNext"
+  | "extendPrevious"
+  | "selectSiblings"
   | "delete"
   | "enter"
   | "typeIntoHole"
@@ -72,6 +77,14 @@ const mod = (e: KeyboardEvent): boolean => e.ctrlKey || e.metaKey;
 /** no Ctrl, Cmd, Alt or Shift */
 const plain = (e: KeyboardEvent): boolean =>
   !mod(e) && !e.altKey && !e.shiftKey;
+/** Alt alone (no Ctrl, Cmd or Shift) */
+const altOnly = (e: KeyboardEvent): boolean =>
+  e.altKey && !mod(e) && !e.shiftKey;
+/** Ctrl and Alt (no Cmd, no Shift) */
+const ctrlAlt = (e: KeyboardEvent): boolean =>
+  e.ctrlKey && e.altKey && !e.metaKey && !e.shiftKey;
+const shiftCtrlAlt = (e: KeyboardEvent): boolean =>
+  e.ctrlKey && e.altKey && e.shiftKey && !e.metaKey;
 /** Cmd or Ctrl (the platform's), no Alt */
 const pmod = (e: KeyboardEvent): boolean => mod(e) && !e.altKey;
 
@@ -266,8 +279,10 @@ export const KEYS: KeySpec[] = [
   {
     command: "toggleSelection",
     description: "Select or unselect the block",
-    keys: ["Space"],
-    test: (e) => plain(e) && e.key === " ",
+    keys: ["Space", "Alt-Space"],
+    test: (e) =>
+      (plain(e) && e.key === " ") ||
+      (altOnly(e) && (e.key === " " || e.code === "Space")),
   },
   {
     command: "readAncestors",
@@ -302,14 +317,49 @@ export const KEYS: KeySpec[] = [
   {
     command: "expandOrChild",
     description: "Expand, or go to the first child",
-    keys: ["Right"],
-    test: (e) => plain(e) && e.key === "ArrowRight",
+    keys: ["Right", "Ctrl-Alt-Right"],
+    test: (e) =>
+      (plain(e) && e.key === "ArrowRight") ||
+      (ctrlAlt(e) && e.key === "ArrowRight"),
   },
   {
     command: "collapseOrParent",
     description: "Collapse, or go to the parent",
-    keys: ["Left"],
-    test: (e) => plain(e) && e.key === "ArrowLeft",
+    keys: ["Left", "Ctrl-Alt-Left"],
+    test: (e) =>
+      (plain(e) && e.key === "ArrowLeft") ||
+      (ctrlAlt(e) && e.key === "ArrowLeft"),
+  },
+  {
+    command: "grow",
+    description: "Select the parent block (grow the selection)",
+    keys: ["Alt-="],
+    test: (e) => altOnly(e) && (e.code === "Equal" || e.key === "="),
+  },
+  {
+    command: "shrink",
+    description: "Go back to the selection before the last grow",
+    keys: ["Alt--"],
+    test: (e) => altOnly(e) && (e.code === "Minus" || e.key === "-"),
+  },
+  {
+    command: "extendNext",
+    description: "Add the next sibling to the selection",
+    keys: ["Shift-Ctrl-Alt-Down", "Shift-Ctrl-Alt-PageDown"],
+    test: (e) =>
+      shiftCtrlAlt(e) && (e.key === "ArrowDown" || e.key === "PageDown"),
+  },
+  {
+    command: "extendPrevious",
+    description: "Add the previous sibling to the selection",
+    keys: ["Shift-Ctrl-Alt-Up", "Shift-Ctrl-Alt-PageUp"],
+    test: (e) => shiftCtrlAlt(e) && (e.key === "ArrowUp" || e.key === "PageUp"),
+  },
+  {
+    command: "selectSiblings",
+    description: "Select all the siblings of the block",
+    keys: ["Alt-S"],
+    test: (e) => altOnly(e) && (e.code === "KeyS" || e.key === "s"),
   },
   {
     command: "delete",
@@ -344,10 +394,11 @@ export function writeKey(key: string, mac: boolean): string {
 }
 
 /**
- * Structured mode (a plain text view that knows the tree) shares block mode's navigation commands. A block key that is also a text-editing
- * key of a plain view (the arrows, Home, End, Space) cannot be used as it is, so the structured key is the nearest chord CodeMirror's default
- * keymap does not use (see spec/structured-motion.test.ts, which checks that none overlaps CodeMirror or another structured key). Written in
- * CodeMirror's syntax: `mac` and `other` (Mod is Cmd on a Mac, Ctrl elsewhere).
+ * Structured mode (a plain text view that knows the tree) uses block mode's command ids with the same meanings. A block key that is also a
+ * text-editing key of a plain view (the arrows, Home, End, Space) cannot be used as it is, so the structured key is the nearest chord
+ * CodeMirror's default keymap does not use (see spec/structured-motion.test.ts, which checks that none overlaps CodeMirror or another
+ * structured key). Written in CodeMirror's syntax: `mac` and `other`. The block table accepts the structured chords of the last eight
+ * commands (Ctrl-Alt-Right / Left, Alt-Space, Alt-=, Alt--, extend, Alt-S) too, so the same keys work in both modes.
  */
 export type StructuredCommand =
   | "next"
@@ -364,61 +415,53 @@ export type StructuredCommand =
   | "selectSiblings";
 
 export interface StructuredKeySpec {
+  /** the id is the block table's: the same command */
   command: StructuredCommand;
   description: string;
   mac: string;
   other: string;
-  /** the block command it shares (same id, same meaning); absent for commands block mode has no key for */
-  block?: Command;
 }
 
 export const STRUCTURED_KEYS: StructuredKeySpec[] = [
   {
     command: "next",
-    description: "Next sibling",
-    block: "next",
+    description: "Next node in document order (as Down in block mode)",
     mac: "Ctrl-Alt-ArrowDown",
     other: "Ctrl-Alt-PageDown",
   },
   {
     command: "previous",
-    description: "Previous sibling",
-    block: "previous",
+    description: "Previous node in document order (as Up in block mode)",
     mac: "Ctrl-Alt-ArrowUp",
     other: "Ctrl-Alt-PageUp",
   },
   {
     command: "expandOrChild",
     description: "Into the first child",
-    block: "expandOrChild",
     mac: "Ctrl-Alt-ArrowRight",
     other: "Ctrl-Alt-ArrowRight",
   },
   {
     command: "collapseOrParent",
     description: "Out to the parent",
-    block: "collapseOrParent",
     mac: "Ctrl-Alt-ArrowLeft",
     other: "Ctrl-Alt-ArrowLeft",
   },
   {
     command: "first",
-    description: "First sibling",
-    block: "first",
+    description: "First node of the document",
     mac: "Alt-Home",
     other: "Alt-Home",
   },
   {
     command: "last",
-    description: "Last sibling",
-    block: "last",
+    description: "Last visible node of the document",
     mac: "Alt-End",
     other: "Alt-End",
   },
   {
     command: "toggleSelection",
     description: "Select the node at the caret",
-    block: "toggleSelection",
     mac: "Alt-Space",
     other: "Alt-Space",
   },

@@ -22,6 +22,10 @@ export interface MotionHost {
   slotOf(state: EditorState, n: BNode): Slot | null;
   /** the top-level nodes of the state */
   roots(state: EditorState): readonly BNode[];
+  /** a comment that goes with a node (block mode does not reach it by itself: it is part of its node's range) */
+  attached(n: BNode): boolean;
+  /** is the node folded (block mode: collapsed)? What is inside a closed node is skipped by next / previous, as in block mode */
+  closed(state: EditorState, n: BNode): boolean;
 }
 export interface Sel {
   anchor: number;
@@ -109,6 +113,77 @@ function betweenRoots(
   });
   return at ? nodeSel(h, s, at) : null;
 }
+
+/* ---- tree order: the order of block mode's Down / Up (pre-order over the nodes, skipping what is inside a closed node) */
+
+interface Entry {
+  node: BNode;
+  from: number;
+  to: number;
+}
+/**
+ * The nodes the keyboard reaches, in document pre-order: block mode's rule (`nextBlock` in interact.ts): no error or program node, no
+ * comment that goes with a node, nothing inside a closed (folded) node. A node of the very same range as the one before it (a wrapper and
+ * its only child) is one node to the eye and is listed once, as the outer one.
+ */
+export function visibleNodes(h: MotionHost, s: EditorState): Entry[] {
+  const out: Entry[] = [];
+  const go = (n: BNode): void => {
+    const r = h.rangeOf(s, n);
+    if (r && n.kind !== "error" && n.kind !== "program" && !h.attached(n)) {
+      const l = out[out.length - 1];
+      if (!l || l.from !== r.from || l.to !== r.to)
+        out.push({ node: n, from: r.from, to: r.to });
+    }
+    if (!h.closed(s, n)) for (const sl of n.slots) sl.nodes.forEach(go);
+  };
+  h.roots(s).forEach(go);
+  return out;
+}
+const asSel = (e: Entry | undefined): Sel | null =>
+  e ? { anchor: e.from, head: e.to } : null;
+/** the next node in tree order after the focused one (a caret in no node: the first node at or after it) */
+export function nextNode(h: MotionHost, s: EditorState, sel: Sel): Sel | null {
+  const order = visibleNodes(h, s);
+  const f = focus(h, s, sel);
+  const r = f.length ? h.rangeOf(s, f[f.length - 1]) : null;
+  if (!f.length) return asSel(order.find((e) => e.from >= hi(sel)));
+  return r
+    ? asSel(
+        order.find((e) => e.from > r.from || (e.from === r.from && e.to < r.to))
+      )
+    : null;
+}
+/** the previous node in tree order (the last of the node before it, drilled down, or the parent: block mode's Up) */
+export function previousNode(
+  h: MotionHost,
+  s: EditorState,
+  sel: Sel
+): Sel | null {
+  const order = visibleNodes(h, s);
+  const f = focus(h, s, sel);
+  const r = f.length ? h.rangeOf(s, f[0]) : null;
+  let found: Entry | undefined;
+  for (const e of order) {
+    const before = f.length
+      ? !!r && (e.from < r.from || (e.from === r.from && e.to > r.to))
+      : e.from < lo(sel);
+    if (!before) break;
+    found = e;
+  }
+  return asSel(found);
+}
+/** the first node of the document */
+export function firstNode(h: MotionHost, s: EditorState): Sel | null {
+  return asSel(visibleNodes(h, s)[0]);
+}
+/** the last visible node of the document */
+export function lastNode(h: MotionHost, s: EditorState): Sel | null {
+  const o = visibleNodes(h, s);
+  return asSel(o[o.length - 1]);
+}
+
+/* ---- siblings (kept, not bound to a key: the keys are the tree-order ones above) */
 
 export function nextSibling(
   h: MotionHost,
@@ -245,17 +320,25 @@ export function selectSiblings(
   return r && !same(r, sel) ? r : null;
 }
 
+/** the sibling motions of stage C as first built: pure functions, UNBOUND (no key) since the keys follow block mode's tree order */
+export const SIBLING_MOTIONS = {
+  next: nextSibling,
+  previous: previousSibling,
+  first: firstSibling,
+  last: lastSibling,
+};
+
 /** the pure motions by command id (grow and shrink also touch the history, below) */
 export const MOTIONS: Record<
   Exclude<StructuredCommand, "shrink">,
   (h: MotionHost, s: EditorState, sel: Sel) => Sel | null
 > = {
-  next: nextSibling,
-  previous: previousSibling,
+  next: nextNode,
+  previous: previousNode,
   expandOrChild: firstChild,
   collapseOrParent: parent,
-  first: firstSibling,
-  last: lastSibling,
+  first: (h, s) => firstNode(h, s),
+  last: (h, s) => lastNode(h, s),
   toggleSelection: selectNode,
   grow,
   extendNext,

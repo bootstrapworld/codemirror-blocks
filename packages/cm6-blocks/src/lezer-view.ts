@@ -5497,7 +5497,9 @@ export function checkLezerEditor(ed: LezerBlockEditor): string[] {
 /** the queries of the structured mode's presentation, for the editor `get()` returns (read at call time) */
 function structureHost(get0: () => LezerBlockEditor | undefined): Host {
   const get = (): LezerBlockEditor => get0() as LezerBlockEditor;
-  return {
+  const host: Host = {
+    attached: (n) => get().isAttachedComment(n),
+    closed: (s, n) => structured.isClosed(host, s, n),
     ready: () => {
       const e = get0();
       return !!e && internals.has(e);
@@ -5514,6 +5516,7 @@ function structureHost(get0: () => LezerBlockEditor | undefined): Host {
     describe: (n) => get().language.describe(n),
     errors: (s, from, to) => errorRangesIn(get(), s, from, to),
   };
+  return host;
 }
 /** the error ranges of `state` that touch [from, to]: the parser's unparsed ranges, and the error nodes of the roots there (range-limited: only roots that touch the range are walked) */
 export function errorRangesIn(
