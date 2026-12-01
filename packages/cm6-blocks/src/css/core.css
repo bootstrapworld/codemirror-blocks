@@ -547,7 +547,8 @@
   min-height: 0;
   min-width: 0;
 }
-.Editor.text > .toolbar-pane {
+.Editor.text > .toolbar-pane,
+.Editor.structured > .toolbar-pane {
   grid-template-rows: 0fr;
   opacity: 0;
 }
@@ -558,7 +559,8 @@
 }
 /* the toolbar is open whenever the words float, so that nothing is moving under them: going to blocks it is opened first, while the editor is
    still text; going to text it is held open while the words float, and let go to close after them */
-.Editor.text[data-morph-toolbar] > .toolbar-pane {
+.Editor.text[data-morph-toolbar] > .toolbar-pane,
+.Editor.structured[data-morph-toolbar] > .toolbar-pane {
   grid-template-rows: 1fr;
   opacity: 1;
 }
