@@ -203,6 +203,24 @@ describe("structured mode: the view", () => {
         })
       );
     key({
+      key: "{",
+      code: "BracketLeft",
+      keyCode: 219,
+      shiftKey: true,
+      ctrlKey: true,
+    });
+    expect(ed.view.dom.querySelectorAll(".cmb-struct-folded").length).toBe(1);
+    expect(ed.view.state.doc.toString()).toBe("(define (f x)\n  (g x))\n(h 1)");
+    key({
+      key: "}",
+      code: "BracketRight",
+      keyCode: 221,
+      shiftKey: true,
+      ctrlKey: true,
+    });
+    expect(ed.view.dom.querySelectorAll(".cmb-struct-folded").length).toBe(0);
+    // fold all / unfold all (Ctrl-Alt-[ / ]): the two multi-line top-level nodes would fold; here one
+    key({
       key: "[",
       code: "BracketLeft",
       keyCode: 219,
@@ -210,11 +228,10 @@ describe("structured mode: the view", () => {
       ctrlKey: true,
     });
     expect(ed.view.dom.querySelectorAll(".cmb-struct-folded").length).toBe(1);
-    expect(ed.view.state.doc.toString()).toBe("(define (f x)\n  (g x))\n(h 1)");
     key({
-      key: "[",
-      code: "BracketLeft",
-      keyCode: 219,
+      key: "]",
+      code: "BracketRight",
+      keyCode: 221,
       altKey: true,
       ctrlKey: true,
     });

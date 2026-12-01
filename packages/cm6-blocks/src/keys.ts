@@ -11,6 +11,8 @@ export type Command =
   | "help"
   | "focusToolbar"
   | "collapseAll"
+  | "foldBlock"
+  | "unfoldBlock"
   | "expandAll"
   | "collapseRoot"
   | "expandRoot"
@@ -51,6 +53,20 @@ export interface KeySpec {
   /** does this key press mean the command? (the first entry of the table that says yes wins) */
   test(e: KeyboardEvent, mac: boolean): boolean;
 }
+
+/** CodeMirror's fold keys: Ctrl-Shift-[ / ] (Cmd-Alt-[ / ] on a Mac) at the caret, Ctrl-Alt-[ / ] for all (US layout: the key is "[" or
+ * "{" with Shift, and `code` is the fallback) */
+const bracket = (e: KeyboardEvent, open: boolean): boolean =>
+  open
+    ? e.key === "[" || e.key === "{" || e.code === "BracketLeft"
+    : e.key === "]" || e.key === "}" || e.code === "BracketRight";
+const foldAtCaret = (e: KeyboardEvent, open: boolean): boolean =>
+  bracket(e, open) &&
+  ((e.metaKey && e.altKey && !e.ctrlKey && !e.shiftKey) ||
+    // (Ctrl-Shift-] is already "edit the comment" here, so only the fold side has the Ctrl-Shift form)
+    (open && e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey));
+const foldAll = (e: KeyboardEvent, open: boolean): boolean =>
+  bracket(e, open) && e.ctrlKey && e.altKey && !e.shiftKey && !e.metaKey;
 
 const mod = (e: KeyboardEvent): boolean => e.ctrlKey || e.metaKey;
 /** no Ctrl, Cmd, Alt or Shift */
@@ -110,14 +126,30 @@ export const KEYS: KeySpec[] = [
   {
     command: "collapseAll",
     description: "Collapse all blocks",
-    keys: ["Shift-Left"],
-    test: (e) => !mod(e) && e.shiftKey && !e.altKey && e.key === "ArrowLeft",
+    keys: ["Shift-Left", "Ctrl-Alt-["],
+    test: (e) =>
+      (!mod(e) && e.shiftKey && !e.altKey && e.key === "ArrowLeft") ||
+      foldAll(e, true),
   },
   {
     command: "expandAll",
     description: "Expand all blocks",
-    keys: ["Shift-Right"],
-    test: (e) => !mod(e) && e.shiftKey && !e.altKey && e.key === "ArrowRight",
+    keys: ["Shift-Right", "Ctrl-Alt-]"],
+    test: (e) =>
+      (!mod(e) && e.shiftKey && !e.altKey && e.key === "ArrowRight") ||
+      foldAll(e, false),
+  },
+  {
+    command: "foldBlock",
+    description: "Collapse the current block (it stays focused)",
+    keys: ["Ctrl-Shift-[", "Cmd-Alt-["],
+    test: (e) => foldAtCaret(e, true),
+  },
+  {
+    command: "unfoldBlock",
+    description: "Expand the current block",
+    keys: ["Cmd-Alt-]"],
+    test: (e) => foldAtCaret(e, false),
   },
   {
     command: "previousSearchType",

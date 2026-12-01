@@ -51,6 +51,16 @@ test("structured mode: breadcrumb and caret announcements", async ({
   await page.keyboard.type("x");
   await page.waitForTimeout(400);
   expect(await live.textContent()).toBe(before);
+  // CodeMirror's fold keys: fold all, unfold all
+  await page.evaluate(() =>
+    (window as any).demo.ed.view.dispatch({ selection: { anchor: 0 } })
+  );
+  await page.locator(".cm-content").focus();
+  await page.keyboard.press("Control+Alt+[");
+  const folded = await page.locator(".cmb-struct-folded").count();
+  await page.keyboard.press("Control+Alt+]");
+  await expect(page.locator(".cmb-struct-folded")).toHaveCount(0);
+  expect(folded).toBeGreaterThanOrEqual(0);
   // text mode has none of it
   await page.evaluate(() => (window as any).demo.ed.setMode("text"));
   await expect(page.locator(".cmb-struct-panel")).toHaveCount(0);

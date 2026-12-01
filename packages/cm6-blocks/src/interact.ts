@@ -708,6 +708,19 @@ export function attachInteraction(ed: LezerBlockEditor): {
       ed.collapseAll(false);
       focusRoot(r);
     },
+    // CodeMirror's fold keys: collapse / expand the focused block only (no move to the parent)
+    foldBlock: (n, _e, handled) => {
+      handled();
+      if (
+        (n.slots.length > 0 || n.kind === "comment") &&
+        !renderer.isCollapsed(n)
+      )
+        ed.collapse(n, true);
+    },
+    unfoldBlock: (n, _e, handled) => {
+      handled();
+      if (renderer.isCollapsed(n)) ed.collapse(n, false);
+    },
     collapseRoot: (n, _e, handled) => {
       handled();
       // (the old editor: a top-level block that is collapsed already or has nothing in it only beeps; a comment block is expandable, so it collapses)

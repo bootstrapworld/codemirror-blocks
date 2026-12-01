@@ -294,6 +294,41 @@ const foldedAt = (
   });
   return found;
 };
+const head = (view: EditorView): number => view.state.selection.main.head;
+
+/** make (`fold`) or remove the fold at the range's start; false when there is no such range */
+function foldAt(
+  view: EditorView,
+  f: { from: number; to: number } | null,
+  fold: boolean
+): boolean {
+  if (!f) return false;
+  const was = foldedAt(view.state, f.from);
+  if (fold === !!was) return true; // (already so: the key is still ours)
+  view.dispatch({ effects: (fold ? foldEffect : unfoldEffect).of(was ?? f) });
+  return true;
+}
+
+/** fold (or unfold) every outermost multi-line node: walk the lines, skipping the ones inside a fold just made */
+function foldEvery(h: Host, view: EditorView, fold: boolean): boolean {
+  if (!h.ready()) return false;
+  const st = view.state;
+  const effects: StateEffect<{ from: number; to: number }>[] = [];
+  let upto = -1;
+  for (let i = 1; i <= st.doc.lines; i++) {
+    const line = st.doc.line(i);
+    if (line.from <= upto) continue;
+    const f = foldAtLine(h, st, line.from);
+    if (!f) continue;
+    upto = f.to;
+    const was = foldedAt(st, f.from);
+    if (fold && !was) effects.push(foldEffect.of(f));
+    else if (!fold && was) effects.push(unfoldEffect.of(was));
+  }
+  if (effects.length) view.dispatch({ effects });
+  return true;
+}
+
 /** fold or unfold: the fold at the range if there is one, else make it. Returns whether it changed anything */
 function toggleFold(
   view: EditorView,
@@ -490,15 +525,28 @@ export function structuredView(h: Host): Extension {
     marks,
     panel,
     folds,
-    // Mod-Alt-[ folds or unfolds the node around the caret (block mode keeps Ctrl-[ and Ctrl-]; these are free)
+    // CodeMirror's own fold keys (foldKeymap), shared with block mode: fold / unfold the node around the caret, fold / unfold all.
+    // "All" means every outermost multi-line node (the nested ones fold with them)
     keymap.of([
       {
-        key: "Mod-Alt-[",
+        key: "Ctrl-Shift-[",
+        mac: "Cmd-Alt-[",
         run: (view) =>
-          toggleFold(
-            view,
-            foldAround(h, view.state, view.state.selection.main.head)
-          ),
+          foldAt(view, foldAround(h, view.state, head(view)), true),
+      },
+      {
+        key: "Ctrl-Shift-]",
+        mac: "Cmd-Alt-]",
+        run: (view) =>
+          foldAt(view, foldAround(h, view.state, head(view)), false),
+      },
+      {
+        key: "Ctrl-Alt-[",
+        run: (view) => foldEvery(h, view, true),
+      },
+      {
+        key: "Ctrl-Alt-]",
+        run: (view) => foldEvery(h, view, false),
       },
     ]),
   ];
