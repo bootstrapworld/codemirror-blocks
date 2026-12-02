@@ -78,7 +78,11 @@ describe.each(LANGS)("block mode keys from structured mode: %s", (l) => {
       grow(ed);
       const now = ids(ed);
       if (now.join() === seen[seen.length - 1].join()) break; // the top
-      expect(now.length).toBe(1);
+      if (now.length > 1) {
+        // (past the first top-level form: all the top-level blocks, the last step)
+        seen.push(now);
+        break;
+      }
       if (i > 0) {
         const n = ed.doc.byId.get(now[0])!;
         const p = ed.doc.byId.get(seen[i][0])!;
@@ -142,5 +146,45 @@ describe.each(LANGS)("block mode keys from structured mode: %s", (l) => {
     const before = ids(ed);
     extend(ed, "Down");
     expect(ids(ed)).toEqual(before);
+  });
+});
+
+describe("refusals say why (block mode)", () => {
+  const beeps = (ed: LezerBlockEditor): string[] => {
+    const b: string[] = [];
+    ed.options.playSound = (s: string, e: string) => {
+      if (s === "beep") b.push(e);
+    };
+    ed.setSounds(true);
+    return b;
+  };
+  const last = (ed: LezerBlockEditor) => ed.said[ed.said.length - 1];
+  const mac = { code: "Equal", key: "≠" };
+  test("grow: a top-level block selects itself, then all the top-level blocks, then refuses", () => {
+    const ed = make("scheme", "(f 1)\n(g 2)\n");
+    const b = beeps(ed);
+    ed.focusNode(ed.roots()[0]);
+    press(ed, { ...mac, ...ALT });
+    expect(picked(ed)).toEqual(["(f 1)"]);
+    press(ed, { ...mac, ...ALT });
+    expect(picked(ed)).toEqual(["(f 1)", "(g 2)"]);
+    expect(b).toEqual([]);
+    press(ed, { ...mac, ...ALT });
+    expect(b).toEqual(["no-parent"]);
+    expect(last(ed)).toBe("No parent block to select");
+  });
+  test("shrink with no history, extend at the edge", () => {
+    const ed = make("scheme", "(f 1 2)\n");
+    const b = beeps(ed);
+    ed.focusNode(lit(ed, "2"));
+    press(ed, { key: "–", code: "Minus", ...ALT });
+    expect(b).toEqual(["select-refused"]);
+    expect(last(ed)).toBe("Nothing to shrink back to");
+    extend(ed, "Down");
+    expect(last(ed)).toBe("No next sibling to add to the selection");
+    ed.clearSelection();
+    ed.focusNode(lit(ed, "f"));
+    extend(ed, "Up");
+    expect(last(ed)).toBe("No previous sibling to add to the selection");
   });
 });

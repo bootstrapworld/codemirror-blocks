@@ -720,7 +720,9 @@ export function attachInteraction(ed: LezerBlockEditor): {
   };
   /** add the next (or previous) sibling of the selected siblings (or of the focused block) to the selection; false at the edge or when the selection is not siblings */
   function extendBy(n: BNode, dir: 1 | -1): boolean {
-    const cur = currentSelection(n);
+    // (selecting a block selects what is inside it too: the extension is of the outermost selected blocks)
+    const all = currentSelection(n);
+    const cur = all.filter((c) => !all.some((o) => o !== c && inside(c, o)));
     if (cur.some((c) => c.parent !== cur[0].parent)) return false;
     const sl = siblingsOf(cur[0]);
     const idx = cur.map((c) => sl.indexOf(c));
@@ -920,10 +922,20 @@ export function attachInteraction(ed: LezerBlockEditor): {
       };
       // (nothing selected: the block itself first, as a caret first takes its node)
       const target = ed.selectedBlocks().length ? all(cur[0]) : n;
-      if (!target) return beep("no-parent");
+      let group: BNode[] | null = target ? [target] : null;
+      if (!target) {
+        // (top level: no parent block, so the step above is the whole program: all the top-level blocks, as the siblings of a root)
+        const roots = ed.roots().filter(shown);
+        if (roots.length > 1 && !roots.every((r) => cur.includes(r)))
+          group = roots;
+      }
+      if (!group) {
+        refuse("no-parent", "No parent block to select");
+        return;
+      }
       if (growHistory.at !== selectionKey()) growHistory.clear(); // (the selection was changed by something else: its history is not ours)
       const before = ed.selectedBlocks();
-      selectOnly([target]);
+      selectOnly(group);
       growHistory.push(
         before.map((b) => b.id),
         selectionKey()
@@ -932,21 +944,23 @@ export function attachInteraction(ed: LezerBlockEditor): {
     shrink: (_n, _e, handled) => {
       handled();
       const to = growHistory.pop(selectionKey());
-      if (!to) return beep("select-refused");
+      if (!to) return refuse("select-refused", "Nothing to shrink back to");
       const nodes = to.map((id) => ed.doc.byId.get(id));
       if (nodes.some((x) => !x)) {
         growHistory.clear();
-        return beep("select-refused");
+        return refuse("select-refused", "Nothing to shrink back to");
       }
       selectOnly(nodes as BNode[]);
     },
     extendNext: (n, _e, handled) => {
       handled();
-      if (!extendBy(n, 1)) beep("select-refused");
+      if (!extendBy(n, 1))
+        refuse("select-refused", "No next sibling to add to the selection");
     },
     extendPrevious: (n, _e, handled) => {
       handled();
-      if (!extendBy(n, -1)) beep("select-refused");
+      if (!extendBy(n, -1))
+        refuse("select-refused", "No previous sibling to add to the selection");
     },
     selectSiblings: (n, _e, handled) => {
       handled();
@@ -1075,6 +1089,11 @@ export function attachInteraction(ed: LezerBlockEditor): {
 
   /** a short sound is the old editor's way to say "no" (sound.ts lists the events) */
   const beep = (event: SoundEvent): void => ed.sound("beep", event);
+  /** a refusal says why, as well as beeping (a beep alone is not much to go on) */
+  const refuse = (event: SoundEvent, why: string): void => {
+    beep(event);
+    ed.say(why);
+  };
   let pasteBefore = false;
 
   /* ---- clipboard */
