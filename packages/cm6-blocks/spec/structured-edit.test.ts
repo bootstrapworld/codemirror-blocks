@@ -5,7 +5,7 @@
  * keys and clipboard events of the text), and the resulting text must be the same: both call the editor's own edit functions.
  */
 import { runScopeHandlers } from "@codemirror/view";
-import { undo, undoDepth } from "@codemirror/commands";
+import { undo, undoDepth, redoDepth } from "@codemirror/commands";
 import { make } from "./helpers";
 import { walk } from "../src/doc";
 import { structureOf, type LezerBlockEditor } from "../src/lezer-view";
@@ -654,4 +654,38 @@ describe("Scheme: operands and operator of a call, and the parts of a definition
       "(* x x)",
     ]);
   });
+});
+
+describe("a refused move leaves nothing to redo (soak seed 10400738)", () => {
+  // a move that would leave a parse error is refused before it reaches the history: undo-then-redo used to bring it back
+  const SRC = "acc(null) + fact(3);\nfact(1);";
+  for (const [name, mk] of [
+    ["block mode", blockDriver],
+    ["structured mode", structDriver],
+  ] as const) {
+    test(name, () => {
+      const d = mk("javascript", SRC);
+      let refused = 0;
+      for (const [pick, move] of [
+        ["acc(null)", "moveUp"],
+        ["acc(null)", "moveDown"],
+        ["fact(3)", "moveUp"],
+        ["+", "moveUp"],
+        ["+", "moveDown"],
+      ] as const) {
+        d.select([pick]);
+        const before = d.text();
+        const depth = undoDepth(d.ed.view.state);
+        d[move]();
+        if (d.text() === before) {
+          refused++;
+          expect(undoDepth(d.ed.view.state)).toBe(depth);
+        }
+        expect(redoDepth(d.ed.view.state)).toBe(0);
+        while (undoDepth(d.ed.view.state)) undo(d.ed.view);
+        expect(d.text()).toBe(SRC);
+      }
+      expect(refused).toBeGreaterThan(0);
+    });
+  }
 });

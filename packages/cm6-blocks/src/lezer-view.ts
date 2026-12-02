@@ -93,6 +93,7 @@ import type { Kind } from "./summary";
 import { structuredView, type Host } from "./structured";
 import { structuredTyping, type Lexical } from "./structured-typing";
 import { structuredEdit } from "./structured-edit";
+import { editGuardFilter } from "./edit-guard";
 import * as structured from "./structured";
 import { END_MESSAGE, errorsIn, explainError, place, refusal } from "./explain";
 import { Bail, compatible, reconcile, ReconcileEnv } from "./reconcile";
@@ -479,7 +480,7 @@ export interface LezerBlockEditor extends ViewSurface {
   /** apply one text change as one undo step */
   change(c: TextChange): void;
   /** how many parse errors the text has now (what a guarded edit compares before and after) */
-  errorCount(): number;
+  errorCount(state?: EditorState): number;
   focusNode(node: BNode): void;
   /**
    * A block that something holds while edits can come (an edit box, a dialog, a timer): its id, and where it was (the slot and index at
@@ -4531,8 +4532,9 @@ export function createLezerBlockEditor(
       if (found) ed.focusNode(found);
     },
     change: dispatch,
-    errorCount: () =>
-      lstate(structuredHost.whole as LezerBlockEditor, view.state).errs.length,
+    errorCount: (state) =>
+      lstate(structuredHost.whole as LezerBlockEditor, state ?? view.state).errs
+        .length,
     hold: (node) => ({ id: node.id, kind: node.kind, place: placeOf(node) }),
     held: (h) => byId(h.id),
     holdSlot: (slot) => ({
@@ -4637,6 +4639,9 @@ export function createLezerBlockEditor(
       extensions: [
         userComp.of(options.extensions ?? []),
         historyComp.of(history()),
+        editGuardFilter(
+          (s) => lstate(structuredHost.whole as LezerBlockEditor, s).errs.length
+        ),
         keymap.of([...defaultKeymap, ...historyKeymap]),
         field,
         patchPage,

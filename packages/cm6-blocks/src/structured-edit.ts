@@ -17,7 +17,7 @@
  */
 import { Prec, type EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
-import { undo } from "@codemirror/commands";
+import { runGuarded } from "./edit-guard";
 import type { LezerBlockEditor } from "./lezer-view";
 import { wholeNodes, type MotionHost } from "./structured-motion";
 import { DEFAULT_KEYS, chordMatches } from "./keys";
@@ -120,18 +120,11 @@ export function structuredEdit(h: EditHost): Extension {
 
   /**
    * Run an edit; one that leaves more parse errors than it found (block mode allows some: deleting the name of a definition leaves a
-   * hole that is not a name, moving an operand past its operator) is taken back, exactly, with the one undo step it made. Returns whether
+   * hole that is not a name, moving an operand past its operator) is refused before it reaches the document (no undo step, nothing to redo). Returns whether
    * it stayed.
    */
-  const guarded = (view: EditorView, edit: () => void): boolean => {
-    const before = h.errorCount(view.state);
-    const doc = view.state.doc;
-    edit();
-    if (view.state.doc === doc || h.errorCount(view.state) <= before)
-      return true;
-    undo(view);
-    return false;
-  };
+  const guarded = (view: EditorView, edit: () => void): boolean =>
+    runGuarded(view, (st) => h.errorCount(st), edit);
   const refused = (): void => {
     const ed = h.editor();
     ed.sound("beep", "paste-refused");

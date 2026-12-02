@@ -36,6 +36,7 @@ import {
   placeTexts,
   type MoveInfo,
 } from "./node-edit";
+import { runGuarded } from "./edit-guard";
 import type { BNode, Slot } from "./types";
 import {
   extendTarget,
@@ -807,18 +808,28 @@ export function attachInteraction(ed: LezerBlockEditor): {
     const ranges = cur.map((c) => ({ from: c.from, to: c.to }));
     const focusFrom = n.from - cur[0].from;
     const focusLen = n.to - n.from;
-    const before = ed.errorCount();
-    const doc = view.state.doc;
-    let moved: { shift: number | null } | null;
-    try {
-      moved = moveNodesBy(ed, info, cur, dir);
-    } catch (e) {
-      refuse("drop-refused", e instanceof Error ? e.message : "Cannot move");
+    let moved = null as { shift: number | null } | null;
+    let threw: unknown = null;
+    const stayed = runGuarded(
+      view,
+      (st) => ed.errorCount(st),
+      () => {
+        try {
+          moved = moveNodesBy(ed, info, cur, dir);
+        } catch (e) {
+          threw = e;
+        }
+      }
+    );
+    if (threw) {
+      refuse(
+        "drop-refused",
+        threw instanceof Error ? threw.message : "Cannot move"
+      );
       return;
     }
     if (!moved) return;
-    if (view.state.doc !== doc && ed.errorCount() > before) {
-      undo(view);
+    if (!stayed) {
       refuse("paste-refused", "That would leave text that does not parse");
       return;
     }
