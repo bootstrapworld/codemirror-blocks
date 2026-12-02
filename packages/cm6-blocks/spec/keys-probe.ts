@@ -60,10 +60,10 @@ export function keysProbe(
 export function keysNodes(
   ed: LezerBlockEditor,
   structured: boolean
-): { from: number; to: number; leaf: boolean }[] {
+): { from: number; to: number; leaf: boolean; error: boolean }[] {
   const view = ed.view;
   const host = structureOf(ed).host;
-  const out: { from: number; to: number; leaf: boolean }[] = [];
+  const out: { from: number; to: number; leaf: boolean; error: boolean }[] = [];
   const visit = (n: BNode): void => {
     if (n.kind !== "program" && (structured || n.kind !== "error")) {
       const r = structured
@@ -74,6 +74,7 @@ export function keysNodes(
           from: r.from,
           to: r.to,
           leaf: n.slots.every((sl) => !sl.nodes.length),
+          error: n.kind === "error",
         });
     }
     n.slots.forEach((sl) => sl.nodes.forEach(visit));

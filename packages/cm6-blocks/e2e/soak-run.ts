@@ -1021,7 +1021,15 @@ export async function runChromium(
         });
         if (!selected) return;
         const what = String(s.what);
-        const damaged = bad !== null;
+        // (a selection that covers an error node is text, not a tree edit: fixing the parse error is how the damage goes away, so it is not refused)
+        const onError = await evaluate(() => {
+          const d = (window as any).demo;
+          const r = d.ed.view.state.selection.main;
+          return d
+            .keysNodes(true)
+            .some((n: any) => n.error && n.to > r.from && n.from < r.to);
+        });
+        const damaged = bad !== null && !onError;
         const selBefore = await evaluate(() => {
           const r = (window as any).demo.ed.view.state.selection.main;
           return `${r.anchor}-${r.head}`;
@@ -1074,7 +1082,7 @@ export async function runChromium(
             st.said !== "Fix the parse errors first"
           )
             throw new Error(
-              `structured ${what} in a damaged document was not refused`
+              `structured ${what} in a damaged document was not refused (text ${after === before ? "same" : "changed"}, selection ${selBefore} -> ${st.sel}, announced ${JSON.stringify(st.said)})`
             );
           return;
         }
