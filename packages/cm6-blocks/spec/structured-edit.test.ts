@@ -656,6 +656,88 @@ describe("Scheme: operands and operator of a call, and the parts of a definition
   });
 });
 
+describe("moves keep the separators between nodes (soak keys op, seeds 27, 118, 10556)", () => {
+  type C = [string, string, string, number, "moveUp" | "moveDown", string];
+  // [language, text, node selected, which one of that text, key, the text afterwards: the same text when it is refused]
+  const cases: C[] = [
+    // adjacent without a separator (`3d-point` is `3` and `d-point`): not movable, nothing glued
+    [
+      "scheme",
+      "(define-struct 3d-point (x y z))",
+      "define-struct",
+      0,
+      "moveDown",
+      "(define-struct 3d-point (x y z))",
+    ],
+    ["scheme", "(f 3d-point)", "d-point", 0, "moveUp", "(f 3d-point)"],
+    ["scheme", "(f 3d-point)", "3", 0, "moveDown", "(f 3d-point)"],
+    ["scheme", "(f 3d-point g)", "g", 0, "moveUp", "(f 3d-point g)"],
+    // separated: still moves, comments in the way refuse
+    ["scheme", "(f a b)", "a", 0, "moveDown", "(f b a)"],
+    ["scheme", "(f a ; c\n b)", "a", 0, "moveDown", "(f b\n ; c\n a)"],
+    ["javascript", "f(a,b);", "a", 0, "moveDown", "f(b, a);"],
+    [
+      "javascript",
+      "function g() {\n  x = 1;\n  y = 2;\n}\n",
+      "x = 1;",
+      0,
+      "moveDown",
+      "function g() {\n  y = 2;\n  x = 1;\n}\n",
+    ],
+    [
+      "javascript",
+      "function g() {\n  x = 1;\n  // c\n  y = 2;\n}\n",
+      "y = 2;",
+      0,
+      "moveUp",
+      "function g() {\n  // c\n  y = 2;\n  x = 1;\n}\n",
+    ],
+    // python: statements move with their line breaks and indentation
+    [
+      "python",
+      "def g():\n    a = 1\n    b = 2\nw\n",
+      "a = 1",
+      0,
+      "moveDown",
+      "def g():\n    b = 2\n    a = 1\nw\n",
+    ],
+    [
+      "python",
+      "def f():\n    a = 1\n    b = 2\n",
+      "b = 2",
+      0,
+      "moveUp",
+      "def f():\n    b = 2\n    a = 1\n",
+    ],
+    [
+      "python",
+      "def f():\n    a = 1\n    for x in y:\n        z\nw\n",
+      "for x in y:\n        z\n",
+      0,
+      "moveUp",
+      "def f():\n    for x in y:\n        z\n    a = 1\nw\n",
+    ],
+    [
+      "python",
+      'def f():\n    "s"\n    for x in y:\n        z\n[a, b]\n',
+      "for x in y:\n        z\n",
+      0,
+      "moveUp",
+      'def f():\n    for x in y:\n        z\n    "s"\n[a, b]\n',
+    ],
+  ];
+  test.each(cases)("%s %j: %j %i %s", (lang, text, src, nth, key, want) => {
+    for (const d of [
+      blockDriver(lang as never, text),
+      structDriver(lang as never, text),
+    ]) {
+      d.select([src], nth);
+      d[key]();
+      expect(d.text()).toBe(want);
+    }
+  });
+});
+
 describe("a refused move leaves nothing to redo (soak seed 10400738)", () => {
   // a move that would leave a parse error is refused before it reaches the history: undo-then-redo used to bring it back
   const SRC = "acc(null) + fact(3);\nfact(1);";

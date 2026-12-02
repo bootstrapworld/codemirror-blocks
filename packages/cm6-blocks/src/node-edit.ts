@@ -119,6 +119,33 @@ export function planMove(
     : "Already last: nothing after it to move past";
 }
 
+type Rng = { from: number; to: number };
+
+/** a node's range without the white space it may own (a Python statement owns its line break): the text a swap exchanges */
+function trimmed(info: MoveInfo, r: Rng): Rng {
+  const t = info.between(r.from, r.to);
+  const lead = t.length - t.trimStart().length;
+  const body = t.trim();
+  return body ? { from: r.from + lead, to: r.from + lead + body.length } : r;
+}
+
+const SEPARATOR = /^[\s,;()[\]{}]?$/;
+
+/**
+ * Why moving past a neighbour (the two blocks are \`a\` then \`b\` in the text, \`mid\` between them) would glue or re-lex text, or "": the two
+ * must have a separator between them (\`3d-point\` is \`3\` and \`d-point\` with none: the eye sees one word), and the pair must have
+ * separators on its outside, since it gets new neighbours.
+ */
+function unseparated(info: MoveInfo, a: Rng, b: Rng, mid: string): string {
+  if (!/[\s,;()[\]{}]/.test(mid))
+    return "Cannot move: the two are not separated";
+  const before = a.from > 0 ? info.between(a.from - 1, a.from) : "";
+  const after = info.between(b.to, b.to + 1);
+  if (!SEPARATOR.test(before) || !SEPARATOR.test(after))
+    return "Cannot move: the two are not separated";
+  return "";
+}
+
 /** a move that swaps texts across slots: the one text change, and how far the moved nodes are from where they were */
 export interface SwapPlan {
   change: TextChange;
@@ -156,14 +183,23 @@ export function planEyeMove(
     own &&
     sorted.every((n) => info.slotOf(n) === own) &&
     info.slotOf(nb) === own
-  )
+  ) {
+    const a = trimmed(info, rng(outs[0]));
+    const z = trimmed(info, rng(outs[outs.length - 1]));
+    const b = trimmed(info, rng(nb));
+    const glued =
+      dir < 0
+        ? unseparated(info, b, z, info.between(b.to, a.from))
+        : unseparated(info, a, b, info.between(z.to, b.from));
+    if (glued) return glued;
     return planMove(info, sorted, dir);
+  }
   // another slot: the texts swap
   if (j - i + 1 !== idx.length)
     return "Select siblings that are next to each other to move them";
-  const first = rng(outs[0]);
-  const last = rng(outs[outs.length - 1]);
-  const nbr = rng(nb);
+  const first = trimmed(info, rng(outs[0]));
+  const last = trimmed(info, rng(outs[outs.length - 1]));
+  const nbr = trimmed(info, rng(nb));
   const mid =
     dir < 0
       ? info.between(nbr.to, first.from)
@@ -173,6 +209,11 @@ export function planEyeMove(
       ? "Cannot move up: the previous sibling is before the opening bracket"
       : "Cannot move down: the next sibling is past the closing bracket";
   if (mid.replace(/[\s,;]/g, "")) return "Cannot move: a comment is in the way";
+  const glued =
+    dir < 0
+      ? unseparated(info, nbr, last, mid)
+      : unseparated(info, first, nbr, mid);
+  if (glued) return glued;
   const mFrom = first.from;
   const mTo = last.to;
   const m = info.between(mFrom, mTo);

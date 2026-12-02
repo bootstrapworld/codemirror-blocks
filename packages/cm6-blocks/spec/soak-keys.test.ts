@@ -2,7 +2,7 @@
 /*
  * The soak's `keys` op (spec/soak-gen.ts `keysStep`, spec/soak-jsdom.ts `runKeys`, e2e/soak-run.ts): the generator is deterministic and
  * shrinkable, every chord it writes is matched by the editor's own matcher with a Mac's Option values and with plain ones, and the jsdom
- * runner replays a record. The two `failing` tests are real findings of the soak (the day the op was added): they flip when fixed.
+ * runner replays a record, and two findings of the soak (moves that glued text) are kept as regressions.
  */
 import { chordMatches, commandOf } from "../src/keys";
 import {
@@ -228,39 +228,33 @@ describe("the keys op: the jsdom runner", () => {
   });
 });
 
-// Real findings (jsdom soak, `CMB6_SOAK_KEY_STEPS=0.7`, seeds 27 and 118 of 14 steps; shrunk to one step each). They fail today.
+// Real findings of the jsdom soak (`CMB6_SOAK_KEY_STEPS=0.7`, seeds 27 and 118, shrunk to one step each), fixed: a move keeps the separators.
 describe("findings of the keys op", () => {
-  test.failing(
-    "seed 27 (python): Alt-PageUp on a statement moves the string statement after the block, and the newline is lost so it joins the next line as a subscript",
-    () => {
-      const code =
-        '# TODO\ndef f(y, g):\n    return h(63 + y)\n    "s6"\n    for fact in None:\n        x = lst({(lambda g: "s4"): fact(True, "s5", acc)}, f("s8") - lst(80, x), acc([x, 58, y]))\n        True\n[lst([None]), [fact()]]\nx = lambda y: g(x(True, True, "s3"))\nfor total in 73:\n    total.n(f(None), "s8")';
-      expect(
-        runJsdom({
-          engine: "jsdom",
-          seed: 27,
-          language: "python",
-          code,
-          motion: "reduced",
-          steps: [keys("structured", 0.22520827525295317, ["moveUp"])],
-        })
-      ).toBeNull();
-    }
-  );
-  test.failing(
-    "seed 118 (scheme): moving define-struct down past 3d-point (which the grammar reads as 3 and d-point) glues the text into (3 define-structd-point ...)",
-    () => {
-      const code = "(define-struct 3d-point (x y z))\n";
-      expect(
-        runJsdom({
-          engine: "jsdom",
-          seed: 118,
-          language: "scheme",
-          code,
-          motion: "reduced",
-          steps: [keys("structured", 0.2, ["moveDown", true])],
-        })
-      ).toBeNull();
-    }
-  );
+  test("seed 27 (python): Alt-PageUp on a statement moves the string statement after the block, and the newline is lost so it joins the next line as a subscript", () => {
+    const code =
+      '# TODO\ndef f(y, g):\n    return h(63 + y)\n    "s6"\n    for fact in None:\n        x = lst({(lambda g: "s4"): fact(True, "s5", acc)}, f("s8") - lst(80, x), acc([x, 58, y]))\n        True\n[lst([None]), [fact()]]\nx = lambda y: g(x(True, True, "s3"))\nfor total in 73:\n    total.n(f(None), "s8")';
+    expect(
+      runJsdom({
+        engine: "jsdom",
+        seed: 27,
+        language: "python",
+        code,
+        motion: "reduced",
+        steps: [keys("structured", 0.22520827525295317, ["moveUp"])],
+      })
+    ).toBeNull();
+  });
+  test("seed 118 (scheme): moving define-struct down past 3d-point (which the grammar reads as 3 and d-point) glues the text into (3 define-structd-point ...)", () => {
+    const code = "(define-struct 3d-point (x y z))\n";
+    expect(
+      runJsdom({
+        engine: "jsdom",
+        seed: 118,
+        language: "scheme",
+        code,
+        motion: "reduced",
+        steps: [keys("structured", 0.2, ["moveDown", true])],
+      })
+    ).toBeNull();
+  });
 });

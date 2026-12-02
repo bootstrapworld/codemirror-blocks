@@ -1053,6 +1053,15 @@ export function removeChanges(nodes: BNode[], text?: string): TextChange[] {
         }
         // (a node that is not after the one before it in the list: a recovered error block of no width, a comment found inside a neighbour)
         from = Math.min(from, first.from);
+        // (a compound statement owns its line break: it goes with its whole lines, or the line before would run into the next one)
+        if (text && last.to > first.from && text[last.to - 1] === "\n") {
+          let ls = first.from;
+          while (ls > 0 && /[ \t]/.test(text[ls - 1])) ls--;
+          if (ls === 0 || text[ls - 1] === "\n") {
+            out.push({ from: ls, to: last.to, insert: "" });
+            continue;
+          }
+        }
         const lastLine =
           !!text &&
           text[last.to] === "\n" &&
