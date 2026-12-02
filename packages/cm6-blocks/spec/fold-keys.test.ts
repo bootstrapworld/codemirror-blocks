@@ -74,4 +74,33 @@ describe("fold keys in block mode", () => {
     });
     expect(closed(ed)).toBe(0);
   });
+
+  test("a leaf or a parameter: fold at the caret collapses the nearest collapsible block and the focus moves to it", () => {
+    const ed = make("scheme", "(define (square x) (* x x))\n(h 1)");
+    const leaf = all(ed).find(
+      (n) => n.slots.length === 0 && ed.language.describe(n).startsWith("x")
+    )!;
+    ed.focusNode(leaf);
+    const call = (() => {
+      let p = leaf.parent;
+      while (p && !(p.slots.length > 0)) p = p.parent;
+      return p!;
+    })();
+    key(ed.renderer.element(leaf), { key: "[", metaKey: true, altKey: true });
+    expect(ed.renderer.element(call).getAttribute("aria-expanded")).toBe(
+      "false"
+    );
+    expect(ed.focusedNode()).toBe(call);
+    // (unfold on the collapsed block opens it; on an open one it only says so)
+    key(ed.renderer.element(call), { key: "]", metaKey: true, altKey: true });
+    expect(ed.renderer.element(call).getAttribute("aria-expanded")).toBe(
+      "true"
+    );
+    key(ed.renderer.element(call), { key: "]", metaKey: true, altKey: true });
+    expect(ed.said[ed.said.length - 1]).toMatch(/not collapsed/);
+    // (a block that is collapsed already says so)
+    key(ed.renderer.element(call), { key: "[", metaKey: true, altKey: true });
+    key(ed.renderer.element(call), { key: "[", metaKey: true, altKey: true });
+    expect(ed.said[ed.said.length - 1]).toMatch(/Already collapsed/);
+  });
 });

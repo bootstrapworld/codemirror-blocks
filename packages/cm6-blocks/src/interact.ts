@@ -771,18 +771,33 @@ export function attachInteraction(ed: LezerBlockEditor): {
       ed.collapseAll(false);
       focusRoot(r);
     },
-    // CodeMirror's fold keys: collapse / expand the focused block only (no move to the parent)
+    // CodeMirror's fold keys: collapse the focused block, or (a leaf, or a block that cannot collapse) the nearest collapsible one around it,
+    // which takes the focus (it would hide the focused block); expand the focused block
     foldBlock: (n, _e, handled) => {
       handled();
-      if (
-        (n.slots.length > 0 || n.kind === "comment") &&
-        !renderer.isCollapsed(n)
-      )
-        ed.collapse(n, true);
+      const can = (b: BNode): boolean =>
+        b.kind !== "program" && (b.slots.length > 0 || b.kind === "comment");
+      let target: BNode | null = n;
+      while (target && !can(target)) target = target.parent ?? null;
+      if (!target) return refuse("collapse-root", "Nothing to collapse here");
+      if (renderer.isCollapsed(target))
+        return refuse(
+          "collapse-root",
+          target === n
+            ? "Already collapsed"
+            : "The block around this one is collapsed already"
+        );
+      ed.collapse(target, true); // (moves the focus to `target` when it was inside)
+      if (target !== n) ed.say("collapsed " + ed.language.describe(target));
     },
     unfoldBlock: (n, _e, handled) => {
       handled();
       if (renderer.isCollapsed(n)) ed.collapse(n, false);
+      else
+        refuse(
+          "collapse-root",
+          "Nothing to expand: this block is not collapsed"
+        );
     },
     collapseRoot: (n, _e, handled) => {
       handled();
