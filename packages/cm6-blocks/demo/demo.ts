@@ -6,6 +6,7 @@ import {
   createLezerBlockEditor,
   LezerBlockEditor,
 } from "../src/lezer-view";
+import { keysProbe, keysNodes } from "../spec/keys-probe";
 import { mountModeToggle, ModeToggle } from "../src/mode";
 import { mountKeyProbe } from "./key-probe";
 import { BIG } from "./samples";
@@ -147,6 +148,9 @@ function show(
     undo: () => undo(ed!.view),
     redo: () => redo(ed!.view),
     check: () => checkLezerEditor(ed!),
+    /** what the soak's `keys` op reads (shared with the jsdom runner) */
+    keysProbe: (structured: boolean) => keysProbe(ed!, structured),
+    keysNodes: (structured: boolean) => keysNodes(ed!, structured),
   };
   (window as unknown as { demo: unknown }).demo = demo;
   const poll = () => {

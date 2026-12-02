@@ -3727,3 +3727,133 @@ test('seed 8705528: the measure loop gives up ("Viewport failed to stabilize") a
   );
   expect(v).toBeNull();
 });
+test("soak seed 10700243: keys after keys: block mode, extendNext (plain values): nothing changed and nothing was announced", async ({
+  browser,
+}) => {
+  const v = await runChromium(
+    browser,
+    {
+      engine: "chromium",
+      seed: 10700243,
+      language: "javascript",
+      code: 'let y = (x) => total() < total(true);\nvar g = "s6";',
+      steps: [
+        {
+          op: "keys",
+          a: 0.12235118285752833,
+          mode: "blocks",
+          presses: [
+            {
+              c: "extendNext",
+              o: false,
+              p: true,
+            },
+          ],
+        },
+      ],
+      motion: "full",
+      editor: {
+        lineNumbers: true,
+        lineWrapping: false,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: true,
+        activityLimit: null,
+      },
+    },
+    { baseURL: `http://127.0.0.1:${process.env.CMB6_PORT || 8177}` }
+  );
+  expect(v).toBeNull();
+});
+test('soak seed 10700300: keys after keys: block mode, moveDown (plain values): the move changed the nodes\' texts, from character #: "…" became "…"', async ({
+  browser,
+}) => {
+  const v = await runChromium(
+    browser,
+    {
+      engine: "chromium",
+      seed: 10700300,
+      language: "javascript",
+      code: 'x = g(56 ? "s4" : null, h.h(null, "s8"));\nh(lst === null, [true, null], n(x)) ? {a: 72, b: null ? null : true} : null;\nvar acc = h;\ntotal([acc(null, f), {a: null, b: "s1"}]);',
+      steps: [
+        {
+          op: "keys",
+          a: 0.1856313922908157,
+          mode: "blocks",
+          presses: [
+            {
+              c: "unfoldAll",
+              o: true,
+              p: true,
+            },
+            {
+              c: "moveDown",
+              o: false,
+              p: true,
+            },
+          ],
+        },
+      ],
+      motion: "full",
+      editor: {
+        lineNumbers: false,
+        lineWrapping: true,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: true,
+        activityLimit: 20,
+        freshParseBelow: 0,
+      },
+    },
+    { baseURL: `http://127.0.0.1:${process.env.CMB6_PORT || 8177}` }
+  );
+  expect(v).toBeNull();
+});
+test('soak seed 10701482: clipboard after clipboard: cut left "…" on the clipboard, not "…"', async ({
+  browser,
+}) => {
+  const v = await runChromium(
+    browser,
+    {
+      engine: "chromium",
+      seed: 10701482,
+      language: "python",
+      code: 'def main():\n    ################################\n    # Example 1: Snake kolam\n    ################################\n\n\n    def r():\n        right(45)\n\n    def l():\n        left(45)\n\n    def f():\n        forward(7.5)\n\n    snake_rules = {"-":r, "+":l, "f":f, "b":"f+f+f--f--f+f+f"}\n    snake_replacementRules = {"b": "b+f+b--f--b+f+b"}\n    snake_start = "b--f--b--f"\n\n    drawing = replace(snake_start, snake_replacementRules, 3)\n\n    reset()\n    speed(3)\n    tracer(1,0)\n    ht()\n    up()\n    backward(195)\n    down()\n    draw(drawing, snake_rules)\n\n    from time import sleep\n    sleep(3)\n\n    ################################\n    # Example 2: Anklets of Krishna\n    ################################\n\n    def A():\n        color("red")\n        circle(10,90)\n',
+      steps: [
+        {
+          op: "textEdit",
+          a: 0.7792884735390544,
+          len: 0,
+          w: "f(",
+        },
+        {
+          op: "clipboard",
+          a: 0.4861718222964555,
+          b: 0.26762222312390804,
+          n: 3,
+          how: "cut",
+          to: "gap",
+          accept: true,
+        },
+      ],
+      motion: "reduced",
+      editor: {
+        lineNumbers: false,
+        lineWrapping: false,
+        collapseAll: false,
+        reconcile: false,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: true,
+        activityLimit: null,
+        freshParseBelow: 0,
+      },
+    },
+    { baseURL: `http://127.0.0.1:${process.env.CMB6_PORT || 8177}` }
+  );
+  expect(v).toBeNull();
+});

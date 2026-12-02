@@ -4,6 +4,7 @@
  */
 import type { Browser, CDPSession, Page } from "@playwright/test";
 import { a11yProblems, focusProblem } from "../spec/soak-dom";
+import { sameAtoms } from "../spec/keys-atoms";
 import {
   at,
   chordInit,
@@ -261,6 +262,12 @@ export async function runChromium(
         (a.isContentEditable || /^(input|textarea|select)$/i.test(a.tagName))
       );
     }));
+  // (a click on a leaf opens its edit box: Escape closes it, the block keeps the focus, and the keys go to the block again)
+  const focusBlock = async (a: number): Promise<boolean> => {
+    if (!(await clickBlock(a))) return false;
+    if (await boxOpen().count()) await page.keyboard.press("Escape");
+    return true;
+  };
   const press = async (k: string) => {
     if (k === "Backspace" && (await backspaceIsBack())) return;
     await page.keyboard.press(keyName(k));
@@ -857,11 +864,6 @@ export async function runChromium(
         // the real clipboard: a copy or cut by key of the focused block or of selected blocks, what the system clipboard then holds, and a
         // paste by key
         // (a click on a leaf opens its edit box: Escape closes it, the block keeps the focus, and the keys go to the block again)
-        const focusBlock = async (a: number): Promise<boolean> => {
-          if (!(await clickBlock(a))) return false;
-          if (await boxOpen().count()) await page.keyboard.press("Escape");
-          return true;
-        };
         if (!blocks || !(await focusBlock(Number(s.a)))) return;
         const n = Number(s.n);
         if (n > 1) {
@@ -878,11 +880,15 @@ export async function runChromium(
           const ed = (window as any).demo.ed;
           const sel = ed.selectedBlocks();
           const f = ed.focusedNode();
-          const nodes = sel.length
-            ? sel
-            : f && ed.slotOfNode(f) && !cut
-              ? [f]
-              : [];
+          // (a cut is a tree edit: a document with a parse error refuses it, announced, and the clipboard is left as it was)
+          const nodes =
+            cut && ed.modeProblem()
+              ? []
+              : sel.length
+                ? sel
+                : f && ed.slotOfNode(f) && !cut
+                  ? [f]
+                  : [];
           return nodes.length ? ed.copyTexts(nodes).join("\n") : null;
         }, s.how === "cut");
         const before = await text();
@@ -1115,182 +1121,208 @@ export async function runChromium(
         if ((await modeNow()) !== (wantStructured ? "structured" : "blocks")) {
           return;
         }
-        const platformMac: boolean = await evaluate(() =>
-          /Mac|iPhone|iPad/.test(navigator.platform || "")
-        );
-        if (wantStructured) {
-          await evaluate((a: any) => {
-            const v = (window as any).demo.ed.view;
-            v.focus();
-            v.dispatch({
-              selection: {
-                anchor: Math.min(
-                  v.state.doc.length,
-                  Math.floor(a.a * (v.state.doc.length + 1))
-                ),
-              },
-            });
-          }, s as any);
-        } else if (!(await clickBlock(s.a))) {
-          return;
-        }
-        const snap = (): Promise<any> =>
-          evaluate((structured: boolean) => {
-            const ed = (window as any).demo.ed;
-            const r = ed.view.state.selection.main;
-            const id = (n: any) => (n ? `${n.kind}:${n.from}-${n.to}` : "");
-            return {
-              text: ed.view.state.doc.toString(),
-              sel: structured
-                ? `${r.from}-${r.to}`
-                : ed.selection().map(id).join("|"),
-              focus: structured ? "" : id(ed.focusedNode()),
-              said: JSON.stringify(ed.said),
-              folds: ed.view.dom.querySelectorAll(
-                '[aria-expanded="false"], .cm-foldPlaceholder'
-              ).length,
-              problem: ed.modeProblem?.() ?? null,
-              roots: ed.roots().length,
-              inside: ed.view.dom.contains(document.activeElement),
-            };
-          }, wantStructured);
-        const atoms = (t: string): string =>
-          t
-            .split(/[\s()[\]{},:;]+/)
-            .filter(Boolean)
-            .sort()
-            .join("\u0001");
-        const textStart = await text();
-        let growFrom: string | null = null;
-        const where = (p: KeyPress): string =>
-          `${wantStructured ? "structured" : "block"} mode, ${p.c} ${p.o ? "(Option values)" : "(plain values)"}`;
-        for (const p of (s.presses as KeyPress[]) ?? []) {
-          const before = await snap();
-          let chord: string | null = null;
-          if (p.c !== "noise") {
-            chord = chordOf(p, wantStructured, platformMac);
-            if (!chord) continue;
-          }
-          const editing = EDITING_KEYS.includes(p.c);
-          if (p.c !== "noise" && !p.o)
-            await page.keyboard.press(playwrightChord(chord!));
-          else {
-            const init =
-              p.c === "noise"
-                ? { key: p.k ?? "F13", code: p.k ?? "F13" }
-                : chordInit(chord!, p.o);
-            await evaluate((i: any) => {
-              const ed = (window as any).demo.ed;
-              const el =
-                document.activeElement &&
-                ed.view.dom.contains(document.activeElement)
-                  ? document.activeElement
-                  : ed.view.contentDOM;
-              el.dispatchEvent(
-                new KeyboardEvent("keydown", {
-                  bubbles: true,
-                  cancelable: true,
-                  ...i,
-                })
-              );
-            }, init as any);
-          }
-          await page.waitForTimeout(20);
-          const after = await snap();
-          const textSame = after.text === before.text;
-          const find = (what: string) =>
-            new Finding("keys", `${where(p)}: ${what}`);
-          if (!editing && !textSame) throw find("the text changed");
-          // a parse error is damage: a move in a damaged document is refused and announced, nothing else changes
-          if (
-            editing &&
-            before.problem !== null &&
-            (wantStructured || before.focus !== "")
-          ) {
-            const said = JSON.parse(after.said) as string[];
-            if (
-              !textSame ||
-              before.sel !== after.sel ||
-              said[said.length - 1] !== "Fix the parse errors first"
-            )
-              throw find("a move in a damaged document was not refused");
-            continue;
-          }
-          const selSame =
-            before.sel === after.sel &&
-            before.focus === after.focus &&
-            before.folds === after.folds;
-          if (
-            chord &&
-            !FOLD_KEYS.includes(p.c) &&
-            (wantStructured ||
-              STRICT_KEYS ||
-              !SILENT_IN_BLOCKS.includes(p.c)) &&
-            (wantStructured || before.focus !== "" || before.sel !== "") &&
-            textSame &&
-            selSame &&
-            after.said === before.said
-          )
-            throw find("nothing changed and nothing was announced");
-          if (
-            wantStructured &&
-            (SELECTING_KEYS.includes(p.c) || (editing && !textSame)) &&
-            !selSame
-          ) {
-            const [from, to] = String(after.sel).split("-").map(Number);
-            const picked = after.text.slice(from, to);
-            if (to > from && (picked !== picked.trim() || !picked.trim()))
-              throw find(
-                `the selection ${from}-${to} ${JSON.stringify(picked.slice(0, 60))} is not whole nodes`
-              );
-          }
-          if (growFrom !== null && p.c === "shrink" && growFrom !== after.sel)
-            throw find("shrink after grow did not give the selection back");
-          growFrom =
-            p.c === "grow" && before.sel !== after.sel ? before.sel : null;
-          if (editing && !textSame) {
-            if (
-              atoms(before.text) !== atoms(after.text) ||
-              before.text.split("\n").length !==
-                after.text.split("\n").length ||
-              before.roots !== after.roots
-            ) {
-              let d = 0;
-              while (d < before.text.length && before.text[d] === after.text[d])
-                d++;
-              throw find(
-                `the move changed the nodes' texts, from character ${d}: ${JSON.stringify(before.text.slice(Math.max(0, d - 30), d + 70))} became ${JSON.stringify(after.text.slice(Math.max(0, d - 30), d + 70))}`
-              );
-            }
-            if (before.problem === null && after.problem !== null)
-              throw find("the move broke a program that parsed");
-          }
-        }
-        const end = await snap();
-        if (!end.inside)
-          throw new Finding("keys", "the focus left the editor after keys");
-        if (end.text !== textStart) {
-          let k = 0;
-          while ((await text()) !== textStart && k++ < 4) await press("Mod+z");
-          if ((await text()) !== textStart)
-            throw new Finding(
-              "keys",
-              "undo of the keys did not restore the text"
-            );
-          for (; k > 0; k--) await press("Mod+Shift+z");
-          if ((await text()) !== end.text)
-            throw new Finding(
-              "keys",
-              "redo of the keys did not give the edit back"
-            );
-          editsMade++;
-        }
-        if ((await modeNow()) !== prev) {
-          await evaluate(
-            (to: string) => (window as any).demo.ed.setMode(to),
-            prev
+        try {
+          const platformMac: boolean = await evaluate(() =>
+            /Mac|iPhone|iPad/.test(navigator.platform || "")
           );
-          await settle();
+          if (wantStructured) {
+            await evaluate((a: any) => {
+              const v = (window as any).demo.ed.view;
+              v.focus();
+              v.dispatch({
+                selection: {
+                  anchor: Math.min(
+                    v.state.doc.length,
+                    Math.floor(a.a * (v.state.doc.length + 1))
+                  ),
+                },
+              });
+            }, s as any);
+          } else if (!(await focusBlock(Number(s.a)))) {
+            return;
+          }
+          // (a modal dialog, such as the message of a refused switch, keeps the focus: the page is inert and there is nothing to press on)
+          if (
+            !(await evaluate(() =>
+              (window as any).demo.ed.view.dom.contains(document.activeElement)
+            ))
+          )
+            return;
+          const snap = (): Promise<any> =>
+            evaluate((structured: boolean) => {
+              const ed = (window as any).demo.ed;
+              const r = ed.view.state.selection.main;
+              const id = (n: any) => (n ? `${n.kind}:${n.from}-${n.to}` : "");
+              return {
+                text: ed.view.state.doc.toString(),
+                sel: structured
+                  ? `${r.from}-${r.to}`
+                  : ed.selection().map(id).join("|"),
+                focus: structured ? "" : id(ed.focusedNode()),
+                said: JSON.stringify(ed.said),
+                folds: ed.view.dom.querySelectorAll(
+                  '[aria-expanded="false"], .cm-foldPlaceholder'
+                ).length,
+                inside: ed.view.dom.contains(document.activeElement),
+              };
+            }, wantStructured);
+          const probe = (): Promise<any> =>
+            evaluate(
+              (structured: boolean) =>
+                (window as any).demo.keysProbe(structured),
+              wantStructured
+            );
+          const textStart = await text();
+          let growFrom: string | null = null;
+          const where = (p: KeyPress): string =>
+            `${wantStructured ? "structured" : "block"} mode, ${p.c} ${p.o ? "(Option values)" : "(plain values)"}`;
+          for (const p of (s.presses as KeyPress[]) ?? []) {
+            const before = await snap();
+            const probeBefore = await probe();
+            let chord: string | null = null;
+            if (p.c !== "noise") {
+              chord = chordOf(p, wantStructured, platformMac);
+              if (!chord) continue;
+            }
+            const editing = EDITING_KEYS.includes(p.c);
+            if (p.c !== "noise" && !p.o)
+              await page.keyboard.press(playwrightChord(chord!));
+            else {
+              const init =
+                p.c === "noise"
+                  ? { key: p.k ?? "F13", code: p.k ?? "F13" }
+                  : chordInit(chord!, p.o);
+              await evaluate((i: any) => {
+                const ed = (window as any).demo.ed;
+                const el =
+                  document.activeElement &&
+                  ed.view.dom.contains(document.activeElement)
+                    ? document.activeElement
+                    : ed.view.contentDOM;
+                el.dispatchEvent(
+                  new KeyboardEvent("keydown", {
+                    bubbles: true,
+                    cancelable: true,
+                    ...i,
+                  })
+                );
+              }, init as any);
+            }
+            await page.waitForTimeout(20);
+            const after = await snap();
+            const textSame = after.text === before.text;
+            const find = (what: string) =>
+              new Finding("keys", `${where(p)}: ${what}`);
+            if (!editing && !textSame) throw find("the text changed");
+            // a parse error is damage: a move in a damaged document is refused and announced, nothing else changes
+            if (
+              editing &&
+              probeBefore.damaged &&
+              (wantStructured || before.focus !== "")
+            ) {
+              const said = JSON.parse(after.said) as string[];
+              if (
+                !textSame ||
+                before.sel !== after.sel ||
+                said[said.length - 1] !== "Fix the parse errors first"
+              )
+                throw find("a move in a damaged document was not refused");
+              continue;
+            }
+            const selSame =
+              before.sel === after.sel &&
+              before.focus === after.focus &&
+              before.folds === after.folds;
+            if (
+              chord &&
+              !FOLD_KEYS.includes(p.c) &&
+              (wantStructured ||
+                STRICT_KEYS ||
+                !SILENT_IN_BLOCKS.includes(p.c)) &&
+              (wantStructured || before.focus !== "" || before.sel !== "") &&
+              textSame &&
+              selSame &&
+              after.said === before.said
+            )
+              throw find("nothing changed and nothing was announced");
+            if (
+              wantStructured &&
+              (SELECTING_KEYS.includes(p.c) || (editing && !textSame)) &&
+              !selSame
+            ) {
+              const [from, to] = String(after.sel).split("-").map(Number);
+              if (to > from) {
+                const rs: { from: number; to: number }[] = await evaluate(() =>
+                  (window as any).demo.keysNodes(true)
+                );
+                if (
+                  !rs.some((r) => r.from === from) ||
+                  !rs.some((r) => r.to === to)
+                )
+                  throw find(
+                    `the selection ${from}-${to} ${JSON.stringify(after.text.slice(from, to).slice(0, 60))} is not whole nodes`
+                  );
+              }
+            }
+            if (growFrom !== null && p.c === "shrink" && growFrom !== after.sel)
+              throw find("shrink after grow did not give the selection back");
+            growFrom =
+              p.c === "grow" && before.sel !== after.sel ? before.sel : null;
+            if (editing && !textSame) {
+              const probeAfter = await probe();
+              if (
+                probeAfter.leaves !== probeBefore.leaves &&
+                !sameAtoms(
+                  before.text,
+                  after.text,
+                  probeBefore.roots,
+                  probeAfter.roots,
+                  probeBefore.rootsShareLine
+                )
+              ) {
+                let d = 0;
+                while (
+                  d < before.text.length &&
+                  before.text[d] === after.text[d]
+                )
+                  d++;
+                throw find(
+                  `the move changed the nodes' texts, from character ${d}: ${JSON.stringify(before.text.slice(Math.max(0, d - 30), d + 70))} became ${JSON.stringify(after.text.slice(Math.max(0, d - 30), d + 70))}`
+                );
+              }
+              if (probeBefore.problem === null && probeAfter.problem !== null)
+                throw find("the move broke a program that parsed");
+            }
+          }
+          const end = await snap();
+          if (!end.inside)
+            throw new Finding("keys", "the focus left the editor after keys");
+          if (end.text !== textStart) {
+            let k = 0;
+            while ((await text()) !== textStart && k++ < 4)
+              await press("Mod+z");
+            if ((await text()) !== textStart)
+              throw new Finding(
+                "keys",
+                "undo of the keys did not restore the text"
+              );
+            for (; k > 0; k--) await press("Mod+Shift+z");
+            if ((await text()) !== end.text)
+              throw new Finding(
+                "keys",
+                "redo of the keys did not give the edit back"
+              );
+            editsMade++;
+          }
+        } finally {
+          // (the mode of before, on every way out: a step that found no block to press on switched it all the same)
+          if ((await modeNow()) !== prev) {
+            await evaluate(
+              (to: string) => (window as any).demo.ed.setMode(to),
+              prev
+            );
+            await settle();
+          }
         }
         return;
       }

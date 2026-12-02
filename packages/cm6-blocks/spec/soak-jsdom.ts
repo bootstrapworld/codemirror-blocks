@@ -18,6 +18,8 @@ import { removeOracle, LANGS, shape } from "./steps";
 import { a11yProblems, focusProblem } from "./soak-dom";
 import { chordMatches, commandOf } from "../src/keys";
 import { FIX_ERRORS } from "../src/edit-guard";
+import { keysNodes, keysProbe } from "./keys-probe";
+import { sameAtoms } from "./keys-atoms";
 import {
   at,
   chordInit,
@@ -321,80 +323,7 @@ export function runJsdom(
    * and undoing what the step did restores the text exactly (redo gives it back).
    */
   const runKeys = (s: Step, structured: boolean): void => {
-    type R = { from: number; to: number; leaf: boolean };
-    const nodes = (): R[] => {
-      const out: R[] = [];
-      if (structured) {
-        const host = structureOf(ed!).host;
-        const w = (n: BNode): void => {
-          const r = n.kind === "program" ? null : host.rangeOf(view.state, n);
-          if (r)
-            out.push({
-              from: r.from,
-              to: r.to,
-              leaf: n.slots.every((sl) => !sl.nodes.length),
-            });
-          n.slots.forEach((sl) => sl.nodes.forEach(w));
-        };
-        host.roots(view.state).forEach(w);
-      } else
-        for (const n of blocksOf(ed!))
-          if (n.kind !== "program")
-            out.push({
-              from: n.from,
-              to: n.to,
-              leaf: n.slots.every((sl) => !sl.nodes.length),
-            });
-      return out;
-    };
-    const roots = (): number =>
-      structured
-        ? structureOf(ed!).host.roots(view.state).length
-        : ed!.roots().length;
-    /**
-     * a move across the slots of a node (a define's name and its value) gives the nodes other roles, so their kinds and leaves change:
-     * that is allowed while every word is still there, no line was joined or split, and the top-level blocks are as many
-     */
-    const rootsShareLine = (): boolean => {
-      const rs = (
-        structured
-          ? structureOf(ed!)
-              .host.roots(view.state)
-              .map((n) => structureOf(ed!).host.rangeOf(view.state, n))
-          : ed!.roots().map((n) => ({ from: n.from, to: n.to }))
-      ).filter((r): r is { from: number; to: number } => !!r && r.to > r.from);
-      const lineOf = (p: number): number => view.state.doc.lineAt(p).number;
-      return rs.some(
-        (r, i) => i > 0 && lineOf(r.from) === lineOf(rs[i - 1].to)
-      );
-    };
-    const sameAtoms = (
-      a: string,
-      b: string,
-      rootsA: number,
-      shared: boolean
-    ): boolean => {
-      const atoms = (t: string): string =>
-        t
-          .split(/[\s()[\]{},:;]+/)
-          .filter(Boolean)
-          .sort()
-          .join("\u0001");
-      const lines = (t: string): number => t.split("\n").length;
-      return (
-        atoms(a) === atoms(b) &&
-        // (top-level blocks that shared a line, a statement the parser could not finish (`import json, 1`), go one to a line once moved)
-        (lines(a) === lines(b) || (shared && lines(b) > lines(a))) &&
-        // (and the recovery's empty placeholder for the missing name goes when the line is split)
-        (shared ? roots() <= rootsA : roots() === rootsA)
-      );
-    };
-    const leaves = (): string =>
-      nodes()
-        .filter((r) => r.leaf)
-        .map((r) => view.state.doc.sliceString(r.from, r.to))
-        .sort()
-        .join("\u0001");
+    const nodes = () => keysNodes(ed!, structured);
     if (structured) {
       const len = view.state.doc.length;
       view.dispatch({
@@ -474,11 +403,8 @@ export function runJsdom(
         return;
       }
       const editing = EDITING_KEYS.includes(cmd);
-      const leavesBefore = editing ? leaves() : null;
-      const rootsBefore = editing ? roots() : 0;
-      const sharedBefore = editing ? rootsShareLine() : false;
-      const problemBefore = editing ? ed!.modeProblem() : null;
-      const damaged = structureOf(ed!).errorCount(view.state) > 0;
+      const probeBefore = keysProbe(ed!, structured);
+      const damaged = probeBefore.damaged;
       target().dispatchEvent(ev);
       const after = snap();
       const textSame = after.text === before.text;
@@ -544,9 +470,16 @@ export function runJsdom(
       growFrom =
         cmd === "grow" && !sameSel(before.sel, after.sel) ? before : null;
       if (editing && !textSame) {
+        const probeAfter = keysProbe(ed!, structured);
         if (
-          leaves() !== leavesBefore &&
-          !sameAtoms(before.text, after.text, rootsBefore, sharedBefore)
+          probeAfter.leaves !== probeBefore.leaves &&
+          !sameAtoms(
+            before.text,
+            after.text,
+            probeBefore.roots,
+            probeAfter.roots,
+            probeBefore.rootsShareLine
+          )
         ) {
           {
             let d = 0;
@@ -558,7 +491,7 @@ export function runJsdom(
           }
           return;
         }
-        if (problemBefore === null && ed!.modeProblem() !== null) {
+        if (probeBefore.problem === null && ed!.modeProblem() !== null) {
           fail(`${where}: the move broke a program that parsed`);
           return;
         }

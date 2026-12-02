@@ -1,0 +1,85 @@
+// What the `keys` soak op reads from an editor, shared by the jsdom runner (spec/soak-jsdom.ts) and the browser runner (e2e/soak-run.ts, through the
+// demo page's `demo.keysProbe`) so both judge a move by the same rule: the top-level blocks, the leaves, the parse damage and the move's allowed changes.
+import { walk } from "../src/doc";
+import { LezerBlockEditor, structureOf } from "../src/lezer-view";
+import type { BNode } from "../src/types";
+export { sameAtoms } from "./keys-atoms";
+
+export type KeysProbe = {
+  /** how many top-level blocks (structured mode: the structure host's roots) */
+  roots: number;
+  /** two top-level blocks share a line */
+  rootsShareLine: boolean;
+  /** the texts of the leaves, sorted */
+  leaves: string;
+  /** the text has a parse error: a tree edit is refused */
+  damaged: boolean;
+  problem: string | null;
+};
+
+/** the probe of an editor in structured mode (`structured`) or block mode */
+export function keysProbe(
+  ed: LezerBlockEditor,
+  structured: boolean
+): KeysProbe {
+  const view = ed.view;
+  const st = structureOf(ed);
+  const host = st.host;
+  const roots: readonly BNode[] = structured
+    ? host.roots(view.state)
+    : ed.roots();
+  const range = (n: BNode): { from: number; to: number } | null =>
+    structured ? host.rangeOf(view.state, n) : { from: n.from, to: n.to };
+  const leaves: string[] = [];
+  const visit = (n: BNode): void => {
+    if (n.kind !== "program" && n.kind !== "error") {
+      const r = range(n);
+      if (r && n.slots.every((sl) => !sl.nodes.length))
+        leaves.push(view.state.doc.sliceString(r.from, r.to));
+    }
+    n.slots.forEach((sl) => sl.nodes.forEach(visit));
+  };
+  if (structured) roots.forEach(visit);
+  else roots.forEach((r) => walk(r, visit));
+  const rs = roots
+    .map(range)
+    .filter((r): r is { from: number; to: number } => !!r && r.to > r.from);
+  const lineOf = (p: number): number => view.state.doc.lineAt(p).number;
+  return {
+    roots: roots.length,
+    rootsShareLine: rs.some(
+      (r, i) => i > 0 && lineOf(r.from) === lineOf(rs[i - 1].to)
+    ),
+    leaves: leaves.sort().join("\u0001"),
+    damaged: st.errorCount(view.state) > 0,
+    problem: ed.modeProblem(),
+  };
+}
+
+/** the ranges of every node but the program (structured mode: the structure host's, block mode: the blocks'), for "does a selection cover whole nodes" */
+export function keysNodes(
+  ed: LezerBlockEditor,
+  structured: boolean
+): { from: number; to: number; leaf: boolean }[] {
+  const view = ed.view;
+  const host = structureOf(ed).host;
+  const out: { from: number; to: number; leaf: boolean }[] = [];
+  const visit = (n: BNode): void => {
+    if (n.kind !== "program" && (structured || n.kind !== "error")) {
+      const r = structured
+        ? host.rangeOf(view.state, n)
+        : { from: n.from, to: n.to };
+      if (r)
+        out.push({
+          from: r.from,
+          to: r.to,
+          leaf: n.slots.every((sl) => !sl.nodes.length),
+        });
+    }
+    n.slots.forEach((sl) => sl.nodes.forEach(visit));
+  };
+  (structured ? host.roots(view.state) : ed.roots()).forEach((r) =>
+    structured ? visit(r) : walk(r, visit)
+  );
+  return out;
+}
