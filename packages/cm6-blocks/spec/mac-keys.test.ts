@@ -124,10 +124,10 @@ describe.each(["scheme", "javascript", "python"])(
       fire(ed, KEY.shrink);
       expect(selected(ed)).toBe("2");
       fire(ed, KEY.siblings);
-      expect(selected(ed)).toBe("2"); // (the only child of its slot: all siblings are itself)
+      expect(selected(ed)).toMatch(/^(g )?2$/); // JS and Python have the bracket between the function and its arguments; (the siblings are the function and its arguments, across the two slots)
       caret(ed, "1");
       fire(ed, KEY.siblings);
-      expect(selected(ed)).toMatch(/^1.*3$/s);
+      expect(selected(ed)).toMatch(/^(f )?1.*3$/s);
     });
 
     test("Alt-Home / Alt-End, Ctrl-Alt-Right / Left", () => {

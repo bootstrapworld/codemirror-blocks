@@ -401,3 +401,85 @@ describe("the structured key table", () => {
     expect(ed.view.state.sliceDoc(m.from, m.to)).toBe("(g 2)");
   });
 });
+
+describe("siblings across slots (the real states of the demo's Scheme sample)", () => {
+  const SRC = "(define (square x) (* x x))\n(f)\n(g 1)";
+  const setup = () => {
+    const ed = make("scheme", SRC);
+    const h = structureOf(ed).host;
+    const said: string[] = [];
+    const host = { ...h, refuse: (_e: unknown, t: string) => said.push(t) };
+    const cmds = motionCommands(host as never);
+    const at = (t: string, k = 0) => SRC.indexOf(t, k);
+    const sel = (a: number, b = a) => {
+      ed.view.dispatch({ selection: { anchor: a, head: b } });
+    };
+    const text = () => {
+      const m = ed.view.state.selection.main;
+      return ed.view.state.sliceDoc(m.from, m.to);
+    };
+    return { ed, cmds, said, at, sel, text };
+  };
+  const body = "(* x x)";
+  test("caret in x of (* x x): extend takes the node, then the siblings of the call, function included", () => {
+    const { ed, cmds, at, sel, text } = setup();
+    sel(at(body) + 3);
+    cmds.extendNext(ed.view);
+    expect(text()).toBe("x");
+    cmds.extendNext(ed.view);
+    expect(text()).toBe("x x");
+    cmds.extendPrevious(ed.view);
+    expect(text()).toBe("* x x");
+  });
+  test("select siblings from the operator, a parameter, the name", () => {
+    const { ed, cmds, at, sel, text } = setup();
+    sel(at(body) + 1);
+    cmds.selectSiblings(ed.view);
+    expect(text()).toBe("* x x");
+    sel(at("(square x)") + 8);
+    cmds.selectSiblings(ed.view);
+    expect(text()).toBe("square x"); // (the body is past the header's bracket)
+    sel(at("square") + 2);
+    cmds.selectSiblings(ed.view);
+    expect(text()).toBe("square x");
+  });
+  test("every refusal says why", () => {
+    const { ed, cmds, said, at, sel, text } = setup();
+    sel(at("x x") + 2, at("x x") + 3); // the last x
+    cmds.extendNext(ed.view);
+    expect(said.pop()).toMatch(/last one/);
+    sel(at(body), at(body) + body.length); // the body: the header's bracket is before it
+    cmds.extendPrevious(ed.view);
+    expect(said.pop()).toMatch(/before the opening bracket/);
+    cmds.selectSiblings(ed.view);
+    expect(said.pop()).toMatch(/only one/);
+    sel(at("(f)"), at("(f)") + 3);
+    cmds.extendNext(ed.view); // roots: the next form is a sibling
+    expect(text()).toBe("(f)\n(g 1)");
+    cmds.extendNext(ed.view);
+    expect(said.pop()).toMatch(/last one/);
+    sel(at("(f)") + 1, at("(f)") + 2); // the lone f of (f)
+    cmds.extendNext(ed.view);
+    expect(said.pop()).toMatch(/only one/);
+    cmds.extendPrevious(ed.view);
+    expect(said.pop()).toMatch(/only one/);
+    sel(27); // the gap between forms
+    cmds.selectSiblings(ed.view);
+    expect(text()).toBe(SRC);
+    sel(0);
+    ed.view.dispatch({ selection: { anchor: SRC.length } });
+    cmds.extendNext(ed.view);
+    expect(said.pop()).toMatch(/./);
+  });
+  test("a selection after grow, and across-slot selections are whole nodes", () => {
+    const { ed, cmds, at, sel, text } = setup();
+    sel(at("x x") + 2);
+    cmds.grow(ed.view); // x
+    cmds.grow(ed.view); // (* x x)
+    expect(text()).toBe(body);
+    sel(at(body) + 1, at(body) + 6);
+    const m = ed.view.state.selection.main;
+    const h = structureOf(ed).host;
+    expect(wholeNodes(h, ed.view.state, m.from, m.to)).not.toBeNull();
+  });
+});

@@ -63,6 +63,28 @@ export function wholeNodes(
   to: number
 ): BNode[] | null {
   if (from >= to) return null;
+  return wholeInSlot(h, s, from, to) ?? acrossSlots(h, s, from, to);
+}
+/** siblings of different slots of one owner (a function and its first arguments), selected together: the owner has its own brackets round them */
+function acrossSlots(
+  h: MotionHost,
+  s: EditorState,
+  from: number,
+  to: number
+): BNode[] | null {
+  const run = siblingRun(h, s, { anchor: from, head: to });
+  if (!run) return null;
+  const out = run.list.slice(run.i, run.j + 1);
+  for (let k = 1; k < out.length; k++)
+    if (!joined(h, s, out[k - 1], out[k])) return null;
+  return out;
+}
+function wholeInSlot(
+  h: MotionHost,
+  s: EditorState,
+  from: number,
+  to: number
+): BNode[] | null {
   for (const at of [from, from + 1]) {
     const cands = chain(h, s, at).filter((n) => h.rangeOf(s, n)?.from === from);
     for (let c = cands.length - 1; c >= 0; c--) {
@@ -306,18 +328,103 @@ export function grow(h: MotionHost, s: EditorState, sel: Sel): Sel | null {
   }
   return null;
 }
+/* ---- siblings across slots (extend, select siblings) */
+
+/** why the last motion that returned null did, when it knows better than the command's general words (read once by the command) */
+let why: string | null = null;
+const no = (text: string): null => {
+  why = text;
+  return null;
+};
+
+/** the outermost ancestor-or-self of the very same range (a wrapper and its only child are one node to the eye) */
+function outermost(h: MotionHost, s: EditorState, n: BNode): BNode {
+  const r = h.rangeOf(s, n);
+  let m = n;
+  for (;;) {
+    const p = h.parentOf(s, m);
+    if (!p || isProgram(p) || !r) return m;
+    const pr = h.rangeOf(s, p);
+    if (!pr || pr.from !== r.from || pr.to !== r.to) return m;
+    m = p;
+  }
+}
+/** the siblings the eye sees: all the children of the owner, across its slots (function and arguments, name, parameters and body), in text order; the roots at the top */
+function siblingsAcross(h: MotionHost, s: EditorState, n: BNode): BNode[] {
+  const top = outermost(h, s, n);
+  const p = h.parentOf(s, top);
+  const all =
+    p && !isProgram(p) ? p.slots.flatMap((sl) => sl.nodes) : sibs(h, s, top);
+  return all
+    .filter((m) => m.kind !== "error" && !h.attached(m) && h.rangeOf(s, m))
+    .sort(
+      (x, y) => (h.rangeOf(s, x)?.from ?? 0) - (h.rangeOf(s, y)?.from ?? 0)
+    );
+}
+/** one selection: the siblings (across slots) that it is exactly, as indices i..j of `list`; null when it is not whole siblings */
+function siblingRun(
+  h: MotionHost,
+  s: EditorState,
+  sel: Sel
+): { list: BNode[]; i: number; j: number } | null {
+  if (lo(sel) === hi(sel)) return null;
+  for (const at of [lo(sel), lo(sel) + 1])
+    for (const c of chain(h, s, at)) {
+      if (h.rangeOf(s, c)?.from !== lo(sel)) continue;
+      const list = siblingsAcross(h, s, c);
+      const i = list.findIndex((m) => h.rangeOf(s, m)?.from === lo(sel));
+      const j = list.findIndex((m) => h.rangeOf(s, m)?.to === hi(sel));
+      if (i >= 0 && j >= i) return { list, i, j };
+    }
+  return null;
+}
+/** can two neighbouring siblings be selected together: no bracket between them (`square x) (* x x)` would be half a form) */
+function joined(h: MotionHost, s: EditorState, a: BNode, b: BNode): boolean {
+  const ra = h.rangeOf(s, a);
+  const rb = h.rangeOf(s, b);
+  return !!ra && !!rb && !/[()[\]{}]/.test(s.sliceDoc(ra.to, rb.from));
+}
+/** what a command needs from a caret or a partial selection: the node first (the same selection is `null`: say what is wanted) */
+function startRun(
+  h: MotionHost,
+  s: EditorState,
+  sel: Sel,
+  dir: 1 | -1
+): { sel: Sel | null; run: ReturnType<typeof siblingRun> } {
+  const run = siblingRun(h, s, sel);
+  if (run) return { sel: null, run };
+  if (lo(sel) === hi(sel) && !focus(h, s, sel).length) {
+    // a caret between top-level forms: the next / previous one
+    return { sel: betweenRoots(h, s, sel, dir), run: null };
+  }
+  return { sel: selectNode(h, s, sel), run: null };
+}
+
 /** the selected siblings plus the next one (the end moves); a caret or a partial selection first takes the node */
 export function extendNext(
   h: MotionHost,
   s: EditorState,
   sel: Sel
 ): Sel | null {
-  if (!wholeNodes(h, s, lo(sel), hi(sel))) return selectNode(h, s, sel);
-  const f = focus(h, s, sel);
-  if (!f.length) return null;
-  const sl = sibs(h, s, f[0]);
-  const j = sl.indexOf(f[f.length - 1]);
-  return j >= 0 && j + 1 < sl.length ? around(h, s, [f[0], sl[j + 1]]) : null;
+  const { sel: first, run } = startRun(h, s, sel, 1);
+  if (!run)
+    return (
+      first ??
+      no(
+        lo(sel) === hi(sel) && !focus(h, s, sel).length
+          ? "No next node after the caret"
+          : "Nothing to select here"
+      )
+    );
+  const { list, i, j } = run;
+  if (list.length === 1)
+    return no("No next sibling: this node is the only one here");
+  if (j + 1 >= list.length) return no("No next sibling: this is the last one");
+  if (!joined(h, s, list[j], list[j + 1]))
+    return no(
+      "No next sibling inside these brackets: the next one is past the closing bracket"
+    );
+  return around(h, s, [list[i], list[j + 1]]);
 }
 /** the selected siblings plus the previous one (the start moves) */
 export function extendPrevious(
@@ -325,21 +432,61 @@ export function extendPrevious(
   s: EditorState,
   sel: Sel
 ): Sel | null {
-  if (!wholeNodes(h, s, lo(sel), hi(sel))) return selectNode(h, s, sel);
-  const f = focus(h, s, sel);
-  if (!f.length) return null;
-  const sl = sibs(h, s, f[0]);
-  const i = sl.indexOf(f[0]);
-  return i > 0 ? around(h, s, [sl[i - 1], f[f.length - 1]]) : null;
+  const { sel: first, run } = startRun(h, s, sel, -1);
+  if (!run)
+    return (
+      first ??
+      no(
+        lo(sel) === hi(sel) && !focus(h, s, sel).length
+          ? "No previous node before the caret"
+          : "Nothing to select here"
+      )
+    );
+  const { list, i, j } = run;
+  if (list.length === 1)
+    return no("No previous sibling: this node is the only one here");
+  if (i === 0) return no("No previous sibling: this is the first one");
+  if (!joined(h, s, list[i - 1], list[i]))
+    return no(
+      "No previous sibling inside these brackets: the previous one is before the opening bracket"
+    );
+  return around(h, s, [list[i - 1], list[j]]);
 }
+/** all the siblings that can be selected together with the focused node (those between the same brackets) */
 export function selectSiblings(
   h: MotionHost,
   s: EditorState,
   sel: Sel
 ): Sel | null {
-  const n = focus(h, s, sel)[0];
-  const r = n && around(h, s, sibs(h, s, n));
-  return r && !same(r, sel) ? r : null;
+  let run = siblingRun(h, s, sel);
+  if (!run) {
+    const n = focus(h, s, sel)[0];
+    if (!n) {
+      // a caret between top-level forms: all of them
+      const rs = h.roots(s).filter((m) => m.kind !== "error" && !h.attached(m));
+      if (lo(sel) === hi(sel) && rs.length)
+        return around(h, s, [rs[0], rs[rs.length - 1]]);
+      return no("No node here: put the caret in a node first");
+    }
+    const list = siblingsAcross(h, s, n);
+    const i = list.indexOf(outermost(h, s, n));
+    run = { list, i, j: i };
+    if (i < 0) return no("Nothing to select here");
+  }
+  const { list, i, j } = run;
+  let a = i;
+  let b = j;
+  while (a > 0 && joined(h, s, list[a - 1], list[a])) a--;
+  while (b + 1 < list.length && joined(h, s, list[b], list[b + 1])) b++;
+  if (list.length === 1)
+    return no("No siblings: this node is the only one here");
+  const r = around(h, s, [list[a], list[b]]);
+  if (r && !same(r, sel)) return r;
+  return no(
+    a === b
+      ? "No siblings inside these brackets: this node is the only one here"
+      : "The siblings are selected already"
+  );
 }
 
 /** the sibling motions of stage C as first built: pure functions, UNBOUND (no key) since the keys follow block mode's tree order */
@@ -436,11 +583,13 @@ export function motionCommands(
   for (const [id, f] of Object.entries(MOTIONS)) {
     out[id as StructuredCommand] = (view) => {
       const prev = selOf(view);
+      why = null;
       const next = f(h, view.state, prev);
       if (!next || same(next, prev)) {
         // (an edge of the tree, or nothing to do: the key is still ours, and it says so)
         const [ev, text] = REFUSALS[id as StructuredCommand];
-        h.refuse?.(ev, text);
+        h.refuse?.(ev, why ?? text);
+        why = null;
         return true;
       }
       apply(view, next, id === "grow" ? pushed.of({ prev, next }) : undefined);
