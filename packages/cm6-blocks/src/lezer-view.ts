@@ -478,6 +478,8 @@ export interface LezerBlockEditor extends ViewSurface {
   isBlank(node: BNode): boolean;
   /** apply one text change as one undo step */
   change(c: TextChange): void;
+  /** how many parse errors the text has now (what a guarded edit compares before and after) */
+  errorCount(): number;
   focusNode(node: BNode): void;
   /**
    * A block that something holds while edits can come (an edit box, a dialog, a timer): its id, and where it was (the slot and index at
@@ -4529,6 +4531,8 @@ export function createLezerBlockEditor(
       if (found) ed.focusNode(found);
     },
     change: dispatch,
+    errorCount: () =>
+      lstate(structuredHost.whole as LezerBlockEditor, view.state).errs.length,
     hold: (node) => ({ id: node.id, kind: node.kind, place: placeOf(node) }),
     held: (h) => byId(h.id),
     holdSlot: (slot) => ({

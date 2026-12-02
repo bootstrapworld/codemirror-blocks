@@ -87,6 +87,11 @@ interface Driver {
   pasteOver(): void;
   moveUp(): void;
   moveDown(): void;
+  extendNext(): void;
+  extendPrevious(): void;
+  selectSiblings(): void;
+  /** the text from the start of the selection to its end (block mode: the outermost selected blocks) */
+  selected(): string;
 }
 const all = (ed: LezerBlockEditor): BNode[] => {
   const o: BNode[] = [];
@@ -98,7 +103,11 @@ const all = (ed: LezerBlockEditor): BNode[] => {
 const find = (ed: LezerBlockEditor, src: string, nth = 0): BNode => {
   const t = ed.view.state.doc.toString();
   const n = all(ed).filter(
-    (m) => m.kind !== "comment" && t.slice(m.from, m.to) === src
+    (m) =>
+      m.kind !== "comment" &&
+      t.slice(m.from, m.to) === src &&
+      // (a wrapper and its only child are one node to the eye)
+      !(m.parent && m.parent.from === m.from && m.parent.to === m.to)
   )[nth];
   if (!n) throw new Error("no node " + JSON.stringify(src));
   return n;
@@ -109,17 +118,20 @@ const blockKey = (el: Element, k: string): void => {
   );
 };
 
-const blockAlt = (el: Element, k: string): void => {
+const chord = (el: Element, k: string, code: string, shift = false): void => {
   el.dispatchEvent(
     new KeyboardEvent("keydown", {
       key: k,
-      code: k,
+      code,
       altKey: true,
+      ctrlKey: shift,
+      shiftKey: shift,
       bubbles: true,
       cancelable: true,
     })
   );
 };
+const blockAlt = (el: Element, k: string, code = k): void => chord(el, k, code);
 
 function blockDriver(l: Lang, prog: string): Driver {
   const ed = make(l, prog);
@@ -155,6 +167,21 @@ function blockDriver(l: Lang, prog: string): Driver {
     // (block mode has the same chords now: Alt-PageUp / Alt-PageDown on the focused block)
     moveUp: () => blockAlt(el(ed.focusedNode() as BNode), "PageUp"),
     moveDown: () => blockAlt(el(ed.focusedNode() as BNode), "PageDown"),
+    extendNext: () =>
+      chord(el(ed.focusedNode() as BNode), "PageDown", "PageDown", true),
+    extendPrevious: () =>
+      chord(el(ed.focusedNode() as BNode), "PageUp", "PageUp", true),
+    selectSiblings: () => blockAlt(el(ed.focusedNode() as BNode), "s", "KeyS"),
+    selected() {
+      const bs = ed.selectedBlocks();
+      if (!bs.length) return "";
+      return d
+        .text()
+        .slice(
+          Math.min(...bs.map((b) => b.from)),
+          Math.max(...bs.map((b) => b.to))
+        );
+    },
   };
   return d;
 }
@@ -202,6 +229,13 @@ function structDriver(l: Lang, prog: string): Driver {
     pasteOver: () => fire("paste"),
     moveUp: () => altKey(view, "PageUp"),
     moveDown: () => altKey(view, "PageDown"),
+    extendNext: () => chord(view.contentDOM, "PageDown", "PageDown", true),
+    extendPrevious: () => chord(view.contentDOM, "PageUp", "PageUp", true),
+    selectSiblings: () => chord(view.contentDOM, "s", "KeyS"),
+    selected: () => {
+      const m = view.state.selection.main;
+      return view.state.sliceDoc(m.from, m.to);
+    },
   };
   return d;
 }
@@ -306,7 +340,7 @@ const cases: Record<
     run: (d, f) => (d.select(["1", f.g]), d.moveDown()),
   },
   "move up at the edge changes nothing": {
-    run: (d) => (d.select(["1"]), d.moveUp()),
+    run: (d) => (d.select([d.text().split("\n")[0]]), d.moveUp()),
   },
   "move a commented node down": {
     prog: (f) => f.commentedProg,
@@ -445,9 +479,14 @@ describe("block mode move keys (Alt-PageUp / Alt-PageDown)", () => {
     expect(ed.said[ed.said.length - 1]).toBe("Moved up");
     const f = ed.focusedNode() as BNode;
     expect(ed.view.state.sliceDoc(f.from, f.to)).toBe("2");
+    key("PageUp"); // (the function is a sibling the eye sees: the texts swap across slots)
+    expect(ed.view.state.doc.toString()).toBe("(2 f 1 3)");
+    const w = ed.focusedNode() as BNode;
+    expect(ed.view.state.sliceDoc(w.from, w.to)).toBe("2");
     key("PageUp");
-    expect(ed.view.state.doc.toString()).toBe("(f 2 1 3)");
+    expect(ed.view.state.doc.toString()).toBe("(2 f 1 3)");
     expect(ed.said[ed.said.length - 1]).toMatch(/Already first/);
+    key("PageDown");
     key("PageDown");
     key("PageDown");
     expect(ed.view.state.doc.toString()).toBe("(f 1 3 2)");
@@ -462,7 +501,7 @@ describe("block mode move keys (Alt-PageUp / Alt-PageDown)", () => {
     ed.focusNode(n);
     blockAlt(ed.renderer.element(n), "PageDown");
     expect(ed.view.state.doc.toString()).toBe("(define x 5)");
-    expect(ed.said[ed.said.length - 1]).toMatch(/no siblings/);
+    expect(ed.said[ed.said.length - 1]).toMatch(/Already last/);
   });
   test("structured mode says Moved down and the same refusals", () => {
     const ed = make("scheme", prog);
@@ -474,5 +513,145 @@ describe("block mode move keys (Alt-PageUp / Alt-PageDown)", () => {
     expect(ed.said[ed.said.length - 1]).toBe("Moved down");
     altKey(ed.view, "PageDown");
     expect(ed.said[ed.said.length - 1]).toMatch(/Already last/);
+  });
+});
+
+/** cross-slot cases: the siblings the eye sees (a call's function and its arguments are one list) in both modes */
+describe.each(langs)(
+  "siblings across slots, block mode and structured mode: %s",
+  (l) => {
+    const f = F[l];
+    const both = (
+      prog: string,
+      run: (d: Driver) => void
+    ): { b: Driver; s: Driver } => {
+      const b = blockDriver(l, prog);
+      run(b);
+      const s = structDriver(l, prog);
+      run(s);
+      return { b, s };
+    };
+    const scheme = l === "scheme";
+    test("extend previous from the first argument: the function in Scheme, a refusal past the bracket elsewhere", () => {
+      const { b, s } = both(
+        f.prog,
+        (d) => (d.select(["1"]), d.extendPrevious())
+      );
+      expect(s.selected()).toBe(b.selected());
+      expect(s.selected()).toBe(scheme ? "f 1" : "1");
+    });
+    test("extend next from the function, and select siblings from an argument", () => {
+      const { b, s } = both(f.prog, (d) => (d.select(["f"]), d.extendNext()));
+      expect(s.selected()).toBe(b.selected());
+      expect(s.selected()).toBe(scheme ? "f 1" : "f");
+      const x = both(f.prog, (d) => (d.select(["1"]), d.selectSiblings()));
+      expect(x.s.selected()).toBe(x.b.selected());
+      expect(x.s.selected()).toBe(
+        scheme
+          ? "f 1 (g 2) 3"
+          : f.prog.slice(f.prog.indexOf("1"), f.prog.indexOf("3") + 1)
+      );
+    });
+    test("move the first argument up past the function, and the function down past it", () => {
+      const up = both(f.prog, (d) => (d.select(["1"]), d.moveUp()));
+      expect(up.s.text()).toBe(up.b.text());
+      expect(up.s.text()).toBe(scheme ? "(1 f (g 2) 3)\n(h 4)\n(k 5)" : f.prog);
+      if (scheme) expect(up.b.ed.focusedNode()?.from).toBe(1); // (the moved block keeps the focus)
+      const down = both(f.prog, (d) => (d.select(["f"]), d.moveDown()));
+      expect(down.s.text()).toBe(down.b.text());
+      expect(down.s.text()).toBe(
+        scheme ? "(1 f (g 2) 3)\n(h 4)\n(k 5)" : f.prog
+      );
+      if (scheme) {
+        // the moved node stays selected (structured) / focused and selected (block), and one undo restores the text
+        expect(up.s.selected()).toBe("1");
+        expect(up.b.selected()).toBe("1");
+        for (const d of [up.s, up.b]) {
+          undo(d.ed.view);
+          expect(d.text()).toBe(f.prog);
+        }
+      }
+    });
+    test("a swap that would not parse is refused, and the end of the list says so", () => {
+      const d = blockDriver(l, f.prog);
+      d.select([f.k]);
+      d.moveDown();
+      expect(d.text()).toBe(f.prog);
+      expect(d.ed.said.pop()).toMatch(/Already last/);
+      const u = structDriver(l, f.prog);
+      u.select([f.h]);
+      u.moveUp();
+      u.moveUp();
+      expect(u.ed.said.pop()).toMatch(/Already first/);
+    });
+  }
+);
+
+describe("Scheme: operands and operator of a call, and the parts of a definition", () => {
+  const SRC = "(define (square x) (* x x))";
+  test("moves, extends and select-siblings agree in both modes", () => {
+    const cases: [string, (d: Driver) => void, string][] = [
+      [
+        "*",
+        (d) => (d.select(["*"]), d.moveDown()),
+        "(define (square x) (x * x))",
+      ],
+      [
+        "x",
+        (d) => (d.select(["x"], 1), d.moveUp()),
+        "(define (square x) (x * x))",
+      ],
+      [
+        "square",
+        (d) => (d.select(["square"]), d.moveDown()),
+        "(define (x square) (* x x))",
+      ],
+      [
+        "x param",
+        (d) => (d.select(["x"], 0), d.moveUp()),
+        "(define (x square) (* x x))",
+      ],
+      [
+        "body up: past the bracket",
+        (d) => (d.select(["(* x x)"]), d.moveUp()),
+        SRC,
+      ],
+      [
+        "x param down: past the bracket",
+        (d) => (d.select(["x"], 0), d.moveDown()),
+        SRC,
+      ],
+    ];
+    for (const [name, run, want] of cases) {
+      const b = blockDriver("scheme", SRC);
+      run(b);
+      const s = structDriver("scheme", SRC);
+      run(s);
+      expect([name, b.text()]).toEqual([name, want]);
+      expect([name, s.text()]).toEqual([name, want]);
+    }
+    const sel = (run: (d: Driver) => void): string[] => {
+      const b = blockDriver("scheme", SRC);
+      run(b);
+      const s = structDriver("scheme", SRC);
+      run(s);
+      return [b.selected(), s.selected()];
+    };
+    expect(sel((d) => (d.select(["x"], 1), d.extendPrevious()))).toEqual([
+      "* x",
+      "* x",
+    ]);
+    expect(sel((d) => (d.select(["x"], 1), d.selectSiblings()))).toEqual([
+      "* x x",
+      "* x x",
+    ]);
+    expect(sel((d) => (d.select(["x"], 0), d.selectSiblings()))).toEqual([
+      "square x",
+      "square x",
+    ]);
+    expect(sel((d) => (d.select(["(* x x)"]), d.extendPrevious()))).toEqual([
+      "(* x x)",
+      "(* x x)",
+    ]);
   });
 });

@@ -5,7 +5,8 @@
  * stays mode-specific is what happens afterwards (block mode focuses a block, structured mode selects a node or puts the caret there).
  */
 import type { LezerBlockEditor } from "./lezer-view";
-import type { BNode, Slot } from "./types";
+import type { BNode, Slot, TextChange } from "./types";
+import { outermost, siblingsAcross, type EyeHost } from "./eye-siblings";
 
 /** Delete: say what goes, clear the block selection, remove the nodes (comments that go with them stay, as in the old editor) */
 export function deleteNodes(ed: LezerBlockEditor, nodes: BNode[]): void {
@@ -52,6 +53,8 @@ export interface MoveInfo {
   range(n: BNode): { from: number; to: number } | null;
   /** the text between two offsets */
   between(from: number, to: number): string;
+  /** the tree as the eye sees it (eye-siblings.ts): what a move's neighbours are */
+  eye: EyeHost;
 }
 
 /**
@@ -116,22 +119,97 @@ export function planMove(
     : "Already last: nothing after it to move past";
 }
 
+/** a move that swaps texts across slots: the one text change, and how far the moved nodes are from where they were */
+export interface SwapPlan {
+  change: TextChange;
+  shift: number;
+}
+
 /**
- * Move `nodes` one place up or down among their siblings: the text change is the editor's `moveNodes` (drag uses it too). When it cannot, it
- * beeps and says why. Returns whether it moved; the "Moved up" / "Moved down" and what is selected or focused afterwards are the caller's.
+ * Where moving `nodes` one place up or down puts them, by the siblings the eye sees (eye-siblings.ts: all the children of the owner, across
+ * its slots, never across a bracket). Neighbours in the nodes' own slot: the target gap of `planMove` (as a drag drops them). Neighbours of
+ * another slot (`x` past `*` in `(* x x)`): the two texts swap, whatever their roles (the guard refuses a result that parses worse).
+ * Or the reason it cannot be done.
+ */
+export function planEyeMove(
+  info: MoveInfo,
+  nodes: BNode[],
+  dir: 1 | -1
+): { slot: Slot; index: number } | SwapPlan | string {
+  const eye = info.eye;
+  const rng = (n: BNode) => info.range(n) as { from: number; to: number };
+  const sorted = [...nodes].sort((a, b) => rng(a).from - rng(b).from);
+  if (sorted.some((n) => !info.slotOf(n))) return "This node cannot be moved";
+  const outs = sorted.map((n) => outermost(eye, n));
+  const list = siblingsAcross(eye, outs[0]);
+  const idx = outs.map((n) => list.indexOf(n));
+  if (idx.some((i) => i < 0)) return "Select siblings of one list to move them";
+  const i = idx[0];
+  const j = idx[idx.length - 1];
+  const nb = dir < 0 ? list[i - 1] : list[j + 1];
+  if (!nb)
+    return dir < 0
+      ? "Already first: no previous sibling to move past"
+      : "Already last: no next sibling to move past";
+  const own = info.slotOf(sorted[0]);
+  if (
+    own &&
+    sorted.every((n) => info.slotOf(n) === own) &&
+    info.slotOf(nb) === own
+  )
+    return planMove(info, sorted, dir);
+  // another slot: the texts swap
+  if (j - i + 1 !== idx.length)
+    return "Select siblings that are next to each other to move them";
+  const first = rng(outs[0]);
+  const last = rng(outs[outs.length - 1]);
+  const nbr = rng(nb);
+  const mid =
+    dir < 0
+      ? info.between(nbr.to, first.from)
+      : info.between(last.to, nbr.from);
+  if (/[()[\]{}]/.test(mid))
+    return dir < 0
+      ? "Cannot move up: the previous sibling is before the opening bracket"
+      : "Cannot move down: the next sibling is past the closing bracket";
+  if (mid.replace(/[\s,;]/g, "")) return "Cannot move: a comment is in the way";
+  const mFrom = first.from;
+  const mTo = last.to;
+  const m = info.between(mFrom, mTo);
+  const n = info.between(nbr.from, nbr.to);
+  return dir < 0
+    ? {
+        change: { from: nbr.from, to: mTo, insert: m + mid + n },
+        shift: nbr.from - mFrom,
+      }
+    : {
+        change: { from: mFrom, to: nbr.to, insert: n + mid + m },
+        shift: nbr.to - mTo,
+      };
+}
+
+/**
+ * Move `nodes` one place up or down among their siblings (the ones the eye sees): the text change is the editor's `moveNodes` (drag uses it
+ * too), or a swap of the two texts across slots. When it cannot, it beeps and says why. Returns null when it did not move, else `shift`: how
+ * far a swap moved the nodes (null for a move within a slot); the "Moved up" / "Moved down" and what is selected or focused afterwards are
+ * the caller's.
  */
 export function moveNodesBy(
   ed: LezerBlockEditor,
   info: MoveInfo,
   nodes: BNode[],
   dir: 1 | -1
-): boolean {
-  const target = planMove(info, nodes, dir);
+): { shift: number | null } | null {
+  const target = planEyeMove(info, nodes, dir);
   if (typeof target === "string") {
     ed.sound("beep", "drop-refused");
     ed.say(target);
-    return false;
+    return null;
+  }
+  if ("change" in target) {
+    ed.change(target.change);
+    return { shift: target.shift };
   }
   ed.moveNodes(nodes, target);
-  return true;
+  return { shift: null };
 }

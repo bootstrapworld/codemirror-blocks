@@ -37,6 +37,13 @@ import {
   type MoveInfo,
 } from "./node-edit";
 import type { BNode, Slot } from "./types";
+import {
+  extendTarget,
+  outermost,
+  siblingsAcross,
+  siblingSpan,
+  type EyeHost,
+} from "./eye-siblings";
 import type { SoundEvent } from "./sound";
 
 const kids = (n: BNode): BNode[] => n.slots.flatMap((s) => s.nodes);
@@ -691,11 +698,6 @@ export function attachInteraction(ed: LezerBlockEditor): {
   /** select exactly these blocks, and what is inside them (one change) */
   const selectOnly = (nodes: BNode[]): void =>
     renderer.replaceSelection(nodes.flatMap(flat));
-  const siblingsOf = (n: BNode): BNode[] =>
-    (n.parent && n.parent.kind !== "program"
-      ? kids(n.parent)
-      : ed.roots()
-    ).filter(shown);
   /** the selected blocks, or the focused one when none is */
   const currentSelection = (n: BNode): BNode[] => {
     const sel = ed.selectedBlocks();
@@ -724,21 +726,69 @@ export function attachInteraction(ed: LezerBlockEditor): {
       this.stack = [];
     },
   };
-  /** add the next (or previous) sibling of the selected siblings (or of the focused block) to the selection; false at the edge or when the selection is not siblings */
-  function extendBy(n: BNode, dir: 1 | -1): boolean {
-    // (selecting a block selects what is inside it too: the extension is of the outermost selected blocks)
+  /** the siblings the eye sees (eye-siblings.ts), in this editor's blocks */
+  const eye: EyeHost = {
+    parentOf: (n) => n.parent,
+    rangeOf: (n) => ({ from: n.from, to: n.to }),
+    attached: hid,
+    roots: () => ed.roots(),
+    slice: (a, b) => view.state.sliceDoc(a, b),
+    hidden: (n) => !drawable(n),
+  };
+  /** the outermost of the selected blocks (or the focused one), as a run of the siblings the eye sees: the list and the indices i..j; or why not */
+  function runOf(n: BNode): { list: BNode[]; i: number; j: number } | string {
+    const all = currentSelection(n);
+    const cur = all
+      .filter((c) => !all.some((o) => o !== c && inside(c, o)))
+      .map((c) => outermost(eye, c));
+    const list = siblingsAcross(eye, cur[0]);
+    const idx = cur.map((c) => list.indexOf(c));
+    if (idx.some((i) => i < 0)) return "The selection is not made of siblings";
+    return { list, i: Math.min(...idx), j: Math.max(...idx) };
+  }
+  /** add the next (or previous) sibling the eye sees (across slots, within the brackets) to the selection; says why when it cannot */
+  function extendBy(n: BNode, dir: 1 | -1): void {
+    const run = runOf(n);
+    if (typeof run === "string") return refuse("select-refused", run);
+    const { list, i, j } = run;
+    const add = extendTarget(eye, list, i, j, dir);
+    if (typeof add === "string") return refuse("select-refused", add);
     const all = currentSelection(n);
     const cur = all.filter((c) => !all.some((o) => o !== c && inside(c, o)));
-    if (cur.some((c) => c.parent !== cur[0].parent)) return false;
-    const sl = siblingsOf(cur[0]);
-    const idx = cur.map((c) => sl.indexOf(c));
-    if (idx.some((i) => i < 0)) return false;
-    const add = sl[dir === 1 ? Math.max(...idx) + 1 : Math.min(...idx) - 1];
-    if (!add) return false;
     selectOnly([...cur, add]);
-    return true;
   }
-  /** Alt-PageUp / Alt-PageDown: the selected blocks (the outermost of them), or the focused one, one place up or down among their siblings; the focus stays on the moved block */
+  /** all the siblings the eye sees between the same brackets as the focused block */
+  function selectAround(n: BNode): void {
+    const run = runOf(n);
+    if (typeof run === "string") return refuse("select-refused", run);
+    const { list, i, j } = run;
+    if (list.length === 1)
+      return refuse(
+        "select-refused",
+        "No siblings: this node is the only one here"
+      );
+    const [a, b] = siblingSpan(eye, list, i, j);
+    if (a === b)
+      return refuse(
+        "select-refused",
+        "No siblings inside these brackets: this node is the only one here"
+      );
+    if (a === i && b === j && ed.selectedBlocks().length)
+      return refuse("select-refused", "The siblings are selected already");
+    selectOnly(list.slice(a, b + 1));
+  }
+  /** the block that has exactly this range now (after a swap rewrote the text) */
+  function blockAtRange(from: number, to: number): BNode | null {
+    let c: BNode | undefined = ed
+      .roots()
+      .find((r) => r.from <= from && r.to >= to);
+    while (c) {
+      if (c.from === from && c.to === to) return c;
+      c = kids(c).find((k) => k.from <= from && k.to >= to);
+    }
+    return null;
+  }
+  /** Alt-PageUp / Alt-PageDown: the selected blocks (the outermost of them), or the focused one, one place up or down among the siblings the eye sees (the text swaps across slots); a move that leaves more parse errors is taken back; the focus stays on the moved block */
   function moveSelected(n: BNode, dir: 1 | -1): void {
     const all = currentSelection(n);
     const cur = all
@@ -749,10 +799,17 @@ export function attachInteraction(ed: LezerBlockEditor): {
       attached: (x) => ed.isAttachedComment(x),
       range: (x) => ({ from: x.from, to: x.to }),
       between: (a, b) => view.state.sliceDoc(a, b),
+      eye,
     };
     const ids = cur.map((c) => c.id);
     const keep = n.id;
-    let moved: boolean;
+    const wasSelected = ed.selectedBlocks().length > 0;
+    const ranges = cur.map((c) => ({ from: c.from, to: c.to }));
+    const focusFrom = n.from - cur[0].from;
+    const focusLen = n.to - n.from;
+    const before = ed.errorCount();
+    const doc = view.state.doc;
+    let moved: { shift: number | null } | null;
     try {
       moved = moveNodesBy(ed, info, cur, dir);
     } catch (e) {
@@ -760,7 +817,27 @@ export function attachInteraction(ed: LezerBlockEditor): {
       return;
     }
     if (!moved) return;
+    if (view.state.doc !== doc && ed.errorCount() > before) {
+      undo(view);
+      refuse("paste-refused", "That would leave text that does not parse");
+      return;
+    }
     ed.say(dir < 0 ? "Moved up" : "Moved down");
+    if (moved.shift !== null) {
+      const sh = moved.shift;
+      const now = ranges
+        .map((r) => blockAtRange(r.from + sh, r.to + sh))
+        .filter((b): b is BNode => !!b);
+      if (now.length) {
+        if (wasSelected) selectOnly(now);
+        const f = blockAtRange(
+          ranges[0].from + sh + focusFrom,
+          ranges[0].from + sh + focusFrom + focusLen
+        );
+        focusSoon(f ?? now[0]);
+      }
+      return;
+    }
     const now = ed.doc.byId.get(keep) ?? ed.doc.byId.get(ids[ids.length - 1]);
     if (now) focusSoon(now);
   }
@@ -1001,18 +1078,15 @@ export function attachInteraction(ed: LezerBlockEditor): {
     },
     extendNext: (n, _e, handled) => {
       handled();
-      if (!extendBy(n, 1))
-        refuse("select-refused", "No next sibling to add to the selection");
+      extendBy(n, 1);
     },
     extendPrevious: (n, _e, handled) => {
       handled();
-      if (!extendBy(n, -1))
-        refuse("select-refused", "No previous sibling to add to the selection");
+      extendBy(n, -1);
     },
     selectSiblings: (n, _e, handled) => {
       handled();
-      const sl = siblingsOf(n);
-      if (sl.length > 1 || !ed.selectedBlocks().includes(n)) selectOnly(sl);
+      selectAround(n);
     },
     moveUp: (n, _e, handled) => {
       handled();

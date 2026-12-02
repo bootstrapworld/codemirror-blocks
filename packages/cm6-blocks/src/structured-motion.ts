@@ -14,6 +14,14 @@ import {
 } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import type { BNode, Slot } from "./types";
+import {
+  extendTarget,
+  joined as eyeJoined,
+  outermost as eyeOutermost,
+  siblingsAcross as eyeSiblings,
+  siblingSpan,
+  type EyeHost,
+} from "./eye-siblings";
 import { DEFAULT_KEYS, chordMatches, type StructuredCommand } from "./keys";
 import type { SoundEvent } from "./sound";
 
@@ -337,30 +345,20 @@ const no = (text: string): null => {
   return null;
 };
 
-/** the outermost ancestor-or-self of the very same range (a wrapper and its only child are one node to the eye) */
-function outermost(h: MotionHost, s: EditorState, n: BNode): BNode {
-  const r = h.rangeOf(s, n);
-  let m = n;
-  for (;;) {
-    const p = h.parentOf(s, m);
-    if (!p || isProgram(p) || !r) return m;
-    const pr = h.rangeOf(s, p);
-    if (!pr || pr.from !== r.from || pr.to !== r.to) return m;
-    m = p;
-  }
-}
-/** the siblings the eye sees: all the children of the owner, across its slots (function and arguments, name, parameters and body), in text order; the roots at the top */
-function siblingsAcross(h: MotionHost, s: EditorState, n: BNode): BNode[] {
-  const top = outermost(h, s, n);
-  const p = h.parentOf(s, top);
-  const all =
-    p && !isProgram(p) ? p.slots.flatMap((sl) => sl.nodes) : sibs(h, s, top);
-  return all
-    .filter((m) => m.kind !== "error" && !h.attached(m) && h.rangeOf(s, m))
-    .sort(
-      (x, y) => (h.rangeOf(s, x)?.from ?? 0) - (h.rangeOf(s, y)?.from ?? 0)
-    );
-}
+/** a state's tree read as the shared "siblings the eye sees" (eye-siblings.ts) */
+const eyeOf = (h: MotionHost, s: EditorState): EyeHost => ({
+  parentOf: (n) => h.parentOf(s, n),
+  rangeOf: (n) => h.rangeOf(s, n),
+  attached: (n) => h.attached(n),
+  roots: () => h.roots(s),
+  slice: (a, b) => s.sliceDoc(a, b),
+});
+const joined = (h: MotionHost, s: EditorState, a: BNode, b: BNode): boolean =>
+  eyeJoined(eyeOf(h, s), a, b);
+const outermost = (h: MotionHost, s: EditorState, n: BNode): BNode =>
+  eyeOutermost(eyeOf(h, s), n);
+const siblingsAcross = (h: MotionHost, s: EditorState, n: BNode): BNode[] =>
+  eyeSiblings(eyeOf(h, s), n);
 /** one selection: the siblings (across slots) that it is exactly, as indices i..j of `list`; null when it is not whole siblings */
 function siblingRun(
   h: MotionHost,
@@ -377,12 +375,6 @@ function siblingRun(
       if (i >= 0 && j >= i) return { list, i, j };
     }
   return null;
-}
-/** can two neighbouring siblings be selected together: no bracket between them (`square x) (* x x)` would be half a form) */
-function joined(h: MotionHost, s: EditorState, a: BNode, b: BNode): boolean {
-  const ra = h.rangeOf(s, a);
-  const rb = h.rangeOf(s, b);
-  return !!ra && !!rb && !/[()[\]{}]/.test(s.sliceDoc(ra.to, rb.from));
 }
 /** what a command needs from a caret or a partial selection: the node first (the same selection is `null`: say what is wanted) */
 function startRun(
@@ -417,14 +409,8 @@ export function extendNext(
       )
     );
   const { list, i, j } = run;
-  if (list.length === 1)
-    return no("No next sibling: this node is the only one here");
-  if (j + 1 >= list.length) return no("No next sibling: this is the last one");
-  if (!joined(h, s, list[j], list[j + 1]))
-    return no(
-      "No next sibling inside these brackets: the next one is past the closing bracket"
-    );
-  return around(h, s, [list[i], list[j + 1]]);
+  const add = extendTarget(eyeOf(h, s), list, i, j, 1);
+  return typeof add === "string" ? no(add) : around(h, s, [list[i], add]);
 }
 /** the selected siblings plus the previous one (the start moves) */
 export function extendPrevious(
@@ -443,14 +429,8 @@ export function extendPrevious(
       )
     );
   const { list, i, j } = run;
-  if (list.length === 1)
-    return no("No previous sibling: this node is the only one here");
-  if (i === 0) return no("No previous sibling: this is the first one");
-  if (!joined(h, s, list[i - 1], list[i]))
-    return no(
-      "No previous sibling inside these brackets: the previous one is before the opening bracket"
-    );
-  return around(h, s, [list[i - 1], list[j]]);
+  const add = extendTarget(eyeOf(h, s), list, i, j, -1);
+  return typeof add === "string" ? no(add) : around(h, s, [add, list[j]]);
 }
 /** all the siblings that can be selected together with the focused node (those between the same brackets) */
 export function selectSiblings(
@@ -474,10 +454,7 @@ export function selectSiblings(
     if (i < 0) return no("Nothing to select here");
   }
   const { list, i, j } = run;
-  let a = i;
-  let b = j;
-  while (a > 0 && joined(h, s, list[a - 1], list[a])) a--;
-  while (b + 1 < list.length && joined(h, s, list[b], list[b + 1])) b++;
+  const [a, b] = siblingSpan(eyeOf(h, s), list, i, j);
   if (list.length === 1)
     return no("No siblings: this node is the only one here");
   const r = around(h, s, [list[a], list[b]]);

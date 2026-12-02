@@ -128,13 +128,17 @@ describe.each(LANGS)("block mode keys from structured mode: %s", (l) => {
     extend(ed, "Down");
     expect(ids(ed)).toEqual(kids.slice(at, at + 3).map((n) => n.id));
     extend(ed, "Up");
-    expect(ids(ed)).toEqual(kids.slice(at - 1, at + 3).map((n) => n.id));
+    // (the siblings the eye sees include the function, but never across a bracket: `f(1, 2)` refuses, `(f 1 2)` takes it)
+    const lo = l === "scheme" ? at - 1 : at;
+    expect(ids(ed)).toEqual(kids.slice(lo, at + 3).map((n) => n.id));
     // (the end of the siblings: nothing more, the selection stays)
     for (let i = 0; i < kids.length; i++) extend(ed, "Down");
-    expect(ids(ed)).toEqual(kids.slice(at - 1).map((n) => n.id));
+    expect(ids(ed)).toEqual(kids.slice(lo).map((n) => n.id));
     ed.clearSelection();
     siblings(ed);
-    expect(ids(ed)).toEqual(kids.map((n) => n.id));
+    expect(ids(ed)).toEqual(
+      kids.slice(l === "scheme" ? 0 : at).map((n) => n.id)
+    );
     // the descendants are selected with them, as with Space
     expect(ed.selection().length).toBeGreaterThanOrEqual(kids.length);
     // extend from a selection that is not siblings does nothing
@@ -181,10 +185,10 @@ describe("refusals say why (block mode)", () => {
     expect(b).toEqual(["select-refused"]);
     expect(last(ed)).toBe("Nothing to shrink back to");
     extend(ed, "Down");
-    expect(last(ed)).toBe("No next sibling to add to the selection");
+    expect(last(ed)).toBe("No next sibling: this is the last one");
     ed.clearSelection();
     ed.focusNode(lit(ed, "f"));
     extend(ed, "Up");
-    expect(last(ed)).toBe("No previous sibling to add to the selection");
+    expect(last(ed)).toBe("No previous sibling: this is the first one");
   });
 });

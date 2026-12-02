@@ -143,7 +143,7 @@ test("block mode: Mac Option chords", async ({ page }) => {
   await press(NEXT_EXT);
   expect(await picked()).toEqual(["x", "x"]);
   expect(await beeps()).toEqual(["select-refused"]); // (no sibling after the second x)
-  expect(await said()).toContain("No next sibling to add to the selection");
+  expect(await said()).toContain("No next sibling: this is the last one");
   await page.keyboard.press("Escape");
   await focusText("2");
   await press(SIBS);
@@ -338,10 +338,14 @@ test("block mode: Option-PageUp / Option-PageDown move the focused block; fold a
   await press("PageUp", "PageUp", { altKey: true });
   expect((await doc()).split("\n")[0]).toBe("(f 2 1 3)");
   expect(await focused()).toBe("2");
+  await press("PageUp", "PageUp", { altKey: true }); // (the function is a sibling the eye sees: the texts swap)
+  expect((await doc()).split("\n")[0]).toBe("(2 f 1 3)");
+  expect(await focused()).toBe("2");
   await press("PageUp", "PageUp", { altKey: true });
   expect(
     await page.evaluate(() => (window as any).demo.ed.said.at(-1))
   ).toMatch(/Already first/);
+  await press("PageDown", "PageDown", { altKey: true });
   await press("PageDown", "PageDown", { altKey: true });
   expect((await doc()).split("\n")[0]).toBe("(f 1 2 3)");
   // fold at the caret (Cmd-Option-[) on the leaf 4 collapses `(h 4)` and the focus goes to it
@@ -353,4 +357,116 @@ test("block mode: Option-PageUp / Option-PageDown move the focused block; fold a
       document.activeElement?.getAttribute("aria-expanded")
     )
   ).toBe("false");
+});
+
+test("block mode, Mac events: extend, select siblings and move use the siblings the eye sees, across slots", async ({
+  page,
+}) => {
+  await page.goto("/index.html?lang=scheme");
+  await page.waitForSelector(".cm-content [role=treeitem]");
+  const SRC = "(define (square x) (* x x))\n";
+  await page.evaluate((src) => {
+    const d = (window as any).demo;
+    d.ed.view.dispatch({
+      changes: { from: 0, to: d.ed.view.state.doc.length, insert: src },
+    });
+  }, SRC);
+  const press = (key: string, code: string, extra: object) =>
+    page.evaluate(
+      ([key, code, extra]) => {
+        (document.activeElement as HTMLElement).dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: key as string,
+            code: code as string,
+            bubbles: true,
+            cancelable: true,
+            ...(extra as object),
+          })
+        );
+      },
+      [key, code, extra] as const
+    );
+  const ALT = { altKey: true };
+  const EXT = { altKey: true, ctrlKey: true, shiftKey: true };
+  const doc = () =>
+    page.evaluate(() => (window as any).demo.ed.view.state.doc.toString());
+  const focused = () =>
+    page.evaluate(() => {
+      const ed = (window as any).demo.ed;
+      const n = ed.focusedNode();
+      return n ? ed.view.state.sliceDoc(n.from, n.to) : null;
+    });
+  const picked = () =>
+    page.evaluate(() => {
+      const ed = (window as any).demo.ed;
+      const t = ed.view.state.doc.toString();
+      const bs = ed.selectedBlocks();
+      return bs.length
+        ? t.slice(
+            Math.min(...bs.map((n: any) => n.from)),
+            Math.max(...bs.map((n: any) => n.to))
+          )
+        : "";
+    });
+  const said = () =>
+    page.evaluate(() => (window as any).demo.ed.said.at(-1) as string);
+  const focusAt = (pos: number) =>
+    page.evaluate((pos) => {
+      const ed = (window as any).demo.ed;
+      const find = (ns: any[]): any => {
+        for (const n of ns) {
+          if (n.from === pos && n.slots.every((s: any) => !s.nodes.length))
+            return n;
+          const k = find(n.slots.flatMap((s: any) => s.nodes));
+          if (k) return k;
+        }
+        return null;
+      };
+      ed.focusNode(find(ed.roots()));
+    }, pos);
+  const undo = () => press("z", "KeyZ", { ctrlKey: true, metaKey: true });
+  const body = SRC.indexOf("(* x x)");
+  // extend: from the second x, the other x, then the operator (a Mac's Option-Ctrl-Shift-Arrow)
+  await focusAt(body + 5);
+  await press("ArrowUp", "ArrowUp", EXT);
+  expect(await picked()).toBe("x x");
+  await press("ArrowUp", "ArrowUp", EXT);
+  expect(await picked()).toBe("* x x");
+  await press("ArrowUp", "ArrowUp", EXT);
+  expect(await said()).toMatch(/first one/);
+  // select siblings (Option-S: "ß" on a Mac)
+  await focusAt(body + 3);
+  await press("ß", "KeyS", ALT);
+  expect(await picked()).toBe("* x x");
+  await page.evaluate(() => (window as any).demo.ed.clearSelection());
+  // move: the operator down swaps with the first x, and keeps the focus
+  await focusAt(body + 1);
+  await press("PageDown", "PageDown", ALT);
+  expect(await doc()).toBe("(define (square x) (x * x))\n");
+  expect(await focused()).toBe("*");
+  await undo();
+  expect(await doc()).toBe(SRC);
+  // the first body x up (it is the second node of the call)
+  await focusAt(body + 3);
+  await press("PageUp", "PageUp", ALT);
+  expect(await doc()).toBe("(define (square x) (x * x))\n");
+  expect(await focused()).toBe("x");
+  await undo();
+  expect(await doc()).toBe(SRC);
+  // the name down swaps with the parameter; both sit between the header's brackets
+  await focusAt(SRC.indexOf("square"));
+  await press("PageDown", "PageDown", ALT);
+  expect(await doc()).toBe("(define (x square) (* x x))\n");
+  expect(await focused()).toBe("square");
+  await undo();
+  expect(await doc()).toBe(SRC);
+  // the parameter down, and the body up, would cross the header's bracket: refused with a reason
+  await focusAt(SRC.indexOf("x)"));
+  await press("PageDown", "PageDown", ALT);
+  expect(await doc()).toBe(SRC);
+  expect(await said()).toMatch(/closing bracket/);
+  await focusAt(body + 1);
+  await press("PageUp", "PageUp", ALT);
+  expect(await said()).toMatch(/Already first/);
+  expect(await doc()).toBe(SRC);
 });
