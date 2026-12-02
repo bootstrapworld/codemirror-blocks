@@ -282,5 +282,75 @@ test("structured mode: Mac-style extend by sibling", async ({ page }) => {
   await press(down);
   expect(await sel()).toBe("1 (g 2) 3");
   await press(up);
-  expect(await sel()).toBe("1 (g 2) 3"); // (the start moves: the previous sibling `f` is added)
+  expect(await sel()).toBe("f 1 (g 2) 3"); // (the start moves: the previous sibling `f` is added)
+});
+
+test("block mode: Option-PageUp / Option-PageDown move the focused block; fold at the caret on a leaf collapses its parent", async ({
+  page,
+}) => {
+  await page.goto("/index.html?lang=scheme");
+  await page.waitForSelector(".cm-content [role=treeitem]");
+  await page.evaluate(() => {
+    const d = (window as any).demo;
+    d.ed.view.dispatch({
+      changes: {
+        from: 0,
+        to: d.ed.view.state.doc.length,
+        insert: "(f 1 2 3)\n(g (h 4))\n",
+      },
+    });
+  });
+  const focusLeaf = (text: string) =>
+    page.evaluate((text) => {
+      const all = [
+        ...document.querySelectorAll<HTMLElement>(
+          ".cm-content [role=treeitem]"
+        ),
+      ].filter(
+        (e) => e.textContent === text && !e.querySelector("[role=treeitem]")
+      );
+      all[0].focus();
+    }, text);
+  const press = (key: string, code: string, extra: object) =>
+    page.evaluate(
+      ([key, code, extra]) => {
+        (document.activeElement as HTMLElement).dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: key as string,
+            code: code as string,
+            bubbles: true,
+            cancelable: true,
+            ...(extra as object),
+          })
+        );
+      },
+      [key, code, extra] as const
+    );
+  const doc = () =>
+    page.evaluate(() => (window as any).demo.ed.view.state.doc.toString());
+  const focused = () =>
+    page.evaluate(() => {
+      const ed = (window as any).demo.ed;
+      const n = ed.focusedNode();
+      return ed.view.state.sliceDoc(n.from, n.to);
+    });
+  await focusLeaf("2");
+  await press("PageUp", "PageUp", { altKey: true });
+  expect((await doc()).split("\n")[0]).toBe("(f 2 1 3)");
+  expect(await focused()).toBe("2");
+  await press("PageUp", "PageUp", { altKey: true });
+  expect(
+    await page.evaluate(() => (window as any).demo.ed.said.at(-1))
+  ).toMatch(/Already first/);
+  await press("PageDown", "PageDown", { altKey: true });
+  expect((await doc()).split("\n")[0]).toBe("(f 1 2 3)");
+  // fold at the caret (Cmd-Option-[) on the leaf 4 collapses `(h 4)` and the focus goes to it
+  await focusLeaf("4");
+  await press("“", "BracketLeft", { altKey: true, metaKey: true });
+  expect(await focused()).toBe("(h 4)");
+  expect(
+    await page.evaluate(() =>
+      document.activeElement?.getAttribute("aria-expanded")
+    )
+  ).toBe("false");
 });

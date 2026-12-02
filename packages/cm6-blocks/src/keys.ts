@@ -38,6 +38,8 @@ export type Command =
   | "extendNext"
   | "extendPrevious"
   | "selectSiblings"
+  | "moveUp"
+  | "moveDown"
   | "delete"
   | "enter"
   | "typeIntoHole"
@@ -347,6 +349,20 @@ const BLOCK_KEYS: KeySpec[] = [
     test: () => false,
   },
   {
+    command: "moveUp",
+    description:
+      "Move the selected blocks (or the focused one) up among their siblings",
+    keys: [], // (only the shared defaults, below)
+    test: () => false,
+  },
+  {
+    command: "moveDown",
+    description:
+      "Move the selected blocks (or the focused one) down among their siblings",
+    keys: [], // (only the shared defaults, below)
+    test: () => false,
+  },
+  {
     command: "delete",
     description:
       "Delete the selected blocks (nothing is deleted when none is selected)",
@@ -428,10 +444,12 @@ export type StructuredCommand =
   | "extendNext"
   | "extendPrevious"
   | "selectSiblings";
+/** the shared commands that change the text (structured mode's key handler for them is `structured-edit.ts`; block mode's is in `interact.ts`) */
+export type SharedEditCommand = "moveUp" | "moveDown";
 
 export interface StructuredKeySpec {
   /** the id is the block table's: the same command */
-  command: StructuredCommand;
+  command: StructuredCommand | SharedEditCommand;
   description: string;
   mac: string;
   other: string;
@@ -518,6 +536,20 @@ export const DEFAULT_KEYS: StructuredKeySpec[] = [
     mac: "Alt-s",
     other: "Alt-s",
   },
+  {
+    command: "moveUp",
+    description:
+      "Move the selected block(s) / node(s), or the focused one, before the previous sibling (a Mac laptop: Fn-Option-Up)",
+    mac: "Alt-PageUp",
+    other: "Alt-PageUp",
+  },
+  {
+    command: "moveDown",
+    description:
+      "Move the selected block(s) / node(s), or the focused one, after the next sibling (a Mac laptop: Fn-Option-Down)",
+    mac: "Alt-PageDown",
+    other: "Alt-PageDown",
+  },
 ];
 
 /** the chords block mode accepts for a shared command (both platforms') */
@@ -535,30 +567,3 @@ export const KEYS: KeySpec[] = BLOCK_KEYS.map((k) => {
     test: (e, mac) => k.test(e, mac) || chords.some((c) => chordMatches(c, e)),
   };
 });
-
-/**
- * Structured mode's structural edits that block mode has no key for (stage E): move the selected node(s) one place up or down among their
- * siblings (block mode moves by dragging). Delete, cut, copy and paste use the standard keys of the block table. Alt-Up / Alt-Down (moveLine)
- * and Shift-Alt-Up / Down (copyLine) are CodeMirror's, so the chord is Alt-PageUp / Alt-PageDown (free in CodeMirror's keymaps; a Mac laptop
- * types them as Fn-Option-Up / Down).
- */
-export interface StructuredEditKeySpec {
-  command: "moveUp" | "moveDown";
-  description: string;
-  mac: string;
-  other: string;
-}
-export const STRUCTURED_EDIT_KEYS: StructuredEditKeySpec[] = [
-  {
-    command: "moveUp",
-    description: "Move the selected node(s) before the previous sibling",
-    mac: "Alt-PageUp",
-    other: "Alt-PageUp",
-  },
-  {
-    command: "moveDown",
-    description: "Move the selected node(s) after the next sibling",
-    mac: "Alt-PageDown",
-    other: "Alt-PageDown",
-  },
-];

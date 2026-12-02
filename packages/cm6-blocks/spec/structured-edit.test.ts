@@ -9,7 +9,7 @@ import { undo, undoDepth } from "@codemirror/commands";
 import { make } from "./helpers";
 import { walk } from "../src/doc";
 import { structureOf, type LezerBlockEditor } from "../src/lezer-view";
-import { moveTarget, selectedNodes } from "../src/structured-edit";
+import { selectedNodes } from "../src/structured-edit";
 import type { BNode } from "../src/types";
 
 const langs = ["scheme", "javascript", "python"] as const;
@@ -109,6 +109,18 @@ const blockKey = (el: Element, k: string): void => {
   );
 };
 
+const blockAlt = (el: Element, k: string): void => {
+  el.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key: k,
+      code: k,
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    })
+  );
+};
+
 function blockDriver(l: Lang, prog: string): Driver {
   const ed = make(l, prog);
   const data = { v: "" };
@@ -140,16 +152,9 @@ function blockDriver(l: Lang, prog: string): Driver {
       ed.focusNode(sel[0]);
       el(sel[0]).dispatchEvent(clipEvent("paste", data));
     },
-    moveUp: () => move(-1),
-    moveDown: () => move(1),
-  };
-  // block mode has no key for a move (it drags): the same target the structured key computes, through block mode's own moveNodes
-  const move = (dir: 1 | -1): void => {
-    const h = structureOf(ed).host as never;
-    const s = ed.view.state;
-    const nodes = ed.selectedBlocks();
-    const t = moveTarget({ ...(h as object) } as never, s, nodes, dir);
-    if (t) ed.moveNodes(nodes, t);
+    // (block mode has the same chords now: Alt-PageUp / Alt-PageDown on the focused block)
+    moveUp: () => blockAlt(el(ed.focusedNode() as BNode), "PageUp"),
+    moveDown: () => blockAlt(el(ed.focusedNode() as BNode), "PageDown"),
   };
   return d;
 }
@@ -422,3 +427,52 @@ describe.each(langs)(
     });
   }
 );
+
+describe("block mode move keys (Alt-PageUp / Alt-PageDown)", () => {
+  const prog = "(f 1 2 3)";
+  const setup = () => {
+    const ed = make("scheme", prog);
+    const n2 = find(ed, "2");
+    ed.focusNode(n2);
+    return ed;
+  };
+  test("the focused block moves with nothing selected, keeps the focus, and says so", () => {
+    const ed = setup();
+    const key = (k: string) =>
+      blockAlt(ed.renderer.element(ed.focusedNode() as BNode), k);
+    key("PageUp");
+    expect(ed.view.state.doc.toString()).toBe("(f 2 1 3)");
+    expect(ed.said[ed.said.length - 1]).toBe("Moved up");
+    const f = ed.focusedNode() as BNode;
+    expect(ed.view.state.sliceDoc(f.from, f.to)).toBe("2");
+    key("PageUp");
+    expect(ed.view.state.doc.toString()).toBe("(f 2 1 3)");
+    expect(ed.said[ed.said.length - 1]).toMatch(/Already first/);
+    key("PageDown");
+    key("PageDown");
+    expect(ed.view.state.doc.toString()).toBe("(f 1 3 2)");
+    key("PageDown");
+    expect(ed.said[ed.said.length - 1]).toMatch(/Already last/);
+    const g = ed.focusedNode() as BNode;
+    expect(ed.view.state.sliceDoc(g.from, g.to)).toBe("2");
+  });
+  test("a lone child (a slot of one) says why it cannot move", () => {
+    const ed = make("scheme", "(define x 5)");
+    const n = find(ed, "5");
+    ed.focusNode(n);
+    blockAlt(ed.renderer.element(n), "PageDown");
+    expect(ed.view.state.doc.toString()).toBe("(define x 5)");
+    expect(ed.said[ed.said.length - 1]).toMatch(/no siblings/);
+  });
+  test("structured mode says Moved down and the same refusals", () => {
+    const ed = make("scheme", prog);
+    ed.setMode("structured");
+    const n = find(ed, "2");
+    ed.view.dispatch({ selection: { anchor: n.from, head: n.to } });
+    altKey(ed.view, "PageDown");
+    expect(ed.view.state.doc.toString()).toBe("(f 1 3 2)");
+    expect(ed.said[ed.said.length - 1]).toBe("Moved down");
+    altKey(ed.view, "PageDown");
+    expect(ed.said[ed.said.length - 1]).toMatch(/Already last/);
+  });
+});

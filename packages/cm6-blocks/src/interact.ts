@@ -29,7 +29,13 @@ import { Command, commandOf } from "./keys";
 import { Help, openHelp } from "./help";
 import { createSearch, Search } from "./search";
 import { dropLineAt } from "./drop-line";
-import { copyNodes, deleteNodes, placeTexts } from "./node-edit";
+import {
+  copyNodes,
+  deleteNodes,
+  moveNodesBy,
+  placeTexts,
+  type MoveInfo,
+} from "./node-edit";
 import type { BNode, Slot } from "./types";
 import type { SoundEvent } from "./sound";
 
@@ -732,6 +738,32 @@ export function attachInteraction(ed: LezerBlockEditor): {
     selectOnly([...cur, add]);
     return true;
   }
+  /** Alt-PageUp / Alt-PageDown: the selected blocks (the outermost of them), or the focused one, one place up or down among their siblings; the focus stays on the moved block */
+  function moveSelected(n: BNode, dir: 1 | -1): void {
+    const all = currentSelection(n);
+    const cur = all
+      .filter((c) => !all.some((o) => o !== c && inside(c, o)))
+      .sort((a, b) => a.from - b.from);
+    const info: MoveInfo = {
+      slotOf: (x) => ed.slotOfNode(x),
+      attached: (x) => ed.isAttachedComment(x),
+      range: (x) => ({ from: x.from, to: x.to }),
+      between: (a, b) => view.state.sliceDoc(a, b),
+    };
+    const ids = cur.map((c) => c.id);
+    const keep = n.id;
+    let moved: boolean;
+    try {
+      moved = moveNodesBy(ed, info, cur, dir);
+    } catch (e) {
+      refuse("drop-refused", e instanceof Error ? e.message : "Cannot move");
+      return;
+    }
+    if (!moved) return;
+    ed.say(dir < 0 ? "Moved up" : "Moved down");
+    const now = ed.doc.byId.get(keep) ?? ed.doc.byId.get(ids[ids.length - 1]);
+    if (now) focusSoon(now);
+  }
   let help: Help | null = null;
   /** one handler for each command of the key table (keys.ts): a command without one does not compile */
   const run: Record<Command, Handler> = {
@@ -981,6 +1013,14 @@ export function attachInteraction(ed: LezerBlockEditor): {
       handled();
       const sl = siblingsOf(n);
       if (sl.length > 1 || !ed.selectedBlocks().includes(n)) selectOnly(sl);
+    },
+    moveUp: (n, _e, handled) => {
+      handled();
+      moveSelected(n, -1);
+    },
+    moveDown: (n, _e, handled) => {
+      handled();
+      moveSelected(n, 1);
     },
     delete: (_n, _e, handled) => {
       handled();

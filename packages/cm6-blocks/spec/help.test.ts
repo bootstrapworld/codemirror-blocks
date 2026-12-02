@@ -1,12 +1,6 @@
 /** @jest-environment jsdom */
 /* Seventh round, step 3: the help dialog is made from the key table; every command of the table has a handler (the type says so) and a key that means it. */
-import {
-  commandOf,
-  KEYS,
-  STRUCTURED_EDIT_KEYS,
-  DEFAULT_KEYS,
-  writeKey,
-} from "../src/keys";
+import { commandOf, KEYS, DEFAULT_KEYS, writeKey } from "../src/keys";
 import { make } from "./helpers";
 import { walk } from "../src/doc";
 import type { BNode } from "../src/types";
@@ -129,10 +123,8 @@ describe.each(LANGS)("help dialog: %s", (l) => {
     );
     for (const k of DEFAULT_KEYS)
       expect(dlg.textContent).toContain(k.description);
-    // (and a section for structured mode, from its own table)
-    expect(dlg.querySelectorAll(".structured-shortcuts tr").length).toBe(
-      STRUCTURED_EDIT_KEYS.length
-    );
+    // (the move chords are shared now: listed once, in the shared table)
+    expect(dlg.textContent).toContain("Alt-PageUp");
     // (each shared chord once in the whole dialog)
     expect(dlg.textContent?.split("Alt-Home").length).toBe(2);
     expect(dlg.textContent).toContain("Alt-Space");

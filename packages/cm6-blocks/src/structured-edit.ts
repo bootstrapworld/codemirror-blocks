@@ -20,8 +20,15 @@ import { EditorView, keymap } from "@codemirror/view";
 import { undo } from "@codemirror/commands";
 import type { LezerBlockEditor } from "./lezer-view";
 import { wholeNodes, type MotionHost } from "./structured-motion";
-import { STRUCTURED_EDIT_KEYS, chordMatches } from "./keys";
-import { copyNodes, deleteNodes, placeTexts } from "./node-edit";
+import { DEFAULT_KEYS, chordMatches } from "./keys";
+import {
+  copyNodes,
+  deleteNodes,
+  moveNodesBy,
+  planMove,
+  placeTexts,
+  type MoveInfo,
+} from "./node-edit";
 import type { BNode, Slot } from "./types";
 
 export interface EditHost extends MotionHost {
@@ -76,62 +83,23 @@ export function caretPlace(
   return null;
 }
 
-/**
- * The units of a slot: a node with the comments that go with it (a comment on a line of its own above it, one after it on its line).
- * Moving a node moves its units' neighbours over whole units, so a comment is never parted from its node.
- */
-function units(
-  h: EditHost,
-  s: EditorState,
-  nodes: readonly BNode[]
-): { start: number; end: number }[] {
-  const out: { start: number; end: number }[] = [];
-  let pending: number | null = null;
-  nodes.forEach((n, i) => {
-    if (h.attached(n)) {
-      const prev = out[out.length - 1];
-      const pr = prev ? range(h, s, nodes[prev.end]) : null;
-      const r = range(h, s, n);
-      if (
-        prev &&
-        pr &&
-        r &&
-        prev.end === i - 1 &&
-        pr.to <= r.from &&
-        !s.doc.sliceString(pr.to, r.from).includes("\n")
-      )
-        prev.end = i; // (after its node on its line)
-      else if (pending === null) pending = i; // (above its node)
-      return;
-    }
-    out.push({ start: pending ?? i, end: i });
-    pending = null;
-  });
-  return out;
-}
+/** how the move reads structured mode's nodes (the state's tree) */
+const moveInfo = (h: EditHost, s: EditorState): MoveInfo => ({
+  slotOf: (n) => h.slotOf(s, n),
+  attached: (n) => h.attached(n),
+  range: (n) => range(h, s, n),
+  between: (a, b) => s.doc.sliceString(a, b),
+});
 
-/** the target gap of moving `nodes` one unit up (dir -1) or down (dir 1) in their slot, or null at an edge */
+/** the target gap of moving `nodes` one unit up (dir -1) or down (dir 1) in their slot, or null at an edge (the reason is `planMove`'s) */
 export function moveTarget(
   h: EditHost,
   s: EditorState,
   nodes: BNode[],
   dir: 1 | -1
 ): { slot: Slot; index: number } | null {
-  const slot = h.slotOf(s, nodes[0]);
-  if (!slot || slot.pieces || slot.kind === "one") return null;
-  const us = units(h, s, slot.nodes);
-  const idx = (n: BNode): number => slot.nodes.indexOf(n);
-  const a = us.findIndex(
-    (u) => u.start <= idx(nodes[0]) && idx(nodes[0]) <= u.end
-  );
-  const b = us.findIndex(
-    (u) =>
-      u.start <= idx(nodes[nodes.length - 1]) &&
-      idx(nodes[nodes.length - 1]) <= u.end
-  );
-  if (a < 0 || b < 0) return null;
-  if (dir < 0) return a > 0 ? { slot, index: us[a - 1].start } : null;
-  return b + 1 < us.length ? { slot, index: us[b + 1].end + 1 } : null;
+  const t = planMove(moveInfo(h, s), nodes, dir);
+  return typeof t === "string" ? null : t;
 }
 
 /** what a move, a delete or a cut acts on: the selected nodes, else (move only) the node at the caret */
@@ -264,13 +232,14 @@ export function structuredEdit(h: EditHost): Extension {
         ed.say("Select a node first: Alt-= selects the node at the caret");
         return true;
       }
-      const target = moveTarget(h, s, nodes, dir);
-      if (!target) {
+      const plan = planMove(moveInfo(h, s), nodes, dir);
+      if (typeof plan === "string") {
         ed.sound("beep", "drop-refused");
+        ed.say(plan);
         return true;
       }
       try {
-        if (!guarded(view, () => ed.moveNodes(nodes, target))) {
+        if (!guarded(view, () => moveNodesBy(ed, moveInfo(h, s), nodes, dir))) {
           refused();
           return true;
         }
@@ -278,6 +247,7 @@ export function structuredEdit(h: EditHost): Extension {
         ed.sound("beep", "drop-refused");
         return true;
       }
+      ed.say(dir < 0 ? "Moved up" : "Moved down");
       // the whole group stays selected, so that the key can be pressed again (moveNodes selects the last one moved)
       const t = view.state;
       const last = view.state.selection.main;
@@ -311,7 +281,8 @@ export function structuredEdit(h: EditHost): Extension {
         const mac =
           typeof navigator !== "undefined" &&
           /Mac|iPhone|iPad/.test(navigator.platform || "");
-        for (const k of STRUCTURED_EDIT_KEYS) {
+        for (const k of DEFAULT_KEYS) {
+          if (k.command !== "moveUp" && k.command !== "moveDown") continue;
           if (!chordMatches(mac ? k.mac : k.other, e)) continue;
           e.preventDefault();
           move(k.command === "moveDown" ? 1 : -1)(view);

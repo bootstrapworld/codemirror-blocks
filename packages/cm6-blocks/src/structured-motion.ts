@@ -619,8 +619,10 @@ export function structuredMotion(h: MotionHost, mac: boolean): Extension {
         keydown(e, view) {
           for (const k of DEFAULT_KEYS) {
             if (!chordMatches(mac ? k.mac : k.other, e)) continue;
+            const cmd = cmds[k.command as StructuredCommand];
+            if (!cmd) continue; // (an edit: structured-edit.ts has it)
             e.preventDefault();
-            cmds[k.command](view);
+            cmd(view);
             return true;
           }
           return false;
