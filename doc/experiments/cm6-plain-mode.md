@@ -269,3 +269,12 @@ Reproduced in Chromium by logging, after every press, the focused element, the s
 
 - **Class A, a real editor bug (10900198, 10900339, 10901509).** A command that redraws the focused block (collapse all, grow) replaced its element; the browser reported a focusout with nowhere to go and the view's update listener put the focus on `.cm-content` (a net meant for a block scrolled out of the viewport). The block was alive and, a moment later, drawn again (for grow, CodeMirror's viewport had moved away from it and needed a scroll back), but nothing gave it the focus back: the next key went to CodeMirror's keymap, which does nothing and says nothing. This is the "Alt-= / Alt-- / extend beep or do nothing" the user saw on a Mac. Fix (`lezer-view.ts`, `lostBlock`): the block that lost the focus to the text is remembered for a second; on the next updates and a few short retries, if it is alive, not hidden by a fold and drawn it takes the focus back (scrolling to it first when the viewport left it). Dropped when the user acts (key, pointer) or left on purpose (a press or Tab outside, 60 ms). Regression: `e2e/focus-after-redraw.e2e.ts` (long document, Mac Option-valued keys: collapse all, expand all, grow, extend, shrink; fails without the fix).
 - **Class B, harness.** 10900604: the `keys` step set structured mode through the API while a rushed toggle's morph was still in flight; the morph applied its own switch to blocks under the presses. The step now waits for the morph first. The keys op also waits (up to 0.6 s) for the focus to come back to a block before the next press, as a person's next key would.
+
+## Comment blocks in a move (2026-12-02)
+
+A run of own-line comments (same comment sign, one line break between lines; a blank line, a node, or a comment after a node on its line ends
+it) moves as one unit and its lines never change order. A move whose selection covers some lines of a block and not all is refused with
+"Cannot move: a comment line belongs to its block; select the whole block to move it" (`splitsCommentBlock` in `src/node-edit.ts`, shared by
+structured and block mode). A comment that attaches to nothing (before a closing bracket, after a blank line, at the end of the file) stays
+where it is while a node hops over it. The soak's `keys` op checks that a move never loses, copies or edits a comment (`probe.comments`) and
+accepts blank lines a top-level move adds (`sameAtoms`). Seeds 11101828, 11001338 and 10612382 pass.

@@ -12,6 +12,8 @@ export type KeysProbe = {
   rootsShareLine: boolean;
   /** the texts of the leaves, sorted */
   leaves: string;
+  /** the texts of the comments, sorted: a move never loses, copies or edits one */
+  comments: string;
   /** the text has a parse error: a tree edit is refused */
   damaged: boolean;
   problem: string | null;
@@ -31,9 +33,12 @@ export function keysProbe(
   const range = (n: BNode): { from: number; to: number } | null =>
     structured ? host.rangeOf(view.state, n) : { from: n.from, to: n.to };
   const leaves: string[] = [];
+  const comments: string[] = [];
   const visit = (n: BNode): void => {
     if (n.kind !== "program" && n.kind !== "error") {
       const r = range(n);
+      if (r && n.kind === "comment")
+        comments.push(view.state.doc.sliceString(r.from, r.to).trim());
       if (r && n.slots.every((sl) => !sl.nodes.length))
         leaves.push(view.state.doc.sliceString(r.from, r.to));
     }
@@ -51,6 +56,7 @@ export function keysProbe(
       (r, i) => i > 0 && lineOf(r.from) === lineOf(rs[i - 1].to)
     ),
     leaves: leaves.sort().join("\u0001"),
+    comments: comments.sort().join("\u0001"),
     damaged: st.errorCount(view.state) > 0,
     problem: ed.modeProblem(),
   };

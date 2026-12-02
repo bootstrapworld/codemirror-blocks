@@ -162,6 +162,68 @@ export interface SwapPlan {
 }
 
 /**
+ * The block of own-line comments that the comment at `r` is part of (a run of lines that start with the same comment sign, one line break
+ * between them; a blank line, a node or a comment after a node on its line ends it), as a range; null for a comment that is not on a line of
+ * its own, or a kind that is not a line comment.
+ */
+function commentBlock(info: MoveInfo, r: Rng): Rng | null {
+  const text = info.between(r.from, r.to);
+  const p = text.startsWith("//")
+    ? "//"
+    : text[0] === ";"
+      ? ";"
+      : text[0] === "#"
+        ? "#"
+        : "";
+  if (!p) return null;
+  const reach = 400;
+  let base = Math.max(0, r.from - reach);
+  let head = info.between(base, r.from);
+  const own = head.slice(head.lastIndexOf("\n") + 1);
+  if (own.trim() || (!head.includes("\n") && base > 0)) return null;
+  let from = r.from;
+  for (;;) {
+    base = Math.max(0, from - reach);
+    head = info.between(base, from);
+    const nl = head.lastIndexOf("\n");
+    if (nl < 0) break;
+    const rest = head.slice(0, nl);
+    const startRel = rest.lastIndexOf("\n") + 1;
+    const line = rest.slice(startRel);
+    if (!line.trimStart().startsWith(p)) break;
+    from = base + startRel + (line.length - line.trimStart().length);
+  }
+  let to = r.to;
+  for (;;) {
+    const tail = info.between(to, to + reach);
+    const m = /^[ \t]*\n[ \t]*/.exec(tail);
+    if (!m || !tail.slice(m[0].length).startsWith(p)) break;
+    const line = tail.slice(m[0].length).split("\n")[0].trimEnd();
+    to += m[0].length + line.length;
+  }
+  return { from, to };
+}
+
+/**
+ * A comment block moves as one unit and its lines never change order: a move that takes some lines of a block and leaves the rest (the
+ * selection covers a comment, but not all of its block) is refused. Returns the reason, or "".
+ */
+function splitsCommentBlock(info: MoveInfo, nodes: readonly BNode[]): string {
+  const rs = nodes.map((n) => info.range(n)).filter((r): r is Rng => !!r);
+  if (!rs.length) return "";
+  const from = Math.min(...rs.map((r) => r.from));
+  const to = Math.max(...rs.map((r) => r.to));
+  for (const n of nodes) {
+    const r = info.range(n);
+    if (n.kind !== "comment" || !r) continue;
+    const block = commentBlock(info, r);
+    if (block && (block.from < from || block.to > to))
+      return "Cannot move: a comment line belongs to its block; select the whole block to move it";
+  }
+  return "";
+}
+
+/**
  * Where moving `nodes` one place up or down puts them, by the siblings the eye sees (eye-siblings.ts: all the children of the owner, across
  * its slots, never across a bracket). Neighbours in the nodes' own slot: the target gap of `planMove` (as a drag drops them). Neighbours of
  * another slot (`x` past `*` in `(* x x)`): the two texts swap, whatever their roles (the guard refuses a result that parses worse).
@@ -180,6 +242,8 @@ export function planEyeMove(
   const list = siblingsAcross(eye, outs[0]);
   const idx = outs.map((n) => list.indexOf(n));
   if (idx.some((i) => i < 0)) return "Select siblings of one list to move them";
+  const split = splitsCommentBlock(info, sorted);
+  if (split) return split;
   const i = idx[0];
   const j = idx[idx.length - 1];
   const nb = dir < 0 ? list[i - 1] : list[j + 1];

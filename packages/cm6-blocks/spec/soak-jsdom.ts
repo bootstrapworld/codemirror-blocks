@@ -477,6 +477,13 @@ export function runJsdom(
       if (editing && !textSame) {
         const probeAfter = keysProbe(ed!, structured);
         if (
+          (cmd === "moveUp" || cmd === "moveDown") &&
+          probeAfter.comments !== probeBefore.comments
+        ) {
+          fail(`${where}: the move lost, copied or changed a comment`);
+          return;
+        }
+        if (
           probeAfter.leaves !== probeBefore.leaves &&
           !sameAtoms(
             before.text,
@@ -491,7 +498,7 @@ export function runJsdom(
             while (d < before.text.length && before.text[d] === after.text[d])
               d++;
             fail(
-              `${where}: the move changed the nodes' texts, from character ${d}: ${JSON.stringify(before.text.slice(Math.max(0, d - 30), d + 70))} became ${JSON.stringify(after.text.slice(Math.max(0, d - 30), d + 70))}`
+              `${where}: the move changed the nodes' texts, from character ${d}: ${JSON.stringify(before.text.slice(Math.max(0, d - 30), d + 70))} became ${JSON.stringify(after.text.slice(Math.max(0, d - 30), d + 70))} (whole: ${JSON.stringify(before.text.length < 400 ? before.text : "")} -> ${JSON.stringify(after.text.length < 400 ? after.text : "")})`
             );
           }
           return;

@@ -1301,6 +1301,11 @@ export async function runChromium(
             if (editing && !textSame) {
               const probeAfter = await probe();
               if (
+                (p.c === "moveUp" || p.c === "moveDown") &&
+                probeAfter.comments !== probeBefore.comments
+              )
+                throw find("the move lost, copied or changed a comment");
+              if (
                 probeAfter.leaves !== probeBefore.leaves &&
                 !sameAtoms(
                   before.text,
@@ -1317,7 +1322,16 @@ export async function runChromium(
                 )
                   d++;
                 throw find(
-                  `the move changed the nodes' texts, from character ${d}: ${JSON.stringify(before.text.slice(Math.max(0, d - 30), d + 70))} became ${JSON.stringify(after.text.slice(Math.max(0, d - 30), d + 70))}`
+                  `the move changed the nodes' texts (selection ${before.sel} -> ${after.sel}, ${JSON.stringify(
+                    before.text
+                      .slice(
+                        ...(String(before.sel)
+                          .split("-")
+                          .map(Number)
+                          .sort((a, b) => a - b) as [number, number])
+                      )
+                      .slice(0, 80)
+                  )}), from character ${d}: ${JSON.stringify(before.text.slice(Math.max(0, d - 30), d + 70))} became ${JSON.stringify(after.text.slice(Math.max(0, d - 30), d + 70))}`
                 );
               }
               if (probeBefore.problem === null && probeAfter.problem !== null)

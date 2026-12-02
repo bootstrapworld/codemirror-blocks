@@ -19,9 +19,14 @@ export function sameAtoms(
       .sort()
       .join("\u0001");
   const lines = (t: string): number => t.split("\n").length;
+  // (a top-level move may add blank lines between blocks: the lines with text are the same count)
+  const texty = (t: string): number =>
+    t.split("\n").filter((l) => l.trim()).length;
   return (
     atoms(a) === atoms(b) &&
-    (lines(a) === lines(b) || (shared && lines(b) > lines(a))) &&
+    (lines(a) === lines(b) ||
+      (shared && lines(b) > lines(a)) ||
+      (lines(b) > lines(a) && texty(a) === texty(b))) &&
     (shared ? rootsB <= rootsA : rootsB === rootsA)
   );
 }
