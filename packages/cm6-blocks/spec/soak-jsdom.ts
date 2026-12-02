@@ -17,6 +17,7 @@ import type { BNode, Slot } from "../src/types";
 import { removeOracle, LANGS, shape } from "./steps";
 import { a11yProblems, focusProblem } from "./soak-dom";
 import { chordMatches, commandOf } from "../src/keys";
+import { FIX_ERRORS } from "../src/edit-guard";
 import {
   at,
   chordInit,
@@ -477,9 +478,25 @@ export function runJsdom(
       const rootsBefore = editing ? roots() : 0;
       const sharedBefore = editing ? rootsShareLine() : false;
       const problemBefore = editing ? ed!.modeProblem() : null;
+      const damaged = structureOf(ed!).errorCount(view.state) > 0;
       target().dispatchEvent(ev);
       const after = snap();
       const textSame = after.text === before.text;
+      // a parse error is damage: a tree edit (a move) is refused, announced, and changes neither the text nor the selection
+      if (damaged && editing && (structured || before.focus !== null)) {
+        const said = ed!.said;
+        if (
+          !textSame ||
+          !sameSel(before.sel, after.sel) ||
+          said[said.length - 1] !== FIX_ERRORS
+        ) {
+          fail(
+            `${where}: a move in a damaged document was not refused (text ${textSame ? "same" : "changed"}, announced ${JSON.stringify(said[said.length - 1])})`
+          );
+          return;
+        }
+        continue;
+      }
       if (!editing && !textSame) {
         fail(`${where}: the text changed`);
         return;
@@ -717,6 +734,11 @@ export function runJsdom(
         const errsBefore = structureOf(ed!).errorCount(view.state);
         const dom = view.contentDOM;
         const what = String(s.what);
+        const selBefore = view.state.selection.main;
+        const saidBefore = ed!.said.length;
+        const refusable = ["delete", "cut", "moveUp", "moveDown"].includes(
+          what
+        );
         const key = (k: string, alt = false): void => {
           runScopeHandlers(
             view,
@@ -753,6 +775,21 @@ export function runJsdom(
         }
         const textAfter = view.state.doc.toString();
         const errsAfter = structureOf(ed!).errorCount(view.state);
+        if (errsBefore > 0 && refusable) {
+          const m = view.state.selection.main;
+          const said = ed!.said;
+          if (
+            textAfter !== textBefore ||
+            m.anchor !== selBefore.anchor ||
+            m.head !== selBefore.head ||
+            said.length <= saidBefore ||
+            said[said.length - 1] !== FIX_ERRORS
+          )
+            throw new Error(
+              `structured ${what} in a damaged document was not refused (text ${textAfter === textBefore ? "same" : "changed"}, announced ${JSON.stringify(said[said.length - 1])})`
+            );
+          return;
+        }
         if (what !== "wrap" && errsBefore === 0 && errsAfter > 0)
           throw new Error(
             `structured ${what} broke a program that parsed (${errsAfter} errors)`

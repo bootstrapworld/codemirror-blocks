@@ -48,3 +48,22 @@ export function runGuarded(
   undo(view);
   return false;
 }
+
+/** a parse error is damage that invalidates the tree: a tree-based edit (move, delete, cut, node paste, drop) is refused while any remains */
+export const FIX_ERRORS = "Fix the parse errors first";
+
+/** true (after a beep and the announcement) when the document has a parse error, so that a tree-based edit must not run */
+export function refuseWhenDamaged(
+  state: EditorState,
+  ed: {
+    errorCount(s: EditorState): number;
+    sound(kind: "beep", event: never): void;
+    say(m: string): void;
+  },
+  event: string
+): boolean {
+  if (ed.errorCount(state) === 0) return false;
+  ed.sound("beep", event as never);
+  ed.say(FIX_ERRORS);
+  return true;
+}

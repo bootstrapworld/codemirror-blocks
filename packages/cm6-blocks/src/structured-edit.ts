@@ -17,7 +17,7 @@
  */
 import { Prec, type EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
-import { runGuarded } from "./edit-guard";
+import { refuseWhenDamaged, runGuarded } from "./edit-guard";
 import type { LezerBlockEditor } from "./lezer-view";
 import { wholeNodes, type MotionHost } from "./structured-motion";
 import { DEFAULT_KEYS, chordMatches } from "./keys";
@@ -140,6 +140,10 @@ export function structuredEdit(h: EditHost): Extension {
     const nodes = selectedNodes(h, view.state);
     if (!nodes) return false;
     const ed = h.editor();
+    if (cut && refuseWhenDamaged(view.state, ed, "paste-refused")) {
+      e.preventDefault();
+      return true;
+    }
     clipItems = copyNodes(ed, nodes, cut);
     clip = clipItems.join("\n");
     e.clipboardData?.setData("text/plain", clip);
@@ -176,6 +180,7 @@ export function structuredEdit(h: EditHost): Extension {
       plan = { ...at, over: false };
     }
     const ed = h.editor();
+    if (ed.errorCount(s) > 0) return false; // (a damaged tree: the plain-text paste, with stage D's filter)
     try {
       // (text that does not parse, or has nowhere to go, is ordinary text: stage D's filter repairs or refuses it)
       if (
@@ -200,6 +205,7 @@ export function structuredEdit(h: EditHost): Extension {
     if (!h.ready()) return false;
     const nodes = selectedNodes(h, view.state);
     if (!nodes) return false;
+    if (refuseWhenDamaged(view.state, h.editor(), "paste-refused")) return true;
     try {
       if (!guarded(view, () => deleteNodes(h.editor(), nodes))) refused();
     } catch {
@@ -215,6 +221,7 @@ export function structuredEdit(h: EditHost): Extension {
       const s = view.state;
       const nodes = nodesFor(h, s, true);
       const ed = h.editor();
+      if (refuseWhenDamaged(s, ed, "drop-refused")) return true;
       if (!nodes) {
         // (a text selection that is not whole nodes, or a caret in no node: say so)
         ed.sound("beep", "select-refused");

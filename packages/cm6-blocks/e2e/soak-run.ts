@@ -1012,6 +1012,11 @@ export async function runChromium(
         });
         if (!selected) return;
         const what = String(s.what);
+        const damaged = bad !== null;
+        const selBefore = await evaluate(() => {
+          const r = (window as any).demo.ed.view.state.selection.main;
+          return `${r.anchor}-${r.head}`;
+        });
         if (what === "delete") await press("Delete");
         else if (what === "cut") await page.keyboard.press("ControlOrMeta+x");
         else if (what === "cutPaste" || what === "copyPaste") {
@@ -1045,6 +1050,25 @@ export async function runChromium(
         const now = await evaluate(
           () => (window as any).demo.ed.modeProblem?.() ?? null
         );
+        if (damaged && ["delete", "cut", "moveUp", "moveDown"].includes(what)) {
+          const st = await evaluate(() => {
+            const ed = (window as any).demo.ed;
+            const r = ed.view.state.selection.main;
+            return {
+              sel: `${r.anchor}-${r.head}`,
+              said: ed.said[ed.said.length - 1],
+            };
+          });
+          if (
+            after !== before ||
+            st.sel !== selBefore ||
+            st.said !== "Fix the parse errors first"
+          )
+            throw new Error(
+              `structured ${what} in a damaged document was not refused`
+            );
+          return;
+        }
         if (what !== "wrap" && bad === null && now !== null)
           throw new Error(
             `structured ${what} broke a program that parsed: ${now}`
@@ -1177,6 +1201,21 @@ export async function runChromium(
           const find = (what: string) =>
             new Finding("keys", `${where(p)}: ${what}`);
           if (!editing && !textSame) throw find("the text changed");
+          // a parse error is damage: a move in a damaged document is refused and announced, nothing else changes
+          if (
+            editing &&
+            before.problem !== null &&
+            (wantStructured || before.focus !== "")
+          ) {
+            const said = JSON.parse(after.said) as string[];
+            if (
+              !textSame ||
+              before.sel !== after.sel ||
+              said[said.length - 1] !== "Fix the parse errors first"
+            )
+              throw find("a move in a damaged document was not refused");
+            continue;
+          }
           const selSame =
             before.sel === after.sel &&
             before.focus === after.focus &&

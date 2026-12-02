@@ -36,7 +36,7 @@ import {
   placeTexts,
   type MoveInfo,
 } from "./node-edit";
-import { runGuarded } from "./edit-guard";
+import { refuseWhenDamaged, runGuarded } from "./edit-guard";
 import type { BNode, Slot } from "./types";
 import {
   extendTarget,
@@ -791,6 +791,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
   }
   /** Alt-PageUp / Alt-PageDown: the selected blocks (the outermost of them), or the focused one, one place up or down among the siblings the eye sees (the text swaps across slots); a move that leaves more parse errors is taken back; the focus stays on the moved block */
   function moveSelected(n: BNode, dir: 1 | -1): void {
+    if (refuseWhenDamaged(view.state, ed, "drop-refused")) return;
     const all = currentSelection(n);
     const cur = all
       .filter((c) => !all.some((o) => o !== c && inside(c, o)))
@@ -1111,6 +1112,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
       handled();
       const sel = ed.selectedBlocks();
       if (sel.length) {
+        if (refuseWhenDamaged(view.state, ed, "delete-nothing")) return;
         deleteNodes(ed, sel);
       } else {
         // (the old editor: "Nothing selected", and nothing is deleted; Cut and Copy do take the focused block)
@@ -1290,6 +1292,11 @@ export function attachInteraction(ed: LezerBlockEditor): {
     }
     const nodes = takes(node);
     if (!nodes.length) return;
+    if (cut && refuseWhenDamaged(view.state, ed, "paste-refused")) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     clipItems = copyNodes(ed, nodes, cut);
     clip = clipItems.join("\n");
     d.text = clip; // (the old editor's log keeps what was copied: "CLIP")
@@ -1310,6 +1317,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
     if (!text.trim()) return;
     const before = pasteBefore;
     pasteBefore = false;
+    if (refuseWhenDamaged(view.state, ed, "paste-refused")) return;
     d.text = text;
     d.before = before;
     // text that does not parse opens a box at the place the paste would have gone (the box is the feedback: no beep)
@@ -1707,6 +1715,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
         },
         () => {
           const to = hit?.target;
+          if (to && refuseWhenDamaged(view.state, ed, "drop-refused")) return;
           if (to && "trash" in to) {
             // nothing made yet, nothing to throw away
           } else if (to) {
