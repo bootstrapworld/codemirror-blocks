@@ -7,6 +7,7 @@ import {
   LezerBlockEditor,
 } from "../src/lezer-view";
 import { mountModeToggle, ModeToggle } from "../src/mode";
+import { mountKeyProbe } from "./key-probe";
 import { BIG } from "./samples";
 import { schemeParser, schemeTable } from "../src/lang-scheme";
 import { javascriptParser, javascriptTable } from "../src/lang-javascript";
@@ -224,6 +225,7 @@ $("constructs").addEventListener("click", () => show(BIG[lang]));
 $("small").addEventListener("click", loadSample);
 setInterval(stats, 1000);
 const q = new URLSearchParams(location.search);
+if (q.has("probe")) mountKeyProbe(); // (?probe: a panel that lists the keys the page receives)
 if (q.get("lang") && q.get("lang")! in LANGS) {
   lang = q.get("lang") as LangName;
   $<HTMLSelectElement>("lang").value = lang;
