@@ -425,6 +425,9 @@ export async function runChromium(
   let rushed = false;
 
   const exec = async (s: Step): Promise<void> => {
+    // (the keys step sets the mode by the API: a switch that a rushed toggle left in the middle of its morph would apply itself on top of it
+    // and turn the mode back under the presses (soak seed 10900604); the morph is let finish first)
+    if (s.op === "keys") await settle();
     const m = await mode();
     const blocks = m === "blocks";
     // (focus that is already on a toolbar button, or the mode button, stays there until a step moves it; one that is in a dialog (the
@@ -1209,6 +1212,19 @@ export async function runChromium(
               }, init as any);
             }
             await page.waitForTimeout(20);
+            // (a command that redraws the block that has the focus (grow, a fold, a move) puts the focus back on a block within a few frames:
+            // a person's next key comes later than the next line of this script, so the focus is waited for, up to 0.6 s. One that never comes
+            // back is still found: the next press then does nothing, which is a failure below)
+            if (!wantStructured && before.focus !== "")
+              for (let w = 0; w < 30; w++) {
+                const onText = await evaluate(() => {
+                  const ed = (window as any).demo.ed;
+                  const a = document.activeElement;
+                  return !a || a === document.body || a === ed.view.contentDOM;
+                });
+                if (!onText) break;
+                await page.waitForTimeout(20);
+              }
             const after = await snap();
             const textSame = after.text === before.text;
             const find = (what: string) =>
