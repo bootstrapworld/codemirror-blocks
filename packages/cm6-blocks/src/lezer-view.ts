@@ -4145,7 +4145,7 @@ export function createLezerBlockEditor(
       const where = pasteSpot(anchor, before);
       if (!where) throw new Error("no place for it beside this block");
       const joined = texts
-        .map((x) => x.replace(/\n/g, "\n" + where.indent))
+        .map((x) => x.replace(/\n(?=[^\n])/g, "\n" + where.indent))
         .join(separatorFor(table, currentText(), where.slot));
       const change =
         anchor && isTop(anchor)
@@ -4177,7 +4177,7 @@ export function createLezerBlockEditor(
       );
       const ind = indentAt(node.from);
       const snippet = texts
-        .map((x) => x.replace(/\n/g, "\n" + ind))
+        .map((x) => x.replace(/\n(?=[^\n])/g, "\n" + ind))
         .join(separatorFor(table, currentText(), slot));
       let change: TextChange;
       if (isBlank(node) && !c && !through)
@@ -4237,7 +4237,7 @@ export function createLezerBlockEditor(
       if (anchor && isBlank(anchor)) {
         const c = replaceChange(
           anchor,
-          text.replace(/\n/g, "\n" + indentAt(anchor.from))
+          text.replace(/\n(?=[^\n])/g, "\n" + indentAt(anchor.from))
         );
         dispatch(c);
         const at = c.from + c.insert.indexOf(text.split("\n")[0]);
@@ -4248,7 +4248,7 @@ export function createLezerBlockEditor(
       }
       const where = pasteSpot(anchor, before);
       if (!where) throw new Error("no place for it beside this block");
-      const snippet = text.replace(/\n/g, "\n" + where.indent);
+      const snippet = text.replace(/\n(?=[^\n])/g, "\n" + where.indent);
       const change =
         anchor && isTop(anchor)
           ? rootPasteChange(anchor, !!before, snippet)
@@ -4342,7 +4342,10 @@ export function createLezerBlockEditor(
       else if ("blank" in target)
         put = replaceChange(
           target.blank,
-          snippets[0].replace(/\n/g, "\n" + indentAt(target.blank.from))
+          snippets[0].replace(
+            /\n(?=[^\n])/g,
+            "\n" + indentAt(target.blank.from)
+          )
         );
       else {
         const sl = target.slot;
@@ -4362,7 +4365,7 @@ export function createLezerBlockEditor(
           const ownLine: boolean[] = [];
           const partOf: number[] = [];
           for (let i = 0; i < moved.length; i++) {
-            const x = snippets[i].replace(/\n/g, "\n" + ind);
+            const x = snippets[i].replace(/\n(?=[^\n])/g, "\n" + ind);
             if (above.has(i)) {
               // (the comment, a line break, the indentation, the block it came after)
               const k = parts.length - 1;

@@ -1171,6 +1171,14 @@ export function attachInteraction(ed: LezerBlockEditor): {
         else search.rotor(textCmd === "nextSearchType");
         return;
       }
+      // shrink needs no focused block (the selection is what it reads): with none to go back to it says so, as it does with one
+      if (textCmd === "shrink") {
+        run.shrink(null as unknown as BNode, e, () => {
+          e.preventDefault();
+          e.stopPropagation();
+        });
+        return;
+      }
       if (
         !ed.isBlockMode() ||
         !view.contentDOM.contains(t) ||

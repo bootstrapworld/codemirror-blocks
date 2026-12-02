@@ -2507,3 +2507,498 @@ it("seed 9984299: the block readers (focusedNode) are not called in structured m
     } as Sequence)
   ).toBeNull();
 });
+it('soak seed 10600873: keys after keys: structured mode on "…", moveDown Alt-PageDown (plain values): the move changed the nodes\' texts, from characte', () => {
+  expect(
+    runJsdom({
+      engine: "jsdom",
+      seed: 10600873,
+      language: "python",
+      code: "import argparse\nimport collections\nimport json\nimport sys\n\n\n",
+      steps: [
+        {
+          op: "insertText",
+          a: 0.523494120920077,
+          b: 0.8760985478293151,
+          text: "1",
+        },
+        {
+          op: "keys",
+          a: 0.5728783069644123,
+          mode: "structured",
+          presses: [
+            {
+              c: "moveDown",
+              o: false,
+              p: true,
+            },
+          ],
+        },
+      ],
+      motion: "full",
+      editor: {
+        lineNumbers: false,
+        lineWrapping: false,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: true,
+        activityLimit: null,
+      },
+    })
+  ).toBeNull();
+}, 120_000);
+it('soak seed 10600374: keys after keys: structured mode on "…", moveDown Alt-PageDown (Option values): the move changed the nodes\' texts, from charact', () => {
+  expect(
+    runJsdom({
+      engine: "jsdom",
+      seed: 10600374,
+      language: "python",
+      code: 'CHECK_DELAY = 100 # milliseconds\n\nclass ParenMatch:\n    """Highlight matching openers and closers, (), [], and {}.\n\n    There are three supported styles of paren matching.  When a right\n    paren (opener) is typed:\n\n    opener -- highlight the matching left paren (closer);\n    parens -- highlight the left and right parens (opener and closer);\n    expression -- highlight the entire expression from opener to closer.\n    (For back compatibility, \'default\' is a synonym for \'opener\').\n\n    Flash-delay is the maximum milliseconds the highlighting remains.\n    Any cursor movement (key press or click) before that removes the\n    highlight.  If flash-delay is 0, there is no maximum.\n\n    TODO:\n    - Augment bell() with mismatch warning in status window.\n    - Highlight when cursor is moved to the right of a closer.\n      This might be too expensive to check.\n    """\n\n    RESTORE_VIRTUAL_EVENT_NAME = "<<parenmatch-check-restore>>"\n    # We want the restore event be called before the usual return and\n    # backspace events.\n    RESTORE_SEQUENCES = ("<KeyPress>", "<ButtonPress>",\n                         "<Key-Return>", "<Key-BackSpace>")\n\n    def __init__(self, editwin):\n        self.editwin = editwin\n        self.text = editwin.text\n        # Bind the check-restore event to the function restore_event,\n        # so that we can then use activate_restore (which calls event_add)\n        # and deactivate_restore (which calls event_delete).\n        editwin.text.bind(self.RESTORE_VIRTUAL_EVENT_NAME,\n                          self.restore_event)\n        self.counter = 0\n        self.is_restore_active = 0\n\n',
+      steps: [
+        {
+          op: "keys",
+          a: 0.3298524764832109,
+          mode: "structured",
+          presses: [
+            {
+              c: "grow",
+              o: true,
+              p: true,
+            },
+            {
+              c: "moveDown",
+              o: true,
+              p: false,
+            },
+          ],
+        },
+      ],
+      motion: "full",
+      editor: {
+        lineNumbers: true,
+        lineWrapping: true,
+        collapseAll: false,
+        reconcile: false,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: true,
+        activityLimit: null,
+        freshParseBelow: 0,
+      },
+    })
+  ).toBeNull();
+}, 120_000);
+it('soak seed 10601291: keys after keys: structured mode on "…", moveUp Alt-PageUp (plain values): the move changed the nodes\' texts, from character #:', () => {
+  expect(
+    runJsdom({
+      engine: "jsdom",
+      seed: 10601291,
+      language: "python",
+      code: 'fact = lst(h(), "s7") == None\ndef g(f, g):\n    if None * total("s9", h):\n        lst.g()\n    x = "s6"\n    def h(n, fact):\n        return lambda f: h("s5", "s9", 27)\n43 + 92 + []\n\ng = True\n61\n# note\nh\ny() * fact\nif acc(total("s5"), y(n, "s3"), f.n(75, True)):\n    for f in (lambda total: x):\n        acc = lambda acc: True\n        f.total(total())\n    if None:\n        h = lambda acc: lambda h: "s8"\n',
+      steps: [
+        {
+          op: "brokenText",
+          a: 0.6250182860530913,
+          w: '"""abc',
+          nl: false,
+          back: true,
+        },
+        {
+          op: "keys",
+          a: 0.8391924377065152,
+          mode: "structured",
+          presses: [
+            {
+              c: "moveUp",
+              o: false,
+              p: true,
+            },
+          ],
+        },
+      ],
+      motion: "reduced",
+      editor: {
+        lineNumbers: false,
+        lineWrapping: false,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: true,
+        activityLimit: null,
+      },
+    })
+  ).toBeNull();
+}, 120_000);
+it("soak seed 10600102: keys after keys: block mode on literal with # selected, moveDown Alt-PageDown (Option values): the move changed the nodes' text", () => {
+  expect(
+    runJsdom({
+      engine: "jsdom",
+      seed: 10600102,
+      language: "javascript",
+      code: '// note\n(lst) => [null, "s2", acc] ? null - true ? true : null : "s7";\nif (fact.lst(total())) {\n  if (y()) {\n    ({a: total("s1", "s7" ? "s8" : null), b: [] + total.y(0)});\n  } else {\n    var x = null;\n    let total = true;\n  }\n  x = [null, f("s5", "s1"), x("s0", 30, true)];\n  y(x((h) => true, true === 19));\n}\n// note\nif (true) {\n  var total = fact;\n}\n// TODO\nlst(g((acc) => 34, 36, true), null);\n// TODO\nfor (const acc of total) {\n  function fact(y, h) {\n    const acc = null * total() ? true : y(g());\n    const x = "s6";\n  }\n  if (null) {\n    h({a: x(), b: "s1" - 25});\n    let acc = fact();\n  }\n}\n',
+      steps: [
+        {
+          op: "keys",
+          a: 0.4260576367378235,
+          mode: "blocks",
+          presses: [
+            {
+              c: "unfoldAll",
+              o: false,
+              p: true,
+            },
+            {
+              c: "extendNext",
+              o: true,
+              p: true,
+            },
+          ],
+        },
+        {
+          op: "keys",
+          a: 0.9156411204021424,
+          mode: "blocks",
+          presses: [
+            {
+              c: "moveDown",
+              o: true,
+              p: true,
+            },
+          ],
+        },
+      ],
+      motion: "reduced",
+      editor: {
+        lineNumbers: true,
+        lineWrapping: true,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: true,
+        activityLimit: null,
+        freshParseBelow: 0,
+      },
+    })
+  ).toBeNull();
+}, 120_000);
+it("soak seed 10600176: keys after keys: block mode on statement with # selected, moveDown Alt-PageDown (Option values): the move changed the nodes' te", () => {
+  expect(
+    runJsdom({
+      engine: "jsdom",
+      seed: 10600176,
+      language: "python",
+      code: 'if g():\n    for fact in []:\n        acc = None\n[acc(total(), None - 42, total(None))]\n# a b c\nNone\n\n# note\n[[x()]]\nwhile True:\n    True\nfor y in 45:\n    g(n(True, acc("s1", None), total), x(20, [True], [True, 57]), total(total(85, 88, 94)))',
+      steps: [
+        {
+          op: "keys",
+          a: 0.31088913045823574,
+          mode: "blocks",
+          presses: [
+            {
+              c: "foldAll",
+              o: false,
+              p: false,
+            },
+            {
+              c: "extendNext",
+              o: true,
+              p: true,
+            },
+          ],
+        },
+        {
+          op: "keys",
+          a: 0.42217330378480256,
+          mode: "blocks",
+          presses: [
+            {
+              c: "moveDown",
+              o: true,
+              p: false,
+            },
+          ],
+        },
+      ],
+      motion: "full",
+      editor: {
+        lineNumbers: false,
+        lineWrapping: false,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: true,
+        activityLimit: null,
+      },
+    })
+  ).toBeNull();
+}, 120_000);
+it("soak seed 10600433: keys after keys: block mode on call with # selected, moveDown Alt-PageDown (plain values): the move changed the nodes' texts, f", () => {
+  expect(
+    runJsdom({
+      engine: "jsdom",
+      seed: 10600433,
+      language: "scheme",
+      code: '(define fact (g (h (lst #t #t) "s9" (let ([y \'a]) total))))\n; note\n(cond [(* (lst) (lambda (lst) (total #t))) (if (h (= "s1" #f)) (lst) (h \'(86 #t #f) (g #t) #t))] [else (cond [#t (+ (+ #t "s3") (h))] [else (if (h) #f (x))])])\n; TODO\n(define y #t)\n(define acc 26)\n(define (total n) total)\n(define (x n) "s8")',
+      steps: [
+        {
+          op: "keys",
+          a: 0.8491725441999733,
+          mode: "blocks",
+          presses: [
+            {
+              c: "select",
+              o: true,
+              p: true,
+            },
+          ],
+        },
+        {
+          op: "keys",
+          a: 0.8656131157185882,
+          mode: "blocks",
+          presses: [
+            {
+              c: "grow",
+              o: false,
+              p: false,
+            },
+            {
+              c: "extendPrevious",
+              o: true,
+              p: true,
+            },
+          ],
+        },
+        {
+          op: "keys",
+          a: 0.02833256172016263,
+          mode: "blocks",
+          presses: [
+            {
+              c: "moveDown",
+              o: false,
+              p: false,
+            },
+          ],
+        },
+      ],
+      motion: "full",
+      editor: {
+        lineNumbers: false,
+        lineWrapping: false,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: true,
+        activityLimit: null,
+      },
+    })
+  ).toBeNull();
+}, 120_000);
+it("soak seed 10600709: keys after keys: block mode on call with # selected, moveDown Alt-PageDown (Option values): the move changed the nodes' texts, ", () => {
+  expect(
+    runJsdom({
+      engine: "jsdom",
+      seed: 10600709,
+      language: "scheme",
+      code: "'a\n; a b c\n(define (x lst) (if (total 'a (if acc h 'a)) (< (cond [#f 57] [else \"s0\"]) \"s5\") (let ([g (< f 41)]) #f)))\n(h 16)\n(define (f y) #t)\n(define n (+ (acc (x) (h #t)) (f (< 19 y) h)))\n\n; TODO\n(define y (if (n) #t #t))\n\n(define y (if (h (acc) (if x h 'a) (total)) (n \"s0\" (lambda (g) 'a) 'a) (f 'a #f (acc #t #f))))\n",
+      steps: [
+        {
+          op: "keys",
+          a: 0.4494776036590338,
+          mode: "blocks",
+          presses: [
+            {
+              c: "foldAt",
+              o: false,
+              p: false,
+            },
+            {
+              c: "extendNext",
+              o: false,
+              p: true,
+            },
+          ],
+        },
+        {
+          op: "keys",
+          a: 0.3636290547437966,
+          mode: "blocks",
+          presses: [
+            {
+              c: "shrink",
+              o: true,
+              p: true,
+            },
+            {
+              c: "moveDown",
+              o: true,
+              p: false,
+            },
+          ],
+        },
+      ],
+      motion: "reduced",
+      editor: {
+        lineNumbers: false,
+        lineWrapping: false,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: true,
+        activityLimit: null,
+      },
+    })
+  ).toBeNull();
+}, 120_000);
+it("soak seed 10600979: keys after keys: block mode on operator with # selected, moveUp Alt-PageUp (plain values): the move changed the nodes' texts, f", () => {
+  expect(
+    runJsdom({
+      engine: "jsdom",
+      seed: 10600979,
+      language: "javascript",
+      code: 'while (x.h()) {\n  var lst = total();\n  90;\n  lst = fact(total(), true * null);\n}\n64 < "s0";\n// note\ny("s1", [], lst());\n\n',
+      steps: [
+        {
+          op: "keys",
+          a: 0.10453647328540683,
+          mode: "structured",
+          presses: [
+            {
+              c: "moveDown",
+              o: true,
+              p: true,
+            },
+          ],
+        },
+        {
+          op: "keys",
+          a: 0.16307701542973518,
+          mode: "blocks",
+          presses: [
+            {
+              c: "extendNext",
+              o: true,
+              p: false,
+            },
+          ],
+        },
+        {
+          op: "keys",
+          a: 0.0968673531897366,
+          mode: "blocks",
+          presses: [
+            {
+              c: "moveUp",
+              o: false,
+              p: true,
+            },
+          ],
+        },
+      ],
+      motion: "reduced",
+      editor: {
+        lineNumbers: false,
+        lineWrapping: false,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: true,
+        activityLimit: null,
+      },
+    })
+  ).toBeNull();
+}, 120_000);
+it('soak seed 10601360: keys after keys: structured mode on "…", moveUp Alt-PageUp (Option values): the selection #-# "…" is not whole nodes', () => {
+  expect(
+    runJsdom({
+      engine: "jsdom",
+      seed: 10601360,
+      language: "python",
+      code: 'while h(h.n()):\n    if (lambda h: 70) * True * True:\n        f = None\n        y = "s5"\n        x.acc()\n    else:\n        lst\nlst\nh = None\nwhile None * "s1":\n    for acc in [True]:\n        lst = n()\n        lambda total: n(85, "s3") + (lambda lst: "s9")\n        x = x(acc, g.y(60))\n    n = total(lambda acc: acc(61, 76, True), acc.total(lambda f: "s8"))\n    f\n\nn = True',
+      steps: [
+        {
+          op: "brokenText",
+          a: 0.4021642168518156,
+          w: '"""abc',
+          nl: true,
+          back: true,
+        },
+        {
+          op: "keys",
+          a: 0.5037288444582373,
+          mode: "structured",
+          presses: [
+            {
+              c: "moveUp",
+              o: true,
+              p: false,
+            },
+          ],
+        },
+      ],
+      motion: "full",
+      editor: {
+        lineNumbers: false,
+        lineWrapping: false,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: true,
+        activityLimit: null,
+      },
+    })
+  ).toBeNull();
+}, 120_000);
+it("soak seed 10600930: keys after keys: block mode on no focus with # selected, shrink Alt-- (plain values): nothing changed and nothing was announced", () => {
+  expect(
+    runJsdom({
+      engine: "jsdom",
+      seed: 10600930,
+      language: "scheme",
+      code: '(define (total y) #t)\n(define (x n) fact)\ny\n; note\nh\n(define total f)\n(define (g acc) #t)\n(define g (cond [acc (total (n #t g #f) \'(\'a 25))] [else (fact (lst #t) 33)]))\n[aria-expanded="false"]\n(define (lst total) (lambda (fact) 88))\n; a comment\n(define (fact n)\n  (if (<= n 1)\n      1\n      (* n (fact (- n 1)))))\n(fact 5)\n\n(define (n total) \'a)\n(define h (if (y) g (f (= #t 23) (+ "s5" total) (x))))\n(a b c)\n(d)\n(e (f g) (h i))\n\n(define f #f)\n(n)\n\n(define (n fact) (lambda (fact) (cond [(f "s1" \'a "s4") (let ([x "s1"]) \'a)] [else (if 88 "s8" fact)])))\n(define f (total))\n(< (cond [(if (g \'a) #t (total 27)) (let ([x (acc #t 83)]) (y \'a \'a \'a))] [else (g #f "s3")]) "s9")\n(define (f x) (fact))\n\n(define (fact lst) (- (f "s2") (lambda (lst) (lambda (total) #f))))\n\ny\n; note\n(define (g n) (lambda (f) 36))\n\n(define (acc fact) (= #t "s9"))\n; TODO\n(define f (lambda (lst) (let ([n (y)]) y)))\n\n(define acc (acc (acc \'a (h #t #f 50)) (h)))\n; TODO\n(h (total) g)\n(+ (fact #f (total) \'(#t (+ #f #f) "s7")) (y (y (let ([total #t]) 81) (fact) (let ([n \'a]) #f)) (acc (lambda (h) "s3") 30) (- 79 (fact 36 y))))\n(define x 5)\n(f 1 2)\n(if (> x 1) 2 3)\n\n; note\n(= (if (+ (fact) (y \'a x)) \'a (= #f 62)) \'a)\n(define x #t)\n(define (f n) (* (total (g "s5" 13 24) (lambda (h) \'a)) (lambda (acc) (lambda (total) \'a))))\n\n(define acc (total (acc (total #t #t) (acc)) fact))\n\n(define (h total) (lst \'(#t (+ #t #t)) (h #f (total "s5") \'(#t \'a)) (if (= #t #f) (let ([n "s7"]) #f) (acc 24 "s9"))))\n\n(define (y y) (if (let ([f (if n x g)]) #t) (n) (lambda (x) (< #t #t))))\n(f x)\n#| the second one |#\n(g y)\n(define (h fact) (lst "s1"))\n(define f f)\n\n(let ([n \'((lst (lambda (acc) #f)) #f "s0")]) #t)\n(define (g fact) (if (h (let ([total #t]) 8) (cond [92 lst] [else "s8"]) (lambda (fact) "s3")) (acc \'a) (- f (- #f \'a))))\n(y)\n(define (f lst) \'a)\n(define fact (cond [\'a "s9"] [else (y (lambda (total) "s1") (cond ["s6" #f] [else 91]) (x \'a))]))\n\n(define h (let ([n #f]) (x 47)))\n(define f (= #f \'((g 95))))\n; note\n(define (x lst) \'a)\n\'(#f (f total (h (y 62)) (cond [(let ([g #t]) lst) "s7"] [else (- "s7" #f)])))\n(define (lst g) #f)\n(lambda (fact) g)\n(define y (f (lambda (h) (h 93 \'a acc))))\n\n(define (total lst) (fact n))\n(define h (h (n) #f (if "s7" (lambda (h) "s7") #t)))\n; TODO\n(define (f lst) (x (h (lambda (fact) #t))))\n(define (y h) (= #f (= (y g) (if 85 #f 39))))\n\n(define (fact g) (total (n \'a (- #t \'a) (lambda (f) 11))))\n(define (n g) (if (lambda (h) (let ([total #t]) 48)) total (total (lst #t total) (lambda (fact) "s3"))))\n"s6"\n(x (if \'(g) (lst (h)) (= (y \'a #f #t) (lambda (f) #t))))\n(let ([x (g)]) (cond [14 (* (let ([h #f]) 99) (if \'a y "s5"))] [else (if (if #f h \'a) (+ "s2" #f) (let ([total "s6"]) \'a))]))\n\n(define y #f)\n(define (g fact) (fact (let ([lst (y "s9" "s9" #t)]) (lambda (total) "s8"))))\n(show (+ a 2))\n(define (y y) "s7")\n; TODO\n(if (if (if y \'("s5" 16 "s6") (x)) (* 73 (cond [98 f] [else \'a])) (fact)) (cond [\'(#f) (n (if 30 #f "s6") (f g) (* #t #t))] [else (if (lst \'a) 44 (cond [f "s5"] [else #f]))]) (cond [(y #f (= 50 #t)) \'(#t)] [else 7]))\n(define WIDTH 600)\n(define HEIGHT 400)\n(define ALIEN-SIZE 20)\n(define CHANCE-OF-ALIEN 3)  ;as a percentage\n; TODO\n(define (f acc) (h (n \'(#t x 13)) \'a))\n#f\n(define total (if (n (y 91 \'a #f)) (lambda (y) (lst \'a)) "s5"))\n; a b c\n(define acc \'a)\n; a b c\n(define fact (fact (n) (acc 6 (- "s3" 91)) (total (if \'a \'a "s6") \'a)))\n(if (lambda (y) (lambda (fact) 48)) 83 h)\n(define (total n) (if (let ([y 28]) (lambda (n) "s6")) (g) (acc #t)))\n(define (moveDRAGON3 time enemy)\n  (cond\n    [(> time 550)\n     (make-enemy\n      (enemy-image enemy)\n      (cond\n        [(> (enemy-eX enemy) 1050) -50]\n        [else (+ (enemy-eX enemy) 10)])\n      (+ (* 390 (cos (/ time 20))) 410)\n      (enemy-move enemy))]\n    [else enemy]))\n\n(define (y n) #f)\n(define n (h))\n(define total (y (h "s2")))\n; a b c\n(cond [(y \'a) (f \'((h "s0")) #f)] [else (g (n (* 11 \'a) \'("s0" 51)) (< "s6" "s8"))])\n; a b c\n\'a\n\n(define (acc h) (lambda (fact) \'((n #t) (if #f #t #f) (h))))\n(define h 73)\n(x (lambda (n) (lst (total #f) (if f \'a #f))) "s9" (let ([fact (cond [\'("s4" "s0" \'a) #t] [else (cond ["s4" "s5"] [else \'a])])]) (f)))\n(define n "s9")\n\n(define (y h) (lambda (total) \'a))\n\n(define h "s4")\n\'(\'a (if (< n \'("s5")) acc (< (< #f "s0") (fact y h #f))) (h))\n; note\n#t\n(define total (total \'a #f (y (h 68 75) (x \'a \'a "s0") (if f lst #t))))\n; TODO\n(define (f acc) (cond [(h (acc #t \'a "s4") (y \'a)) (if 39 (lambda (n) #t) #t)] [else (= (- #t 73) (lst))]))\n(define (fact fact) #f)\n(define n (- (fact (if g "s0" \'a) x) "s3"))\n; a b c\n(define-struct p (x y))\n(define h (x #f (if #f (cond [\'a f] [else 65]) (acc))))\n\n; a b c\n#t\n; note\n(define f \'((acc \'(\'a 46) \'a #t) (fact (n 5 lst #f) (total) (g g #f)) (cond [(= \'a \'a) (if \'a "s7" #t)] [else (if "s2" 15 #t)])))\n(define (f lst) (g 49))\n; TODO\n(define y "s0")\n\n\'((h) 59)\n(define n acc)\n(define h (lambda (h) 67))\n\n(define (acc lst) (acc 23 41))\n#t\n(define (total fact) \'((f (if #t "s5" n) (g #f)) (total "s1") (if (= #f f) (cond [\'a total] [else \'a]) #t)))\n(define (acc acc) #f)\n(define (acc g) #f)\n\n(cond [(x) (fact (y (x) (f "s5" #f #f) (fact \'a "s8" #f)) 62)] [else (lst)])\n(define fact (if #t (n (let ([y "s6"]) \'a) (* \'a h) #f) (acc)))\n(define g #f)\n\n(define y (lambda (h) #f))\n(lst (x) (lst (* (fact 98 "s5" #t) (if #t 84 g))) #f)\n(define (f n) (if (cond [(lambda (acc) #f) "s4"] [else (< #t total)]) (= (acc) (if lst n "s7")) (< (lambda (x) "s4") (let ([n g]) 85))))\n(define y g)\n(f (fact (f (= #t 93) (let ([lst 85]) \'a)) \'(total (lambda (acc) h) total)) \'a)\n(define y #t)\n(define (h n) (if (cond [#f 99] [else (f #t "s3" #f)]) (acc (total) #f (cond [23 61] [else \'a])) 44))\n\n(let ([g (lambda (lst) 53)]) \'((x g (fact \'a))))\n(define (f n) (if (cond [(if h #f #t) (let ([h n]) #t)] [else (y 0)]) "s5" (cond [\'a #t] [else (x #t)])))\n(define y (g))\n; TODO\n(define lst "s6")\n(define y (lambda (f) (lst \'a)))\n\'a\n(let ([lst (lambda (y) \'a)]) (if (let ([n 80]) (* \'a 94)) (cond [(- #t \'a) (acc)] [else \'(\'a #t 3)]) total))\n(define g \'((g) (lst "s5")))\n(define g "s6")\n(define fact \'a)\n\n(define (n f) (* (if (n \'a) x (lst)) fact))\n; TODO\n(define total (cond [(x (if #f \'a "s9") (f \'a)) #f] [else (h #t #t (lst))]))\n; a comment\n(define (fact n)\n  (if (<= n 1)\n      1\n      (* n (fact (- n 1)))))\n(fact 5)\n(define WIDTH 600)\n(define HEIGHT 400)\n(define ALIEN-SIZE 20)\n(define CHANCE-OF-ALIEN 3)  ;as a percentage\n(a b c)\n(d)\n(e (f g) (h i))\n(a b c)\n(d)\n(e (f g) (h i))\n(* 3 4)\n\n(comment free)\n1 #| comment1 |#\n1 #| comment1 |#\n#| comment2 |#\n\n(define y (lambda (h) (let ([y (cond [total #f] [else #f])]) (acc #f))))\n\n(define total (acc 56 \'(#t) (cond [(y) (g \'a)] [else \'(f #f)])))\n(define y (if #t (y) #f))\n(define (lst f) x)\n; a b c\n(define (x lst) (* (n) (- (total #t h) \'a)))\n\n; a b c\n(if \'((+ (lambda (g) "s9") n) (cond [(f g acc 63) #t] [else "s6"]) (acc (acc "s9" 54 56) (f total \'a))) (cond [(h (* acc "s3") (lambda (acc) #f)) (n)] [else \'a]) (+ (g (let ([n "s6"]) #f)) (y fact fact)))\n(repeat 2\n  (show "a")\n  (show "b")\n  (show "x"))\n(let ([total \'((total) #f)]) #t)\n\n(provide (struct-out p))\n(define x 5)\n(f 1 2)\n(if (> x 1) 2 3)\n(define (y lst) #t)\n; TODO\n(define (total x) (lst (g (let ([x "s2"]) #f) (lambda (lst) #f) (y)) n))\n(acc)\n; a b c\n(define g 52)\n; TODO\n(define fact (total 90 (cond [(if #t "s1" #f) fact] [else n])))\n(define f (y #f #t (lst)))\n(define f (let ([h (cond [(lst 35 #t) (lst 92 66 \'a)] [else (if h "s0" f)])]) "s8"))\n; a b c\n(define h (lambda (lst) (n)))\n(fact #f (if \'a #f (total)) (g))\n; note\n(define (h h) (if "s3" (if (let ([x #f]) f) (y) (fact)) (f (cond [\'a "s9"] [else "s7"]) 23)))\n; TODO\n\'a\n\n(define (acc y) (lambda (x) (let ([h (cond [7 48] [else y])]) (fact))))\n(define (f g) (lambda (fact) (y (< 33 y))))\n\n; a b c\n(block a (block b x c) d)\n[contenteditable=true]\n(h (total))\n\n(define g f)\n(define n \'("s5" (f) fact))\n(cond [35 \'a] [else (< (lambda (x) 55) (h))])\n\n; note\n(cond [(if (x) (fact) (cond [(fact x 15) (let ([total \'a]) g)] [else \'(total "s2" \'a)])) "s0"] [else (lst)])\n(define (y x) (f #t))\n; note\n(define (y x) (* (if (h) (= x #f) (lst #f)) 31))\n(define (h h) (lst (n (+ g 0) #f)))\n(define (lst h) "s1")\n\n(define lst #t)\n(if (fact) #t (h))\n(define (lst fact) h)\n(define f \'a)\n(total (cond [(cond [(lambda (acc) #t) (let ([f #t]) #t)] [else (cond [\'a \'a] [else \'a])]) (f (+ \'a #f) (cond [20 acc] [else "s7"]) (if f "s8" "s7"))] [else (if (< g \'a) (if #f \'a #t) (lambda (fact) #f))]) \'a (let ([n (- (= \'a 2) y)]) #f))\n\n(let ([a 1] [b 2]) (+ a b))\n(lambda (x) x)\n\'(1 2 3)\n(check-expect (anything-touching-cow? (make-posn (/ SCREEN-WIDTH 2) (- SCREEN-HEIGHT HALF-COW-HEIGHT)) \n                                      HALF-UFO-WIDTH \n                                      HALF-UFO-HEIGHT \n                                      (list cow0))\n              true)\n\n;remove-cow-from-list : cow list-of-cows -> list-of-cows\n;remove-cow-from-list consumes a cow and a list-of-cows and returns a list-of-cows with cow removed\n(h (cond [#f (lambda (fact) (x fact))] [else (f)]))\n(define fact (if 13 (+ (cond [y "s5"] [else "s4"]) (* #f #f)) (lst)))\n#f\n(define f (lambda (f) (y (cond [#t #f] [else #f]))))\n(define acc (let ([fact (if (fact 21 h) (let ([h #t]) "s5") (+ \'a \'a))]) (y)))\n(define x 41)\n(define (y x) fact)\n; TODO\n(f (acc (+ (if 14 #t #t) (g 43))) (x \'((n) \'(#t) (- 15 "s8")) #f))\n\n(define ; above\n(; note\n; after\nf)\n  (g ...))\n; note\n(define (total g) #t)\n(define y 15)\n(define (x h) \'a)\nh\n(if 98 (y (f 29 (acc h x "s1")) (let ([total (if acc \'a \'a)]) 30)) (if (cond ["s4" 19] [else (= #t \'a)]) #t (h (fact 5 \'a \'a))))\n; TODO\n(g)\n64\n(define (n y) #f)\n\n(lambda (lst) (f \'a h))\n(define acc (g \'(#f)))\n\n(define fact (acc #f (* (h) #f) (let ([acc #t]) 57)))\n(define f (cond [\'a (f)] [else (lst)]))\n\n(define (h h) (y (fact (if #f "s4" \'a) #f)))\n(define acc \'((let ([lst #t]) (< \'a #f)) (total (if #f #t g) (cond [#f "s1"] [else 53])) \'((if "s3" 38 fact) (h) (if \'a #t 52))))\n(+ (lst (- (if "s7" \'a #f) (* x \'a))) fact)\n(define total (y (cond [(n total "s5" #f) (x)] [else lst]) (lambda (lst) (fact \'a "s6" #t)) 46))\n(define (acc acc) #t)\n; a b c\n(define f (x lst))\n#f\n\n(let ([n \'(g (h))]) (total (lst)))\n(lst \'(\'a (- (n y "s1" #f) (- "s4" \'a)) #f))\n(* (lambda (lst) (total (* 1 49) (cond [38 \'a] [else n]))) #f)\nacc\n; note\n(if (fact) (lambda (y) \'((fact \'a) "s1")) (cond [(f #f) (g (if x h #f) #t (cond [y total] [else \'a]))] [else (lambda (g) (n #f 35))]))\n(define (x y) (< (< #f #t) (let ([x f]) "s7")))\n(+ "s4" #t)\n(define (h n) h)\n(define fact lst)\nh\n(- (x (< (total "s2" \'a y) 7)) 19)\n(define acc (fact (total (let ([y #f]) #t) #t) \'a (< (let ([acc \'a]) #f) (let ([total 12]) 56))))\n(define g (g (- (lst) (f 7 #t))))\n(cond [89 (if (fact (n "s5" #t \'a) (< \'a \'a) (lst)) (n (x 0 "s9") (acc 80 #t #f) (y f #f)) (fact #t (total "s3")))] [else (f)])\n(h h (h \'((n #f "s9" 78)) (cond [(n) (total)] [else lst])))\n(define y #t)\n\n#f\n(define (acc x) (x (- (cond [#f #t] [else "s2"]) (fact #f #t)) (- (h #t #t) (acc "s0" 19 #f))))\n(g (+ \'a 0) (if (if \'(92 69 #t) (acc \'a 65 "s7") (- 52 \'a)) (n "s8") (+ g (fact 47))))\n(define f "s2")\n(define total (x (x (fact \'a #f) (h 17)) "s2"))\n\n; a b c\n(define total (f))\n; TODO\n(* (cond [(h #f) (+ (g \'a 54 62) (lst))] [else (lambda (lst) (total #f "s5"))]) (lambda (h) (g #f (lambda (fact) total) (* \'a f))))\n; a b c\n(define (lst g) (lst \'a (x 45 (cond [f "s9"] [else f]) f) (f 88)))\n(define h (x (* "s4" (- #f 74)) (n (* 44 f) lst)))\n(define (fact fact) 13)\n(define y (n "s8" 32))\n(= (lambda (y) (fact)) (if 12 61 (if #f (lambda (fact) \'a) #f)))\n(define g (acc (g #f \'a) (if (total) #t (total 8)) (= \'(lst) \'a)))\n; TODO\n(y (* "s9" (n (let ([y 92]) #f))) (let ([lst #f]) (= #t (= #t y))))\n(define h (lambda (f) (y (n "s4" "s6") (if \'a y \'a))))\n; note\n(define (lst f) (let ([lst (lambda (acc) (let ([lst #f]) #f))]) (* (* lst lst) #t)))\n(define (y n) #f)\n\n(define x (if (f (total) (if \'a #f "s3") (f 13)) (lambda (g) \'(\'a total #t)) (if \'(#f \'a) (h #t "s4" total) (f))))\n; TODO\n(if (if (acc (let ([acc 67]) #f) (total)) (f (h #f #f)) (h "s6")) (cond [(total \'a (f #f g)) (total)] [else (lambda (acc) (let ([y #f]) acc))]) (total \'(\'a) #t (if "s7" \'a (n))))\n(define (y n) (x #f (* \'(#f) #f) (if (= "s8" "s3") 86 #t)))\n(define f (total (if (f) #f (h n #f #f)) #f))\n\n(= (- (n (if #t #f 41) (+ lst "s5") (acc acc "s5" #f)) (lst \'(\'a \'a) (y x 62) (let ([total \'a]) \'a))) (total #t #f))\n(define (lst acc) (acc (x "s0" #f (g lst)) \'a))\n; note\n(define (acc acc) (lst (acc (cond [\'a h] [else 29]))))\n\n(define (y lst) 77)\n"s4"\n#f\n(define (f h) (y (total) (f (h) \'a) (+ (f #t #f "s2") "s7")))\n(define (acc x) \'a)\ng\n\n"s2"\n(define (y f) #f)\n; a b c\n(define y (h))\n\'a\n(define acc (let ([f (g 17)]) (let ([fact \'(g y y)]) (* #t total))))\n; TODO\n(define (y acc) (h (h (lst))))\n\n(define h (cond [(- #f (n \'a 41)) (cond [(f) #t] [else (+ #f 74)])] [else (+ \'("s5" #t \'a) n)]))\n(define (g total) (if (f) (if (y 47) "s4" (+ #t #t)) (< #t f)))\n(define f (* #f (lambda (total) \'a)))\n(define fact (g "s1"))\n\n(define (x lst) (cond [30 (acc x (cond [#t 95] [else #t]) (+ acc 37))] [else #t]))\n(define x (lst))\n; TODO\n(define (total x) (if (+ (acc x \'a) (acc #t \'a)) (lambda (h) (if f "s8" g)) lst))\n(define (lst h) (lambda (fact) 57))\n\n; note\n(define n (if (fact (total \'a)) "s0" (acc (lambda (g) "s0"))))\n; TODO\n(define h #t)\n(define n (fact (= (cond ["s2" 95] [else "s9"]) (h \'a "s8" #t)) h (= \'(#f #t n) (lst))))\n#t\n\n(define n "s7")\n88\n\n(f x)\n\n#| apart |#\n\n; note\n(define h \'a)\n(define f (h))\n(< (total) (cond [y (g (n 44 75 #f))] [else #f]))\n(let ([acc #f]) (y (let ([n (f #f)]) (acc "s4" #f 64)) (cond [\'("s2") (if lst f "s6")] [else (y)]) #f))\n(let ([g 41]) (cond [\'((lst "s0" #f \'a) (y \'a) (n "s1" \'a \'a)) #f] [else (+ 62 (< f #t))]))\n(define y #f)\n; note\n\'(#f)\n; note\n(define h \'a)\n\n(define (y g) (cond [\'a (if (g) (lst lst) (if #f "s6" #f))] [else "s2"]))\n; a comment\n(define (fact n)\n  (if (<= n 1)\n      1\n      (* n (fact (- n 1)))))\n(fact 5)\n(define (n x) (f (lambda (f) (f #f #t)) (f (x 75 #t) total)))\n(define fact (lambda (y) (lst "s3")))\n(define (x g) (n (g) h (lambda (x) acc)))\n\n(define x h)\n(define lst #t)\n(define (g acc) #t)\n\n(= (x (if (if #f fact \'a) 11 (f 32 #t "s8")) 68) #f)\n; TODO\n(define (f g) (f))\n; note\n(define y 91)\n(y "s1" (* (let ([lst (fact)]) (cond ["s7" #t] [else 23])) (lambda (total) (cond ["s7" 63] [else 97]))))\n\n; note\ny\n(let ([acc (if g #t (cond [(- f \'a) (y #f x)] [else #t]))]) f)\n; note\n(define (h fact) (if (lambda (x) (lambda (n) #t)) (let ([n \'a]) \'a) (fact 77)))\n(define lst (g (= \'a (if #f #t x)) "s8" #f))\n\n(define (acc y) 55)\n(g (n))\n(define (x y) "s3")\n(define g (cond [(g #t #t) g] [else (acc (if 57 "s3" f) #t (- #t \'a))]))\n#t\n\n; note\n(define (total y) (x))\n\n; a b c\n\'a\n(define f (y))\n; a b c\n(define lst \'(#f))\n(define (f acc) (lambda (n) (y (acc \'a \'a) (fact \'a 0) (< "s8" "s2"))))\n(define (h f) fact)\n(define lst (if fact (lst) (h 95 #f)))\n(define acc (acc "s6" 40 (cond [(lambda (f) 81) (if 0 #t "s2")] [else (= \'a "s2")])))\n(total)\n(define fact (f (= n (= acc \'a)) (if (let ([h #t]) h) #f (if y \'a fact)) (if (h g) (h) "s1")))\n(define h (f 53 "s6" (lambda (n) (f "s4"))))\n(define (x x) (n f))\n(define h \'a)\n(define (x acc) (cond [(fact) (n)] [else "s3"]))\nacc\n(define (lst x) (let ([fact (lst (y 62 #f) #f \'(x #f))]) (+ \'a (let ([x 68]) 53))))\n; a b c\n(define total (if (y (g "s3")) #t (+ (h) (+ \'a x))))\n(define fact (- (let ([lst (h #f #f y)]) \'a) (* (let ([f #t]) \'a) (g #f 78))))\n\n(define (h lst) h)\n(define g (h (+ (total) (let ([h 72]) 8))))\n',
+      steps: [
+        {
+          op: "select",
+          a: 0.04070063470862806,
+        },
+        {
+          op: "keys",
+          a: 0.04124135058373213,
+          mode: "blocks",
+          presses: [
+            {
+              c: "last",
+              o: false,
+              p: true,
+            },
+            {
+              c: "shrink",
+              o: false,
+              p: false,
+            },
+          ],
+        },
+      ],
+      motion: "full",
+      editor: {
+        lineNumbers: false,
+        lineWrapping: false,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: true,
+        activityLimit: null,
+      },
+    })
+  ).toBeNull();
+}, 120_000);

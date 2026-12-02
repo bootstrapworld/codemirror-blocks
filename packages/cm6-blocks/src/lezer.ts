@@ -932,6 +932,7 @@ export function rootRemovals(
       ? ""
       : text[i];
   };
+  let chain: number | null = null; // where a run of pieces that go together began (a block, the comment after it, the block after that)
   for (let k = 0; k < sorted.length; k++) {
     const n = sorted[k];
     let from = n.from;
@@ -946,6 +947,7 @@ export function rootRemovals(
     ) {
       out.set(n, { from, to: from, insert: "" });
       gone.push([from, from]);
+      chain ??= from;
       continue;
     }
     const prev = sorted[k - 1];
@@ -955,6 +957,10 @@ export function rootRemovals(
       !/\S/.test(text.slice(prev.to, n.from))
     )
       from = prev.from;
+    if (chain !== null) {
+      from = Math.min(from, chain);
+      chain = null;
+    }
     const p = before(from);
     const q = after(to);
     if (p === " " && (q === " " || q === "")) {

@@ -129,6 +129,15 @@ function trimmed(info: MoveInfo, r: Rng): Rng {
   return body ? { from: r.from + lead, to: r.from + lead + body.length } : r;
 }
 
+/** a string that never closes (a triple quote to the end of the file) takes in whatever is put after it: a move past it would put the moved text inside it */
+function unclosed(info: MoveInfo, r: Rng): boolean {
+  const t = info.between(r.from, r.to).trim();
+  const m = /^[a-zA-Z]{0,2}(?:"""|'''|"|`)/.exec(t);
+  if (!m) return false;
+  const q = m[0].replace(/^[a-zA-Z]+/, "");
+  return !(t.length >= m[0].length + q.length && t.endsWith(q));
+}
+
 const SEPARATOR = /^[\s,;()[\]{}]?$/;
 
 /**
@@ -178,6 +187,8 @@ export function planEyeMove(
     return dir < 0
       ? "Already first: no previous sibling to move past"
       : "Already last: no next sibling to move past";
+  if ([...outs, nb].some((n) => unclosed(info, rng(n))))
+    return "Cannot move: a string is not closed";
   const own = info.slotOf(sorted[0]);
   if (
     own &&

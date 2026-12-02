@@ -354,7 +354,25 @@ export function runJsdom(
      * a move across the slots of a node (a define's name and its value) gives the nodes other roles, so their kinds and leaves change:
      * that is allowed while every word is still there, no line was joined or split, and the top-level blocks are as many
      */
-    const sameAtoms = (a: string, b: string, rootsA: number): boolean => {
+    const rootsShareLine = (): boolean => {
+      const rs = (
+        structured
+          ? structureOf(ed!)
+              .host.roots(view.state)
+              .map((n) => structureOf(ed!).host.rangeOf(view.state, n))
+          : ed!.roots().map((n) => ({ from: n.from, to: n.to }))
+      ).filter((r): r is { from: number; to: number } => !!r && r.to > r.from);
+      const lineOf = (p: number): number => view.state.doc.lineAt(p).number;
+      return rs.some(
+        (r, i) => i > 0 && lineOf(r.from) === lineOf(rs[i - 1].to)
+      );
+    };
+    const sameAtoms = (
+      a: string,
+      b: string,
+      rootsA: number,
+      shared: boolean
+    ): boolean => {
       const atoms = (t: string): string =>
         t
           .split(/[\s()[\]{},:;]+/)
@@ -363,7 +381,11 @@ export function runJsdom(
           .join("\u0001");
       const lines = (t: string): number => t.split("\n").length;
       return (
-        atoms(a) === atoms(b) && lines(a) === lines(b) && roots() === rootsA
+        atoms(a) === atoms(b) &&
+        // (top-level blocks that shared a line, a statement the parser could not finish (`import json, 1`), go one to a line once moved)
+        (lines(a) === lines(b) || (shared && lines(b) > lines(a))) &&
+        // (and the recovery's empty placeholder for the missing name goes when the line is split)
+        (shared ? roots() <= rootsA : roots() === rootsA)
       );
     };
     const leaves = (): string =>
@@ -453,6 +475,7 @@ export function runJsdom(
       const editing = EDITING_KEYS.includes(cmd);
       const leavesBefore = editing ? leaves() : null;
       const rootsBefore = editing ? roots() : 0;
+      const sharedBefore = editing ? rootsShareLine() : false;
       const problemBefore = editing ? ed!.modeProblem() : null;
       target().dispatchEvent(ev);
       const after = snap();
@@ -506,7 +529,7 @@ export function runJsdom(
       if (editing && !textSame) {
         if (
           leaves() !== leavesBefore &&
-          !sameAtoms(before.text, after.text, rootsBefore)
+          !sameAtoms(before.text, after.text, rootsBefore, sharedBefore)
         ) {
           {
             let d = 0;
