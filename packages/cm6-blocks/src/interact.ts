@@ -163,7 +163,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
     ed.focusNode(n);
     // (moving the focus can close an edit box, whose text is written: the block is looked up again)
     const now = ed.doc.byId.get(n.id);
-    if (!now || ed.mode === "text" || ed.focusedNode()?.id === now.id) return;
+    if (!now || ed.mode !== "blocks" || ed.focusedNode()?.id === now.id) return;
     // a root that is not drawn yet (outside the viewport): scroll to it, then try again
     view.dispatch({
       effects: EditorView.scrollIntoView(now.from, { y: "center" }),
@@ -172,7 +172,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
     const h = ed.hold(now);
     const again = (left: number) => () => {
       // (a switch to text mode can come before the retry: the block readers throw there)
-      if (ed.mode === "text") return;
+      if (ed.mode !== "blocks") return;
       ed.focusHeld(h);
       if (ed.focusedNode()?.id !== h.id && left > 0)
         setTimeout(again(left - 1), 30);
@@ -626,7 +626,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
         // (a block takes focus, as when the old editor's quarantine closes; an editor with none keeps it itself)
         ed.focusEditor();
         // (a toggle to text mode can come before the blur that closes the box: the block readers throw there)
-        if (ed.mode === "text" || !ed.focusedNode()) view.focus();
+        if (ed.mode !== "blocks" || !ed.focusedNode()) view.focus();
       },
       (t) => {
         try {
@@ -1098,7 +1098,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
     const node = active(e);
     if (node) return node;
     const t = e.target as Element | null;
-    if (!t || !t.closest || t.closest(".blocks-edit") || ed.mode === "text")
+    if (!t || !t.closest || t.closest(".blocks-edit") || ed.mode !== "blocks")
       return null;
     const sel = ed.selectedBlocks();
     return sel.length ? (ed.focusedNode() ?? sel[0]) : ed.focusedNode();

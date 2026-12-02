@@ -1362,11 +1362,13 @@ export async function runChromium(
         const ed = w.demo.ed;
         if (ed.__probed) return;
         ed.__probed = true;
+        // (text and structured are both plain text editing: the entry text is that of the first of them after blocks, kept while moving
+        // between the two, as the editor's entryDoc is)
         w.__textEntry =
-          ed.mode === "text" ? ed.view.state.doc.toString() : null;
+          ed.mode !== "blocks" ? ed.view.state.doc.toString() : null;
         ed.onModeChange((m: string) => {
           const t = ed.view.state.doc.toString();
-          if (m === "text") w.__textEntry = t;
+          if (m !== "blocks") w.__textEntry ??= t;
           else {
             if (w.__textEntry != null && w.__textEntry !== t)
               w.__historyReset = true;

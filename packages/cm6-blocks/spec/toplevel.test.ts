@@ -103,3 +103,14 @@ describe.each(["scheme", "javascript", "python"])(
     });
   }
 );
+
+// soak seed 9984299: a pending box that closes after the editor went to structured mode (not blocks, not text) called the block readers
+test("a pending box closed in structured mode does not call the block readers", async () => {
+  const ed = make("javascript", START.javascript);
+  await typeAt(ed, docText(ed).length, "h");
+  const b = boxOf(ed)!;
+  ed.setMode("structured");
+  b.value = "h";
+  expect(() => key(b, "Escape")).not.toThrow();
+  expect(boxOf(ed)).toBeNull();
+});

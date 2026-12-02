@@ -148,3 +148,12 @@ PERF (the stage C review): structured next / previous rebuilt the visible-node l
 Decisions: step-over works for any same closer in code, not only inserted ones; refuse beats repair for deletions that take a closer; the count compares parse-error ranges, so a paste that merges into an existing error is allowed; a pasted text that does not parse for another reason (`foo bar` in JavaScript) is refused when the document parsed before. Open risks: repairs and refusals are by error COUNT (a gesture that trades one error for another is allowed); the scanner does not know JavaScript regex literals or template `${}` (the check after repair catches it, and it then refuses); the Chromium run of the soak op is written but only the jsdom soak was run; IME composition bypasses pairing (by design).
 
 Soak (jsdom, `--hours 0.1`, 8 workers, fresh seeds 9970000 to 9974399, `--out soak-results/structured-d`, code 9a741f44): 4120 sequences, 0 failures, 0 crashes. The runner was cut off by my 590 s timeout while its last batches wound down (the load average was 14), so it stopped at 4120 rather than finishing on its own; no Chromium soak was run.
+
+## Stage D: soak findings
+
+The Chromium soak of stage D (the jsdom one was clean) found two things, neither in the stage D typing itself.
+
+- **Seed 9980365 (also WebKit, 9990212), `undo-all`: a harness bug.** The Chromium runner decides when undo-all must not be expected (going back to blocks after text edits starts the history over) by a probe that noted the entry text only for text mode. After `structuredType` the editor was in structured mode, so the probe saw no entry, the return to blocks cleared the history (correct: the text differed), and the runner still pressed undo. The editor's `entryDoc` already treats text and structured as one stretch of plain editing; the probe now does too. (jsdom goes through `switchMode`, which measures the history itself.)
+- **Seed 9984299, `exception`: an editor bug.** Four places in `src/interact.ts` guarded the block readers (`focusedNode`) with `mode === "text"`; structured mode is not text and not blocks, so the deferred focus retries and the closing of a top-level pending box threw. They now test `mode !== "blocks"`. Tests: `spec/toplevel.test.ts` (pending box closed in structured mode) and the two cases in `spec/soak-regressions.test.ts`.
+
+`structuredType` leaves the editor in structured mode; the other ops already treat any non-blocks mode as text (they skip or switch), which is what the block readers' guards must do too.
