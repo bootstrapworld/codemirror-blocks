@@ -526,8 +526,17 @@
 /* the states of a block: what the existing editor draws */
 .blocks-lang-scheme .blocks-node:focus {
   outline: 0;
-  border-style: solid;
-  border-color: orange;
+  /* (important: the name, the parameters and a lambda's parameters set their own border further down, with more classes, and a focused one
+     showed no change at all) */
+  border-style: solid !important;
+  border-color: orange !important;
+}
+/* a block with no border of its own to colour (the parameters of a definition are drawn flat in the strip): a ring round it instead */
+.blocks-lang-scheme .blocks-params:focus,
+.blocks-lang-scheme .blocks-slot[data-slot="params"] > .blocks-call:focus,
+.blocks-lang-scheme .blocks-clause:focus {
+  outline: 2px solid orange;
+  outline-offset: 1px;
 }
 .blocks-lang-scheme .blocks-node.blocks-selected {
   outline: 0;
