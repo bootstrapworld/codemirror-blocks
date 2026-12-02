@@ -4,7 +4,7 @@ import {
   commandOf,
   KEYS,
   STRUCTURED_EDIT_KEYS,
-  STRUCTURED_KEYS,
+  DEFAULT_KEYS,
   writeKey,
 } from "../src/keys";
 import { make } from "./helpers";
@@ -116,14 +116,25 @@ describe.each(LANGS)("help dialog: %s", (l) => {
     expect(dlg).not.toBeNull();
     expect(dlg.getAttribute("role")).toBe("dialog");
     const rows = Array.from(
-      dlg.querySelectorAll("table:not(.structured-shortcuts) tr")
+      dlg.querySelectorAll(
+        "table:not(.shared-shortcuts):not(.structured-shortcuts) tr"
+      )
     );
-    expect(rows.length).toBe(KEYS.length);
-    for (const k of KEYS) expect(dlg.textContent).toContain(k.description);
+    // (a command with no key of its own, only the shared ones, is listed once, in the shared table)
+    expect(rows.length).toBe(KEYS.filter((k) => k.keys.length).length);
+    for (const k of KEYS.filter((k) => k.keys.length))
+      expect(dlg.textContent).toContain(k.description);
+    expect(dlg.querySelectorAll(".shared-shortcuts tr").length).toBe(
+      DEFAULT_KEYS.length
+    );
+    for (const k of DEFAULT_KEYS)
+      expect(dlg.textContent).toContain(k.description);
     // (and a section for structured mode, from its own table)
     expect(dlg.querySelectorAll(".structured-shortcuts tr").length).toBe(
-      STRUCTURED_KEYS.length + STRUCTURED_EDIT_KEYS.length
+      STRUCTURED_EDIT_KEYS.length
     );
+    // (each shared chord once in the whole dialog)
+    expect(dlg.textContent?.split("Alt-Home").length).toBe(2);
     expect(dlg.textContent).toContain("Alt-Space");
     expect(dlg.textContent).toContain("Ctrl-Enter"); // (jsdom's platform is not a Mac)
     key(dlg, "Escape");

@@ -20,7 +20,7 @@ import { EditorView, keymap } from "@codemirror/view";
 import { undo } from "@codemirror/commands";
 import type { LezerBlockEditor } from "./lezer-view";
 import { wholeNodes, type MotionHost } from "./structured-motion";
-import { STRUCTURED_EDIT_KEYS } from "./keys";
+import { STRUCTURED_EDIT_KEYS, chordMatches } from "./keys";
 import { copyNodes, deleteNodes, placeTexts } from "./node-edit";
 import type { BNode, Slot } from "./types";
 
@@ -257,8 +257,13 @@ export function structuredEdit(h: EditHost): Extension {
       if (!h.ready()) return false;
       const s = view.state;
       const nodes = nodesFor(h, s, true);
-      if (!nodes) return true;
       const ed = h.editor();
+      if (!nodes) {
+        // (a text selection that is not whole nodes, or a caret in no node: say so)
+        ed.sound("beep", "select-refused");
+        ed.say("Select a node first: Alt-= selects the node at the caret");
+        return true;
+      }
       const target = moveTarget(h, s, nodes, dir);
       if (!target) {
         ed.sound("beep", "drop-refused");
@@ -301,6 +306,19 @@ export function structuredEdit(h: EditHost): Extension {
 
   return [
     EditorView.domEventHandlers({
+      // (the move chords by `code` as well as `key`, as the motion keys: a Mac's Option changes `key`)
+      keydown: (e, view) => {
+        const mac =
+          typeof navigator !== "undefined" &&
+          /Mac|iPhone|iPad/.test(navigator.platform || "");
+        for (const k of STRUCTURED_EDIT_KEYS) {
+          if (!chordMatches(mac ? k.mac : k.other, e)) continue;
+          e.preventDefault();
+          move(k.command === "moveDown" ? 1 : -1)(view);
+          return true;
+        }
+        return false;
+      },
       copy: (e, view) => onCopy(e, view, false),
       cut: (e, view) => onCopy(e, view, true),
       paste: onPaste,
@@ -309,15 +327,6 @@ export function structuredEdit(h: EditHost): Extension {
       keymap.of([
         { key: "Backspace", run: del },
         { key: "Delete", run: del },
-        ...STRUCTURED_EDIT_KEYS.map((k) => ({
-          key:
-            typeof navigator !== "undefined" &&
-            /Mac|iPhone|iPad/.test(navigator.platform || "")
-              ? k.mac
-              : k.other,
-          run: move(k.command === "moveDown" ? 1 : -1),
-          preventDefault: true,
-        })),
       ])
     ),
   ];

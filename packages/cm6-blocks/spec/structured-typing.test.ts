@@ -104,10 +104,24 @@ describe("structured typing: pairs", () => {
     expect(text(c)).toBe("; c (");
   });
 
-  test("scheme does not pair a double quote; python's triple quote", () => {
+  test("scheme pairs a double quote and a brace but not a single quote; python's triple quote", () => {
     const a = fresh("scheme");
     typeChar(a, '"');
-    expect(text(a)).toBe('"');
+    expect(text(a)).toBe('""');
+    typeChar(a, '"'); // (steps over the closer)
+    expect(text(a)).toBe('""');
+    expect(a.view.state.selection.main.head).toBe(2);
+    const b = fresh("scheme", "(a ");
+    typeChar(b, "'");
+    expect(text(b)).toBe("(a '"); // (the quote prefix: not a pair)
+    const c = fresh("scheme", "(f ");
+    typeChar(c, "{");
+    expect(text(c)).toBe("(f {}");
+    key(c, "Backspace");
+    expect(text(c)).toBe("(f ");
+    const w = fresh("scheme", "(f a");
+    typeChar(w, '"'); // (before a word character: no pair; after one too)
+    expect(text(w)).toBe('(f a"');
     const p = fresh("python");
     typeText(p, '"""');
     expect(text(p)).toBe('""""""');
@@ -337,3 +351,48 @@ describe.each(langs)("structured typing property (%s)", (l) => {
     }
   );
 });
+
+describe.each([
+  ["scheme", "(f x (g 2) 1)", "x", "(g 2)", ["(", "[", "{", '"']],
+  ["javascript", "f(x, g(2), 1)", "x", "g(2)", ["(", "[", "{", "'", '"', "`"]],
+  ["python", "f(x, g(2), 1)", "x", "g(2)", ["(", "[", "{", "'", '"']],
+])(
+  "structured typing: wrapping a selection, %s",
+  (l, src, tok, node, chars) => {
+    const CLOSE: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
+    const closeOf = (c: string): string => CLOSE[c] ?? c;
+    test.each(chars)(
+      "%s wraps a token and a whole node; the content stays selected; undo restores",
+      (c) => {
+        for (const w of [tok, node]) {
+          const ed = fresh(l, src);
+          const i = src.indexOf(w);
+          sel(ed, i, i + w.length);
+          typeChar(ed, c);
+          expect(text(ed)).toBe(
+            src.slice(0, i) + c + w + closeOf(c) + src.slice(i + w.length)
+          );
+          const r = ed.view.state.selection.main;
+          expect([r.from, r.to]).toEqual([i + 1, i + 1 + w.length]);
+          undo(ed.view);
+          expect(text(ed)).toBe(src);
+        }
+      }
+    );
+    test("a quote typed with the character a Mac keyboard gives for Shift-' wraps the same", () => {
+      const ed = fresh(l, src);
+      const i = src.indexOf(tok);
+      sel(ed, i, i + 1);
+      typeChar(ed, "\u0022");
+      expect(text(ed)).toContain('"' + tok + '"');
+    });
+    test("a quote in a string or comment is plain text, wrapped or not", () => {
+      const s2 = l === "scheme" ? '(f "ab")' : 'f("ab")';
+      const ed = fresh(l, s2);
+      const i = s2.indexOf("ab");
+      sel(ed, i, i + 2);
+      typeChar(ed, '"');
+      expect(text(ed)).toBe(s2.replace("ab", '"'));
+    });
+  }
+);

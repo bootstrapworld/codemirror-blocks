@@ -77,18 +77,10 @@ const mod = (e: KeyboardEvent): boolean => e.ctrlKey || e.metaKey;
 /** no Ctrl, Cmd, Alt or Shift */
 const plain = (e: KeyboardEvent): boolean =>
   !mod(e) && !e.altKey && !e.shiftKey;
-/** Alt alone (no Ctrl, Cmd or Shift) */
-const altOnly = (e: KeyboardEvent): boolean =>
-  e.altKey && !mod(e) && !e.shiftKey;
-/** Ctrl and Alt (no Cmd, no Shift) */
-const ctrlAlt = (e: KeyboardEvent): boolean =>
-  e.ctrlKey && e.altKey && !e.metaKey && !e.shiftKey;
-const shiftCtrlAlt = (e: KeyboardEvent): boolean =>
-  e.ctrlKey && e.altKey && e.shiftKey && !e.metaKey;
 /** Cmd or Ctrl (the platform's), no Alt */
 const pmod = (e: KeyboardEvent): boolean => mod(e) && !e.altKey;
 
-export const KEYS: KeySpec[] = [
+const BLOCK_KEYS: KeySpec[] = [
   {
     command: "clearSelection",
     description: "Clear the selection",
@@ -279,10 +271,8 @@ export const KEYS: KeySpec[] = [
   {
     command: "toggleSelection",
     description: "Select or unselect the block",
-    keys: ["Space", "Alt-Space"],
-    test: (e) =>
-      (plain(e) && e.key === " ") ||
-      (altOnly(e) && (e.key === " " || e.code === "Space")),
+    keys: ["Space"],
+    test: (e) => plain(e) && e.key === " ",
   },
   {
     command: "readAncestors",
@@ -317,49 +307,44 @@ export const KEYS: KeySpec[] = [
   {
     command: "expandOrChild",
     description: "Expand, or go to the first child",
-    keys: ["Right", "Ctrl-Alt-Right"],
-    test: (e) =>
-      (plain(e) && e.key === "ArrowRight") ||
-      (ctrlAlt(e) && e.key === "ArrowRight"),
+    keys: ["Right"],
+    test: (e) => plain(e) && e.key === "ArrowRight",
   },
   {
     command: "collapseOrParent",
     description: "Collapse, or go to the parent",
-    keys: ["Left", "Ctrl-Alt-Left"],
-    test: (e) =>
-      (plain(e) && e.key === "ArrowLeft") ||
-      (ctrlAlt(e) && e.key === "ArrowLeft"),
+    keys: ["Left"],
+    test: (e) => plain(e) && e.key === "ArrowLeft",
   },
   {
     command: "grow",
     description: "Select the parent block (grow the selection)",
-    keys: ["Alt-="],
-    test: (e) => altOnly(e) && (e.code === "Equal" || e.key === "="),
+    keys: [], // (only the shared defaults, below)
+    test: () => false,
   },
   {
     command: "shrink",
     description: "Go back to the selection before the last grow",
-    keys: ["Alt--"],
-    test: (e) => altOnly(e) && (e.code === "Minus" || e.key === "-"),
+    keys: [], // (only the shared defaults, below)
+    test: () => false,
   },
   {
     command: "extendNext",
     description: "Add the next sibling to the selection",
-    keys: ["Shift-Ctrl-Alt-Down", "Shift-Ctrl-Alt-PageDown"],
-    test: (e) =>
-      shiftCtrlAlt(e) && (e.key === "ArrowDown" || e.key === "PageDown"),
+    keys: [], // (only the shared defaults, below)
+    test: () => false,
   },
   {
     command: "extendPrevious",
     description: "Add the previous sibling to the selection",
-    keys: ["Shift-Ctrl-Alt-Up", "Shift-Ctrl-Alt-PageUp"],
-    test: (e) => shiftCtrlAlt(e) && (e.key === "ArrowUp" || e.key === "PageUp"),
+    keys: [], // (only the shared defaults, below)
+    test: () => false,
   },
   {
     command: "selectSiblings",
     description: "Select all the siblings of the block",
-    keys: ["Alt-S"],
-    test: (e) => altOnly(e) && (e.code === "KeyS" || e.key === "s"),
+    keys: [], // (only the shared defaults, below)
+    test: () => false,
   },
   {
     command: "delete",
@@ -382,6 +367,34 @@ export const KEYS: KeySpec[] = [
   },
 ];
 
+const CODES: Record<string, string> = {
+  Space: "Space",
+  "=": "Equal",
+  "-": "Minus",
+};
+/**
+ * Does the key press mean this chord (`Shift-Ctrl-Alt-ArrowDown`, `Alt-=`, `Alt-s`, `Alt-Space`, `Alt-PageUp`)? The modifiers must be exactly
+ * those of the chord. A named key (arrows, Home, End, PageUp, PageDown) matches on `key` or `code`. A character matches on `key` when that
+ * is printable ASCII, else on the physical `code`: on a Mac, Option changes the character (Option-= is "\u2260", Option-- is an en dash,
+ * Option-s is "\u00df", Option-Space a no-break space, Option-letters are accents) while `code` stays "Equal", "Minus", "KeyS", "Space".
+ * (CodeMirror's keymap strings match `key`, so they never fire there; Playwright's `Alt+Equal` gives `key` "=", so tests missed it.)
+ */
+export function chordMatches(chord: string, e: KeyboardEvent): boolean {
+  const parts = chord.split(/-(?=.)/);
+  const name = parts.pop() as string;
+  if (
+    parts.includes("Ctrl") !== e.ctrlKey ||
+    parts.includes("Alt") !== e.altKey ||
+    parts.includes("Shift") !== e.shiftKey ||
+    parts.includes("Cmd") !== e.metaKey
+  )
+    return false;
+  if (name.length > 1 && !CODES[name]) return e.key === name || e.code === name;
+  const ch = name === "Space" ? " " : name;
+  if (/^[ -~]$/.test(e.key)) return e.key.toLowerCase() === ch.toLowerCase();
+  return e.code === (CODES[name] ?? "Key" + name.toUpperCase());
+}
+
 /** the command a key press means, or null */
 export function commandOf(e: KeyboardEvent, mac: boolean): Command | null {
   for (const k of KEYS) if (k.test(e, mac)) return k.command;
@@ -394,11 +407,13 @@ export function writeKey(key: string, mac: boolean): string {
 }
 
 /**
- * Structured mode (a plain text view that knows the tree) uses block mode's command ids with the same meanings. A block key that is also a
- * text-editing key of a plain view (the arrows, Home, End, Space) cannot be used as it is, so the structured key is the nearest chord
- * CodeMirror's default keymap does not use (see spec/structured-motion.test.ts, which checks that none overlaps CodeMirror or another
- * structured key). Written in CodeMirror's syntax: `mac` and `other`. The block table accepts the structured chords of the last eight
- * commands (Ctrl-Alt-Right / Left, Alt-Space, Alt-=, Alt--, extend, Alt-S) too, so the same keys work in both modes.
+ * The default keys: ONE table the two modes share (block mode's focused blocks, structured mode's text). Each command has the block
+ * table's id and the same meaning in both. A block key that is also a text-editing key of a plain view (the arrows, Home, End, Space) cannot
+ * be the shared one, so the shared key is the nearest chord CodeMirror's default keymap does not use (spec/structured-motion.test.ts checks
+ * that none overlaps CodeMirror or another shared key). Each mode adds its own extras: block mode the plain keys of `KEYS`, structured mode
+ * `STRUCTURED_EDIT_KEYS`. Written in CodeMirror's syntax: `mac` and `other`; structured mode listens to the chord of its platform only
+ * (Ctrl-Alt-Up / Down is CodeMirror's add-cursor off the Mac), block mode accepts both platforms' chords and the `also` ones (it has no
+ * add-cursor, so Ctrl-Alt-Up / Down works there on every platform).
  */
 export type StructuredCommand =
   | "next"
@@ -420,20 +435,24 @@ export interface StructuredKeySpec {
   description: string;
   mac: string;
   other: string;
+  /** more chords that block mode accepts */
+  also?: string[];
 }
 
-export const STRUCTURED_KEYS: StructuredKeySpec[] = [
+export const DEFAULT_KEYS: StructuredKeySpec[] = [
   {
     command: "next",
-    description: "Next node in document order (as Down in block mode)",
+    description: "Next block / node in tree order (Down in block mode)",
     mac: "Ctrl-Alt-ArrowDown",
     other: "Ctrl-Alt-PageDown",
+    also: ["Ctrl-Alt-ArrowDown"],
   },
   {
     command: "previous",
-    description: "Previous node in document order (as Up in block mode)",
+    description: "Previous block / node in tree order (Up in block mode)",
     mac: "Ctrl-Alt-ArrowUp",
     other: "Ctrl-Alt-PageUp",
+    also: ["Ctrl-Alt-ArrowUp"],
   },
   {
     command: "expandOrChild",
@@ -449,45 +468,49 @@ export const STRUCTURED_KEYS: StructuredKeySpec[] = [
   },
   {
     command: "first",
-    description: "First node of the document",
+    description: "First block / node of the document",
     mac: "Alt-Home",
     other: "Alt-Home",
   },
   {
     command: "last",
-    description: "Last visible node of the document",
+    description: "Last visible block / node of the document",
     mac: "Alt-End",
     other: "Alt-End",
   },
   {
     command: "toggleSelection",
-    description: "Select the node at the caret",
+    description: "Select (or unselect) the block / the node at the caret",
     mac: "Alt-Space",
     other: "Alt-Space",
   },
   {
     command: "grow",
-    description: "Grow the selection to the parent",
+    description: "Select the parent (a caret first selects its node)",
     mac: "Alt-=",
     other: "Alt-=",
   },
   {
     command: "shrink",
-    description: "Shrink the selection to the previous one",
+    description: "Go back to the selection before the last grow",
     mac: "Alt--",
     other: "Alt--",
   },
   {
     command: "extendNext",
-    description: "Extend the selection by the next sibling",
+    description:
+      "Add the next sibling to the selection (a caret first selects its node)",
     mac: "Shift-Ctrl-Alt-ArrowDown",
     other: "Shift-Ctrl-Alt-PageDown",
+    also: ["Shift-Ctrl-Alt-ArrowDown"],
   },
   {
     command: "extendPrevious",
-    description: "Extend the selection by the previous sibling",
+    description:
+      "Add the previous sibling to the selection (a caret first selects its node)",
     mac: "Shift-Ctrl-Alt-ArrowUp",
     other: "Shift-Ctrl-Alt-PageUp",
+    also: ["Shift-Ctrl-Alt-ArrowUp"],
   },
   {
     command: "selectSiblings",
@@ -496,6 +519,22 @@ export const STRUCTURED_KEYS: StructuredKeySpec[] = [
     other: "Alt-s",
   },
 ];
+
+/** the chords block mode accepts for a shared command (both platforms') */
+export const blockChords = (k: StructuredKeySpec): string[] => [
+  ...new Set([k.mac, k.other, ...(k.also ?? [])]),
+];
+
+/** the block table: its own keys, and the shared defaults as more ways to press the same commands (they are listed once, by `DEFAULT_KEYS`) */
+export const KEYS: KeySpec[] = BLOCK_KEYS.map((k) => {
+  const d = DEFAULT_KEYS.find((x) => x.command === k.command);
+  if (!d) return k;
+  const chords = blockChords(d);
+  return {
+    ...k,
+    test: (e, mac) => k.test(e, mac) || chords.some((c) => chordMatches(c, e)),
+  };
+});
 
 /**
  * Structured mode's structural edits that block mode has no key for (stage E): move the selected node(s) one place up or down among their

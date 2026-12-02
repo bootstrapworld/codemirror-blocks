@@ -2,7 +2,7 @@
  * EXPERIMENT. The help dialog (Shift-Ctrl-/): the keys of `keys.ts` in a table, in a modal box next to the editor. Escape or the button
  * closes it and the focus goes back to where it was. The old editor's dialog is the same list ("Keyboard Shortcuts").
  */
-import { KEYS, STRUCTURED_EDIT_KEYS, STRUCTURED_KEYS, writeKey } from "./keys";
+import { DEFAULT_KEYS, KEYS, STRUCTURED_EDIT_KEYS, writeKey } from "./keys";
 import { modalOpen, trapTab } from "./modal";
 
 export interface Help {
@@ -28,6 +28,7 @@ export function openHelp(
   table.className = "shortcuts";
   const body = doc.createElement("tbody");
   for (const k of KEYS) {
+    if (!k.keys.length) continue; // (only in the shared table below)
     const tr = doc.createElement("tr");
     const what = doc.createElement("td");
     what.textContent = k.description;
@@ -42,25 +43,33 @@ export function openHelp(
   }
   table.appendChild(body);
   box.appendChild(table);
-  // the keys of structured mode (a plain text view that knows the tree), from its own table
-  const h3 = doc.createElement("h3");
-  h3.textContent = "Structured mode";
-  const stable = doc.createElement("table");
-  stable.className = "shortcuts structured-shortcuts";
-  const sbody = doc.createElement("tbody");
-  for (const k of [...STRUCTURED_KEYS, ...STRUCTURED_EDIT_KEYS]) {
-    const tr = doc.createElement("tr");
-    const what = doc.createElement("td");
-    what.textContent = k.description;
-    const keys = doc.createElement("td");
-    const kbd = doc.createElement("kbd");
-    kbd.textContent = (mac ? k.mac : k.other).replace(/Arrow/g, "");
-    keys.appendChild(kbd);
-    tr.append(what, keys);
-    sbody.appendChild(tr);
-  }
-  stable.appendChild(sbody);
-  box.append(h3, stable);
+  // the keys both modes share (one table of defaults, listed once), then the keys of structured mode alone
+  const section = (
+    title: string,
+    cls: string,
+    rows: { description: string; mac: string; other: string }[]
+  ): void => {
+    const h3 = doc.createElement("h3");
+    h3.textContent = title;
+    const t = doc.createElement("table");
+    t.className = "shortcuts " + cls;
+    const tb = doc.createElement("tbody");
+    for (const k of rows) {
+      const tr = doc.createElement("tr");
+      const what = doc.createElement("td");
+      what.textContent = k.description;
+      const keys = doc.createElement("td");
+      const kbd = doc.createElement("kbd");
+      kbd.textContent = (mac ? k.mac : k.other).replace(/Arrow/g, "");
+      keys.appendChild(kbd);
+      tr.append(what, keys);
+      tb.appendChild(tr);
+    }
+    t.appendChild(tb);
+    box.append(h3, t);
+  };
+  section("Block and structured mode", "shared-shortcuts", DEFAULT_KEYS);
+  section("Structured mode", "structured-shortcuts", STRUCTURED_EDIT_KEYS);
   const close = doc.createElement("button");
   close.textContent = "Close";
   close.className = "closeDialog";

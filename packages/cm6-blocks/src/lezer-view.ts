@@ -5562,6 +5562,10 @@ function structureHost(get0: () => LezerBlockEditor | undefined): Host {
     attached: (n) => get().isAttachedComment(n),
     closed: (s, n) => structured.isClosed(host, s, n),
     foldKey: (s) => structured.foldKeyOf(s),
+    refuse: (event, text) => {
+      get().sound("beep", event);
+      get().say(text);
+    },
     ready: () => {
       const e = get0();
       return !!e && internals.has(e);

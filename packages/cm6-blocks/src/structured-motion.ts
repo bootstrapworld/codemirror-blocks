@@ -8,12 +8,14 @@ import {
   EditorSelection,
   type EditorState,
   StateEffect,
+  Prec,
   StateField,
   type Extension,
 } from "@codemirror/state";
-import { type EditorView, keymap } from "@codemirror/view";
+import { EditorView } from "@codemirror/view";
 import type { BNode, Slot } from "./types";
-import { STRUCTURED_KEYS, type StructuredCommand } from "./keys";
+import { DEFAULT_KEYS, chordMatches, type StructuredCommand } from "./keys";
+import type { SoundEvent } from "./sound";
 
 export interface MotionHost {
   nodeAt(state: EditorState, pos: number): BNode | null;
@@ -28,6 +30,8 @@ export interface MotionHost {
   closed(state: EditorState, n: BNode): boolean;
   /** what the folds of a state are, as one value that changes when they do (the list of visible nodes is cached by it, per tree); absent: no caching */
   foldKey?(state: EditorState): unknown;
+  /** a command that cannot apply: beep (the event) and say why; absent: nothing */
+  refuse?(event: SoundEvent, text: string): void;
 }
 export interface Sel {
   anchor: number;
@@ -302,12 +306,13 @@ export function grow(h: MotionHost, s: EditorState, sel: Sel): Sel | null {
   }
   return null;
 }
-/** the selected siblings plus the next one (the end moves); a caret first takes the node */
+/** the selected siblings plus the next one (the end moves); a caret or a partial selection first takes the node */
 export function extendNext(
   h: MotionHost,
   s: EditorState,
   sel: Sel
 ): Sel | null {
+  if (!wholeNodes(h, s, lo(sel), hi(sel))) return selectNode(h, s, sel);
   const f = focus(h, s, sel);
   if (!f.length) return null;
   const sl = sibs(h, s, f[0]);
@@ -320,6 +325,7 @@ export function extendPrevious(
   s: EditorState,
   sel: Sel
 ): Sel | null {
+  if (!wholeNodes(h, s, lo(sel), hi(sel))) return selectNode(h, s, sel);
   const f = focus(h, s, sel);
   if (!f.length) return null;
   const sl = sibs(h, s, f[0]);
@@ -403,6 +409,25 @@ const apply = (
     effects: effect ? [effect] : [],
   });
 
+/** what a motion that cannot apply says (the sound event of block mode's same refusal, and the words) */
+const REFUSALS: Record<StructuredCommand, [SoundEvent, string]> = {
+  next: ["no-next", "No next node"],
+  previous: ["no-previous", "No previous node"],
+  expandOrChild: ["no-child", "No child"],
+  collapseOrParent: ["no-parent", "No parent"],
+  first: ["no-previous", "Already at the first node"],
+  last: ["no-next", "Already at the last node"],
+  toggleSelection: [
+    "select-refused",
+    "No node to select here, or it is selected already",
+  ],
+  grow: ["no-parent", "Nothing larger to select"],
+  shrink: ["no-previous", "Nothing to shrink back to"],
+  extendNext: ["no-next", "No next sibling to add"],
+  extendPrevious: ["no-previous", "No previous sibling to add"],
+  selectSiblings: ["select-refused", "The siblings are selected already"],
+};
+
 /** the commands, as CodeMirror commands (true when the selection moved) */
 export function motionCommands(
   h: MotionHost
@@ -412,7 +437,12 @@ export function motionCommands(
     out[id as StructuredCommand] = (view) => {
       const prev = selOf(view);
       const next = f(h, view.state, prev);
-      if (!next) return true; // (an edge of the tree: nothing to do, and the key is still ours)
+      if (!next || same(next, prev)) {
+        // (an edge of the tree, or nothing to do: the key is still ours, and it says so)
+        const [ev, text] = REFUSALS[id as StructuredCommand];
+        h.refuse?.(ev, text);
+        return true;
+      }
       apply(view, next, id === "grow" ? pushed.of({ prev, next }) : undefined);
       return true;
     };
@@ -421,22 +451,32 @@ export function motionCommands(
     const v = view.state.field(historyField);
     const to = v.stack[v.stack.length - 1];
     if (to) apply(view, to, popped.of(to));
+    else h.refuse?.("no-previous", REFUSALS.shrink[1]);
     return true;
   };
   return out;
 }
 
-/** the extension: the history field and the keymap of `STRUCTURED_KEYS` (per platform) */
+/**
+ * the extension: the history field and the keys of `DEFAULT_KEYS` (the chord of the platform), matched on `code` as well as `key` (a Mac's
+ * Option changes `key`: Option-= is a different character) by a keydown handler before the keymaps
+ */
 export function structuredMotion(h: MotionHost, mac: boolean): Extension {
   const cmds = motionCommands(h);
   return [
     historyField,
-    keymap.of(
-      STRUCTURED_KEYS.map((k) => ({
-        key: mac ? k.mac : k.other,
-        run: cmds[k.command],
-        preventDefault: true,
-      }))
+    Prec.high(
+      EditorView.domEventHandlers({
+        keydown(e, view) {
+          for (const k of DEFAULT_KEYS) {
+            if (!chordMatches(mac ? k.mac : k.other, e)) continue;
+            e.preventDefault();
+            cmds[k.command](view);
+            return true;
+          }
+          return false;
+        },
+      })
     ),
   ];
 }

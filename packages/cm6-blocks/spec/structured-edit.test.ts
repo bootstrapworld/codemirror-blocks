@@ -201,10 +201,14 @@ function structDriver(l: Lang, prog: string): Driver {
   return d;
 }
 const altKey = (view: LezerBlockEditor["view"], k: string): void => {
-  runScopeHandlers(
-    view,
-    new KeyboardEvent("keydown", { key: k, altKey: true, bubbles: true }),
-    "editor"
+  view.contentDOM.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key: k,
+      code: k,
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    })
   );
 };
 

@@ -33,9 +33,12 @@ export interface TypingHost {
   refuse(message: string): void;
 }
 
-/** what each language pairs when it is typed */
+/**
+ * what each language pairs when it is typed (and wraps a selection). Scheme: ( [ { (Racket reads braces as parens) and the double quote;
+ * its single quote is the quote prefix ('x), not a pair, so it is not here.
+ */
 export const PAIRS: Record<string, { brackets: string; quotes: string }> = {
-  scheme: { brackets: "([", quotes: "" },
+  scheme: { brackets: "([{", quotes: '"' },
   javascript: { brackets: "([{", quotes: "'\"`" },
   python: { brackets: "([{", quotes: "'\"" },
 };
@@ -102,6 +105,8 @@ export function typedAt(
       return { changes: [], anchor: from + 1, head: from + 1 };
     }
     if (where !== "code") return null;
+    // scheme's character literal `#\"`
+    if (h.lang() === "scheme" && prev === "\\") return null;
     // python's triple quote: `""` and a third quote makes `""""""` with the caret in the middle
     if (
       h.lang() === "python" &&

@@ -9,7 +9,7 @@ import type { EditorState } from "@codemirror/state";
 import { make } from "./helpers";
 import { LANGS, mulberry32 } from "./steps";
 import { rangeOf, structureOf, treeOf } from "../src/lezer-view";
-import { KEYS, STRUCTURED_EDIT_KEYS, STRUCTURED_KEYS } from "../src/keys";
+import { KEYS, STRUCTURED_EDIT_KEYS, DEFAULT_KEYS } from "../src/keys";
 import { nextBlock, prevBlock, lastBlock } from "../src/interact";
 import {
   MOTIONS,
@@ -352,7 +352,7 @@ describe("the structured key table", () => {
     (mac) => {
       const cm = cmKeys(mac);
       const seen = new Set<string>();
-      for (const k of [...STRUCTURED_KEYS, ...STRUCTURED_EDIT_KEYS]) {
+      for (const k of [...DEFAULT_KEYS, ...STRUCTURED_EDIT_KEYS]) {
         const n = norm(sKey(k, mac), mac);
         expect([k.command, n, cm.has(n)]).toEqual([k.command, n, false]);
         expect(seen.has(n)).toBe(false);
@@ -361,17 +361,17 @@ describe("the structured key table", () => {
     }
   );
   test("a structured key is never a plain text-editing key", () => {
-    for (const k of [...STRUCTURED_KEYS, ...STRUCTURED_EDIT_KEYS])
+    for (const k of [...DEFAULT_KEYS, ...STRUCTURED_EDIT_KEYS])
       for (const mac of [true, false])
         expect(sKey(k, mac)).toMatch(/(Alt|Ctrl|Cmd|Mod)-/);
   });
   test("shared commands exist in the block table, with the same id", () => {
     const ids = new Set(KEYS.map((k) => k.command));
-    for (const k of STRUCTURED_KEYS) expect(ids.has(k.command)).toBe(true);
-    expect(new Set(STRUCTURED_KEYS.map((k) => k.command)).size).toBe(
-      STRUCTURED_KEYS.length
+    for (const k of DEFAULT_KEYS) expect(ids.has(k.command)).toBe(true);
+    expect(new Set(DEFAULT_KEYS.map((k) => k.command)).size).toBe(
+      DEFAULT_KEYS.length
     );
-    expect(Object.keys(MOTIONS).length + 1).toBe(STRUCTURED_KEYS.length);
+    expect(Object.keys(MOTIONS).length + 1).toBe(DEFAULT_KEYS.length);
   });
   test("the keymap is live in structured mode and the plain arrows are left to CodeMirror", () => {
     const ed = make("scheme", "(f 1 (g 2) 3)");
@@ -386,7 +386,7 @@ describe("the structured key table", () => {
         })
       );
     const mac = /Mac|iPhone|iPad/.test(navigator.platform || "");
-    const k = STRUCTURED_KEYS.find((x) => x.command === "next")!;
+    const k = DEFAULT_KEYS.find((x) => x.command === "next")!;
     expect(sKey(k, mac)).toBeTruthy();
     fire({ key: "ArrowRight" });
     expect(ed.view.state.selection.main.empty).toBe(true); // (a plain arrow selects no node)
