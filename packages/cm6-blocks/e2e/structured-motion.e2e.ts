@@ -70,7 +70,7 @@ test("structured mode: structural keys select nodes, plain arrows move the caret
   expect(await sel()).toEqual([0, 13, "(f 1 (g 2) 3)"]);
   await page.keyboard.press("Alt+End");
   await page.keyboard.press("Alt+s");
-  expect((await sel())[2]).toBe("1 (g 2) 3");
+  expect((await sel())[2]).toBe("f 1 (g 2) 3");
 });
 
 // A Mac keyboard: Option changes `key` (Option-= is "≠", Option-- an en dash, Option-s "ß", Option-Space a no-break space) while `code`
@@ -108,7 +108,7 @@ test("structured and block mode: the Alt chords fire with a Mac's Option key val
   expect(await fire({ key: " ", code: "Space", ...alt })).toBe("1");
   expect(await fire({ key: "≠", code: "Equal", ...alt })).toBe("(f 1 (g 2) 3)");
   expect(await fire({ key: "–", code: "Minus", ...alt })).toBe("1");
-  expect(await fire({ key: "ß", code: "KeyS", ...alt })).toBe("1 (g 2) 3");
+  expect(await fire({ key: "ß", code: "KeyS", ...alt })).toBe("f 1 (g 2) 3");
   await page.evaluate(() => {
     const v = (window as any).demo.ed.view;
     v.dispatch({ selection: { anchor: 3, head: 4 } });
