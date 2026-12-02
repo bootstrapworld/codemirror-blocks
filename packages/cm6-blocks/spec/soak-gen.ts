@@ -38,6 +38,7 @@
  */
 import * as fs from "fs";
 import * as path from "path";
+import { DEFAULT_KEYS } from "../src/keys";
 
 export type Rnd = () => number;
 export type Lang = "scheme" | "javascript" | "python";
@@ -1133,6 +1134,238 @@ export function browserify(steps: Step[], seed: number): void {
   });
 }
 
+// ---- the keyboard commands (the shared motion, selection, fold and move keys) ----
+
+/** the commands a `keys` press can be: the ids are the shared table's (`DEFAULT_KEYS`) where it has one; the fold keys are CodeMirror's */
+export const KEY_COMMANDS = [
+  "next",
+  "previous",
+  "into",
+  "out",
+  "first",
+  "last",
+  "select",
+  "grow",
+  "shrink",
+  "extendNext",
+  "extendPrevious",
+  "siblings",
+  "foldAt",
+  "unfoldAt",
+  "foldAll",
+  "unfoldAll",
+  "moveUp",
+  "moveDown",
+] as const;
+export type KeyCommand = (typeof KEY_COMMANDS)[number];
+/** the ids of the shared table for the commands that are in it */
+const SHARED_ID: Partial<Record<KeyCommand, string>> = {
+  next: "next",
+  previous: "previous",
+  into: "expandOrChild",
+  out: "collapseOrParent",
+  first: "first",
+  last: "last",
+  select: "toggleSelection",
+  grow: "grow",
+  shrink: "shrink",
+  extendNext: "extendNext",
+  extendPrevious: "extendPrevious",
+  siblings: "selectSiblings",
+  moveUp: "moveUp",
+  moveDown: "moveDown",
+};
+/** keys that mean no command (and have no effect of their own: a test of the matcher's "no") */
+export const NOISE_KEYS = ["Escape", "F13", "Shift", "Dead", "Alt", "Meta"];
+/** the commands that change the text (all others never do) */
+export const EDITING_KEYS: readonly string[] = ["moveUp", "moveDown"];
+/** the commands that make a selection of whole nodes */
+export const SELECTING_KEYS: readonly string[] = [
+  "select",
+  "grow",
+  "shrink",
+  "extendNext",
+  "extendPrevious",
+  "siblings",
+  "first",
+  "last",
+];
+/** the commands that fold (block mode's fold needs the layout of a page in Chromium; jsdom runs them too) */
+export const FOLD_KEYS: readonly string[] = [
+  "foldAt",
+  "unfoldAt",
+  "foldAll",
+  "unfoldAll",
+];
+/**
+ * FINDING (soak, round of the keys): in block mode these commands do nothing, silently, at the edge of the tree (`first` on the first block,
+ * `last` on the last, `previous` on the first, `next` on the last, `into` on a leaf, `out` on a top-level block, `select` on a block
+ * with nothing to select), where structured mode (and block mode's grow, shrink, extend, siblings and move) say why. The soak does not hold
+ * block mode to an announcement for them until that is decided; `CMB6_SOAK_STRICT_KEYS=1` does.
+ */
+export const SILENT_IN_BLOCKS: readonly string[] = [
+  "first",
+  "last",
+  "next",
+  "previous",
+  "into",
+  "out",
+  "select",
+];
+export const STRICT_KEYS = process.env.CMB6_SOAK_STRICT_KEYS === "1";
+/** a key press of a `keys` step: `c` the command (or "noise" with its key `k`), `o` the Option-rewritten key values of a Mac keyboard (else plain ones), `p` block mode: the Mac's chord of the command (else the other platform's) */
+export interface KeyPress {
+  c: KeyCommand | "noise";
+  o: boolean;
+  p: boolean;
+  k?: string;
+}
+const KEY_CODE: Record<string, number> = {
+  ArrowLeft: 37,
+  ArrowUp: 38,
+  ArrowRight: 39,
+  ArrowDown: 40,
+  PageUp: 33,
+  PageDown: 34,
+  End: 35,
+  Home: 36,
+  Space: 32,
+  "=": 187,
+  "-": 189,
+  "[": 219,
+  "]": 221,
+};
+/** what Option makes of a character key on a Mac keyboard (the physical key stays in `code`) */
+const OPTION_KEY: Record<string, string> = {
+  "=": "≠",
+  "-": "–",
+  s: "ß",
+  Space: " ",
+  "[": "“",
+  "]": "‘",
+};
+/**
+ * The chord (in `chordMatches` syntax) a press stands for. `structured`: the mode's own platform chord (`platformMac`); block mode takes
+ * both platforms', `p` picks one. The fold keys are not in the shared table: block mode takes Cmd-Alt-[ / ] at the caret on every platform
+ * (Ctrl-Shift-] there is "edit the comment"); structured mode uses CodeMirror's keymap: Cmd-Alt on a Mac, Ctrl-Shift elsewhere.
+ */
+export function chordOf(
+  press: KeyPress,
+  structured: boolean,
+  platformMac: boolean
+): string | null {
+  const c = press.c as KeyCommand;
+  const useMac = structured ? platformMac : press.p;
+  if (c === "foldAll") return "Ctrl-Alt-[";
+  if (c === "unfoldAll") return "Ctrl-Alt-]";
+  if (c === "foldAt" || c === "unfoldAt") {
+    const b = c === "foldAt" ? "[" : "]";
+    return !structured || platformMac ? `Cmd-Alt-${b}` : `Ctrl-Shift-${b}`;
+  }
+  const id = SHARED_ID[c];
+  const k = DEFAULT_KEYS.find((x) => x.command === id);
+  return k ? (useMac ? k.mac : k.other) : null;
+}
+/** the keydown a chord is, with a Mac's Option values for the character keys (`option`) or plain ones */
+export function chordInit(
+  chord: string,
+  option: boolean
+): {
+  key: string;
+  code: string;
+  keyCode: number;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+  metaKey: boolean;
+} {
+  const parts = chord.split(/-(?=.)/);
+  const name = parts.pop() as string;
+  const init = {
+    key: name,
+    code: name,
+    keyCode: KEY_CODE[name] ?? name.toUpperCase().charCodeAt(0),
+    ctrlKey: parts.includes("Ctrl"),
+    shiftKey: parts.includes("Shift"),
+    altKey: parts.includes("Alt"),
+    metaKey: parts.includes("Cmd"),
+  };
+  if (name === "Space") init.key = " ";
+  if (name === "=") init.code = "Equal";
+  if (name === "-") init.code = "Minus";
+  if (name === "[") init.code = "BracketLeft";
+  if (name === "]") init.code = "BracketRight";
+  if (/^[a-z]$/.test(name)) init.code = "Key" + name.toUpperCase();
+  if (init.shiftKey && (name === "[" || name === "]"))
+    init.key = name === "[" ? "{" : "}";
+  else if (option && init.altKey && OPTION_KEY[name])
+    init.key = OPTION_KEY[name];
+  return init;
+}
+/** Playwright's name for the chord (a real key press) */
+export function playwrightChord(chord: string): string {
+  const parts = chord.split(/-(?=.)/);
+  const name = parts.pop() as string;
+  const names: Record<string, string> = { Ctrl: "Control", Cmd: "Meta" };
+  const mods = ["Shift", "Ctrl", "Alt", "Cmd"]
+    .filter((m) => parts.includes(m))
+    .map((m) => names[m] ?? m);
+  const keys: Record<string, string> = {
+    "=": "Equal",
+    "-": "Minus",
+    "[": "BracketLeft",
+    "]": "BracketRight",
+  };
+  return [...mods, keys[name] ?? name].join("+");
+}
+/** the key presses of a `keys` step (1 to 6): commands, with a few keys that are no command between them; half of the presses have a Mac's values */
+export function genKeyPresses(rnd: Rnd): KeyPress[] {
+  const n = 1 + Math.floor(rnd() * 6);
+  const out: KeyPress[] = [];
+  for (let i = 0; i < n; i++) {
+    if (rnd() < 0.15)
+      out.push({
+        c: "noise",
+        o: rnd() < 0.5,
+        p: false,
+        k: pick(rnd, NOISE_KEYS),
+      });
+    else
+      out.push({
+        c: pick(rnd, KEY_COMMANDS),
+        o: rnd() < 0.5,
+        p: rnd() < 0.5,
+      });
+  }
+  return out;
+}
+/** the step: `a` where it starts (a block, or a place in the text), `mode` the mode it is made in ("blocks" or "structured"; the mode of before is restored) */
+export function keysStep(rnd: Rnd): Step {
+  return {
+    op: "keys",
+    a: f(rnd),
+    mode: pick(rnd, ["blocks", "structured"]),
+    presses: genKeyPresses(rnd),
+  };
+}
+/** the fraction of steps that are key steps (0.1; `CMB6_SOAK_KEY_STEPS`, 0 turns it off) */
+export function keyShare(): number {
+  const v = Number(process.env.CMB6_SOAK_KEY_STEPS);
+  return process.env.CMB6_SOAK_KEY_STEPS === undefined ||
+    process.env.CMB6_SOAK_KEY_STEPS === "" ||
+    !Number.isFinite(v)
+    ? 0.1
+    : Math.max(0, Math.min(1, v));
+}
+/** Replace some steps with key steps, in place, with a generator of its own (the other steps are what they were) */
+export function keyify(steps: Step[], seed: number): void {
+  const rnd = mulberry32(seed * 15485863 + 29);
+  const share = keyShare();
+  steps.forEach((s, i) => {
+    if (rnd() < share) steps[i] = keysStep(rnd);
+  });
+}
+
 export interface Sequence {
   engine: Engine;
   seed: number;
@@ -1165,6 +1398,7 @@ export function makeSequence(
     touchify(steps, seed);
     browserify(steps, seed);
   }
+  keyify(steps, seed);
   return { engine, seed, language, code, steps, motion, editor };
 }
 
@@ -1195,6 +1429,23 @@ export async function shrink(
       } else i += chunk;
     }
     if (!removed || chunk === 1) chunk = Math.floor(chunk / 2);
+  }
+  // then the key presses inside the key steps (a key step stays a step: its presses are dropped one at a time)
+  for (let i = 0; i < cur.length && runs < maxRuns; i++) {
+    if (cur[i].op !== "keys" || !Array.isArray(cur[i].presses)) continue;
+    for (
+      let j = (cur[i].presses as KeyPress[]).length - 1;
+      j >= 0 && runs < maxRuns;
+      j--
+    ) {
+      const now = cur[i].presses as KeyPress[];
+      if (now.length < 2 || j >= now.length) continue;
+      const cand = cur.map((s, k) =>
+        k === i ? { ...s, presses: now.filter((_, m) => m !== j) } : s
+      );
+      runs++;
+      if (await stillFails(cand)) cur = cand;
+    }
   }
   return cur;
 }

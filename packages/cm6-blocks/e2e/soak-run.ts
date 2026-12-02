@@ -6,7 +6,16 @@ import type { Browser, CDPSession, Page } from "@playwright/test";
 import { a11yProblems, focusProblem } from "../spec/soak-dom";
 import {
   at,
+  chordInit,
+  chordOf,
   defaultEditor,
+  EDITING_KEYS,
+  FOLD_KEYS,
+  KeyPress,
+  playwrightChord,
+  SELECTING_KEYS,
+  SILENT_IN_BLOCKS,
+  STRICT_KEYS,
   makeSequence,
   Sequence,
   shrink,
@@ -1053,6 +1062,196 @@ export async function runChromium(
               `structured ${what}: redo did not give the edit back`
             );
           editsMade++;
+        }
+        return;
+      }
+      case "keys": {
+        // the shared keyboard commands in block mode or structured mode (plain presses are real keys, the Option-valued ones and the keys that
+        // mean no command are KeyboardEvents dispatched on the focused element), then the mode of before again. The invariants are those of
+        // spec/soak-jsdom.ts's `runKeys` that the page can read: only a move changes the text; a press that did nothing said why (block mode
+        // is not held to it for SILENT_IN_BLOCKS); grow then shrink gives the selection back; an accepted move keeps the words, the lines and
+        // the top-level blocks and a program that parsed parsing; the focus stays in the editor; undo restores the text
+        const wantStructured = s.mode === "structured";
+        const prev = m;
+        const modeNow = async (): Promise<string> => mode();
+        if (wantStructured) {
+          if (blocks) await toggleAndSettle();
+          await evaluate(() => {
+            const d = (window as any).demo;
+            d.ed.setMode("structured");
+          });
+        } else if (m !== "blocks") {
+          const bad = await evaluate(
+            () => (window as any).demo.ed.modeProblem?.() ?? null
+          );
+          if (bad !== null) return;
+          await evaluate(() => (window as any).demo.ed.setMode("blocks"));
+          await settle();
+        }
+        if ((await modeNow()) !== (wantStructured ? "structured" : "blocks")) {
+          return;
+        }
+        const platformMac: boolean = await evaluate(() =>
+          /Mac|iPhone|iPad/.test(navigator.platform || "")
+        );
+        if (wantStructured) {
+          await evaluate((a: any) => {
+            const v = (window as any).demo.ed.view;
+            v.focus();
+            v.dispatch({
+              selection: {
+                anchor: Math.min(
+                  v.state.doc.length,
+                  Math.floor(a.a * (v.state.doc.length + 1))
+                ),
+              },
+            });
+          }, s as any);
+        } else if (!(await clickBlock(s.a))) {
+          return;
+        }
+        const snap = (): Promise<any> =>
+          evaluate((structured: boolean) => {
+            const ed = (window as any).demo.ed;
+            const r = ed.view.state.selection.main;
+            const id = (n: any) => (n ? `${n.kind}:${n.from}-${n.to}` : "");
+            return {
+              text: ed.view.state.doc.toString(),
+              sel: structured
+                ? `${r.from}-${r.to}`
+                : ed.selection().map(id).join("|"),
+              focus: structured ? "" : id(ed.focusedNode()),
+              said: JSON.stringify(ed.said),
+              folds: ed.view.dom.querySelectorAll(
+                '[aria-expanded="false"], .cm-foldPlaceholder'
+              ).length,
+              problem: ed.modeProblem?.() ?? null,
+              roots: ed.roots().length,
+              inside: ed.view.dom.contains(document.activeElement),
+            };
+          }, wantStructured);
+        const atoms = (t: string): string =>
+          t
+            .split(/[\s()[\]{},:;]+/)
+            .filter(Boolean)
+            .sort()
+            .join("\u0001");
+        const textStart = await text();
+        let growFrom: string | null = null;
+        const where = (p: KeyPress): string =>
+          `${wantStructured ? "structured" : "block"} mode, ${p.c} ${p.o ? "(Option values)" : "(plain values)"}`;
+        for (const p of (s.presses as KeyPress[]) ?? []) {
+          const before = await snap();
+          let chord: string | null = null;
+          if (p.c !== "noise") {
+            chord = chordOf(p, wantStructured, platformMac);
+            if (!chord) continue;
+          }
+          const editing = EDITING_KEYS.includes(p.c);
+          if (p.c !== "noise" && !p.o)
+            await page.keyboard.press(playwrightChord(chord!));
+          else {
+            const init =
+              p.c === "noise"
+                ? { key: p.k ?? "F13", code: p.k ?? "F13" }
+                : chordInit(chord!, p.o);
+            await evaluate((i: any) => {
+              const ed = (window as any).demo.ed;
+              const el =
+                document.activeElement &&
+                ed.view.dom.contains(document.activeElement)
+                  ? document.activeElement
+                  : ed.view.contentDOM;
+              el.dispatchEvent(
+                new KeyboardEvent("keydown", {
+                  bubbles: true,
+                  cancelable: true,
+                  ...i,
+                })
+              );
+            }, init as any);
+          }
+          await page.waitForTimeout(20);
+          const after = await snap();
+          const textSame = after.text === before.text;
+          const find = (what: string) =>
+            new Finding("keys", `${where(p)}: ${what}`);
+          if (!editing && !textSame) throw find("the text changed");
+          const selSame =
+            before.sel === after.sel &&
+            before.focus === after.focus &&
+            before.folds === after.folds;
+          if (
+            chord &&
+            !FOLD_KEYS.includes(p.c) &&
+            (wantStructured ||
+              STRICT_KEYS ||
+              !SILENT_IN_BLOCKS.includes(p.c)) &&
+            (wantStructured || before.focus !== "" || before.sel !== "") &&
+            textSame &&
+            selSame &&
+            after.said === before.said
+          )
+            throw find("nothing changed and nothing was announced");
+          if (
+            wantStructured &&
+            (SELECTING_KEYS.includes(p.c) || (editing && !textSame)) &&
+            !selSame
+          ) {
+            const [from, to] = String(after.sel).split("-").map(Number);
+            const picked = after.text.slice(from, to);
+            if (to > from && (picked !== picked.trim() || !picked.trim()))
+              throw find(
+                `the selection ${from}-${to} ${JSON.stringify(picked.slice(0, 60))} is not whole nodes`
+              );
+          }
+          if (growFrom !== null && p.c === "shrink" && growFrom !== after.sel)
+            throw find("shrink after grow did not give the selection back");
+          growFrom =
+            p.c === "grow" && before.sel !== after.sel ? before.sel : null;
+          if (editing && !textSame) {
+            if (
+              atoms(before.text) !== atoms(after.text) ||
+              before.text.split("\n").length !==
+                after.text.split("\n").length ||
+              before.roots !== after.roots
+            ) {
+              let d = 0;
+              while (d < before.text.length && before.text[d] === after.text[d])
+                d++;
+              throw find(
+                `the move changed the nodes' texts, from character ${d}: ${JSON.stringify(before.text.slice(Math.max(0, d - 30), d + 70))} became ${JSON.stringify(after.text.slice(Math.max(0, d - 30), d + 70))}`
+              );
+            }
+            if (before.problem === null && after.problem !== null)
+              throw find("the move broke a program that parsed");
+          }
+        }
+        const end = await snap();
+        if (!end.inside)
+          throw new Finding("keys", "the focus left the editor after keys");
+        if (end.text !== textStart) {
+          let k = 0;
+          while ((await text()) !== textStart && k++ < 4) await press("Mod+z");
+          if ((await text()) !== textStart)
+            throw new Finding(
+              "keys",
+              "undo of the keys did not restore the text"
+            );
+          for (; k > 0; k--) await press("Mod+Shift+z");
+          if ((await text()) !== end.text)
+            throw new Finding(
+              "keys",
+              "redo of the keys did not give the edit back"
+            );
+          editsMade++;
+        }
+        if ((await modeNow()) !== prev) {
+          await evaluate(
+            (to: string) => (window as any).demo.ed.setMode(to),
+            prev
+          );
+          await settle();
         }
         return;
       }

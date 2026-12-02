@@ -16,9 +16,18 @@ import {
 import type { BNode, Slot } from "../src/types";
 import { removeOracle, LANGS, shape } from "./steps";
 import { a11yProblems, focusProblem } from "./soak-dom";
+import { chordMatches, commandOf } from "../src/keys";
 import {
   at,
+  chordInit,
+  chordOf,
   defaultEditor,
+  EDITING_KEYS,
+  FOLD_KEYS,
+  SILENT_IN_BLOCKS,
+  STRICT_KEYS,
+  KeyPress,
+  SELECTING_KEYS,
   EditorChoice,
   makeSequence,
   Sequence,
@@ -295,6 +304,245 @@ export function runJsdom(
     return out;
   };
 
+  /** a violation found inside a step (the invariants of `keys`): reported by the next check, whatever the step threw */
+  let found: { invariant: string; message: string } | null = null;
+  const restoreMode = (to: string): void => {
+    if (ed!.mode === to) return;
+    if (to === "blocks") switchMode("blocks");
+    else if (to === "text") switchMode("text");
+    else ed!.setMode("structured");
+  };
+  /**
+   * A `keys` step in the current mode (structured or blocks): the presses are KeyboardEvents built from the shared table's chords
+   * (`chordOf`, `chordInit`: a Mac's Option values for some, plain ones for the others, never a hand-written key), and after each press:
+   * only a move changes the text; a press that did nothing said why; a command that selects selects whole nodes; grow then shrink gives the
+   * selection back; an accepted move keeps the multiset of leaf texts and a program that parsed parsing. At the end: the focus is in the editor,
+   * and undoing what the step did restores the text exactly (redo gives it back).
+   */
+  const runKeys = (s: Step, structured: boolean): void => {
+    type R = { from: number; to: number; leaf: boolean };
+    const nodes = (): R[] => {
+      const out: R[] = [];
+      if (structured) {
+        const host = structureOf(ed!).host;
+        const w = (n: BNode): void => {
+          const r = n.kind === "program" ? null : host.rangeOf(view.state, n);
+          if (r)
+            out.push({
+              from: r.from,
+              to: r.to,
+              leaf: n.slots.every((sl) => !sl.nodes.length),
+            });
+          n.slots.forEach((sl) => sl.nodes.forEach(w));
+        };
+        host.roots(view.state).forEach(w);
+      } else
+        for (const n of blocksOf(ed!))
+          if (n.kind !== "program")
+            out.push({
+              from: n.from,
+              to: n.to,
+              leaf: n.slots.every((sl) => !sl.nodes.length),
+            });
+      return out;
+    };
+    const roots = (): number =>
+      structured
+        ? structureOf(ed!).host.roots(view.state).length
+        : ed!.roots().length;
+    /**
+     * a move across the slots of a node (a define's name and its value) gives the nodes other roles, so their kinds and leaves change:
+     * that is allowed while every word is still there, no line was joined or split, and the top-level blocks are as many
+     */
+    const sameAtoms = (a: string, b: string, rootsA: number): boolean => {
+      const atoms = (t: string): string =>
+        t
+          .split(/[\s()[\]{},:;]+/)
+          .filter(Boolean)
+          .sort()
+          .join("\u0001");
+      const lines = (t: string): number => t.split("\n").length;
+      return (
+        atoms(a) === atoms(b) && lines(a) === lines(b) && roots() === rootsA
+      );
+    };
+    const leaves = (): string =>
+      nodes()
+        .filter((r) => r.leaf)
+        .map((r) => view.state.doc.sliceString(r.from, r.to))
+        .sort()
+        .join("\u0001");
+    if (structured) {
+      const len = view.state.doc.length;
+      view.dispatch({
+        selection: {
+          anchor: Math.min(len, Math.floor(Number(s.a) * (len + 1))),
+        },
+      });
+      view.focus();
+    } else {
+      const n = nodeAt(s.a);
+      if (!n) return;
+      ed!.focusNode(n);
+      // (a block inside a collapsed one cannot take the focus: nothing to press on)
+      if (ed!.focusedNode() !== n) return;
+    }
+    const snap = () => {
+      const r = view.state.selection.main;
+      return {
+        text: text(),
+        sel: structured ? [r.from, r.to] : [...ed!.selection()],
+        focus: structured ? null : ed!.focusedNode(),
+        said: JSON.stringify(ed!.said),
+        folds: view.dom.querySelectorAll(
+          '[aria-expanded="false"], .cm-foldPlaceholder'
+        ).length,
+      };
+    };
+    type Snap = ReturnType<typeof snap>;
+    const sameSel = (a: unknown[], b: unknown[]): boolean =>
+      a.length === b.length && a.every((x, i) => x === b[i]);
+    const target = (): Element => {
+      if (structured) return view.contentDOM;
+      const fn = ed!.focusedNode();
+      const el = fn ? ed!.renderer.element(fn) : null;
+      if (el && el.isConnected) return el;
+      return document.activeElement && view.dom.contains(document.activeElement)
+        ? document.activeElement
+        : view.contentDOM;
+    };
+    const fail = (message: string): void => {
+      found = found ?? { invariant: "keys", message };
+    };
+    const textStart = text();
+    const depth = undoDepth(view.state);
+    let growFrom: Snap | null = null;
+    for (const p of (s.presses as KeyPress[]) ?? []) {
+      const before = snap();
+      const cmd = p.c;
+      let chord: string | null = null;
+      let init: KeyboardEventInit;
+      if (cmd === "noise") init = { key: p.k ?? "F13", code: p.k ?? "F13" };
+      else {
+        chord = chordOf(p, structured, mac);
+        if (!chord) continue;
+        init = chordInit(chord, p.o);
+      }
+      const ev = new KeyboardEvent("keydown", {
+        bubbles: true,
+        cancelable: true,
+        ...init,
+      });
+      const where = `${structured ? "structured" : "block"} mode on ${structured ? JSON.stringify(view.state.doc.sliceString(Math.max(0, view.state.selection.main.from - 6), view.state.selection.main.to + 6)) : (before.focus?.kind ?? "no focus") + (before.sel.length ? ` with ${before.sel.length} selected` : "")}, ${cmd} ${chord ?? p.k} ${p.o ? "(Option values)" : "(plain values)"}`;
+      // (the fold keys are CodeMirror's, not the shared table's: block mode's own matcher says which command they are)
+      const wanted: Record<string, string> = {
+        foldAt: "foldBlock",
+        unfoldAt: "unfoldBlock",
+        foldAll: "collapseAll",
+        unfoldAll: "expandAll",
+      };
+      const ok = !chord
+        ? true
+        : FOLD_KEYS.includes(cmd)
+          ? structured || commandOf(ev, true) === wanted[cmd]
+          : chordMatches(chord, ev);
+      if (!ok) {
+        fail(`${where}: the chord does not match its own event (harness)`);
+        return;
+      }
+      const editing = EDITING_KEYS.includes(cmd);
+      const leavesBefore = editing ? leaves() : null;
+      const rootsBefore = editing ? roots() : 0;
+      const problemBefore = editing ? ed!.modeProblem() : null;
+      target().dispatchEvent(ev);
+      const after = snap();
+      const textSame = after.text === before.text;
+      if (!editing && !textSame) {
+        fail(`${where}: the text changed`);
+        return;
+      }
+      const selSame =
+        sameSel(before.sel, after.sel) &&
+        before.focus === after.focus &&
+        before.folds === after.folds;
+      if (
+        chord &&
+        !FOLD_KEYS.includes(cmd) &&
+        (structured ||
+          (STRICT_KEYS ? true : !SILENT_IN_BLOCKS.includes(cmd))) &&
+        (structured || before.focus !== null || before.sel.length > 0) &&
+        textSame &&
+        selSame &&
+        after.said === before.said
+      ) {
+        fail(`${where}: nothing changed and nothing was announced`);
+        return;
+      }
+      if (
+        structured &&
+        (SELECTING_KEYS.includes(cmd) || (editing && !textSame)) &&
+        !selSame
+      ) {
+        const [from, to] = after.sel as number[];
+        if (to > from) {
+          const rs = nodes();
+          if (
+            !rs.some((r) => r.from === from) ||
+            !rs.some((r) => r.to === to)
+          ) {
+            fail(
+              `${where}: the selection ${from}-${to} ${JSON.stringify(view.state.doc.sliceString(from, to).slice(0, 60))} is not whole nodes`
+            );
+            return;
+          }
+        }
+      }
+      if (growFrom && cmd === "shrink" && !sameSel(growFrom.sel, after.sel)) {
+        fail(`${where}: shrink after grow did not give the selection back`);
+        return;
+      }
+      growFrom =
+        cmd === "grow" && !sameSel(before.sel, after.sel) ? before : null;
+      if (editing && !textSame) {
+        if (
+          leaves() !== leavesBefore &&
+          !sameAtoms(before.text, after.text, rootsBefore)
+        ) {
+          {
+            let d = 0;
+            while (d < before.text.length && before.text[d] === after.text[d])
+              d++;
+            fail(
+              `${where}: the move changed the nodes' texts, from character ${d}: ${JSON.stringify(before.text.slice(Math.max(0, d - 30), d + 70))} became ${JSON.stringify(after.text.slice(Math.max(0, d - 30), d + 70))}`
+            );
+          }
+          return;
+        }
+        if (problemBefore === null && ed!.modeProblem() !== null) {
+          fail(`${where}: the move broke a program that parsed`);
+          return;
+        }
+      }
+    }
+    if (!view.dom.contains(document.activeElement)) {
+      fail(
+        `the focus left the editor after ${structured ? "structured" : "block"} mode keys`
+      );
+      return;
+    }
+    const textEnd = text();
+    const steps = undoDepth(view.state) - depth;
+    if (textEnd !== textStart && steps > 0) {
+      for (let k = 0; k < steps; k++) undo(view);
+      if (text() !== textStart)
+        fail(
+          `undo of the keys did not restore the text\n${textStart.slice(0, 200)}\n---\n${text().slice(0, 200)}`
+        );
+      for (let k = 0; k < steps; k++) redo(view);
+      if (text() !== textEnd) fail("redo of the keys did not restore the edit");
+    }
+  };
+
   const exec = (s: Step): void => {
     const blocks = inBlocks();
     switch (s.op) {
@@ -498,6 +746,31 @@ export function runJsdom(
             throw new Error(
               `structured ${what}: redo did not restore the edit`
             );
+        }
+        return;
+      }
+      case "keys": {
+        // the shared keyboard commands in block mode or structured mode, then the mode of before again
+        const prevMode = ed!.mode;
+        const wantStructured = s.mode === "structured";
+        if (wantStructured) {
+          if (blocks) switchMode("text");
+          ed!.setMode("structured");
+          if (ed!.mode !== "structured") {
+            restoreMode(prevMode);
+            return;
+          }
+        } else {
+          if (ed!.mode !== "blocks") switchMode("blocks");
+          if (ed!.mode !== "blocks") {
+            restoreMode(prevMode);
+            return;
+          }
+        }
+        try {
+          runKeys(s, wantStructured);
+        } finally {
+          restoreMode(prevMode);
         }
         return;
       }
@@ -814,7 +1087,8 @@ export function runJsdom(
   };
 
   const check = () => {
-    const v = checkAll();
+    const v = found ?? checkAll();
+    found = null;
     return v && skip.has(v.invariant) ? null : v;
   };
 
