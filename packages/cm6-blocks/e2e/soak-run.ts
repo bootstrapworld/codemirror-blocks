@@ -1279,9 +1279,15 @@ export async function runChromium(
                 const rs: { from: number; to: number }[] = await evaluate(() =>
                   (window as any).demo.keysNodes(true)
                 );
+                // (a word moved to the head of a list can become a form keyword, which is a token, not a node)
+                const headWord =
+                  from > 0 &&
+                  "([".includes(after.text[from - 1]) &&
+                  /^[\w-]+$/.test(after.text.slice(from, to));
                 if (
-                  !rs.some((r) => r.from === from) ||
-                  !rs.some((r) => r.to === to)
+                  !headWord &&
+                  (!rs.some((r) => r.from === from) ||
+                    !rs.some((r) => r.to === to))
                 )
                   throw find(
                     `the selection ${from}-${to} ${JSON.stringify(after.text.slice(from, to).slice(0, 60))} is not whole nodes`
