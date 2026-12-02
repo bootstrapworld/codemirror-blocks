@@ -814,6 +814,28 @@ const WIDE: Table = [
       w: pick(r, TYPED[l]),
     }),
   ],
+  // structured mode (stage E): a structural edit of whole sibling nodes (delete, cut, copy and paste, move, wrap); a program that parsed still
+  // parses, and the steps the edit made undo to the exact text
+  [
+    4,
+    (r) => ({
+      op: "structuredEdit",
+      a: f(r),
+      b: f(r),
+      n: 1 + int(r, 0, 2),
+      what: pick(r, [
+        "delete",
+        "delete",
+        "cut",
+        "cutPaste",
+        "copyPaste",
+        "pasteOver",
+        "moveUp",
+        "moveDown",
+        "wrap",
+      ]),
+    }),
+  ],
   [3, (r) => ({ op: "undoRun", n: 2 + int(r, 0, 3), redo: r() < 0.35 })],
   [
     2,

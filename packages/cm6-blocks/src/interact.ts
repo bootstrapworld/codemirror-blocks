@@ -29,6 +29,7 @@ import { Command, commandOf } from "./keys";
 import { Help, openHelp } from "./help";
 import { createSearch, Search } from "./search";
 import { dropLineAt } from "./drop-line";
+import { copyNodes, deleteNodes, placeTexts } from "./node-edit";
 import type { BNode, Slot } from "./types";
 import type { SoundEvent } from "./sound";
 
@@ -956,11 +957,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
       handled();
       const sel = ed.selectedBlocks();
       if (sel.length) {
-        ed.say(
-          "deleted " + sel.map((x) => ed.language.describe(x)).join(" and ")
-        );
-        ed.clearSelection();
-        ed.removeNodes(sel);
+        deleteNodes(ed, sel);
       } else {
         // (the old editor: "Nothing selected", and nothing is deleted; Cut and Copy do take the focused block)
         ed.say("Nothing selected");
@@ -1126,16 +1123,12 @@ export function attachInteraction(ed: LezerBlockEditor): {
     }
     const nodes = takes(node);
     if (!nodes.length) return;
-    clipItems = ed.copyTexts(nodes);
+    clipItems = copyNodes(ed, nodes, cut);
     clip = clipItems.join("\n");
     d.text = clip; // (the old editor's log keeps what was copied: "CLIP")
     e.clipboardData?.setData("text/plain", clip);
     e.preventDefault();
     e.stopPropagation();
-    ed.say(
-      (cut ? "cut " : "copied ") +
-        nodes.map((n) => ed.language.describe(n)).join(" and ")
-    );
     if (cut) {
       ed.clearSelection();
       ed.removeNodes(nodes, true);
@@ -1173,17 +1166,12 @@ export function attachInteraction(ed: LezerBlockEditor): {
       // only the focused block, not the other selected ones; the whole selection is cleared afterwards; one undo step; nothing is announced)
       if (renderer.isSelected(node)) {
         d.over = true;
-        ed.replaceWithTexts(
-          node,
-          clipItems.length > 1 && text === clip ? clipItems : [text]
-        );
+        placeTexts(ed, node, items, before, true);
         ed.clearSelection();
         return;
       }
       // several blocks were copied and the clipboard still holds them: they go in as separate elements
-      if (clipItems.length > 1 && text === clip)
-        ed.pasteTexts(node, clipItems, before);
-      else ed.pasteText(node, text, before);
+      placeTexts(ed, node, items, before, false);
       ed.clearSelection();
     } catch (err) {
       ed.lastError = (err as Error).message;

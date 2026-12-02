@@ -9,7 +9,7 @@ import type { EditorState } from "@codemirror/state";
 import { make } from "./helpers";
 import { LANGS, mulberry32 } from "./steps";
 import { rangeOf, structureOf, treeOf } from "../src/lezer-view";
-import { KEYS, STRUCTURED_KEYS } from "../src/keys";
+import { KEYS, STRUCTURED_EDIT_KEYS, STRUCTURED_KEYS } from "../src/keys";
 import { nextBlock, prevBlock, lastBlock } from "../src/interact";
 import {
   MOTIONS,
@@ -226,7 +226,7 @@ function cmKeys(mac: boolean): Set<string> {
   }
   return out;
 }
-const sKey = (k: (typeof STRUCTURED_KEYS)[number], mac: boolean): string =>
+const sKey = (k: { mac: string; other: string }, mac: boolean): string =>
   mac ? k.mac : k.other;
 
 const FOLDY: Record<string, string> = {
@@ -352,7 +352,7 @@ describe("the structured key table", () => {
     (mac) => {
       const cm = cmKeys(mac);
       const seen = new Set<string>();
-      for (const k of STRUCTURED_KEYS) {
+      for (const k of [...STRUCTURED_KEYS, ...STRUCTURED_EDIT_KEYS]) {
         const n = norm(sKey(k, mac), mac);
         expect([k.command, n, cm.has(n)]).toEqual([k.command, n, false]);
         expect(seen.has(n)).toBe(false);
@@ -361,7 +361,7 @@ describe("the structured key table", () => {
     }
   );
   test("a structured key is never a plain text-editing key", () => {
-    for (const k of STRUCTURED_KEYS)
+    for (const k of [...STRUCTURED_KEYS, ...STRUCTURED_EDIT_KEYS])
       for (const mac of [true, false])
         expect(sKey(k, mac)).toMatch(/(Alt|Ctrl|Cmd|Mod)-/);
   });

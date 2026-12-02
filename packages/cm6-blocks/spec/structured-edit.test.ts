@@ -1,0 +1,420 @@
+/** @jest-environment jsdom */
+/*
+ * Stage E of doc/experiments/cm6-plain-mode.md: structural edits in structured mode (delete, cut, copy, paste, move, wrap of nodes). The
+ * SAME cases run against block mode (through its own keys and clipboard events on the focused block) and structured mode (through the
+ * keys and clipboard events of the text), and the resulting text must be the same: both call the editor's own edit functions.
+ */
+import { runScopeHandlers } from "@codemirror/view";
+import { undo, undoDepth } from "@codemirror/commands";
+import { make } from "./helpers";
+import { walk } from "../src/doc";
+import { structureOf, type LezerBlockEditor } from "../src/lezer-view";
+import { moveTarget, selectedNodes } from "../src/structured-edit";
+import type { BNode } from "../src/types";
+
+const langs = ["scheme", "javascript", "python"] as const;
+type Lang = (typeof langs)[number];
+
+/** per language: the program and the source of the nodes the cases use */
+const F: Record<
+  Lang,
+  {
+    prog: string;
+    g: string;
+    h: string;
+    k: string;
+    commented: string;
+    commentedProg: string;
+    up: string;
+    down: string;
+  }
+> = {
+  scheme: {
+    prog: "(f 1 (g 2) 3)\n(h 4)\n(k 5)",
+    g: "(g 2)",
+    h: "(h 4)",
+    k: "(k 5)",
+    commentedProg: "; about h\n(h 4)\n(k 5)",
+    commented: "(h 4)",
+    up: "(f (g 2) 1 3)\n(h 4)\n(k 5)",
+    down: "(f 1 3 (g 2))\n(h 4)\n(k 5)",
+  },
+  javascript: {
+    prog: "f(1, g(2), 3);\nh(4);\nk(5);",
+    g: "g(2)",
+    h: "h(4);",
+    k: "k(5);",
+    commentedProg: "// about h\nh(4);\nk(5);",
+    commented: "h(4);",
+    up: "f(g(2), 1, 3);\nh(4);\nk(5);",
+    down: "f(1, 3, g(2));\nh(4);\nk(5);",
+  },
+  python: {
+    prog: "f(1, g(2), 3)\nh(4)\nk(5)",
+    g: "g(2)",
+    h: "h(4)",
+    k: "k(5)",
+    commentedProg: "# about h\nh(4)\nk(5)",
+    commented: "h(4)",
+    up: "f(g(2), 1, 3)\nh(4)\nk(5)",
+    down: "f(1, 3, g(2))\nh(4)\nk(5)",
+  },
+};
+
+const clipEvent = (type: string, data: { v: string }): Event => {
+  const e = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperty(e, "clipboardData", {
+    value: {
+      setData: (_t: string, v: string) => (data.v = v),
+      getData: () => data.v,
+    },
+  });
+  return e;
+};
+
+/** one driver per mode: the same operations, in that mode's own gestures */
+interface Driver {
+  ed: LezerBlockEditor;
+  text(): string;
+  /** select sibling nodes by their source (nth: which of equal sources) */
+  select(srcs: string[], nth?: number): void;
+  press(key: string): void;
+  copy(): string;
+  cut(): string;
+  /** paste after a node (`gap`: structured mode puts the caret that many characters after the node) */
+  pasteAfter(src: string, nth?: number, gap?: number): void;
+  /** paste over the selected nodes */
+  pasteOver(): void;
+  moveUp(): void;
+  moveDown(): void;
+}
+const all = (ed: LezerBlockEditor): BNode[] => {
+  const o: BNode[] = [];
+  structureOf(ed)
+    .host.roots(ed.view.state)
+    .forEach((r) => walk(r, (n) => o.push(n)));
+  return o;
+};
+const find = (ed: LezerBlockEditor, src: string, nth = 0): BNode => {
+  const t = ed.view.state.doc.toString();
+  const n = all(ed).filter(
+    (m) => m.kind !== "comment" && t.slice(m.from, m.to) === src
+  )[nth];
+  if (!n) throw new Error("no node " + JSON.stringify(src));
+  return n;
+};
+const blockKey = (el: Element, k: string): void => {
+  el.dispatchEvent(
+    new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })
+  );
+};
+
+function blockDriver(l: Lang, prog: string): Driver {
+  const ed = make(l, prog);
+  const data = { v: "" };
+  let sel: BNode[] = [];
+  const el = (n: BNode): Element => ed.renderer.element(n);
+  const d: Driver = {
+    ed,
+    text: () => ed.view.state.doc.toString(),
+    select(srcs, nth = 0) {
+      sel = srcs.map((s) => find(ed, s, nth));
+      sel.forEach((n) => ed.renderer.setSelected(n, true));
+      ed.focusNode(sel[0]);
+    },
+    press: (k) => blockKey(el(ed.focusedNode() as BNode), k),
+    copy() {
+      el(sel[0]).dispatchEvent(clipEvent("copy", data));
+      return data.v;
+    },
+    cut() {
+      el(sel[0]).dispatchEvent(clipEvent("cut", data));
+      return data.v;
+    },
+    pasteAfter(src, nth = 0) {
+      const n = find(ed, src, nth);
+      ed.focusNode(n);
+      el(n).dispatchEvent(clipEvent("paste", data));
+    },
+    pasteOver() {
+      ed.focusNode(sel[0]);
+      el(sel[0]).dispatchEvent(clipEvent("paste", data));
+    },
+    moveUp: () => move(-1),
+    moveDown: () => move(1),
+  };
+  // block mode has no key for a move (it drags): the same target the structured key computes, through block mode's own moveNodes
+  const move = (dir: 1 | -1): void => {
+    const h = structureOf(ed).host as never;
+    const s = ed.view.state;
+    const nodes = ed.selectedBlocks();
+    const t = moveTarget({ ...(h as object) } as never, s, nodes, dir);
+    if (t) ed.moveNodes(nodes, t);
+  };
+  return d;
+}
+
+function structDriver(l: Lang, prog: string): Driver {
+  const ed = make(l, prog);
+  ed.setMode("structured");
+  const view = ed.view;
+  const data = { v: "" };
+  const fire = (type: string): void => {
+    view.contentDOM.dispatchEvent(clipEvent(type, data));
+  };
+  const d: Driver = {
+    ed,
+    text: () => view.state.doc.toString(),
+    select(srcs, nth = 0) {
+      const ns = srcs.map((s) => find(ed, s, nth));
+      view.dispatch({
+        selection: { anchor: ns[0].from, head: ns[ns.length - 1].to },
+      });
+      expect(selectedNodes(structureOf(ed).host as never, view.state)).not.toBe(
+        null
+      );
+    },
+    press: (k) => {
+      runScopeHandlers(
+        view,
+        new KeyboardEvent("keydown", { key: k, bubbles: true }),
+        "editor"
+      );
+    },
+    copy() {
+      fire("copy");
+      return data.v;
+    },
+    cut() {
+      fire("cut");
+      return data.v;
+    },
+    pasteAfter(src, nth = 0, gap = 0) {
+      const n = find(ed, src, nth);
+      view.dispatch({ selection: { anchor: n.to + gap } });
+      fire("paste");
+    },
+    pasteOver: () => fire("paste"),
+    moveUp: () => altKey(view, "PageUp"),
+    moveDown: () => altKey(view, "PageDown"),
+  };
+  return d;
+}
+const altKey = (view: LezerBlockEditor["view"], k: string): void => {
+  runScopeHandlers(
+    view,
+    new KeyboardEvent("keydown", { key: k, altKey: true, bubbles: true }),
+    "editor"
+  );
+};
+
+type Case = (d: Driver, f: (typeof F)[Lang]) => void;
+const cases: Record<
+  string,
+  { prog?: (f: (typeof F)[Lang]) => string; run: Case }
+> = {
+  "delete one sibling": { run: (d, f) => (d.select([f.g]), d.press("Delete")) },
+  "delete one sibling (Backspace)": {
+    run: (d, f) => (d.select([f.g]), d.press("Backspace")),
+  },
+  "delete several siblings": {
+    run: (d, f) => (d.select(["1", f.g]), d.press("Delete")),
+  },
+  "delete the first sibling": {
+    run: (d) => (d.select(["1"]), d.press("Delete")),
+  },
+  "delete the last sibling": {
+    run: (d) => (d.select(["3"]), d.press("Delete")),
+  },
+  "delete a top-level node": {
+    run: (d, f) => (d.select([f.h]), d.press("Delete")),
+  },
+  "delete the last top-level node": {
+    run: (d, f) => (d.select([f.k]), d.press("Delete")),
+  },
+  "delete a node that has a comment": {
+    prog: (f) => f.commentedProg,
+    run: (d, f) => (d.select([f.commented]), d.press("Delete")),
+  },
+  "cut a sibling": { run: (d, f) => (d.select([f.g]), d.cut()) },
+  "cut a node with its comment": {
+    prog: (f) => f.commentedProg,
+    run: (d, f) => (d.select([f.commented]), d.cut()),
+  },
+  "cut, then paste after another top-level node": {
+    run: (d, f) => {
+      d.select([f.k]);
+      d.cut();
+      d.pasteAfter(f.h);
+    },
+  },
+  "cut a sibling, paste after another one in the list": {
+    run: (d, f) => {
+      d.select(["1"]);
+      d.cut();
+      d.pasteAfter(f.g, 0, 1);
+    },
+  },
+  "copy, then paste after another node": {
+    run: (d, f) => {
+      d.select([f.h]);
+      d.copy();
+      d.pasteAfter(f.k);
+    },
+  },
+  "copy two siblings, paste them elsewhere": {
+    run: (d, f) => {
+      d.select(["1", f.g]);
+      d.copy();
+      d.pasteAfter(f.k);
+    },
+  },
+  "copy, then paste over a selection": {
+    run: (d, f) => {
+      d.select([f.k]);
+      d.copy();
+      d.select([f.h]);
+      d.pasteOver();
+    },
+  },
+  "paste over a sibling": {
+    run: (d, f) => {
+      d.select([f.g]);
+      d.copy();
+      d.select(["3"]);
+      d.pasteOver();
+    },
+  },
+  "move a sibling up": { run: (d, f) => (d.select([f.g]), d.moveUp()) },
+  "move a sibling down": { run: (d, f) => (d.select([f.g]), d.moveDown()) },
+  "move a top-level node down": {
+    run: (d, f) => (d.select([f.h]), d.moveDown()),
+  },
+  "move a top-level node up": {
+    run: (d, f) => (d.select([f.k]), d.moveUp()),
+  },
+  "move two siblings down": {
+    run: (d, f) => (d.select(["1", f.g]), d.moveDown()),
+  },
+  "move up at the edge changes nothing": {
+    run: (d) => (d.select(["1"]), d.moveUp()),
+  },
+  "move a commented node down": {
+    prog: (f) => f.commentedProg,
+    run: (d, f) => (d.select([f.commented]), d.moveDown()),
+  },
+};
+
+describe.each(langs)(
+  "structural edits, block mode and structured mode: %s",
+  (l) => {
+    const f = F[l];
+    test.each(Object.keys(cases))("%s: the same text", (name) => {
+      const c = cases[name];
+      const prog = c.prog ? c.prog(f) : f.prog;
+      const b = blockDriver(l, prog);
+      c.run(b, f);
+      const s = structDriver(l, prog);
+      c.run(s, f);
+      expect(s.text()).toBe(b.text());
+      // it did something (but for the edge case), and the result parses in both
+      if (!/edge/.test(name)) expect(s.text()).not.toBe(prog);
+      expect(structureOf(s.ed).errorCount(s.ed.view.state)).toBe(0);
+      // one undo step restores the text in structured mode
+      if (s.text() !== prog) {
+        const before = undoDepth(s.ed.view.state);
+        expect(before).toBeGreaterThan(0);
+        for (let i = 0; i < before && s.text() !== prog; i++) undo(s.ed.view);
+        expect(s.text()).toBe(prog);
+      }
+    });
+
+    test("known texts: delete, move up and move down", () => {
+      const run = (c: Case, prog = f.prog) => {
+        const s = structDriver(l, prog);
+        c(s, f);
+        return s.text();
+      };
+      expect(run((d) => (d.select([f.g]), d.moveUp()))).toBe(f.up);
+      expect(run((d) => (d.select([f.g]), d.moveDown()))).toBe(f.down);
+      const del = run((d) => (d.select([f.g]), d.press("Delete")));
+      expect(del.replace(/\s+/g, "")).toBe(
+        f.prog.replace(f.g, "").replace(/\s+/g, "").replace(/,,/, ",")
+      );
+    });
+
+    test("a deleted node's comment stays, a cut one's goes with it (as in block mode)", () => {
+      const d = structDriver(l, f.commentedProg);
+      d.select([f.commented]);
+      d.press("Delete");
+      expect(d.text()).toMatch(/about h/);
+      const c = structDriver(l, f.commentedProg);
+      c.select([f.commented]);
+      expect(c.cut()).toMatch(/about h/);
+      expect(c.text()).not.toMatch(/about h/);
+    });
+
+    test("the caret goes to the neighbour after a delete or a cut, and the clipboard holds the node text", () => {
+      const s = structDriver(l, f.prog);
+      s.select([f.g]);
+      const clip = s.copy();
+      expect(clip).toBe(f.g);
+      expect(s.text()).toBe(f.prog); // (copy changes nothing)
+      s.press("Delete");
+      const sel = s.ed.view.state.selection.main;
+      expect(sel.empty).toBe(true);
+      const next = find(s.ed, "3");
+      expect(sel.head).toBe(next.from); // (the node now at the place of the removed one)
+    });
+
+    test("a caret or a text selection keeps the ordinary behaviour", () => {
+      const s = structDriver(l, f.prog);
+      const at = f.prog.indexOf("1") + 1;
+      s.ed.view.dispatch({ selection: { anchor: at } });
+      s.press("Delete"); // (CodeMirror: one character)
+      expect(s.text()).toBe(f.prog.slice(0, at) + f.prog.slice(at + 1));
+      const c = structDriver(l, f.prog);
+      const from = f.prog.indexOf("g");
+      c.ed.view.dispatch({ selection: { anchor: from, head: from + 2 } }); // ("(g" or "g(": not whole nodes)
+      const data = { v: "" };
+      c.ed.view.contentDOM.dispatchEvent(clipEvent("copy", data));
+      expect(data.v).toBe(""); // (left to the browser)
+    });
+
+    test("a caret inside a token pastes as text; unbalanced text is repaired or refused as in stage D", () => {
+      const s = structDriver(l, f.prog);
+      const data = { v: "9" };
+      const at = f.prog.indexOf("k") + 1; // (at the end of the token k)
+      s.ed.view.dispatch({ selection: { anchor: at } });
+      const ev = clipEvent("paste", data);
+      s.ed.view.contentDOM.dispatchEvent(ev);
+      // (no structural paste: no space was added, the text went into the token as CodeMirror's own paste writes it)
+      expect(s.text()).toBe(f.prog.slice(0, at) + "9" + f.prog.slice(at));
+    });
+
+    test("wrap: an opener over whole nodes keeps the spacing and the parse", () => {
+      const s = structDriver(l, f.prog);
+      s.select(["1", f.g]);
+      const { from, to } = s.ed.view.state.selection.main;
+      const typeOpen = (): void => {
+        const view = s.ed.view;
+        const hs = view.state.facet(
+          (require("@codemirror/view") as typeof import("@codemirror/view"))
+            .EditorView.inputHandler
+        );
+        expect(
+          hs.some((h) => h(view, from, to, "(", () => view.state.update({})))
+        ).toBe(true);
+      };
+      typeOpen();
+      expect(s.text()).toBe(
+        f.prog.slice(0, from) +
+          "(" +
+          f.prog.slice(from, to) +
+          ")" +
+          f.prog.slice(to)
+      );
+      expect(structureOf(s.ed).errorCount(s.ed.view.state)).toBe(0);
+    });
+  }
+);

@@ -289,6 +289,7 @@ export function runJsdom(
     e.clipboardData = {
       getData: () => text,
       setData: (_: string, v: string) => (out = v),
+      clearData: () => undefined,
     };
     el.dispatchEvent(e);
     return out;
@@ -403,6 +404,101 @@ export function runJsdom(
           throw new Error(
             `structured gesture ${String(s.how)} left ${after} parse errors, was ${before}`
           );
+        return;
+      }
+      case "structuredEdit": {
+        // structured mode, structural edits of whole sibling nodes: a program that parsed still parses (a wrap is typed text: mid-edit),
+        // and undoing the steps the edit made restores the text exactly (redo gives the edit back)
+        if (blocks) switchMode("text");
+        ed!.setMode("structured");
+        const host = structureOf(ed!).host;
+        const nodes: BNode[] = [];
+        const walkAll = (n: BNode): void => {
+          if (
+            n.kind !== "program" &&
+            n.kind !== "error" &&
+            n.kind !== "comment" &&
+            host.slotOf(view.state, n) &&
+            !host.attached(n)
+          )
+            nodes.push(n);
+          n.slots.forEach((sl) => sl.nodes.forEach(walkAll));
+        };
+        host.roots(view.state).forEach(walkAll);
+        if (!nodes.length) return;
+        const pickAt = (x: number): BNode[] => {
+          const first =
+            nodes[Math.min(nodes.length - 1, Math.floor(x * nodes.length))];
+          const sibs = host
+            .slotOf(view.state, first)!
+            .nodes.filter((m) => nodes.includes(m));
+          const i = sibs.indexOf(first);
+          return sibs.slice(i, i + Number(s.n));
+        };
+        const select = (ns: BNode[]): void => {
+          const a = host.rangeOf(view.state, ns[0])!;
+          const b = host.rangeOf(view.state, ns[ns.length - 1])!;
+          view.dispatch({ selection: { anchor: a.from, head: b.to } });
+        };
+        select(pickAt(Number(s.a)));
+        const textBefore = view.state.doc.toString();
+        const depth = undoDepth(view.state);
+        const errsBefore = structureOf(ed!).errorCount(view.state);
+        const dom = view.contentDOM;
+        const what = String(s.what);
+        const key = (k: string, alt = false): void => {
+          runScopeHandlers(
+            view,
+            new KeyboardEvent("keydown", { key: k, altKey: alt }),
+            "editor"
+          );
+        };
+        if (what === "delete") key("Delete");
+        else if (what === "cut") clipEvent(dom, "cut");
+        else if (what === "cutPaste" || what === "copyPaste") {
+          const clip = clipEvent(dom, what === "cutPaste" ? "cut" : "copy");
+          // (the caret goes after a node chosen by `b`, in the text as it is now)
+          const at = host.nodeAt(
+            view.state,
+            Math.floor(Number(s.b) * view.state.doc.length)
+          );
+          const r = at && host.rangeOf(view.state, at);
+          view.dispatch({
+            selection: { anchor: r ? r.to : view.state.doc.length },
+          });
+          clipEvent(dom, "paste", clip);
+        } else if (what === "pasteOver") {
+          const clip = clipEvent(dom, "copy");
+          select(pickAt(Number(s.b)));
+          clipEvent(dom, "paste", clip);
+        } else if (what === "moveUp") key("PageUp", true);
+        else if (what === "moveDown") key("PageDown", true);
+        else {
+          const r = view.state.selection.main;
+          const hs = view.state.facet(EditorView.inputHandler);
+          hs.some((h) =>
+            h(view, r.from, r.to, "(", () => view.state.update({}))
+          );
+        }
+        const textAfter = view.state.doc.toString();
+        const errsAfter = structureOf(ed!).errorCount(view.state);
+        if (what !== "wrap" && errsBefore === 0 && errsAfter > 0)
+          throw new Error(
+            `structured ${what} broke a program that parsed (${errsAfter} errors)`
+          );
+        const steps = undoDepth(view.state) - depth;
+        if (textAfter !== textBefore && steps > 0) {
+          for (let k = 0; k < steps; k++) undo(view);
+          if (view.state.doc.toString() !== textBefore)
+            throw new Error(
+              `structured ${what}: undo did not restore the text\n${textBefore}\n---\n${view.state.doc.toString()}`
+            );
+          for (let k = 0; k < steps; k++) redo(view);
+          if (view.state.doc.toString() !== textAfter)
+            throw new Error(
+              `structured ${what}: redo did not restore the edit`
+            );
+        }
         return;
       }
       case "undoRun":

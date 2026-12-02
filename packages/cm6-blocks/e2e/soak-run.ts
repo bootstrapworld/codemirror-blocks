@@ -972,6 +972,90 @@ export async function runChromium(
         editsMade++;
         return;
       }
+      case "structuredEdit": {
+        // structured mode, real keys: select the node at a place (Alt-Space) and the next siblings (Shift-Ctrl-Alt-Down), then delete, cut and
+        // paste, move or wrap; a program that parsed still parses (a wrap is typed text), and undo brings the text back
+        if (blocks) await toggleAndSettle();
+        await evaluate((a: any) => {
+          const d = (window as any).demo;
+          const v = d.ed.view;
+          d.ed.setMode("structured");
+          v.focus();
+          v.dispatch({
+            selection: {
+              anchor: Math.min(
+                v.state.doc.length,
+                Math.floor(a.a * (v.state.doc.length + 1))
+              ),
+            },
+          });
+        }, s as any);
+        await page.keyboard.press("Alt+Space");
+        for (let k = 1; k < Number(s.n); k++)
+          await page.keyboard.press("Shift+Control+Alt+PageDown");
+        const before = await text();
+        const bad = await evaluate(
+          () => (window as any).demo.ed.modeProblem?.() ?? null
+        );
+        const selected = await evaluate(() => {
+          const r = (window as any).demo.ed.view.state.selection.main;
+          return !r.empty;
+        });
+        if (!selected) return;
+        const what = String(s.what);
+        if (what === "delete") await press("Delete");
+        else if (what === "cut") await page.keyboard.press("ControlOrMeta+x");
+        else if (what === "cutPaste" || what === "copyPaste") {
+          await page.keyboard.press(
+            what === "cutPaste" ? "ControlOrMeta+x" : "ControlOrMeta+c"
+          );
+          await evaluate((a: any) => {
+            const v = (window as any).demo.ed.view;
+            const len = v.state.doc.length;
+            v.dispatch({
+              selection: { anchor: Math.floor(a.b * (len + 1)) },
+            });
+          }, s as any);
+          await page.keyboard.press("ControlOrMeta+v");
+        } else if (what === "pasteOver") {
+          await page.keyboard.press("ControlOrMeta+c");
+          await evaluate((a: any) => {
+            const v = (window as any).demo.ed.view;
+            v.dispatch({
+              selection: {
+                anchor: Math.floor(a.b * (v.state.doc.length + 1)),
+              },
+            });
+          }, s as any);
+          await page.keyboard.press("Alt+Space");
+          await page.keyboard.press("ControlOrMeta+v");
+        } else if (what === "moveUp") await page.keyboard.press("Alt+PageUp");
+        else if (what === "moveDown") await page.keyboard.press("Alt+PageDown");
+        else await page.keyboard.type("(");
+        const after = await text();
+        const now = await evaluate(
+          () => (window as any).demo.ed.modeProblem?.() ?? null
+        );
+        if (what !== "wrap" && bad === null && now !== null)
+          throw new Error(
+            `structured ${what} broke a program that parsed: ${now}`
+          );
+        if (after !== before) {
+          let k = 0;
+          while ((await text()) !== before && k++ < 4) await press("Mod+z");
+          if ((await text()) !== before)
+            throw new Error(
+              `structured ${what}: undo did not restore the text`
+            );
+          for (; k > 0; k--) await press("Mod+Shift+z");
+          if ((await text()) !== after)
+            throw new Error(
+              `structured ${what}: redo did not give the edit back`
+            );
+          editsMade++;
+        }
+        return;
+      }
       case "undoRun":
         for (let k = 0; k < Number(s.n); k++)
           await press(s.redo ? "Mod+Shift+z" : "Mod+z");

@@ -2,7 +2,7 @@
  * EXPERIMENT. The help dialog (Shift-Ctrl-/): the keys of `keys.ts` in a table, in a modal box next to the editor. Escape or the button
  * closes it and the focus goes back to where it was. The old editor's dialog is the same list ("Keyboard Shortcuts").
  */
-import { KEYS, STRUCTURED_KEYS, writeKey } from "./keys";
+import { KEYS, STRUCTURED_EDIT_KEYS, STRUCTURED_KEYS, writeKey } from "./keys";
 import { modalOpen, trapTab } from "./modal";
 
 export interface Help {
@@ -48,7 +48,7 @@ export function openHelp(
   const stable = doc.createElement("table");
   stable.className = "shortcuts structured-shortcuts";
   const sbody = doc.createElement("tbody");
-  for (const k of STRUCTURED_KEYS) {
+  for (const k of [...STRUCTURED_KEYS, ...STRUCTURED_EDIT_KEYS]) {
     const tr = doc.createElement("tr");
     const what = doc.createElement("td");
     what.textContent = k.description;

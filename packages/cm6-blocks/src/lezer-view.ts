@@ -92,6 +92,7 @@ import { describeKinds, summarizeProgram } from "./summary";
 import type { Kind } from "./summary";
 import { structuredView, type Host } from "./structured";
 import { structuredTyping, type Lexical } from "./structured-typing";
+import { structuredEdit } from "./structured-edit";
 import * as structured from "./structured";
 import { END_MESSAGE, errorsIn, explainError, place, refusal } from "./explain";
 import { Bail, compatible, reconcile, ReconcileEnv } from "./reconcile";
@@ -354,7 +355,8 @@ export interface LezerBlockEditor extends ViewSurface {
     anchor: BNode,
     texts: string[],
     before: boolean,
-    over: boolean
+    over: boolean,
+    through?: BNode
   ): string | null;
   /** remove a node: out of a list with one separator, or (a "one" slot) put the table's blank there */
   removeNode(node: BNode): void;
@@ -471,7 +473,7 @@ export interface LezerBlockEditor extends ViewSurface {
    * text(s), as ONE text change. Several texts (several blocks copied together) are joined as separate elements and need a list slot; a place that
    * takes one block throws. The first pasted block is focused. Returns it, if found.
    */
-  replaceWithTexts(node: BNode, texts: string[]): BNode | null;
+  replaceWithTexts(node: BNode, texts: string[], through?: BNode): BNode | null;
   /** is this block a hole (a blank): what a drop or a paste replaces */
   isBlank(node: BNode): boolean;
   /** apply one text change as one undo step */
@@ -2570,6 +2572,14 @@ export function createLezerBlockEditor(
       e.say(m);
     },
   });
+  // structured mode only: delete, cut, copy, paste and move of nodes, by the editor's own edit functions (stage E)
+  const structuredEditing2 = structuredEdit({
+    ...structureHost(() => structuredHost.whole),
+    ready: () => !!structuredHost.whole && internals.has(structuredHost.whole),
+    editor: () => structuredHost.whole as LezerBlockEditor,
+    errorCount: (s) =>
+      lstate(structuredHost.whole as LezerBlockEditor, s).errs.length,
+  });
   const blockExtension: Extension = [
     structuredExtension,
     pendingField,
@@ -3643,7 +3653,12 @@ export function createLezerBlockEditor(
     return m === "blocks"
       ? blockExtension
       : m === "structured"
-        ? [structuredExtension, structuredPresentation, structuredEditing]
+        ? [
+            structuredExtension,
+            structuredPresentation,
+            structuredEditing,
+            structuredEditing2,
+          ]
         : [];
   }
   const asMode = (m: Mode | boolean): Mode =>
@@ -3723,11 +3738,11 @@ export function createLezerBlockEditor(
         return null; // (the edit itself reports what is wrong)
       }
     },
-    refusePaste(anchor, texts, before, over) {
+    refusePaste(anchor, texts, before, over, through) {
       let got = null as TextChange | null;
       dry = (c) => (got = c);
       try {
-        if (over) ed.replaceWithTexts(anchor, texts);
+        if (over) ed.replaceWithTexts(anchor, texts, through);
         else ed.pasteTexts(anchor, texts, before);
       } catch (e) {
         if (e !== DRY) throw e;
@@ -3880,7 +3895,7 @@ export function createLezerBlockEditor(
       const node = sorted.find((n) => slotOfN(n)) as BNode;
       // where focus should go afterwards, if it is on a node (or inside one): the node now at the place of the first
       const f = isBlockMode() ? ed.focusedNode() : null; // (in text mode no block has the focus; the reader throws)
-      let inside = false;
+      let inside = currentMode() === "structured"; // (structured mode: the selection is the nodes, the caret goes to their neighbour)
       for (let c: BNode | null = f; c; c = parentOfN(c))
         if (sorted.includes(c)) inside = true;
       const place = placeOf(node);
@@ -3909,6 +3924,21 @@ export function createLezerBlockEditor(
         holdFocus = false;
       }
       if (!inside) return;
+      if (currentMode() === "structured") {
+        // (the neighbour at the place of the first removed node, as a caret at its start; an ancestor of the place is not a neighbour)
+        const at = view.state.selection.main.head;
+        const near = resolvePlace(place).node;
+        if (
+          near &&
+          near.kind !== "program" &&
+          !(near.from < at && at < near.to)
+        )
+          view.dispatch({
+            selection: { anchor: near.from },
+            scrollIntoView: true,
+          });
+        return;
+      }
       const target = nearestDrawn(resolvePlace(place).node);
       if (target && target.kind !== "program") ed.focusNode(target);
     },
@@ -4127,8 +4157,9 @@ export function createLezerBlockEditor(
         );
       return found ? focusFound(found) : found;
     },
-    replaceWithTexts(node, texts) {
+    replaceWithTexts(node, texts, through) {
       live(node);
+      if (through) live(through);
       const slot = slotOfN(node);
       if (!slot || node.kind === "error" || !texts.length)
         throw new Error("nothing to replace");
@@ -4136,13 +4167,18 @@ export function createLezerBlockEditor(
         throw new Error("a place for one block takes one block");
       const c = commentOf(node);
       const from = Math.min(node.from, c ? c.from : node.from);
-      const to = Math.max(node.to, c ? c.to : node.to);
+      const to = Math.max(
+        node.to,
+        c ? c.to : node.to,
+        ...(through ? [through, ...commentsOf(through)].map((x) => x.to) : [0])
+      );
       const ind = indentAt(node.from);
       const snippet = texts
         .map((x) => x.replace(/\n/g, "\n" + ind))
         .join(separatorFor(table, currentText(), slot));
       let change: TextChange;
-      if (isBlank(node) && !c) change = replaceChange(node, snippet);
+      if (isBlank(node) && !c && !through)
+        change = replaceChange(node, snippet);
       else {
         // (what the old range ended with, a Python statement's newline, stays)
         const tail = (
@@ -4511,6 +4547,16 @@ export function createLezerBlockEditor(
     focusNode(node) {
       // (a comment that goes with a block is not a block: the focus goes to the block)
       notStale(node, byId(node.id));
+      if (currentMode() === "structured") {
+        // (structured mode has no focused block: the node is selected, whole, as the structural motions select it)
+        const n = byId(node.id);
+        if (n && n.kind !== "program" && n.kind !== "error")
+          view.dispatch({
+            selection: { anchor: n.from, head: n.to },
+            scrollIntoView: true,
+          });
+        return;
+      }
       if (alive(node) && isAttached(node)) node = ownerOf(node) ?? node;
       // (a block that an edit has taken out of the tree, such as the one an edit box was opened at, or a piece of text that did not parse,
       // which is no block: focus goes to the block at its place)

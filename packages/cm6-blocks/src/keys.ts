@@ -496,3 +496,30 @@ export const STRUCTURED_KEYS: StructuredKeySpec[] = [
     other: "Alt-s",
   },
 ];
+
+/**
+ * Structured mode's structural edits that block mode has no key for (stage E): move the selected node(s) one place up or down among their
+ * siblings (block mode moves by dragging). Delete, cut, copy and paste use the standard keys of the block table. Alt-Up / Alt-Down (moveLine)
+ * and Shift-Alt-Up / Down (copyLine) are CodeMirror's, so the chord is Alt-PageUp / Alt-PageDown (free in CodeMirror's keymaps; a Mac laptop
+ * types them as Fn-Option-Up / Down).
+ */
+export interface StructuredEditKeySpec {
+  command: "moveUp" | "moveDown";
+  description: string;
+  mac: string;
+  other: string;
+}
+export const STRUCTURED_EDIT_KEYS: StructuredEditKeySpec[] = [
+  {
+    command: "moveUp",
+    description: "Move the selected node(s) before the previous sibling",
+    mac: "Alt-PageUp",
+    other: "Alt-PageUp",
+  },
+  {
+    command: "moveDown",
+    description: "Move the selected node(s) after the next sibling",
+    mac: "Alt-PageDown",
+    other: "Alt-PageDown",
+  },
+];
