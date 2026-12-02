@@ -2485,7 +2485,54 @@ export function createLezerBlockEditor(
   let lostBlockFocus = false;
   /** the block that last took the focus and has not given it up: when it is gone from the page with the focus on the body, the focus was lost with it */
   let focusedEl: HTMLElement | null = null;
+  /**
+   * The block whose element lost the focus to the editor's text because an update replaced the element (a selection that grows, a fold
+   * that redraws the root): the block is still there, drawn again, and takes the focus back as soon as it is drawn (soak seeds 10900198,
+   * 10900339, 10901509: the next key went to CodeMirror's keymap, not the block's). Dropped when the user acts elsewhere or after a second.
+   */
+  let lostBlock: { id: number; until: number; scrolled?: boolean } | null =
+    null;
+  function refocusLostBlock(): boolean {
+    if (!lostBlock || gone || !isBlockMode() || holdFocus) return false;
+    if (performance.now() > lostBlock.until) {
+      lostBlock = null;
+      return false;
+    }
+    const d = view.dom.ownerDocument;
+    const a = d.activeElement;
+    if (
+      a &&
+      a !== d.body &&
+      a !== d.documentElement &&
+      a !== view.contentDOM &&
+      a.isConnected
+    )
+      return false; // (the focus is somewhere on purpose)
+    const n = byId(lostBlock.id);
+    if (!n || n.kind === "program" || hiddenByFold(n) || isAttached(n))
+      return false;
+    if (!isDrawn(n)) {
+      // (the update moved what CodeMirror draws away from the block: it is scrolled back to, and drawn by the next look)
+      if (!lostBlock.scrolled && performance.now() - lastKeyAt < 500) {
+        lostBlock.scrolled = true;
+        const at = n.from;
+        queueMicrotask(() => {
+          if (!gone)
+            view.dispatch({
+              effects: EditorView.scrollIntoView(at, { y: "nearest" }),
+            });
+        });
+      }
+      if (performance.now() - lastKeyAt >= 500) lostBlock = null; // (a scroll took it away: it stays away)
+      return false;
+    }
+    lostBlock = null;
+    stats.focusRestores++;
+    renderer.element(n).focus({ preventScroll: true });
+    return d.activeElement === renderer.element(n);
+  }
   function keepFocusOnScroll(): void {
+    if (refocusLostBlock()) return;
     if (focusedEl && !focusedEl.isConnected) lostBlockFocus = true;
     // (a block that CodeMirror takes out and puts back, as a viewport that is redrawn does, loses the focus in WebKit with no event at all:
     // it is on the page body while the block that had it is in the page again: the block gets it back)
@@ -4756,6 +4803,7 @@ export function createLezerBlockEditor(
   listen(view.dom, "focusin", ((e: FocusEvent) => {
     const t = e.target as HTMLElement | null;
     focusedEl = holdsFocus(t) ? t : null;
+    if (t !== view.contentDOM) lostBlock = null;
     // (a loss that an earlier focusout reported is over: the focus went on to this element, which the update must not forget. Soak seed 3504867:
     // a box closed by Escape reports its loss, the block takes the focus, and the update that reads the report then wiped the block it had just seen)
     lostBlockFocus = false;
@@ -4764,6 +4812,20 @@ export function createLezerBlockEditor(
     const t = e.target as HTMLElement | null;
     if (isBlockMode() && !e.relatedTarget && holdsFocus(t)) {
       lostBlockFocus = true;
+      const lost = t ? renderer.nodeOf(t) : null;
+      if (
+        lost &&
+        !t!.classList.contains("blocks-edit") &&
+        performance.now() - lastLeaveGesture >= 60 // (a press or a Tab outside gives up its focus in the same task: the loss comes at once)
+      ) {
+        lostBlock = { id: lost.id, until: performance.now() + 1000 };
+        // (the new element may not be in the page yet when the update's listener looks: a few more looks)
+        const again = (left: number) => () => {
+          if (lostBlock && !refocusLostBlock() && left > 0)
+            setTimeout(again(left - 1), 10);
+        };
+        setTimeout(again(12), 0);
+      }
       recoverFocusLater(t, performance.now() - lastLeaveGesture < 400);
     }
     if (t === focusedEl) focusedEl = null;
@@ -4784,6 +4846,18 @@ export function createLezerBlockEditor(
   const leaveEvents = ["keydown", "pointerdown", "mousedown", "touchstart"];
   for (const type of leaveEvents)
     leaveWin.addEventListener(type, noteLeave, true);
+  /** the last key pressed in the editor: a block that is out of the viewport after a COMMAND is scrolled back to; after a scroll by the user it is not */
+  let lastKeyAt = -1e9;
+  for (const type of ["keydown", "pointerdown", "mousedown", "touchstart"])
+    listen(
+      view.dom,
+      type,
+      () => {
+        lostBlock = null;
+        if (type === "keydown") lastKeyAt = performance.now();
+      },
+      true
+    );
   function recoverFocusLater(t: HTMLElement, userLeft: boolean): void {
     if (userLeft) return;
     setTimeout(() => {
