@@ -84,6 +84,27 @@ function units(
       else if (pending === null) pending = i; // (above its node)
       return;
     }
+    // (a comment that goes with no block, on a line of its own right below another: one more line of a block of comments, which a move
+    // hops over whole; seed 11404247)
+    const before = out[out.length - 1];
+    if (
+      n.kind === "comment" &&
+      pending === null &&
+      before &&
+      before.end === i - 1 &&
+      nodes[before.end].kind === "comment"
+    ) {
+      const a = info.range(nodes[before.end]);
+      const b = info.range(n);
+      if (
+        a &&
+        b &&
+        (info.between(a.to, b.from).match(/\n/g) ?? []).length === 1
+      ) {
+        before.end = i;
+        return;
+      }
+    }
     out.push({ start: pending ?? i, end: i });
     pending = null;
   });

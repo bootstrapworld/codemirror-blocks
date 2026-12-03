@@ -57,7 +57,9 @@ export function keysProbe(
     .filter((r): r is { from: number; to: number } => !!r && r.to > r.from);
   const lineOf = (p: number): number => view.state.doc.lineAt(p).number;
   return {
-    roots: roots.length,
+    // (comments are not counted: Python gives the comments after a block's last statement to the outside, so a move that puts a statement
+    // above them turns them into top-level comments; the comments are checked as texts, by `comments`)
+    roots: roots.filter((r) => r.kind !== "comment").length,
     rootsShareLine: rs.some(
       (r, i) => i > 0 && lineOf(r.from) === lineOf(rs[i - 1].to)
     ),

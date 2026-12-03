@@ -52,3 +52,18 @@ export function selectionIsStructuralText(
   }
   return depth === 0;
 }
+
+/**
+ * JavaScript with no semicolons: a statement that starts a line with `[`, `(` or a backtick goes on the line before (`1` + `[1, 2]` is
+ * `1[1, 2]`), so a move that reorders such statements can join or part them. The generator writes such programs; the move is the editor's
+ * to refuse, but the soak does not hold the statement count against it.
+ */
+export function asiHazard(
+  language: string,
+  before: string,
+  after: string
+): boolean {
+  return (
+    language === "javascript" && /^[ \t]*[[(`]/m.test(before + "\n" + after)
+  );
+}

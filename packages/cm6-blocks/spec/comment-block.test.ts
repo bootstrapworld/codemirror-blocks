@@ -6,11 +6,11 @@
 import { make } from "./helpers";
 import { FIX_ERRORS } from "../src/edit-guard";
 
-const alt = (view: { contentDOM: HTMLElement }, k: string): void => {
+const alt = (view: { contentDOM: HTMLElement }, k: string, code = k): void => {
   view.contentDOM.dispatchEvent(
     new KeyboardEvent("keydown", {
       key: k,
-      code: k,
+      code,
       altKey: true,
       bubbles: true,
       cancelable: true,
@@ -44,5 +44,21 @@ describe("a comment block is not split by a move", () => {
       "; one",
       "; two",
     ]);
+  });
+});
+
+describe("a move hops over a whole comment block", () => {
+  test("a function moved up past a block of free comment lines goes above all of them (Python)", () => {
+    // (a blank line below the block: the lines go with no node, and each would be its own sibling)
+    const t = "x = 1\n\n# one\n# two\n# three\n\ndef f():\n    pass\n";
+    const ed = make("python", t);
+    ed.setMode("structured");
+    ed.view.dispatch({ selection: { anchor: t.indexOf("def f") + 1 } });
+    alt(ed.view, " ", "Space");
+    alt(ed.view, "PageUp", "PageUp");
+    const out = ed.view.state.doc.toString();
+    // the three lines are still together, in one run
+    expect(out).toMatch(/# one\n# two\n# three/);
+    expect(out.indexOf("def f")).toBeLessThan(out.indexOf("# one"));
   });
 });

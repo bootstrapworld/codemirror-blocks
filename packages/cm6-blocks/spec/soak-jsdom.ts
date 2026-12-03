@@ -19,7 +19,7 @@ import { a11yProblems, focusProblem } from "./soak-dom";
 import { chordMatches, commandOf } from "../src/keys";
 import { FIX_ERRORS } from "../src/edit-guard";
 import { keysNodes, keysProbe } from "./keys-probe";
-import { selectionIsStructuralText, sameAtoms } from "./keys-atoms";
+import { asiHazard, selectionIsStructuralText, sameAtoms } from "./keys-atoms";
 import {
   at,
   chordInit,
@@ -491,7 +491,8 @@ export function runJsdom(
             after.text,
             probeBefore.roots,
             probeAfter.roots,
-            probeBefore.rootsShareLine
+            probeBefore.rootsShareLine ||
+              asiHazard(seq.language, before.text, after.text)
           )
         ) {
           {

@@ -4,7 +4,11 @@
  */
 import type { Browser, CDPSession, Page } from "@playwright/test";
 import { a11yProblems, focusProblem } from "../spec/soak-dom";
-import { sameAtoms, selectionIsStructuralText } from "../spec/keys-atoms";
+import {
+  asiHazard,
+  sameAtoms,
+  selectionIsStructuralText,
+} from "../spec/keys-atoms";
 import {
   at,
   chordInit,
@@ -1339,7 +1343,8 @@ export async function runChromium(
                   after.text,
                   probeBefore.roots,
                   probeAfter.roots,
-                  probeBefore.rootsShareLine
+                  probeBefore.rootsShareLine ||
+                    asiHazard(seq.language, before.text, after.text)
                 )
               ) {
                 let d = 0;
