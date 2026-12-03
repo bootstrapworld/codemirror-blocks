@@ -266,6 +266,18 @@ export async function runChromium(
   const focusBlock = async (a: number): Promise<boolean> => {
     if (!(await clickBlock(a))) return false;
     if (await boxOpen().count()) await page.keyboard.press("Escape");
+    // (a person's first key comes some time after the click: the focus is given a moment to settle on the block, as WebKit settles it later than
+    // Chromium; soak seeds 11700103, 11703095)
+    for (let i = 0; i < 20; i++) {
+      await page.waitForTimeout(25);
+      if (
+        await evaluate(() =>
+          document.activeElement?.classList.contains("blocks-node")
+        )
+      )
+        break;
+    }
+    await page.waitForTimeout(100);
     return true;
   };
   const press = async (k: string) => {

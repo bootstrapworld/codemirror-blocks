@@ -3924,6 +3924,8 @@ export function createLezerBlockEditor(
         liveValue().roots.find((r) => r.kind !== "error") ??
         null;
       if (n) ed.focusNode(n);
+      // (a block that is not drawn cannot take the focus: the text takes it, so that the keys go somewhere)
+      if (!view.contentDOM.contains(view.root.activeElement)) view.focus();
     },
     removeNode(node) {
       ed.removeNodes([node]);
