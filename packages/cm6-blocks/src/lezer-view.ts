@@ -1429,7 +1429,9 @@ export function createLezerBlockEditor(
   const trailing = (a: BNode | undefined, c: BNode): boolean =>
     !!a &&
     a.kind !== "comment" &&
-    /^[ \t,]*$/.test(curText().slice(a.to, c.from));
+    /^[ \t,]*$/.test(curText().slice(a.to, c.from)) &&
+    // (a Python statement owns its line break: a comment right after it is on the next line, not its)
+    !curText().slice(a.from, a.to).endsWith("\n");
   /**
    * The ONE place that says which block a comment goes with (everything else asks `ownerOf` / `commentsOf`): the generic rule is the block
    * before it when the comment is after that block on its line, else the block directly after it (only a line break and indentation between).
@@ -4378,7 +4380,9 @@ export function createLezerBlockEditor(
         moved[i + 1].kind === "comment" &&
         ownerOf(moved[i + 1]) === moved[i] &&
         moved[i + 1].from >= moved[i].to &&
-        !t.slice(moved[i].to, moved[i + 1].from).includes("\n")
+        !t.slice(moved[i].to, moved[i + 1].from).includes("\n") &&
+        // (a Python statement owns its line break: a comment right after it is on the next line)
+        !t.slice(moved[i].from, moved[i].to).endsWith("\n")
           ? " "
           : null;
       const gone = mergeChanges([

@@ -23,6 +23,17 @@ describe("asiChanges", () => {
     ];
     expect(apply(t, asiChanges(t, cs))).toBe("y = 2;\n(f)()\nx = 1\n");
   });
+  it("puts the semicolon before a comment, never after it (soak seed 13000989)", () => {
+    const t = "a = 1 // one\n// two\nb = 2;\n[1];\n";
+    // `b = 2;` moves to the front: `[1];` now follows the comment lines
+    const cs = [
+      { from: 20, to: 27, insert: "" },
+      { from: 0, to: 0, insert: "b = 2;\n" },
+    ];
+    expect(apply(t, asiChanges(t, cs))).toBe(
+      "b = 2;\na = 1; // one\n// two\n[1];\n"
+    );
+  });
   it("leaves text alone that already has semicolons", () => {
     const t = "a;\n[1];\n";
     expect(asiChanges(t, [{ from: 0, to: 3, insert: "" }])).toEqual([

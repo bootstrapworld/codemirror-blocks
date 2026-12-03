@@ -62,3 +62,28 @@ describe("a move hops over a whole comment block", () => {
     expect(out.indexOf("def f")).toBeLessThan(out.indexOf("# one"));
   });
 });
+
+describe("a Python statement owns its line break (soak seed 13103843)", () => {
+  test("a comment on the line after a statement is not that statement's: it stays with the block below", () => {
+    const t = "if h:\n    g = 1\n# a b c\nfor y in z:\n    f = 1\n";
+    const ed = make("python", t);
+    ed.setMode("structured");
+    ed.view.dispatch({ selection: { anchor: 0, head: t.indexOf("# a b c") } });
+    alt(ed.view, "PageDown");
+    expect(ed.view.state.doc.toString()).toMatch(
+      /^\n?# a b c\nfor y in z:\n {4}f = 1\n+if h:\n {4}g = 1\n*$/
+    );
+  });
+});
+
+describe("a string with no closing quote (soak seed 13104579)", () => {
+  test("a node is not swapped past an unclosed single-quoted string", () => {
+    const t = "f(\n    [1],\n 'a b\n)\n";
+    const ed = make("javascript", t);
+    ed.setMode("structured");
+    ed.view.dispatch({ selection: { anchor: t.indexOf("'a") + 2 } });
+    alt(ed.view, "PageUp");
+    expect(ed.view.state.doc.toString()).toBe(t);
+    expect(ed.said[ed.said.length - 1]).toMatch(/not closed/);
+  });
+});

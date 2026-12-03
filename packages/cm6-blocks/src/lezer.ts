@@ -1213,8 +1213,17 @@ export function asiChanges(
     while (q < out.length && /\s/.test(out[q])) q++;
     if (q >= out.length || !/[[(`]/.test(out[q])) return;
     let p = q - 1;
-    while (p >= 0 && /\s/.test(out[p])) p--;
-    if (p < 0 || !out.slice(p + 1, q).includes("\n")) return;
+    for (;;) {
+      while (p >= 0 && /\s/.test(out[p])) p--;
+      if (p < 0) return;
+      // (a `//` comment on the line is not the end of the statement: the `;` goes before it)
+      const ls = out.lastIndexOf("\n", p) + 1;
+      const line = out.slice(ls, p + 1);
+      const at = lineCommentAt(line);
+      if (at < 0) break;
+      p = ls + at - 1;
+    }
+    if (!out.slice(p + 1, q).includes("\n")) return;
     if (/[;{},([:=+\-*/%&|<>?!.^~]/.test(out[p])) return;
     fixes.add(p + 1);
   };
@@ -1253,4 +1262,15 @@ export function asiChanges(
       return { ...c, insert };
     }),
   ].sort((a, b) => a.from - b.from || a.to - b.to);
+}
+
+/** where a `//` comment starts in a line (after white space or at its start, outside quotes), or -1 */
+function lineCommentAt(line: string): number {
+  for (let i = line.indexOf("//"); i >= 0; i = line.indexOf("//", i + 1)) {
+    if (i > 0 && !/\s/.test(line[i - 1])) continue;
+    const before = line.slice(0, i);
+    if (['"', "'", "`"].every((q) => (before.split(q).length - 1) % 2 === 0))
+      return i;
+  }
+  return -1;
 }
