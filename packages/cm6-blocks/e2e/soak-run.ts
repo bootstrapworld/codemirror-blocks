@@ -903,7 +903,9 @@ export async function runChromium(
             if (await focusBlock((Number(s.a) + k * 0.137) % 1))
               await page.keyboard.press("Space");
         }
-        const sentinel = "\u0001soak";
+        // (a plain word: a control character is no token of any grammar, and the parser reads `\u0001x` + a line + `(e)` as a call, which a move
+        // then makes or unmakes: seed 14003241)
+        const sentinel = "soakmark";
         const canRead =
           (await writeClip(sentinel)) && (await readClip()) === sentinel;
         // (what a copy takes: the selected blocks, else the focused one; a cut takes only the selected ones)

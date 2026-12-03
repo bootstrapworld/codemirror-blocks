@@ -87,3 +87,15 @@ describe("a string with no closing quote (soak seed 13104579)", () => {
     expect(ed.said[ed.said.length - 1]).toMatch(/not closed/);
   });
 });
+
+describe("a moved node is not glued to a word beside it (soak seed 14003230)", () => {
+  test("a node moved up to where a comment abuts the head word keeps a space", () => {
+    const t = "(def; c\n (y x) 40)\n";
+    const ed = make("scheme", t);
+    ed.setMode("structured");
+    const at = t.indexOf("40");
+    ed.view.dispatch({ selection: { anchor: at, head: at + 2 } });
+    alt(ed.view, "PageUp");
+    expect(ed.view.state.doc.toString()).not.toMatch(/def40/);
+  });
+});

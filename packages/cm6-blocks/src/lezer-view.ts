@@ -4542,6 +4542,27 @@ export function createLezerBlockEditor(
         !/^[ \t]*(\n|$)/.test(t.slice(put.from))
       )
         put = { ...put, insert: put.insert + "\n" };
+      // (put right after a word, or right before one, with no space between: the two would read as one atom, `(def` + `40` = `(def40`, since
+      // the position a comment abuts is where the block below it starts. Seed 14003230)
+      if (
+        put.insert &&
+        !gone.some((g) => g.from <= put.from && g.to >= put.from)
+      ) {
+        const word = /[^\s()[\]{},;]/;
+        if (
+          put.from > 0 &&
+          word.test(t[put.from - 1]) &&
+          word.test(put.insert[0])
+        )
+          put = { ...put, insert: " " + put.insert };
+        if (
+          put.to < t.length &&
+          word.test(t[put.to]) &&
+          word.test(put.insert[put.insert.length - 1]) &&
+          !gone.some((g) => g.from === put.to)
+        )
+          put = { ...put, insert: put.insert + " " };
+      }
       for (const g of gone)
         if (put.from > g.from && put.from < g.to)
           throw new Error("cannot move a block there");
