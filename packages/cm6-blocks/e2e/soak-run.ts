@@ -1304,7 +1304,9 @@ export async function runChromium(
                 (p.c === "moveUp" || p.c === "moveDown") &&
                 probeAfter.comments !== probeBefore.comments
               )
-                throw find("the move lost, copied or changed a comment");
+                throw find(
+                  `the move lost, copied or changed a comment: ${JSON.stringify(probeBefore.comments.split("\u0001"))} -> ${JSON.stringify(probeAfter.comments.split("\u0001"))}`
+                );
               if (
                 probeAfter.leaves !== probeBefore.leaves &&
                 !sameAtoms(

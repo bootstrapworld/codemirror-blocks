@@ -34,11 +34,17 @@ export function keysProbe(
     structured ? host.rangeOf(view.state, n) : { from: n.from, to: n.to };
   const leaves: string[] = [];
   const comments: string[] = [];
+  const seen = new Set<string>();
   const visit = (n: BNode): void => {
     if (n.kind !== "program" && n.kind !== "error") {
       const r = range(n);
-      if (r && n.kind === "comment")
-        comments.push(view.state.doc.sliceString(r.from, r.to).trim());
+      // (once per place in the text: a block tree may hold one comment under more than one block)
+      if (r && n.kind === "comment" && !seen.has(`${r.from}:${r.to}`)) {
+        seen.add(`${r.from}:${r.to}`);
+        comments.push(
+          view.state.doc.sliceString(r.from, r.to).trim().replace(/\s+/g, " ") // (a move may re-indent the lines inside a block comment)
+        );
+      }
       if (r && n.slots.every((sl) => !sl.nodes.length))
         leaves.push(view.state.doc.sliceString(r.from, r.to));
     }
