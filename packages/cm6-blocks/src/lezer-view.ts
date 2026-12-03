@@ -4515,6 +4515,17 @@ export function createLezerBlockEditor(
         }
         put = c;
       }
+      // (put at the start of a line, with text after it on that line: the last statement of a block owns its line break, and it came after the
+      // new text; the new text then needs its own, or it is glued to what follows: `True` + `x = 2`. Seed 11502841)
+      if (
+        put.from === put.to &&
+        put.from > 0 &&
+        t[put.from - 1] === "\n" &&
+        put.insert &&
+        !put.insert.endsWith("\n") &&
+        !/^[ \t]*(\n|$)/.test(t.slice(put.from))
+      )
+        put = { ...put, insert: put.insert + "\n" };
       for (const g of gone)
         if (put.from > g.from && put.from < g.to)
           throw new Error("cannot move a block there");

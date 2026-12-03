@@ -30,3 +30,25 @@ export function sameAtoms(
     (shared ? rootsB <= rootsA : rootsB === rootsA)
   );
 }
+
+/**
+ * A selection that a swap across slots leaves on text that is no node: a word at the head of a list (it became a form keyword, a token) or a
+ * bracketed group (it took the place of a function's header: `(define (total) fact)` has the name and the parameters, not a call).
+ */
+export function selectionIsStructuralText(
+  text: string,
+  from: number,
+  to: number
+): boolean {
+  const sel = text.slice(from, to);
+  if (from > 0 && "([".includes(text[from - 1]) && /^[\w-]+$/.test(sel))
+    return true;
+  if (!/^[([{]/.test(sel) || !/[)\]}]$/.test(sel)) return false;
+  let depth = 0;
+  for (let i = 0; i < sel.length; i++) {
+    if ("([{".includes(sel[i])) depth++;
+    else if (")]}".includes(sel[i]) && --depth === 0 && i < sel.length - 1)
+      return false;
+  }
+  return depth === 0;
+}

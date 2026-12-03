@@ -19,7 +19,7 @@ import { a11yProblems, focusProblem } from "./soak-dom";
 import { chordMatches, commandOf } from "../src/keys";
 import { FIX_ERRORS } from "../src/edit-guard";
 import { keysNodes, keysProbe } from "./keys-probe";
-import { sameAtoms } from "./keys-atoms";
+import { selectionIsStructuralText, sameAtoms } from "./keys-atoms";
 import {
   at,
   chordInit,
@@ -452,11 +452,12 @@ export function runJsdom(
         const [from, to] = after.sel as number[];
         if (to > from) {
           const rs = nodes();
-          // (a word moved to the head of a list can become a form keyword, which is a token, not a node)
-          const headWord =
-            from > 0 &&
-            "([".includes(view.state.doc.sliceString(from - 1, from)) &&
-            /^[\w-]+$/.test(view.state.doc.sliceString(from, to));
+          // (a swap across slots can leave the selection on text that is no node: a form keyword, a function's header)
+          const headWord = selectionIsStructuralText(
+            view.state.doc.toString(),
+            from,
+            to
+          );
           if (
             !headWord &&
             (!rs.some((r) => r.from === from) || !rs.some((r) => r.to === to))

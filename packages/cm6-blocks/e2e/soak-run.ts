@@ -4,7 +4,7 @@
  */
 import type { Browser, CDPSession, Page } from "@playwright/test";
 import { a11yProblems, focusProblem } from "../spec/soak-dom";
-import { sameAtoms } from "../spec/keys-atoms";
+import { sameAtoms, selectionIsStructuralText } from "../spec/keys-atoms";
 import {
   at,
   chordInit,
@@ -1303,11 +1303,12 @@ export async function runChromium(
                 const rs: { from: number; to: number }[] = await evaluate(() =>
                   (window as any).demo.keysNodes(true)
                 );
-                // (a word moved to the head of a list can become a form keyword, which is a token, not a node)
-                const headWord =
-                  from > 0 &&
-                  "([".includes(after.text[from - 1]) &&
-                  /^[\w-]+$/.test(after.text.slice(from, to));
+                // (a swap across slots can leave the selection on text that is no node: a form keyword, a function's header)
+                const headWord = selectionIsStructuralText(
+                  after.text,
+                  from,
+                  to
+                );
                 if (
                   !headWord &&
                   (!rs.some((r) => r.from === from) ||
