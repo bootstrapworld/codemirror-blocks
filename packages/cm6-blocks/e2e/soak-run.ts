@@ -844,13 +844,25 @@ export async function runChromium(
             selectionEnd: p.length,
           });
         }
-        if (s.cancel)
+        if (s.cancel) {
           await cdp.send("Input.imeSetComposition", {
             text: "",
             selectionStart: 0,
             selectionEnd: 0,
           });
-        else {
+          // (Chrome does not end the composition it cancels, as after a commit; a real input method always does, and CodeMirror then keeps
+          // the lines under a composition that never ends: a later change of the blocks throws in its view. Seed 11604957)
+          await evaluate(() => {
+            const ed = (window as any).demo.ed;
+            if (ed.view.composing)
+              (document.activeElement ?? ed.view.contentDOM).dispatchEvent(
+                new CompositionEvent("compositionend", {
+                  data: "",
+                  bubbles: true,
+                })
+              );
+          });
+        } else {
           await cdp.send("Input.insertText", { text: String(s.final) });
           // (Chrome does not end the composition when the committed text is the text that is being composed ("12" after "12"): no
           // compositionend comes, and CodeMirror goes on composing, keeps the lines under it as they are and draws no block over them, whatever
