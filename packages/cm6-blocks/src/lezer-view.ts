@@ -4156,12 +4156,16 @@ export function createLezerBlockEditor(
         walk(r, (n) => {
           if (foldable(n)) every.push(n);
         });
+      // (the focus goes to the block that holds the focused one once it is hidden: the outermost foldable block around it, or itself. Not to
+      // every root in turn, which ended on the last one, far from where the user was: the scroll that followed took the focus away in WebKit)
+      const f = on && isBlockMode() ? ed.focusedNode() : null;
+      let holder: BNode | null = null;
+      for (let c: BNode | null = f; c; c = parentOfN(c))
+        if (foldable(c)) holder = c;
       renderer.setCollapsedMany(every, on);
-      // (a root's focus change can close an edit box, whose text is written: the roots after it are looked up when their turn comes)
-      for (const id of liveValue().roots.map((r) => r.id)) {
-        const r = byId(id);
-        if (r) ed.collapseRoot(r, on);
-      }
+      remeasureHeights();
+      const h = holder ? byId(holder.id) : null;
+      if (h) ed.focusNode(h);
     },
     collapseRoot(root, on) {
       const many: BNode[] = [];
@@ -4802,16 +4806,47 @@ export function createLezerBlockEditor(
   // kept in the editor the same way; soak seed 1847)
   const holdsFocus = (t: HTMLElement | null): t is HTMLElement =>
     !!t && (!!renderer.nodeOf(t) || t.classList.contains("blocks-edit"));
+  /** the block `id` lost the focus without the user's doing: it gets the focus back when it is drawn again */
+  function armRefocus(id: number): void {
+    lostBlock = { id, until: performance.now() + 1000 };
+    // (the new element may not be in the page yet when the update's listener looks: a few more looks)
+    const again = (left: number) => () => {
+      if (lostBlock && !refocusLostBlock() && left > 0)
+        setTimeout(again(left - 1), 10);
+    };
+    setTimeout(again(12), 0);
+  }
+  /** the last press or touch in the editor: a focus that moves to the text just after one is the user's own */
+  let lastPointerAt = -1e9;
+  for (const type of ["pointerdown", "mousedown", "touchstart"])
+    listen(view.dom, type, () => (lastPointerAt = performance.now()), true);
+  /** a block took the focus and has not reported giving it up: if the text has it next, with no press between, the block's element was taken out of the page */
+  let blockHasFocus = false;
   listen(view.dom, "focusin", ((e: FocusEvent) => {
     const t = e.target as HTMLElement | null;
+    const had = blockHasFocus;
+    blockHasFocus = !!t && t !== view.contentDOM;
     focusedEl = holdsFocus(t) ? t : null;
     if (t !== view.contentDOM) lostBlock = null;
+    // (a command that redraws the focused block (fold all, grow) leaves the focus on the text in WebKit, which reports no focusout for the
+    // element it took out of the page: the block that had the focus gets it back once it is drawn, as after a key and not a press)
+    else if (
+      had &&
+      isBlockMode() &&
+      !lostBlock &&
+      lastId !== null &&
+      !(t.classList && t.classList.contains("blocks-edit")) &&
+      lastKeyAt > lastPointerAt &&
+      performance.now() - lastKeyAt < 500
+    )
+      armRefocus(lastId);
     // (a loss that an earlier focusout reported is over: the focus went on to this element, which the update must not forget. Soak seed 3504867:
     // a box closed by Escape reports its loss, the block takes the focus, and the update that reads the report then wiped the block it had just seen)
     lostBlockFocus = false;
   }) as EventListener);
   listen(view.dom, "focusout", ((e: FocusEvent) => {
     const t = e.target as HTMLElement | null;
+    blockHasFocus = false;
     if (isBlockMode() && !e.relatedTarget && holdsFocus(t)) {
       lostBlockFocus = true;
       const lost = t ? renderer.nodeOf(t) : null;
@@ -4820,13 +4855,7 @@ export function createLezerBlockEditor(
         !t!.classList.contains("blocks-edit") &&
         performance.now() - lastLeaveGesture >= 60 // (a press or a Tab outside gives up its focus in the same task: the loss comes at once)
       ) {
-        lostBlock = { id: lost.id, until: performance.now() + 1000 };
-        // (the new element may not be in the page yet when the update's listener looks: a few more looks)
-        const again = (left: number) => () => {
-          if (lostBlock && !refocusLostBlock() && left > 0)
-            setTimeout(again(left - 1), 10);
-        };
-        setTimeout(again(12), 0);
+        armRefocus(lost.id);
       }
       recoverFocusLater(t, performance.now() - lastLeaveGesture < 400);
     }
