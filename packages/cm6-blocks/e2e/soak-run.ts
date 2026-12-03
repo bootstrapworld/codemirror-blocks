@@ -1821,7 +1821,9 @@ export async function runChromium(
         if (ed.mode === "blocks") ed.focusEditor();
         else ed.view.focus();
         // (a program with no block to focus, such as one that is only text that did not parse: the keys go to the text)
-        if (!document.activeElement?.closest(".cm-editor")) ed.view.focus();
+        // (the scroller is inside the editor, but a key pressed there goes nowhere: a block that is not drawn cannot take the focus, and a click on the
+        // toolbar button leaves it on the scroller in WebKit)
+        if (!document.activeElement?.closest(".cm-content")) ed.view.focus();
       });
       let presses = 0;
       let same = 0;
