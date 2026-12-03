@@ -278,3 +278,9 @@ it) moves as one unit and its lines never change order. A move whose selection c
 structured and block mode). A comment that attaches to nothing (before a closing bracket, after a blank line, at the end of the file) stays
 where it is while a node hops over it. The soak's `keys` op checks that a move never loses, copies or edits a comment (`probe.comments`) and
 accepts blank lines a top-level move adds (`sameAtoms`). Seeds 11101828, 11001338 and 10612382 pass.
+
+## Next / previous on one chord, semicolons on JS moves (2026-12-03)
+
+Decided with the user: next / previous is Ctrl-Alt-PageDown / PageUp on every platform (a Mac is taken to have the keys; macOS reserves Ctrl-Up / Down anyway), in both modes. Block mode no longer takes Ctrl-Alt-Down / Up. Alt-arrows for structural motions: not decided (they collide with moveLine and cursorSyntax).
+
+JavaScript without semicolons: a move that would put a line starting with `[`, `(` or a backtick after a statement with no `;` adds the `;` (`asiChanges` in lezer.ts, applied to the one transaction of `moveNodes`, so one undo step). Swaps across slots (`planEyeMove`'s `SwapPlan`) do not add it yet. Seen on the way: moving a JS statement down leaves a blank line where it was (`a = 1;` / `b = 2;` / `[1].map(f);`), not looked into.

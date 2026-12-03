@@ -58,6 +58,7 @@ const KEY = {
   left: { key: "ArrowLeft", code: "ArrowLeft", ctrlKey: true, ...ALT },
   cadown: { key: "ArrowDown", code: "ArrowDown", ctrlKey: true, ...ALT },
   caup: { key: "ArrowUp", code: "ArrowUp", ctrlKey: true, ...ALT },
+  capgup: { key: "PageUp", code: "PageUp", ctrlKey: true, ...ALT },
   capgdown: { key: "PageDown", code: "PageDown", ctrlKey: true, ...ALT },
 };
 
@@ -234,7 +235,7 @@ describe.each(["scheme", "javascript", "python"])(
       expect(picked(e2)).toEqual(one);
     });
 
-    test("Alt-Home / Alt-End, Ctrl-Alt-Down / Up as Home / End, Down / Up", () => {
+    test("Alt-Home / Alt-End, Ctrl-Alt-PageDown / PageUp as Down / Up, Down / Up", () => {
       const ed = make(l, TEXT[l]);
       const first = ed.roots()[0];
       ed.focusNode(lit(ed, "2"));
@@ -248,12 +249,9 @@ describe.each(["scheme", "javascript", "python"])(
       press(ed, { key: "ArrowDown", code: "ArrowDown" });
       const viaDown = ed.focusedNode();
       ed.focusNode(first);
-      press(ed, KEY.cadown);
-      expect(ed.focusedNode()).toBe(viaDown);
-      ed.focusNode(first);
       press(ed, KEY.capgdown);
       expect(ed.focusedNode()).toBe(viaDown);
-      press(ed, KEY.caup);
+      press(ed, KEY.capgup);
       expect(ed.focusedNode()).toBe(first);
     });
 

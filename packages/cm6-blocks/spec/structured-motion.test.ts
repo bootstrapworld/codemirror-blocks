@@ -392,8 +392,8 @@ describe("the structured key table", () => {
     expect(ed.view.state.selection.main.empty).toBe(true); // (a plain arrow selects no node)
     ed.view.dispatch({ selection: { anchor: 3 } });
     fire({
-      key: mac ? "ArrowDown" : "PageDown",
-      keyCode: mac ? 40 : 34,
+      key: "PageDown",
+      keyCode: 34,
       ctrlKey: true,
       altKey: true,
     });

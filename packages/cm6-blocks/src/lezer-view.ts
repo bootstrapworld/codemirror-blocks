@@ -67,6 +67,7 @@ import {
   lezerLanguage,
   removeChanges,
   separatorFor,
+  asiChanges,
   keyOfNode,
   hasError,
   cloneTree,
@@ -4529,16 +4530,28 @@ export function createLezerBlockEditor(
       for (const g of gone)
         if (put.from > g.from && put.from < g.to)
           throw new Error("cannot move a block there");
-      const both = [...gone, put].sort(
+      const planned = [...gone, put].sort(
         (a, b) => a.from - b.from || a.to - b.to
       );
-      for (let i = 1; i < both.length; i++)
-        if (both[i - 1].to > both[i].from)
+      for (let i = 1; i < planned.length; i++)
+        if (planned[i - 1].to > planned[i].from)
           throw new Error("cannot move a block there");
+      // (JavaScript without semicolons: a line that starts with `[`, `(` or a backtick would join the statement before it)
+      const both =
+        table.lang === "javascript" ? asiChanges(t, planned) : planned;
+      const put0 = put;
+      put =
+        both.find(
+          (c) =>
+            c.from === put0.from &&
+            c.to === put0.to &&
+            c.insert.startsWith(put0.insert)
+        ) ?? put;
       // (the new text starts where the inserted text does, shifted by what was cut before it)
       let shift0 = 0;
-      for (const g of gone)
-        if (g.from < put.from) shift0 += g.insert.length - (g.to - g.from);
+      for (const g of both)
+        if (g !== put && g.from < put.from)
+          shift0 += g.insert.length - (g.to - g.from);
       // collapsed blocks inside the moved ones (each with its path down from the moved block) stay collapsed at the new place
       const pathDown = (top: BNode, n: BNode): number[] => {
         const p: number[] = [];

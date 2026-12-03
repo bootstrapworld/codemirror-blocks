@@ -10,9 +10,6 @@ test("structured mode: structural keys select nodes, plain arrows move the caret
   await page.waitForFunction(() => !!(window as any).demo, undefined, {
     timeout: 15000,
   });
-  const mac = await page.evaluate(() =>
-    /Mac|iPhone|iPad/.test(navigator.platform)
-  );
   await page.evaluate(() => {
     const d = (window as any).demo;
     d.ed.setMode("structured");
@@ -41,8 +38,8 @@ test("structured mode: structural keys select nodes, plain arrows move the caret
   expect(await sel()).toEqual([3, 4, "1"]);
   await page.keyboard.press("ArrowLeft");
   // the structural keys (next sibling is Ctrl-Alt-Down on a Mac, Ctrl-Alt-PageDown elsewhere)
-  const next = mac ? "Control+Alt+ArrowDown" : "Control+Alt+PageDown";
-  const prev = mac ? "Control+Alt+ArrowUp" : "Control+Alt+PageUp";
+  const next = "Control+Alt+PageDown";
+  const prev = "Control+Alt+PageUp";
   await page.keyboard.press("Alt+Space");
   expect(await sel()).toEqual([3, 4, "1"]);
   await page.keyboard.press(next);

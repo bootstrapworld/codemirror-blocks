@@ -461,16 +461,14 @@ export const DEFAULT_KEYS: StructuredKeySpec[] = [
   {
     command: "next",
     description: "Next block / node in tree order (Down in block mode)",
-    mac: "Ctrl-Alt-ArrowDown",
+    mac: "Ctrl-Alt-PageDown",
     other: "Ctrl-Alt-PageDown",
-    also: ["Ctrl-Alt-ArrowDown"],
   },
   {
     command: "previous",
     description: "Previous block / node in tree order (Up in block mode)",
-    mac: "Ctrl-Alt-ArrowUp",
+    mac: "Ctrl-Alt-PageUp",
     other: "Ctrl-Alt-PageUp",
-    also: ["Ctrl-Alt-ArrowUp"],
   },
   {
     command: "expandOrChild",

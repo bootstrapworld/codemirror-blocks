@@ -29,3 +29,17 @@ test("a statement moved past the last one of its block keeps its line break", ()
     "a = 1\nwhile p:\n    while r:\n        h = 1\n    while q:\n        None\n        True\nx = 2\n"
   );
 });
+
+test("JavaScript without semicolons: a move that would join a line starting with [ adds a semicolon", () => {
+  const t = "a = 1\nb = 2;\n[1, 2].map(f);\n";
+  const ed = make("javascript", t);
+  ed.setMode("structured");
+  ed.view.dispatch({ selection: { anchor: t.indexOf("b = 2") + 1 } });
+  key(ed, " ", "Space");
+  key(ed, "=", "Equal"); // (grow: the name to its statement)
+  key(ed, "=", "Equal");
+
+  key(ed, "PageDown", "PageDown");
+  const out = ed.view.state.doc.toString();
+  expect(out).toMatch(/^a = 1;\n+\[1, 2\]\.map\(f\);\nb = 2;/);
+});

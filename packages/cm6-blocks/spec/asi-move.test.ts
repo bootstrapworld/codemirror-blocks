@@ -1,0 +1,32 @@
+import { asiChanges } from "../src/lezer";
+
+const apply = (t: string, cs: { from: number; to: number; insert: string }[]) =>
+  [...cs]
+    .reverse()
+    .reduce((s, c) => s.slice(0, c.from) + c.insert + s.slice(c.to), t);
+
+describe("asiChanges", () => {
+  it("adds a semicolon to the statement a moved [ line would join", () => {
+    const t = "a = 1\nb = 2\n[1, 2].map(f)\n";
+    // move `b = 2` below the array line: `a = 1` + `[1, 2]...` would join
+    const cs = [
+      { from: 6, to: 12, insert: "" },
+      { from: 26, to: 26, insert: "b = 2\n" },
+    ];
+    expect(apply(t, asiChanges(t, cs))).toBe("a = 1;\n[1, 2].map(f)\nb = 2\n");
+  });
+  it("adds one to the moved statement when what follows starts with (", () => {
+    const t = "(f)()\nx = 1\ny = 2\n";
+    const cs = [
+      { from: 12, to: 18, insert: "" },
+      { from: 0, to: 0, insert: "y = 2\n" },
+    ];
+    expect(apply(t, asiChanges(t, cs))).toBe("y = 2;\n(f)()\nx = 1\n");
+  });
+  it("leaves text alone that already has semicolons", () => {
+    const t = "a;\n[1];\n";
+    expect(asiChanges(t, [{ from: 0, to: 3, insert: "" }])).toEqual([
+      { from: 0, to: 3, insert: "" },
+    ]);
+  });
+});
