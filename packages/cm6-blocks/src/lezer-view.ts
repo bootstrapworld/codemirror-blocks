@@ -1045,10 +1045,21 @@ export function createLezerBlockEditor(
       const end = next ? next.from - 1 : doc.length;
       if (end > pos) {
         const top = view.lineBlockAt(pos).top;
+        // (the line CodeMirror draws after the gap may start before the viewport does: a widget that began above it. The gap ends where
+        // that line's own place does, or every line below it sits that far below its number: soak seed 13104990)
+        let upTo = next ? next.from : end;
+        const sib = gaps[want.length]?.nextElementSibling;
+        if (next && sib) {
+          try {
+            const at = view.posAtDOM(sib, 0);
+            if (at >= pos && at < upTo) upTo = at;
+          } catch (_) {
+            /* (not a place in the document: the viewport's start stands) */
+          }
+        }
         want.push(
-          (next
-            ? view.lineBlockAt(next.from).top
-            : view.lineBlockAt(end).bottom) - top
+          (next ? view.lineBlockAt(upTo).top : view.lineBlockAt(end).bottom) -
+            top
         );
       }
       if (!next) break;
