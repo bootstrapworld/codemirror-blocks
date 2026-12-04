@@ -44,9 +44,8 @@ import {
   defaultKeymap,
   history,
   historyKeymap,
+  invertedEffects,
   isolateHistory,
-  redoDepth,
-  undoDepth,
 } from "@codemirror/commands";
 import { Tree, TreeFragment } from "@lezer/common";
 import type { Parser, SyntaxNode } from "@lezer/common";
@@ -2750,8 +2749,6 @@ export function createLezerBlockEditor(
     id: number | null;
     pos: number;
     place: Step[];
-    /** the path of the focused block (for the undo history) */
-    path: PathStep[] | null;
     /** the outermost selected blocks (by id), each with its place */
     sel: { id: number; place: Step[] }[];
     /** the outermost collapsed blocks (by id), each with its place */
@@ -2861,7 +2858,6 @@ export function createLezerBlockEditor(
       id: f ? f.id : null,
       pos: f ? f.from : 0,
       place: f ? placeOf(f) : [],
-      path: f ? pathOf(f) : null,
       sel,
       folded,
       boxPos,
@@ -2941,23 +2937,26 @@ export function createLezerBlockEditor(
   }
 
   /**
-   * Focus and history. The old editor stores with each history item the block that had focus before the edit and the one that had it
-   * after (`actionFocus`, `commitChanges.ts`); an undo focuses the first, a redo the second (`focusAfterUndoOrRedo`); a quick run of
-   * typing that CodeMirror merges into one item keeps the first "before" and the last "after". Here the two stacks are kept in step
-   * with CodeMirror's history by its depths, and a block is stored as a path (slot name and index at each level from the program),
-   * which means the same block in the same text, whatever the objects are by then.
+   * Focus and history. The old editor stores with each history item the block that had focus before the edit and the one that had it after
+   * (`actionFocus`, `commitChanges.ts`); an undo focuses the first, a redo the second (`focusAfterUndoOrRedo`). Here CodeMirror's own history
+   * keeps it: an edit's inverse carries an effect that holds the path of the focused block (`invertedEffects`), so the undo transaction brings
+   * the focus the edit started from, and the redo item made from it the focus the undo started from (what the edit left). No stacks of ours
+   * to keep in step: the history merges, drops and clears the effects with its items. A block is stored as a path (slot name and index at
+   * each level from the program), which means the same block in the same text, whatever the objects are by then.
    */
   interface PathStep {
     slot: string;
     index: number;
   }
-  interface HistFocus {
+  /** the focus around one edit: where it was before (an undo goes back to it) and, once the page settles, where the edit left it (a redo) */
+  interface FocusCell {
+    seq: number;
     before: PathStep[] | null;
     after: PathStep[] | null;
   }
-  const histUndo: HistFocus[] = [];
-  const histRedo: HistFocus[] = [];
-  let histPending: HistFocus | null = null;
+  const focusCellEffect = StateEffect.define<FocusCell>();
+  let cellSeq = 0;
+  let pendingCells: FocusCell[] = [];
   function pathOf(node: BNode): PathStep[] {
     const steps: PathStep[] = [];
     for (
@@ -2991,46 +2990,50 @@ export function createLezerBlockEditor(
         : null;
     return node ? pathOf(node) : null;
   }
-  /** the focus the last edit left is what a redo goes back to: read it when the next thing happens, not while the edit is still going */
+  /** the next key or touch, or a microtask after the edit, settles which block the edit left focused: read it then, not while the edit is going */
   function settleHistoryFocus(): void {
-    if (!histPending) return;
-    histPending.after = focusedPath();
-    histPending = null;
+    if (!pendingCells.length) return;
+    const at = focusedPath();
+    for (const c of pendingCells) c.after = at;
+    pendingCells = [];
   }
-  /** keep the two stacks in step with CodeMirror's history after a batch of transactions; returns the path an undo or redo should focus */
-  function trackHistory(
-    trs: readonly Transaction[],
-    before: EditorState,
-    focusBefore: PathStep[] | null,
-    after: EditorState
+  /**
+   * An edit's inverse holds a cell with the focus the edit started from (the page's focus, read while the edit is being made: the DOM is
+   * not drawn yet); the undo transaction carries it, and the redo item made from that one carries the same cell.
+   */
+  const focusInHistory = invertedEffects.of((tr) => {
+    if (!tr.docChanged || !view || gone) return [];
+    if (tr.isUserEvent("undo") || tr.isUserEvent("redo"))
+      return tr.effects
+        .filter((e) => e.is(focusCellEffect))
+        .map((e) => focusCellEffect.of(e.value));
+    const cell: FocusCell = {
+      seq: ++cellSeq,
+      before: focusedPath(),
+      after: null,
+    };
+    pendingCells.push(cell);
+    return [focusCellEffect.of(cell)];
+  });
+  /**
+   * The path an undo or redo transaction goes to, or undefined: an undo the "before" of the first edit of the item, a redo the "after" of
+   * the last (a run of typing that CodeMirror merges into one item keeps the first "before" and the last "after").
+   */
+  function historyTarget(
+    trs: readonly Transaction[]
   ): PathStep[] | null | undefined {
-    const changing = trs.filter((t) => t.docChanged);
-    if (!changing.length) return undefined;
-    const last = changing[changing.length - 1];
     let target: PathStep[] | null | undefined;
-    if (last.isUserEvent("undo")) {
-      const e = histUndo.pop() ?? { before: null, after: null };
-      histRedo.push(e);
-      target = e.before;
-    } else if (last.isUserEvent("redo")) {
-      const e = histRedo.pop() ?? { before: null, after: null };
-      histUndo.push(e);
-      target = e.after;
-    } else {
-      histRedo.length = 0;
-      const grew = undoDepth(after) - undoDepth(before);
-      if (grew > 0)
-        for (let i = 0; i < grew; i++)
-          histUndo.push({ before: i === 0 ? focusBefore : null, after: null });
-      else if (histUndo.length) histUndo[histUndo.length - 1].after = null; // (merged into the item before: its "before" stays)
-      histPending = histUndo[histUndo.length - 1] ?? null;
+    for (const t of trs) {
+      const undo = t.isUserEvent("undo");
+      if (!t.docChanged || !(undo || t.isUserEvent("redo"))) continue;
+      let pick: FocusCell | null = null;
+      for (const e of t.effects)
+        if (e.is(focusCellEffect)) {
+          const c = e.value;
+          if (!pick || (undo ? c.seq < pick.seq : c.seq > pick.seq)) pick = c;
+        }
+      if (pick) target = undo ? pick.before : pick.after;
     }
-    while (histUndo.length > undoDepth(after)) histUndo.shift();
-    while (histUndo.length < undoDepth(after))
-      histUndo.unshift({ before: null, after: null });
-    while (histRedo.length > redoDepth(after)) histRedo.shift();
-    while (histRedo.length < redoDepth(after))
-      histRedo.unshift({ before: null, after: null });
     return target;
   }
   /** an undo or redo puts focus on the block its history item remembers (when it is in the new text); false when there is none to go to */
@@ -3662,9 +3665,6 @@ export function createLezerBlockEditor(
     if (gone) return;
     view.dispatch({ effects: historyComp.reconfigure([]) });
     view.dispatch({ effects: historyComp.reconfigure(history()) });
-    histUndo.length = 0;
-    histRedo.length = 0;
-    histPending = null;
   }
   const focusedBlock = (): BNode | null => {
     const active = view.dom.ownerDocument.activeElement;
@@ -4778,6 +4778,7 @@ export function createLezerBlockEditor(
       extensions: [
         userComp.of(options.extensions ?? []),
         historyComp.of(history()),
+        focusInHistory,
         editGuardFilter(
           (s) => lstate(structuredHost.whole as LezerBlockEditor, s).errs.length
         ),
@@ -4808,7 +4809,6 @@ export function createLezerBlockEditor(
       for (const t of trs) recorder.transaction(t);
       if (trs.some((t) => t.docChanged)) settleHistoryFocus();
       const snap = trs.some((t) => t.docChanged) ? takeSnapshot() : null;
-      const focusBefore = snap ? snap.path : null;
       const before = v.state;
       // (a comment that has the focus may come to go with a block, and is then hidden: the focus goes to that block)
       const hadFocus = trs.some((t) => t.docChanged) ? focusedBlock() : null;
@@ -4818,8 +4818,8 @@ export function createLezerBlockEditor(
       // (a line next to a changed range that CodeMirror estimates again, and whose block did not change size, is not told about by the
       // observer of the roots: its height is read again once the page is laid out)
       if (isBlockMode() && snap) remeasureLater();
-      const histTarget = trackHistory(trs, before, focusBefore, v.state);
-      if (histPending) queueMicrotask(settleHistoryFocus);
+      const histTarget = historyTarget(trs);
+      if (pendingCells.length) queueMicrotask(settleHistoryFocus);
       // what undo and redo say they undid or redid: the words of the edit ("changed 22"), kept in two stacks in step with the history
       if (isBlockMode())
         for (const t of trs) {
