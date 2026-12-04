@@ -136,7 +136,11 @@ export function planMove(
     return a > 0
       ? { slot, index: us[a - 1].start }
       : "Already first: nothing before it to move past";
-  return b + 1 < us.length
+  // (comments that go with no block, after the last block: a block is put before them, where it already is. Seed 17201345)
+  const restIsComments = slot.nodes
+    .slice(us[b].end + 1)
+    .every((n) => n.kind === "comment" && !info.attached(n));
+  return b + 1 < us.length && !restIsComments
     ? { slot, index: us[b + 1].end + 1 }
     : "Already last: nothing after it to move past";
 }

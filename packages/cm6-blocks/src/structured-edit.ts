@@ -246,6 +246,7 @@ export function structuredEdit(h: EditHost): Extension {
         }
       } catch {
         ed.sound("beep", "drop-refused");
+        ed.say("Cannot move there");
         return true;
       }
       ed.say(dir < 0 ? "Moved up" : "Moved down");

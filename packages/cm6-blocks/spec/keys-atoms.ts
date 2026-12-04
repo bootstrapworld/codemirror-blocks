@@ -68,6 +68,8 @@ export function asiHazard(
       /^[ \t]*[[(`]/m.test(before + "\n" + after)) ||
     // (Scheme: the grammar reads a top-level `<` and the block on the next line as one call, `<\n(e)`, which `+` or `x` are not. Seed 16110800;
     // the grammar is the package `cm6-lezer-scheme-common-lang`'s)
-    (language === "scheme" && /^[ \t]*</m.test(before + "\n" + after))
+    // (and a non-ASCII word, `你`, which the grammar reads as the head of the call that the block on the next line makes. Seed 17200306)
+    (language === "scheme" &&
+      /^[ \t]*(<|[\u0080-\uffff])/m.test(before + "\n" + after))
   );
 }

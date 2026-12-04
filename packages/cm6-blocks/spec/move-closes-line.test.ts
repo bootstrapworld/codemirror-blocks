@@ -40,3 +40,24 @@ describe("a move takes the line of a top-level block with it (no blank line is l
     expect(go(lang, text, pick, key)).toBe(want);
   });
 });
+
+describe("a move that cannot happen says so", () => {
+  // seed 17201345: comments after the last block stay after it, so there is nothing to move past
+  test("down, past only the comments at the end of the file: refused and announced", () => {
+    const text = "function f() {\n  return 1;\n}\n\n// the end\n";
+    const ed = make("javascript", text);
+    ed.setMode("structured");
+    ed.view.dispatch({ selection: { anchor: 0, head: text.indexOf("}") + 1 } });
+    ed.view.contentDOM.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "PageDown",
+        code: "PageDown",
+        altKey: true,
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+    expect(ed.view.state.doc.toString()).toBe(text);
+    expect(ed.said[ed.said.length - 1]).toMatch(/^Already last/);
+  });
+});
