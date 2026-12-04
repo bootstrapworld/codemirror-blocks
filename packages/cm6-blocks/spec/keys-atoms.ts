@@ -64,6 +64,10 @@ export function asiHazard(
   after: string
 ): boolean {
   return (
-    language === "javascript" && /^[ \t]*[[(`]/m.test(before + "\n" + after)
+    (language === "javascript" &&
+      /^[ \t]*[[(`]/m.test(before + "\n" + after)) ||
+    // (Scheme: the grammar reads a top-level `<` and the block on the next line as one call, `<\n(e)`, which `+` or `x` are not. Seed 16110800;
+    // the grammar is the package `cm6-lezer-scheme-common-lang`'s)
+    (language === "scheme" && /^[ \t]*</m.test(before + "\n" + after))
   );
 }
