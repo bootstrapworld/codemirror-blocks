@@ -312,3 +312,9 @@ The error notice's report form has an "Open a GitHub issue" button, as the old e
 ## Soak round on e610d9ff (2026-12-04)
 
 One hour each (Chromium 6408 sequences, WebKit 6732), after the crash-report and field-report work. One failure, fixed: a block comment that spans lines was dedented where it came from and indented again where it went (`moveNodes`), so the lines inside it changed with a move; a comment is now moved as it is written (seed 17602141). The soak's comment check compares the comments' texts and did not name it; the nodes' texts check did. WebKit was clean. The chained run did not start WebKit the first time (its shell went with the session's environment); it was started by hand.
+
+## CI timeout, and the soak runner (2026-12-04)
+
+CI failed once on `spec/destroy.test.ts` (the leak test): three editors built and collected under coverage on a shared runner took more than jest's 5 s, with nothing leaked. The test now waits for the collection (up to 40 tries) with a 60 s limit, and CI's jest gets `testTimeout` 30 s (`jest.config.ts`, when `CI` is set).
+
+The CM6 soak (`scripts/soak.js`) had parallel workers, `--forever` and the Chromium cap already. Added: `--browser` (the Chromium engine's browser, named in `--status`), `--browsers chromium,webkit` (several browsers in one soak, one lock, one directory each under `--out`; `--hours` shared, or 1 h slices round and round with `--forever`; no shell chain to lose), and the reading of GitHub field reports (`--field-min`, default 60; they were only in the old editor's runner), listed by `--status` with their replay commands.
