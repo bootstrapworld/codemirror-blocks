@@ -40,3 +40,19 @@ test("extend, grow and select-siblings act on the selected blocks with no block 
   );
   expect(picked()).toEqual(["f", "1", "2", "3"]);
 });
+
+test("move up and down act on the selected blocks with no block focused (seed 17800921)", () => {
+  const ed = make("scheme", "(a)\n(b)\n(c)\n");
+  const first = ed.roots()[0];
+  ed.focusNode(first);
+  ed.renderer
+    .element(first)
+    .dispatchEvent(key({ key: " ", code: "Space", altKey: true }));
+  expect(ed.selectedBlocks().length).toBe(1);
+  // (the focus leaves the block: the key goes to the text, as a scroll or a redo would leave it)
+  (document.activeElement as HTMLElement | null)?.blur();
+  ed.view.contentDOM.dispatchEvent(
+    key({ key: "PageDown", code: "PageDown", keyCode: 34, altKey: true })
+  );
+  expect(ed.view.state.doc.toString().startsWith("(b)")).toBe(true);
+});

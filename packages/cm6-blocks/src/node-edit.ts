@@ -344,6 +344,41 @@ export function planEyeMove(
 }
 
 /**
+ * JavaScript without semicolons: a swap may put a line that starts with `[`, `(` or a backtick after a statement, or a statement before one. The
+ * `;` goes in the same change (so it is one undo step); `shift`, how far the nodes moved, grows by the `;` that is added before them.
+ */
+export function swapWithAsi(
+  text: string,
+  change: TextChange,
+  shift: number
+): { change: TextChange; shift: number } {
+  // (`asiChanges` looks at the ends of a change: the swapped text is given to it line by line, so that a line the swap puts after another inside it
+  // is looked at too: `h` + `[1]` swapped is `[1]` + `h`, and the one that follows is the one that needs it)
+  const lines = change.insert.split(/(?<=\n)/);
+  const pieces = lines.map((insert, i) =>
+    i === 0 ? { ...change, insert } : { from: change.to, to: change.to, insert }
+  );
+  const fixed = asiChanges(text, pieces);
+  if (
+    fixed.length === pieces.length &&
+    fixed.every((c, i) => c.insert === pieces[i].insert)
+  )
+    return { change, shift };
+  const from = Math.min(...fixed.map((c) => c.from));
+  const to = Math.max(...fixed.map((c) => c.to));
+  let out = "";
+  let at = from;
+  for (const c of fixed) {
+    out += text.slice(at, c.from) + c.insert;
+    at = c.to;
+  }
+  out += text.slice(at, to);
+  for (const c of fixed)
+    if (c.from < change.from) shift += c.insert.length - (c.to - c.from);
+  return { change: { from, to, insert: out }, shift };
+}
+
+/**
  * Move `nodes` one place up or down among their siblings (the ones the eye sees): the text change is the editor's `moveNodes` (drag uses it
  * too), or a swap of the two texts across slots. When it cannot, it beeps and says why. Returns null when it did not move, else `shift`: how
  * far a swap moved the nodes (null for a move within a slot); the "Moved up" / "Moved down" and what is selected or focused afterwards are
@@ -364,27 +399,12 @@ export function moveNodesBy(
   if ("change" in target) {
     let change = target.change;
     let shift = target.shift;
-    // (JavaScript without semicolons: the swap may put a line that starts with `[`, `(` or a backtick after a statement, or a statement before one:
-    // the `;` goes in the same change, so it is one undo step)
-    if (ed.options.table.lang === "javascript") {
-      const text = ed.view.state.doc.toString();
-      const fixed = asiChanges(text, [change]);
-      if (fixed.length > 1 || fixed[0]?.insert !== change.insert) {
-        const from = Math.min(...fixed.map((c) => c.from));
-        const to = Math.max(...fixed.map((c) => c.to));
-        let out = "";
-        let at = from;
-        for (const c of fixed) {
-          out += text.slice(at, c.from) + c.insert;
-          at = c.to;
-        }
-        out += text.slice(at, to);
-        // (what a `;` added before the moved text pushes it)
-        for (const c of fixed)
-          if (c.from < change.from) shift += c.insert.length - (c.to - c.from);
-        change = { from, to, insert: out };
-      }
-    }
+    if (ed.options.table.lang === "javascript")
+      ({ change, shift } = swapWithAsi(
+        ed.view.state.doc.toString(),
+        change,
+        shift
+      ));
     ed.change(change);
     return { shift };
   }

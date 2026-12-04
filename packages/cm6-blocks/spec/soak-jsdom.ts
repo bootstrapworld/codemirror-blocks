@@ -370,6 +370,11 @@ export function runJsdom(
     const depth = undoDepth(view.state);
     let growFrom: Snap | null = null;
     for (const p of (s.presses as KeyPress[]) ?? []) {
+      // (CodeMirror reads the DOM again when a key arrives, and jsdom's selection API is not the page's: a caret it has no selection for reads as
+      // the start of the text. The press is the person's next key, so the editor is let to settle first. Harness, seed 17808269)
+      (
+        view as unknown as { observer?: { forceFlush?: () => void } }
+      ).observer?.forceFlush?.();
       const before = snap();
       const cmd = p.c;
       let chord: string | null = null;

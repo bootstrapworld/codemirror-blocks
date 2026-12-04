@@ -42,7 +42,9 @@ export function keysProbe(
       if (r && n.kind === "comment" && !seen.has(`${r.from}:${r.to}`)) {
         seen.add(`${r.from}:${r.to}`);
         comments.push(
-          view.state.doc.sliceString(r.from, r.to).trim().replace(/\s+/g, " ") // (a move may re-indent the lines inside a block comment)
+          // (exactly as written: the lines inside a block comment are its text, and a move leaves them alone. This was `.replace(/\s+/g, " ")` until
+          // seed 17602141 re-indented one and the check said nothing)
+          view.state.doc.sliceString(r.from, r.to).trim()
         );
       }
       if (r && n.slots.every((sl) => !sl.nodes.length))
