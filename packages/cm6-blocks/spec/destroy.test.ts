@@ -87,13 +87,18 @@ describe("destroy", () => {
         ed.destroy();
       };
       for (const l of LANGS) cycle(l);
-      for (let i = 0; i < 5; i++) {
-        await new Promise((r) => setTimeout(r, 10));
+      // (a WeakRef's target lives to the end of the job that made or read it, and a collection may need a few turns: up to 40 tries, and done at
+      // the first that finds nothing left, as a slow runner may need more than a fixed few)
+      const left = (): number[] =>
+        canaries.map((w, i) => (w.deref() ? i : -1)).filter((i) => i >= 0);
+      for (let i = 0; i < 40 && left().length; i++) {
+        await new Promise((r) => setTimeout(r, 25));
         gc!();
       }
-      expect(
-        canaries.map((w, i) => (w.deref() ? i : -1)).filter((i) => i >= 0)
-      ).toEqual([]);
-    }
+      expect(left()).toEqual([]);
+    },
+    // (the default 5 s is for a quiet machine: CI runs this with coverage instrumentation, in a run of 400 s, and timed out once at 5 s with
+    // nothing leaked; building three editors is the cost, not the collection)
+    60000
   );
 });

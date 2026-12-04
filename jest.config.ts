@@ -25,6 +25,9 @@ const sharedConfig = {
     "^@bootstrapworld/(wescheme|lambda|routine|example)$":
       "<rootDir>/packages/$1/src/index.ts",
   },
+  // A shared CI runner, with coverage instrumentation, is several times slower than a laptop: a test that takes 1 s here took more than 5 s there
+  // (spec/destroy.test.ts, 2026-12-04, with nothing wrong). A test that hangs is found at 30 s as well as at 5.
+  testTimeout: process.env.CI ? 30000 : 5000,
   // The test environment that will be used for testing
   testEnvironment: "jsdom",
   // A map from regular expressions to paths to transformers
