@@ -441,10 +441,14 @@ export interface LezerBlockEditor extends ViewSurface {
   readChildren(node: BNode): string;
   /** the summary of one block: what a screenreader says of it, and where it is ("call with 2 arguments, at level 2") */
   summarizeBlock(node: BNode): string;
-  /** Move several blocks (none inside another) to a gap, in document order: ONE text change, one undo step. */
+  /**
+   * Move several blocks (none inside another) to a gap, in document order: ONE text change, one undo step. A drag leaves the line a top-level
+   * block was on, blank, as the old editor does; the keys (`closeLine`) take the line with the block.
+   */
   moveNodes(
     nodes: BNode[],
-    target: { slot: Slot; index: number } | { blank: BNode } | { at: number }
+    target: { slot: Slot; index: number } | { blank: BNode } | { at: number },
+    closeLine?: boolean
   ): void;
   /** is `pos` bare whitespace of the program: not inside any top-level block (a drop there inserts at `pos`, as in the old editor) */
   isWhitespaceAt(pos: number): boolean;
@@ -4339,7 +4343,7 @@ export function createLezerBlockEditor(
     moveNode(node, target) {
       ed.moveNodes([node], target);
     },
-    moveNodes(nodes, target) {
+    moveNodes(nodes, target, closeLine = false) {
       for (const n of nodes) {
         live(n);
         if (!slotOfN(n)) throw new Error("not movable");
@@ -4396,7 +4400,7 @@ export function createLezerBlockEditor(
         !t.slice(moved[i].from, moved[i].to).endsWith("\n")
           ? " "
           : null;
-      const gone = mergeChanges([
+      const gone0 = mergeChanges([
         ...moved
           .filter((n) => !inList(n))
           .map((n): TextChange => ({
@@ -4406,6 +4410,25 @@ export function createLezerBlockEditor(
           })),
         ...removeChanges(moved.filter(inList), t),
       ]);
+      // (a move is not a delete: a block that was alone on its line takes the line with it, and no blank line is left where it was. A
+      // delete keeps the line, as the old editor does. A last line with no break after it takes the break before it)
+      const gone = gone0.map((g): TextChange => {
+        if (!closeLine || g.insert !== "") return g;
+        let from = g.from;
+        let to = g.to;
+        while (from > 0 && (t[from - 1] === " " || t[from - 1] === "\t"))
+          from--;
+        if (from > 0 && t[from - 1] !== "\n") return g;
+        // (a Python statement owns its line break: the range ends after it)
+        if (t[to - 1] !== "\n") {
+          while (to < t.length && (t[to] === " " || t[to] === "\t")) to++;
+          if (to < t.length && t[to] !== "\n" && t[to] !== "\r") return g;
+          if (t[to] === "\r") to++;
+          if (t[to] === "\n") to++;
+          else if (from > 0) from--;
+        }
+        return { ...g, from, to };
+      });
       let put: TextChange;
       if ("at" in target) put = atChange(target.at, snippets.join("\n"));
       else if ("blank" in target)

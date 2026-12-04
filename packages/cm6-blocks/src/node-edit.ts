@@ -6,6 +6,7 @@
  */
 import type { LezerBlockEditor } from "./lezer-view";
 import type { BNode, Slot, TextChange } from "./types";
+import { asiChanges } from "./lezer";
 import { outermost, siblingsAcross, type EyeHost } from "./eye-siblings";
 
 /** Delete: say what goes, clear the block selection, remove the nodes (comments that go with them stay, as in the old editor) */
@@ -357,9 +358,32 @@ export function moveNodesBy(
     return null;
   }
   if ("change" in target) {
-    ed.change(target.change);
-    return { shift: target.shift };
+    let change = target.change;
+    let shift = target.shift;
+    // (JavaScript without semicolons: the swap may put a line that starts with `[`, `(` or a backtick after a statement, or a statement before one:
+    // the `;` goes in the same change, so it is one undo step)
+    if (ed.options.table.lang === "javascript") {
+      const text = ed.view.state.doc.toString();
+      const fixed = asiChanges(text, [change]);
+      if (fixed.length > 1 || fixed[0]?.insert !== change.insert) {
+        const from = Math.min(...fixed.map((c) => c.from));
+        const to = Math.max(...fixed.map((c) => c.to));
+        let out = "";
+        let at = from;
+        for (const c of fixed) {
+          out += text.slice(at, c.from) + c.insert;
+          at = c.to;
+        }
+        out += text.slice(at, to);
+        // (what a `;` added before the moved text pushes it)
+        for (const c of fixed)
+          if (c.from < change.from) shift += c.insert.length - (c.to - c.from);
+        change = { from, to, insert: out };
+      }
+    }
+    ed.change(change);
+    return { shift };
   }
-  ed.moveNodes(nodes, target);
+  ed.moveNodes(nodes, target, true);
   return { shift: null };
 }

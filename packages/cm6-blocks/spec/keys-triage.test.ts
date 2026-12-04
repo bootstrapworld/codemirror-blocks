@@ -41,7 +41,7 @@ test("moving two blocks with a comment between them (it goes with the second) up
   press(ed, EXTEND_NEXT);
   press(ed, MOVE_UP);
   expect(text(ed)).toBe(
-    'while (x) {\n  1;\n}\n// note\ny("s1");\n64 < "s0";\n\n'
+    'while (x) {\n  1;\n}\n// note\ny("s1");\n64 < "s0";\n'
   );
 });
 
