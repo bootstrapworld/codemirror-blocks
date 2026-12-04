@@ -1181,6 +1181,21 @@ export function attachInteraction(ed: LezerBlockEditor): {
         });
         return;
       }
+      // the selection keys read the selected blocks, so with some selected and no block focused (a scroll took the focused block out of the
+      // page, a redo drew the blocks again) they work from the first selected one, as a copy does. Soak seed 15010940
+      if (
+        (textCmd === "grow" ||
+          textCmd === "extendNext" ||
+          textCmd === "extendPrevious" ||
+          textCmd === "selectSiblings") &&
+        ed.selectedBlocks().length
+      ) {
+        run[textCmd](ed.selectedBlocks()[0], e, () => {
+          e.preventDefault();
+          e.stopPropagation();
+        });
+        return;
+      }
       if (
         !ed.isBlockMode() ||
         !view.contentDOM.contains(t) ||
