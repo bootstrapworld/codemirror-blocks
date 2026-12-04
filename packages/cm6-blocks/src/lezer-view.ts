@@ -4778,6 +4778,9 @@ export function createLezerBlockEditor(
       if (sayTimer) clearTimeout(sayTimer);
       if (retryTimer !== null) clearTimeout(retryTimer);
       retryTimer = null;
+      if (redrawReset !== null && typeof cancelAnimationFrame !== "undefined")
+        cancelAnimationFrame(redrawReset);
+      redrawReset = null;
       if (judgeTimer !== null) clearTimeout(judgeTimer);
       judgeTimer = null;
       unqueue();
@@ -4927,7 +4930,7 @@ export function createLezerBlockEditor(
     lostBlock = { id, until: performance.now() + 1000 };
     // (the new element may not be in the page yet when the update's listener looks: a few more looks)
     const again = (left: number) => () => {
-      if (lostBlock && !refocusLostBlock() && left > 0)
+      if (!gone && lostBlock && !refocusLostBlock() && left > 0)
         setTimeout(again(left - 1), 10);
     };
     setTimeout(again(12), 0);
@@ -5290,6 +5293,7 @@ export function createLezerBlockEditor(
    */
   let placed: HTMLElement | null = null;
   const placePopup = (): void => {
+    if (gone) return;
     const el = view.contentDOM.ownerDocument.activeElement;
     const pop = el?.querySelector?.(
       ":scope > .blocks-comment"
