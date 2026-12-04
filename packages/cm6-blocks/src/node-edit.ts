@@ -277,6 +277,14 @@ export function planEyeMove(
     return dir < 0
       ? "Already first: no previous sibling to move past"
       : "Already last: no next sibling to move past";
+  // (an infix operator stays between its operands: `* h (f)` is another program, which Python reads without a parse error. Seed 15007531;
+  // a prefix operator, `(* x x)`, is a form's head and its text swaps as the others do)
+  if (
+    [...outs, nb].some(
+      (n) => n.kind === "operator" && eye.parentOf(n)?.kind === "binary"
+    )
+  )
+    return "Cannot move: an operator stays between its operands";
   if ([...outs, nb].some((n) => unclosed(info, rng(n), n.kind)))
     return "Cannot move: a string is not closed";
   const own = info.slotOf(sorted[0]);

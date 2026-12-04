@@ -99,3 +99,18 @@ describe("a moved node is not glued to a word beside it (soak seed 14003230)", (
     expect(ed.view.state.doc.toString()).not.toMatch(/def40/);
   });
 });
+
+describe("an infix operator stays between its operands (soak seed 15007531)", () => {
+  test.each(["python", "javascript"])(
+    "%s: a * b does not become * a b",
+    (l) => {
+      const t = "h * k\n";
+      const ed = make(l, t);
+      ed.setMode("structured");
+      ed.view.dispatch({ selection: { anchor: 2, head: 3 } });
+      alt(ed.view, "PageUp");
+      expect(ed.view.state.doc.toString()).toBe(t);
+      expect(ed.said[ed.said.length - 1]).toMatch(/operator/);
+    }
+  );
+});
