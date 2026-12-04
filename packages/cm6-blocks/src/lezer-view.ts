@@ -86,7 +86,13 @@ import { BlockNode, nextId, relativize } from "./node";
 import type { RootRef, StartHolder } from "./node";
 import { Starts } from "./persistent-starts";
 import { contentHash } from "./hash";
-import { errorOf, RECENT_MS, reportText, watchUncaught } from "./error-report";
+import {
+  errorOf,
+  issueUrl,
+  RECENT_MS,
+  reportText,
+  watchUncaught,
+} from "./error-report";
 import type { ErrorReport } from "./error-report";
 import { describeKinds, summarizeProgram } from "./summary";
 import type { Kind } from "./summary";
@@ -165,9 +171,12 @@ export interface LezerOptions {
   /**
    * The error notice's report form (forty-fourth round). NOTHING is sent by the editor. The form shows the report text (the error, the program,
    * the activity log, the browser) for the person to copy; if `onReport` is given, it also has a "Send" button that calls it with the report.
-   * The old editor opened a new issue of the project's GitHub in a tab: there is no address of anyone's here.
+   * Like the old editor's, the form also has a button that opens a new issue of the project's GitHub in a tab, the report in its body
+   * (`reportRepo`): the person reads it there and submits it, or closes the tab; the editor sends nothing itself.
    */
   onReport?: (report: ErrorReport) => void;
+  /** the GitHub repository ("owner/name") that the report form's "Open a GitHub issue" button opens a new issue in; false: no such button. Default: this project's */
+  reportRepo?: string | false;
   /** called whenever the notice is raised, before the person does anything (a page that logs errors; the old editor's `setLogReporter`) */
   onError?: (error: unknown, report: ErrorReport) => void;
   /**
@@ -3578,6 +3587,23 @@ export function createLezerBlockEditor(
           }
           say("Report sent");
           close();
+        })
+      );
+    }
+    if (options.reportRepo !== false) {
+      form.append(
+        button("Open a GitHub issue", () => {
+          const r = errorReport();
+          if (!r) return;
+          const { url, trimmed } = issueUrl(r, options.reportRepo || undefined);
+          const clip = parent.ownerDocument.defaultView?.navigator?.clipboard;
+          // (a log too long for the link: the whole report goes to the clipboard, to paste over the block)
+          if (trimmed && clip?.writeText)
+            clip.writeText(reportText(r)).catch(() => undefined);
+          parent.ownerDocument.defaultView?.open(url, "_blank", "noopener");
+          status.textContent = trimmed
+            ? "The issue page is open; the full report is on your clipboard"
+            : "The issue page is open: read it and submit it there";
         })
       );
     }

@@ -82,6 +82,19 @@ function parseIssueBody(body) {
   } catch (e) {
     return { skip: `the cmb-report block is not valid JSON (${e.message})` };
   }
+  // (the CM6 editor's report, packages/cm6-blocks/src/error-report.ts: format 1 with an `activity` log, not `actions`)
+  if (report && report.activity && typeof report.activity === "object") {
+    const a = report.activity;
+    if (
+      report.format !== 1 ||
+      typeof report.code !== "string" ||
+      typeof report.language !== "string" ||
+      typeof a.base !== "string" ||
+      !Array.isArray(a.entries)
+    )
+      return { skip: "the cm6 report has no document, language or log" };
+    return { report: { ...report, editor: "cm6" }, warnings: [] };
+  }
   if (!report || ![1, 2].includes(report.format)) {
     return { skip: `unknown report format ${JSON.stringify(report?.format)}` };
   }
@@ -167,6 +180,7 @@ const describeAction = (a) =>
 
 /** A line of failures.jsonl, in the shape the soak's entries have */
 function toEntry(issue, report, outDir = "soak-results") {
+  if (report.editor === "cm6") return toEntryCm6(issue, report, outDir);
   const file = path.join(outDir, "field", `issue-${issue.number}.json`);
   return {
     mode: "field",
@@ -186,6 +200,37 @@ function toEntry(issue, report, outDir = "soak-results") {
     trace: report.actions.slice(-40).map(describeAction),
     // (the replay re-drives the events when there are any, else the states)
     replay: `CMB_FIELD_REPLAY=${file} npx jest field-replay`,
+    signature: signature(issue, report),
+  };
+}
+
+/** The same for a report of the CM6 editor: its log is entries with a command, a target and a text change (see activity.ts) */
+function toEntryCm6(issue, report, outDir) {
+  const file = path.join(outDir, "field", `issue-${issue.number}.json`);
+  const entries = report.activity.entries;
+  const describe = (e) =>
+    `${e.action}${e.target ? ` ${e.target.kind}@${e.target.from}` : ""}${
+      e.change
+        ? ` (${e.change.length} change${e.change.length > 1 ? "s" : ""})`
+        : ""
+    }`;
+  return {
+    mode: "field",
+    head: report.version ?? "cm6",
+    at: issue.created_at ?? new Date().toISOString(),
+    kind: "field",
+    editor: "cm6",
+    issue: issue.number,
+    url: issue.html_url,
+    steps: entries.length,
+    events: entries.length,
+    format: report.format,
+    failedAt: report.error ? "error" : "reported",
+    problem: report.error
+      ? String(report.error.message).split("\n")[0]
+      : `user-reported: ${String(issue.title ?? "").slice(0, 100)}`,
+    trace: entries.slice(-40).map(describe),
+    replay: `CMB_FIELD_REPLAY=${file} npx jest cm6-field-replay`,
     signature: signature(issue, report),
   };
 }

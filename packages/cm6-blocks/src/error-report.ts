@@ -7,7 +7,7 @@
  * a page that has somewhere to send it passes `onReport(report)` (the form then also has a "Send" button that calls it), and `onError(error, report)`
  * (called as soon as the notice is raised, without the person's say: it is how a page logs; the old editor's `setLogReporter`).
  */
-import type { ActivityExport } from "./activity";
+import { applyChanges, type ActivityExport } from "./activity";
 
 /** what a report holds: the document, what was done to it (the activity log; see activity.ts for what a keystroke does and does not record), the error */
 export interface ErrorReport {
@@ -96,4 +96,72 @@ export function watchUncaught(
     win.removeEventListener("error", onError);
     win.removeEventListener("unhandledrejection", onRejection);
   };
+}
+
+/** GitHub refuses very long URLs; this leaves room for the rest of the URL (the old editor's limit) */
+export const MAX_URL_LENGTH = 7500;
+
+export const DEFAULT_REPO = "bootstrapworld/codemirror-blocks";
+
+/**
+ * The URL that opens a new GitHub issue with the report in its body, as the old editor's "Report this problem" did (`ui/bugReport.ts`): the same
+ * labels and template, the report in a fenced `cmb-report` block, which `scripts/field-reports.js` reads back into a soak failure. A report too long
+ * for a URL loses its oldest log entries (their changes are folded into `activity.base`, so a replay still starts from the right text); `trimmed` says
+ * that happened (the full text should go to the clipboard for the person to paste over the block).
+ */
+export function issueUrl(
+  report: ErrorReport,
+  repo: string = DEFAULT_REPO,
+  maxLength: number = MAX_URL_LENGTH
+): { url: string; trimmed: boolean } {
+  const make = (r: ErrorReport, trimmed: boolean): string => {
+    const url = new URL(`https://github.com/${repo}/issues/new`);
+    url.searchParams.set("labels", "bug, User Submitted, bug-report");
+    url.searchParams.set("template", "bug_report.md");
+    url.searchParams.set("title", "[BUG]");
+    url.searchParams.set(
+      "body",
+      `**Describe the bug**
+What happened, and what did you expect to happen?
+
+**Steps**
+Anything that is not in the log below: what you clicked or typed just before.
+
+<details>
+<summary>Debug information (sent with this report)</summary>
+
+This is exactly what is sent: the program text, the recent actions in the editor, any error, and your browser. Look through the block below before you
+submit; delete anything you would rather not share. Nothing else is sent.
+${trimmed ? "\nThe full log was too long for this link, so the oldest actions were left out. It was copied to your clipboard: if you can, paste it over the block below.\n" : ""}
+\`\`\`json ${REPORT_FENCE}
+${JSON.stringify(r)}
+\`\`\`
+
+</details>
+`
+    );
+    return url.toString();
+  };
+  let sent = report;
+  let url = make(sent, false);
+  let trimmed = false;
+  while (url.length > maxLength && sent.activity.entries.length > 0) {
+    // (the oldest quarter at a time, at least one; their changes go into the starting text)
+    const n = Math.max(1, Math.floor(sent.activity.entries.length / 4));
+    const drop = sent.activity.entries.slice(0, n);
+    let base = sent.activity.base;
+    for (const e of drop) if (e.change) base = applyChanges(base, e.change);
+    sent = {
+      ...sent,
+      activity: {
+        ...sent.activity,
+        base,
+        dropped: sent.activity.dropped + n,
+        entries: sent.activity.entries.slice(n),
+      },
+    };
+    trimmed = true;
+    url = make(sent, true);
+  }
+  return { url, trimmed };
 }
