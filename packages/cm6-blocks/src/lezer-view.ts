@@ -4410,8 +4410,12 @@ export function createLezerBlockEditor(
             if (slotOfN(c) && !moved.includes(c)) moved.push(c);
         }
       moved.sort((x, y) => x.from - y.from || x.to - y.to);
+      // (a comment is moved as it is written: the lines inside a block comment are its text, and are not dedented or indented again. Seed 17602141)
       const snippets = moved.map((n) =>
-        dedent(t.slice(n.from, n.to), indentAt(n.from)).replace(/\s+$/, "")
+        (n.kind === "comment"
+          ? t.slice(n.from, n.to)
+          : dedent(t.slice(n.from, n.to), indentAt(n.from))
+        ).replace(/\s+$/, "")
       );
       const inList = (n: BNode): boolean =>
         slotOfN(n)!.kind !== "one" && !slotOfN(n)!.pieces;
@@ -4483,7 +4487,10 @@ export function createLezerBlockEditor(
           const ownLine: boolean[] = [];
           const partOf: number[] = [];
           for (let i = 0; i < moved.length; i++) {
-            const x = snippets[i].replace(/\n(?=[^\n])/g, "\n" + ind);
+            const x =
+              moved[i].kind === "comment"
+                ? snippets[i]
+                : snippets[i].replace(/\n(?=[^\n])/g, "\n" + ind);
             if (above.has(i)) {
               // (the comment, a line break, the indentation, the block it came after)
               const k = parts.length - 1;

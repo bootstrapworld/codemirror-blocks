@@ -61,3 +61,25 @@ describe("a move that cannot happen says so", () => {
     expect(ed.said[ed.said.length - 1]).toMatch(/^Already last/);
   });
 });
+
+describe("a moved block comment keeps the lines inside it as they are", () => {
+  // seed 17602141: the line inside the comment gained the indentation of where it went
+  test("a multi-line comment moved up past a block", () => {
+    const text = "(cond\n  [a 1]\n\n  #| apar\nt |#\n\n  [b 2])\n";
+    const ed = make("scheme", text);
+    ed.setMode("structured");
+    const at = text.indexOf("#|");
+    ed.view.dispatch({ selection: { anchor: at + 3 } });
+    ed.view.contentDOM.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "PageUp",
+        code: "PageUp",
+        altKey: true,
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+    const out = ed.view.state.doc.toString();
+    expect(out).toContain("#| apar\nt |#");
+  });
+});
