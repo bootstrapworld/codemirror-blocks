@@ -180,6 +180,14 @@ Soak: new op `structuredEdit` (delete, cut, cut-paste, copy-paste, paste-over, m
 
 Open risks: the guard compares error COUNTS (a trade of one error for another is allowed); structural paste at a caret next to a leaf needs a space or a selection; refusePaste parses the whole result (cost proportional to the document, once per paste); several selected sibling nodes pasted over are replaced as one range including what lies between them (comments between them go); after a multi-node paste only the last pasted node is selected; the Chromium soak op is untested; Alt-PageUp/Down need Fn on a Mac laptop.
 
+## Stage F: result
+
+**History rule.** The history is kept over every switch, with one exception: returning to blocks after the text was edited since the mode was entered (as text, or in structured mode, where typing is text) starts it over, as the old rule did for text mode (`switchMode`, `editedAsText`). Text edits that net to zero keep it. A switch with no text edit between keeps it, and an undo or redo made in structured mode reaches block edits made before (`spec/mode.test.ts`, three languages). The history itself is CodeMirror's `history()`; the focus before and after an edit rides in an effect (`invertedEffects`), so undo and redo put the focus back without a parallel stack.
+
+**Soak.** The sequence generator has the mode axis: toggle steps move between blocks, text and structured, and the `keys`, `structuredEdit` and typing ops pick the mode they run in. The rounds on 208566ea and 08be53cf (about 13,000 sequences a browser a round at the last) ran with it, and undo of a structural edit restoring the text exactly is an invariant of the structured ops.
+
+Stages A to F are done. Open: plain mode in the sense of a view with no blocks at all is not a separate thing (structured mode is it); Pyret and another language; mode, selection and folds into CM6 state.
+
 ## Mac keys, shared keymap, wrap
 
 **What was wrong (A).** The structured chords were CodeMirror keymap strings (`Alt-=`, `Alt-s`, `Alt-Space`, ...), which match `event.key`; the block table's predicates preferred `key` too. On a Mac, Option rewrites `key` (Option-= is a not-equal sign, Option-- an en dash, Option-s "ss", Option-Space a no-break space) while `code` stays physical, and Playwright's `Alt+Equal` reports key "=", so no browser test could see it. Real bug for every Alt-letter / Alt-symbol chord (Alt-=, Alt--, Alt-s, Alt-Space); Alt-PageUp / PageDown, Alt-Home / End and the Ctrl-Alt arrows have named keys that Option does not change, so those were reported only because they act on a node selection (Alt-PageUp/Down moved nothing unless a node was selected, extend did nothing from a caret and said nothing). CodeMirror's keyCode fallback may rescue some letters, which is why the reports were uneven; the fix does not depend on it.

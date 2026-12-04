@@ -55,6 +55,32 @@ describe("the mode of the editor", () => {
     expect(undoDepth(ed.view.state)).toBe(0);
   });
 
+  test.each(["scheme", "javascript", "python"])(
+    "%s: the history is kept over blocks <-> structured when the text was not edited, and starts over when it was (as with text mode)",
+    (lang) => {
+      const src =
+        lang === "python"
+          ? "a = 1\nb = 2\n"
+          : lang === "javascript"
+            ? "a = 1;\nb = 2;\n"
+            : "(a)\n(b)\n";
+      const ed = make(lang, src);
+      ed.removeNode(ed.roots()[0]);
+      const edited = ed.view.state.doc.toString();
+      ed.setMode("structured");
+      ed.setMode("blocks");
+      expect(undoDepth(ed.view.state)).toBe(1);
+      ed.setMode("structured");
+      undo(ed.view); // an undo made in structured mode reaches the block edit
+      expect(ed.view.state.doc.toString()).toBe(src);
+      redo(ed.view);
+      expect(ed.view.state.doc.toString()).toBe(edited);
+      ed.view.dispatch({ changes: { from: 0, insert: " " } });
+      ed.setMode("blocks");
+      expect(undoDepth(ed.view.state)).toBe(0);
+    }
+  );
+
   describe.each(["scheme", "javascript", "python"])(
     "%s: text-mode edits that net to zero keep the history",
     (l) => {
