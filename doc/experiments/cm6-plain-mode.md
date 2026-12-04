@@ -288,3 +288,9 @@ JavaScript without semicolons: a move that would put a line starting with `[`, `
 ## Soak round on 208566ea (2026-12-04)
 
 Two hours each in Chromium and WebKit, on the commits since f45a0268. Found and fixed: a moved node glued to the word before it (`(def` + `40`; a space is added), an infix operator swapped with its operand (Python read `* h (f)` without an error; the move is refused), the WebKit gutter gap that began before the viewport, a Python statement's line break read as a comment's line, an unclosed `'` string, and a `;` put after a `//` comment. Block-mode grow, extend and select-siblings now work from the selected blocks when no block has the focus (a scroll or a redo can leave blocks selected and none focused). Not ours: the Scheme grammar reads a top-level `<` and the block on the next line as one call; the soak no longer holds that against a move. The last Chromium round (11976 sequences) was clean.
+
+## Soak round on 08be53cf (2026-12-04)
+
+One hour each, after the history rewrite (CodeMirror's own `history()` with `invertedEffects`; focus rides in an effect) and the key moves that take their line (no blank line left; a drag still leaves one). Chromium 7362 + 7524 sequences, WebKit 6978 + 5664.
+
+Found and fixed: a block moved down past only the comments at the end of the file went nowhere (a block is put before them), and with its line taken the put fell inside the removal, so the move threw and the key beeped with no word. The plan now says "Already last: nothing after it to move past", and any move that still throws announces "Cannot move there" (the soak's "nothing changed and nothing was announced", seeds 17201345, 17200921, 17000803). Harness: the Scheme grammar also reads a top-level `>` or a non-ASCII word (`你`) with the block on the next line as one call, as it does `<`; the soak no longer holds that against a move (seeds 17200306, 17407338). The last rounds were clean in both browsers.
