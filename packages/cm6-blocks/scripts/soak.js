@@ -66,6 +66,14 @@
  *   --cores MIN-MAX      workers at once (default 2-14: jsdom may use all of them); --e2e-cores N: at most N of them Chromium (default: half
  *                        of MAX and no more than 6, so 6; Chromium flaked under load at 10 workers). Of the workers that run, half run
  *                        Chromium (4 of 8) up to that cap, the rest jsdom
+ *   --browser B          the browser of the Chromium engine: chromium (default), webkit or firefox (the status table names it)
+ *   --browsers a,b       several browsers in ONE soak, one after the other, each in its own directory under --out (<out>/chromium, <out>/webkit)
+ *                        with its own progress, summary and failures: --hours H gives each H / n hours; --forever goes round in slices of 1 hour
+ *                        until --stop (which stops the one running and starts none). --status shows every browser's table. One command, one lock:
+ *                        nothing to chain in a shell that can go away
+ *   --field-min N        minutes between reads of the project's GitHub issues for reports made with the editor's "Open a GitHub issue" button
+ *                        (default 60; at the start too; 0 = never). READ-ONLY (scripts/field-reports.js, `gh api`). Each report is kept in
+ *                        <out>/failures.jsonl as kind "field", with the command that replays it (spec/cm6-field-replay.test.ts), and --status lists them
  *   --ingest-issues      first read the open issues of bootstrapworld/codemirror-blocks that have a "bug" label (READ-ONLY: gh issue list),
  *                        take the first code block of each that looks like a program (language from its tag or a file name) and write them
  *                        to <out>/issue-programs.json (+ issue-programs.sources.json, the issue numbers) for the generator; gh missing, not
@@ -113,6 +121,8 @@ const opts = lib.parseArgs(process.argv.slice(2));
 // (the fraction of long documents: the workers read it from the environment, spec/soak-gen.ts `longDocs`)
 if (opts.longDocs !== undefined)
   process.env.CMB6_SOAK_LONG_DOCS = String(opts.longDocs);
+// (the browser of the Chromium engine: the workers read it from the environment, e2e/soak.config.ts)
+if (opts.browser) process.env.CMB6_SOAK_BROWSER = opts.browser;
 const pkg = path.resolve(__dirname, "..");
 const repo =
   spawnSync("git", ["rev-parse", "--show-toplevel"], {
@@ -187,9 +197,42 @@ const liveLock = () => {
   const l = lib.readLock(lockFile);
   return l && lib.soakAlive(l.pid) ? l : null;
 };
+/** the bug reports that people made with the editor's button, recorded by scripts/field-reports.js */
+const fieldEntries = () => readFailures().filter((f) => f.kind === "field");
+/** several browsers in one soak (--browsers): the browsers, each with a results directory of its own under this one */
+const multi = readJson(path.join(out, "browsers.json"), null);
 if (opts.status) {
+  if (multi) {
+    const holder = liveLock();
+    console.log(
+      holder
+        ? `Soak running: ${lib.describeLock(holder)}\n`
+        : `No soak is running on this results directory.\n`
+    );
+    for (const b of multi.browsers) {
+      console.log(`== ${b} (${path.join(out, b)})`);
+      const r = spawnSync(
+        process.execPath,
+        [__filename, "--status", "--out", path.join(out, b)],
+        { encoding: "utf8" }
+      );
+      // (the table of the run of that browser; its own "no soak is running" line is the parent's to say)
+      console.log(
+        r.stdout.replace(/^(Soak running|No soak is running)[^\n]*\n\n/, "")
+      );
+    }
+    const field = fieldEntries();
+    if (field.length)
+      console.log(lib.statusTable({}, [], null, field).split("\n\n").pop());
+    process.exit(0);
+  }
   console.log(
-    lib.statusTable(savedProgress(), readJson(knownFile, []), liveLock())
+    lib.statusTable(
+      savedProgress(),
+      readJson(knownFile, []),
+      liveLock(),
+      fieldEntries()
+    )
   );
   process.exit(0);
 }
@@ -443,6 +486,131 @@ const sampleMs = opts.sampleSec * 1000;
 const hours = opts.hours;
 const shrinkRuns = (e) => opts.shrinkRuns ?? (e === "chromium" ? 12 : 60);
 
+// ---- bug reports from GitHub (scripts/field-reports.js: at the start, then every --field-min minutes; it only reads GitHub) ----
+
+const fieldReports = () => {
+  if (opts.fieldMin <= 0) return;
+  const once = () => {
+    const child = spawn(
+      process.execPath,
+      [path.join(repo, "scripts", "field-reports.js"), "--out", out],
+      { stdio: ["ignore", "pipe", "pipe"] }
+    );
+    let text = "";
+    let err = "";
+    child.stdout.on("data", (d) => (text += d));
+    child.stderr.on("data", (d) => (err += d));
+    child.on("close", (code) => {
+      if (code !== 0)
+        log(
+          `field reports: could not read GitHub (${(err || text).split("\n")[0]})`
+        );
+      else if (/^recorded #/m.test(text))
+        log(`field reports: ${text.trim().split("\n").pop()} (see --status)`);
+    });
+  };
+  once();
+  setInterval(once, opts.fieldMin * 60000).unref();
+};
+
+// ---- several browsers (--browsers chromium,webkit): one soak, one browser after the other, each in its own directory under --out ----
+
+if (opts.browsers.length) {
+  const BROWSERS = ["chromium", "firefox", "webkit"];
+  const bad = opts.browsers.filter((b) => !BROWSERS.includes(b));
+  if (bad.length) {
+    console.error(
+      `--browsers: ${bad.join(", ")}: expected ${BROWSERS.join(", ")}`
+    );
+    process.exit(2);
+  }
+  const lockM = lib.acquireLock(lockFile, { argv: process.argv.slice(2) });
+  if (!lockM.ok) {
+    console.error(
+      `another soak holds ${lockFile}: ${lib.describeLock(lockM.holder)}.`
+    );
+    process.exit(1);
+  }
+  process.on("exit", () => lib.releaseLock(lockFile));
+  fs.writeFileSync(
+    path.join(out, "browsers.json"),
+    JSON.stringify({ browsers: opts.browsers }) + "\n"
+  );
+  // (the time is shared: --hours H gives each browser H / n; --forever goes round in slices of 1 hour until it is stopped)
+  const n = opts.browsers.length;
+  const slice = opts.forever ? 1 : opts.hours / n;
+  // (the child's own arguments: ours, without the ones that are the parent's to say)
+  const strip = (list) => {
+    const dropped = new Set([
+      "--browsers",
+      "--browser",
+      "--hours",
+      "--out",
+      "--field-min",
+    ]);
+    const keep = [];
+    for (let i = 0; i < list.length; i++) {
+      if (list[i] === "--forever") continue;
+      if (dropped.has(list[i])) {
+        i++;
+        continue;
+      }
+      keep.push(list[i]);
+    }
+    return keep;
+  };
+  const fresh = process.argv.includes("--fresh");
+  const base = strip(process.argv.slice(2)).filter((a) => a !== "--fresh");
+  let child = null;
+  let stopped = false;
+  const stopAll = () => {
+    stopped = true;
+    if (child) child.kill("SIGINT"); // (the same clean stop: it finishes the running batches, then writes its summary; a second signal ends them)
+  };
+  process.on("SIGINT", stopAll);
+  process.on("SIGTERM", stopAll);
+  log(
+    `soak in ${opts.browsers.join(" then ")}, ${opts.forever ? "round and round in slices of 1 h until --stop" : `${slice} h each`}, results in ${out}/<browser>`
+  );
+  // (GitHub is read here, not in the children: they get --field-min 0)
+  fieldReports();
+  (async () => {
+    let first = true;
+    let code = 0;
+    do {
+      for (const b of opts.browsers) {
+        if (stopped) break;
+        const dir = path.join(out, b);
+        const args2 = [
+          __filename,
+          ...base,
+          ...(first && fresh ? ["--fresh"] : []),
+          "--browser",
+          b,
+          "--hours",
+          String(slice),
+          "--out",
+          dir,
+          "--field-min",
+          "0",
+        ];
+        // (a child that cannot start any sequence trips and exits 1: the next browser still runs)
+        await new Promise((resolve) => {
+          child = spawn(process.execPath, args2, { stdio: "inherit" });
+          child.on("close", (c) => {
+            if (c) code = c;
+            child = null;
+            resolve();
+          });
+        });
+      }
+      first = false;
+    } while (opts.forever && !stopped);
+    process.exit(code);
+  })();
+  return;
+}
+
 // ---- the lock: one soak per results directory (before anything is changed or ended) ----
 
 const lock = lib.acquireLock(lockFile, { argv: process.argv.slice(2) });
@@ -524,6 +692,11 @@ for (const e of engines) {
       heights: saved?.heights,
       head,
       dirty,
+      // (the browser the Chromium engine ran in: the status table names it)
+      browser:
+        e === "chromium"
+          ? process.env.CMB6_SOAK_BROWSER || "chromium"
+          : undefined,
       tripped: undefined, // (the circuit breaker's message, once this engine has tripped)
     },
     crashStreak: 0, // consecutive batches that crashed without running a sequence
@@ -1004,6 +1177,7 @@ const status = (startSeqs, startFails, startedAt) => {
       `${minCores}-${maxCores} workers on ${ncpu} cores, seeds ${engines.map((e) => `${e} ${states[e].progress.nextSeed}`).join(", ")}, ` +
       `${hours > 0 ? `${hours} h` : "until --stop"}, results in ${out}${port !== "0" ? `, page server on port ${port}` : ""}`
   );
+  fieldReports();
   const startSeqs = totals("sequences");
   const startFails = totals("failures");
   const startedAt = Date.now();

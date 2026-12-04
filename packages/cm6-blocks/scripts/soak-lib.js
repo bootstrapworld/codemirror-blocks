@@ -93,6 +93,16 @@ function parseArgs(argv) {
     replay: raw.replay,
     stop: has("stop"),
     status: has("status"),
+    // (the browser the Chromium engine runs in: chromium, firefox or webkit; --browsers a,b runs them one after the other in one soak)
+    browser: raw.browser,
+    browsers: raw.browsers
+      ? String(raw.browsers)
+          .split(",")
+          .map((b) => b.trim())
+          .filter(Boolean)
+      : [],
+    // (minutes between reads of the project's GitHub issues for bug reports made with the editor's button; 0 = never)
+    fieldMin: num("field-min", 60),
     ingestIssues: has("ingest-issues"),
     ingestOnly: has("ingest-only"),
     replaySeed:
@@ -322,7 +332,9 @@ function busyCores(before, after) {
 
 /** The failure to promote: by seed (the latest with steps) or by signature text (the shortest) */
 function findForPromote(records, key) {
-  const usable = records.filter((r) => r.steps && r.type !== "crash");
+  const usable = records.filter(
+    (r) => r.steps && r.type !== "crash" && r.kind !== "field"
+  );
   if (/^\d+$/.test(String(key)))
     return usable.filter((r) => r.seed === Number(key)).at(-1) ?? null;
   const text = String(key).toLowerCase();
@@ -576,7 +588,7 @@ const ascii = (s) =>
     .replace(/\|/g, "/");
 
 /** Markdown: one row per engine, then the distinct failures with a seed to replay */
-function statusTable(progressByEngine, known = [], lock = null) {
+function statusTable(progressByEngine, known = [], lock = null, field = []) {
   const lines = [];
   lines.push(
     lock
@@ -589,7 +601,7 @@ function statusTable(progressByEngine, known = [], lock = null) {
   for (const [e, p] of Object.entries(progressByEngine)) {
     if (!p) continue;
     lines.push(
-      `| ${e}${p.tripped ? " (tripped)" : ""} | ${p.sequences ?? 0} | ${p.failures ?? 0} | ${Object.keys(p.distinct ?? {}).length} | ${p.crashes?.length ?? 0} | ${p.loadFlakes ?? 0} | ${p.lost ?? 0} | ${p.nextSeed} |`
+      `| ${p.browser && e === "chromium" ? p.browser : e}${p.tripped ? " (tripped)" : ""} | ${p.sequences ?? 0} | ${p.failures ?? 0} | ${Object.keys(p.distinct ?? {}).length} | ${p.crashes?.length ?? 0} | ${p.loadFlakes ?? 0} | ${p.lost ?? 0} | ${p.nextSeed} |`
     );
   }
   lines.push(``, `Distinct failures (new first):`, ``);
@@ -609,6 +621,15 @@ function statusTable(progressByEngine, known = [], lock = null) {
       }
   }
   if (!any) lines.push(`- none`);
+  // (bug reports from people, read from GitHub by scripts/field-reports.js: recorded as kind "field", with how to replay each)
+  if (field.length) {
+    lines.push(``, `Field reports from GitHub (${field.length}):`, ``);
+    for (const f of field.slice(-10))
+      lines.push(
+        `- #${f.issue}: ${ascii(String(f.problem ?? "")).slice(0, 120)}\n    ${f.replay}`
+      );
+    if (field.length > 10) lines.push(`- ... and ${field.length - 10} older`);
+  }
   return lines.join("\n") + "\n";
 }
 
