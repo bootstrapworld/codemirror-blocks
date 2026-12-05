@@ -1,0 +1,14 @@
+{
+  "name": "@bootstrapworld/cm6-wescheme-spanish",
+  "version": "0.0.0",
+  "private": true,
+  "description": "WeScheme in Spanish for @bootstrapworld/cm6-blocks: the same reader and blocks as cm6-wescheme, said and explained in Spanish",
+  "main": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p . --noEmit"
+  },
+  "peerDependencies": {
+    "@bootstrapworld/cm6-blocks": "*",
+    "@bootstrapworld/cm6-wescheme": "*"
+  }
+}

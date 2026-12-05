@@ -84,6 +84,16 @@ export interface BlockTable {
   templates?: Record<string, { text: string; kind: string; stmt?: boolean }>;
   /** names of the list slots that hold statements (none given: every list slot takes every template) */
   statementSlots?: string[];
+  /**
+   * OPTIONAL: the words the language's `describe` says that are not in a row (default: English): the joiner of a list (`${slot.and}`),
+   * what an unparsed block is called, how a leaf reads ("1, a number") and how a block with no template reads ("call with 2 args")
+   */
+  words?: {
+    and?: string;
+    unparsed?: string;
+    leaf?: (value: string, label: string) => string;
+    compound?: (label: string, parts: string) => string;
+  };
   /** put after an expression written where a statement goes (`;` in JavaScript) */
   statementSuffix?: string;
   /** text put where a node that has to be there (a "one" slot) is deleted; default "..." */
@@ -792,7 +802,10 @@ export function lezerLanguage(
       const key = node.rowKey;
       const row = key ? table.nodes[key] : undefined;
       const label =
-        row?.label ?? (node.kind === "error" ? "unparsed text" : node.kind);
+        row?.label ??
+        (node.kind === "error"
+          ? (table.words?.unparsed ?? "unparsed text")
+          : node.kind);
       const short = (c: BNode): string => {
         const t = (c.value ?? c.src ?? c.kind).replace(/\s+/g, " ").trim();
         return t.length > 28 ? t.slice(0, 27) + "..." : t;
@@ -824,7 +837,7 @@ export function lezerLanguage(
                 return nodes.length < 2
                   ? nodes.map(short).join("")
                   : nodes.slice(0, -1).map(short).join(", ") +
-                      " and " +
+                      (table.words?.and ?? " and ") +
                       short(nodes[nodes.length - 1]);
               return nodes.map(short).join(", ");
             }
@@ -835,8 +848,20 @@ export function lezerLanguage(
       }
       // a value reads as the value first and then what it is: "1, a number"
       if (node.slots.length === 0)
-        return node.value ? `${node.value}, ${withArticle(label)}` : label;
-      return `${label} with ${node.slots.map((s) => `${s.nodes.filter((q) => q.kind !== "comment").length} ${s.name}`).join(", ")}`;
+        return node.value
+          ? table.words?.leaf
+            ? table.words.leaf(node.value, label)
+            : `${node.value}, ${withArticle(label)}`
+          : label;
+      const parts = node.slots
+        .map(
+          (s) =>
+            `${s.nodes.filter((q) => q.kind !== "comment").length} ${s.name}`
+        )
+        .join(", ");
+      return table.words?.compound
+        ? table.words.compound(label, parts)
+        : `${label} with ${parts}`;
     },
   };
   return lang;

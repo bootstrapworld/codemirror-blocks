@@ -14,6 +14,10 @@ import { schemeParser, schemeTable } from "../src/lang-scheme";
 import { javascriptParser, javascriptTable } from "../src/lang-javascript";
 import { pythonParser, pythonTable } from "../src/lang-python";
 import { weschemeParser, weschemeTable } from "@bootstrapworld/cm6-wescheme";
+import {
+  weschemeSpanishParser,
+  weschemeSpanishTable,
+} from "@bootstrapworld/cm6-wescheme-spanish";
 
 const LANGS = {
   scheme: {
@@ -47,6 +51,21 @@ const LANGS = {
 (case (grade 85)
   [("A" "B") 'good]
   [else 'ok])
+`,
+  },
+  "wescheme-spanish": {
+    opts: {
+      parser: weschemeSpanishParser as never,
+      table: weschemeSpanishTable,
+    },
+    sample: `(define (area-del-circulo radio)
+  (* 3.14 (sqr radio)))
+(define (nota puntos)
+  (cond [(>= puntos 90) "A"]
+        [(>= puntos 80) "B"]
+        [else "C"]))
+(area-del-circulo 5)
+(nota 85)
 `,
   },
   javascript: {
@@ -244,7 +263,9 @@ $<HTMLSelectElement>("lang").addEventListener("change", (e) =>
   setLanguage((e.target as HTMLSelectElement).value as LangName)
 );
 $("big").addEventListener("click", loadBig);
-$("constructs").addEventListener("click", () => show(BIG[lang]));
+$("constructs").addEventListener("click", () =>
+  show(BIG[lang === "wescheme-spanish" ? "wescheme" : lang])
+);
 $("small").addEventListener("click", loadSample);
 setInterval(stats, 1000);
 const q = new URLSearchParams(location.search);
@@ -254,5 +275,6 @@ if (q.get("lang") && q.get("lang")! in LANGS) {
   $<HTMLSelectElement>("lang").value = lang;
 }
 if (q.get("big")) loadBig();
-else if (q.get("constructs")) show(BIG[lang]);
+else if (q.get("constructs"))
+  show(BIG[lang === "wescheme-spanish" ? "wescheme" : lang]);
 else loadSample();
