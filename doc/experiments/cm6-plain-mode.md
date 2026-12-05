@@ -320,3 +320,10 @@ CI failed once on `spec/destroy.test.ts` (the leak test): three editors built an
 The CM6 soak (`scripts/soak.js`) had parallel workers, `--forever` and the Chromium cap already. Added: `--browser` (the Chromium engine's browser, named in `--status`), `--browsers chromium,webkit` (several browsers in one soak, one lock, one directory each under `--out`; `--hours` shared, or 1 h slices round and round with `--forever`; no shell chain to lose), and the reading of GitHub field reports (`--field-min`, default 60; they were only in the old editor's runner), listed by `--status` with their replay commands.
 
 The demo's trash can is in the bottom right corner of the editor, as the old editor's was (it was fixed at the top right of the page, over the stats line and the mode button at 480 px wide: that overlap is gone). It is still an element of the page outside the editor, found by its class `TrashCan`.
+
+## Swap seams, selected blocks, comment check (2026-12-04)
+
+- A swap across slots in JavaScript (`swapWithAsi`, `src/node-edit.ts`) now gives the `;` for the seams inside the swapped text too (`h` + `[1]` swapped put `[1]` after `h`; `asiChanges` looked only at the ends of a change). Such swaps seldom happen (the text between the two must be white space, commas and semicolons), so `spec/swap-asi.test.ts` tests the change itself.
+- Block mode: move up and down work from the selected blocks when no block has the focus, as the grow and extend keys do (seed 17800921).
+- The soak's comment check compares the comments' texts exactly (it collapsed white space, and so said nothing about seed 17602141). In the jsdom runner a key press lets CodeMirror read the DOM first (jsdom's selection API reads a caret it has no selection for as the start of the text: seed 17808269, harness).
+- The destroyed editor's scheduled work (refocus retries, popup placement, the redraw reset) no longer acts after `destroy`.
