@@ -384,7 +384,23 @@ for (const lang of Object.keys(LONG)) {
           await doc(page),
           "the document changed again, with no key pressed, after the undo"
         ).toBe(original);
+        // (diagnostics for CI, where the document after the redo is the demo's own sample: did the page reload, or did
+        // the key undo the load? The doc's length is logged right after the key, with whether a marker on window survived)
+        await page.evaluate(() => ((window as any).__marker = 1));
         await page.keyboard.press("ControlOrMeta+Shift+z");
+        const afterKey = await page.evaluate(() => ({
+          marker: (window as any).__marker === 1,
+          len: (window as any).demo?.ed.view.state.doc.length,
+        }));
+        console.log(
+          `${lang} ${kind}: after the redo key: page kept (no reload) ${afterKey.marker}, doc length ${afterKey.len} (moved ${after.length}, original ${original.length})`
+        );
+        if (afterKey.len !== after.length) {
+          await page.keyboard.press("ControlOrMeta+y");
+          console.log(
+            `${lang} ${kind}: and after Ctrl-Y: doc length ${await page.evaluate(() => (window as any).demo?.ed.view.state.doc.length)}`
+          );
+        }
         // (the redo is checked, as in the mouse test: a slow run that has not redone yet
         // would otherwise wait for a 777 that is not at the end until the test times out)
         await expect.poll(() => doc(page), { timeout: 10000 }).toBe(after);
