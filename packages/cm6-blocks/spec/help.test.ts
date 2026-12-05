@@ -5,7 +5,7 @@ import { make } from "./helpers";
 import { walk } from "../src/doc";
 import type { BNode } from "../src/types";
 
-const LANGS = ["scheme", "javascript", "python"];
+const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
   el.dispatchEvent(
     new KeyboardEvent("keydown", {

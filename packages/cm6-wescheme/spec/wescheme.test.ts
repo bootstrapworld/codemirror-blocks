@@ -102,6 +102,18 @@ describe("the WeScheme reader", () => {
     ]);
     expect(kinds("#| a #| nested |# b |# 1")).toEqual(["comment", "literal"]);
     expect(kinds("#| open")).toEqual(["error"]);
+    // a comment that is read while looking for the datum of `#;` is not lost
+    expect(kinds("#;; note\n")).toEqual(["error", "comment"]);
+    expect(kinds("#; ; a\n #| b |#\n")).toEqual([
+      "error",
+      "comment",
+      "comment",
+    ]);
+    expect(kinds("(f #;; note\n)")).toEqual(["call"]);
+    // an error under `#;` is still an error
+    expect(kinds("#;(f 1\n(g)")).toEqual(["comment", "error"]);
+    expect(kinds('#;"open')).toEqual(["comment", "error"]);
+    expect(kinds("#; ; a\n x y")).toEqual(["comment", "literal"]);
     expect(shapes("(f ; inside\n 1)")).toHaveLength(1);
   });
 

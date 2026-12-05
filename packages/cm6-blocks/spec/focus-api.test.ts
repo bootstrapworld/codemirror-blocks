@@ -7,6 +7,7 @@ import { walk } from "../src/doc";
 
 const SRC: Record<string, string> = {
   scheme: "(f 1 (g 2) 3)\n(h 4)\n(k 5)",
+  wescheme: "(f 1 (g 2) 3)\n(h 4)\n(k 5)",
   javascript: "f(1, g(2), 3);\nh(4);\nk(5);",
   python: "f(1, g(2), 3)\nh(4)\nk(5)",
 };
@@ -18,7 +19,7 @@ const all = (ed: LezerBlockEditor): BNode[] => {
 const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
 const active = () => document.activeElement as HTMLElement;
 
-describe.each(["scheme", "javascript", "python"])(
+describe.each(["scheme", "wescheme", "javascript", "python"])(
   "focus follows an API edit: %s",
   (l) => {
     test("a dispatch inside the focused block: its replacement has the focus", () => {
@@ -75,8 +76,11 @@ describe.each(["scheme", "javascript", "python"])(
     test("a replaced document with fewer blocks: the nearest block has the focus", () => {
       const ed = make(l, SRC[l]);
       ed.focusNode(ed.roots().filter((r) => r.kind !== "error")[2]);
-      const short =
-        l === "scheme" ? "(a)" : l === "javascript" ? "a();" : "a()";
+      const short = /scheme$/.test(l)
+        ? "(a)"
+        : l === "javascript"
+          ? "a();"
+          : "a()";
       ed.view.dispatch({
         changes: { from: 0, to: text(ed).length, insert: short },
       });

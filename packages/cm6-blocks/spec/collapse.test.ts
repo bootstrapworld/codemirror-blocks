@@ -5,7 +5,7 @@ import { walk } from "../src/doc";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";
 
-const LANGS = ["scheme", "javascript", "python"];
+const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
 const ok = (ed: LezerBlockEditor) => expect(checkLezerEditor(ed)).toEqual([]);
 const all = (ed: LezerBlockEditor): BNode[] => {
@@ -140,7 +140,7 @@ describe.each(LANGS)("collapse and expand: %s", (l) => {
     const two = lit(ed, "2");
     const call = g(ed);
     ed.collapse(call, true);
-    ed.replaceText(call, l === "scheme" ? "(g 2 3)" : "g(2, 3)"); // replaced by a new node
+    ed.replaceText(call, /scheme$/.test(l) ? "(g 2 3)" : "g(2, 3)"); // replaced by a new node
     const nc = g(ed);
     expect(ed.renderer.isCollapsed(nc)).toBe(true);
     expect(ed.renderer.element(nc).getAttribute("aria-expanded")).toBe("false");

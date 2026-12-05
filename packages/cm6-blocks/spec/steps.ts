@@ -10,6 +10,7 @@ import {
 import { schemeParser, schemeTable } from "../src/lang-scheme";
 import { javascriptParser, javascriptTable } from "../src/lang-javascript";
 import { pythonParser, pythonTable } from "../src/lang-python";
+import { weschemeParser, weschemeTable } from "@bootstrapworld/cm6-wescheme";
 import type { BNode } from "../src/types";
 
 export type Lang = {
@@ -46,6 +47,37 @@ export const LANGS: Record<string, Lang> = {
       "]",
       "; c\n",
       "if",
+    ],
+  },
+  wescheme: {
+    opts: {
+      parser: weschemeParser as never,
+      table: weschemeTable,
+      freezeTrees: true,
+      detectStale: true,
+    },
+    start: [
+      "(define x 5)\n(f 1 2)\n(if (> x 1) 2 3)",
+      "(define-struct p (x y))\n(define (sq x) (* x x))\n(cond [(= x 2) 3] [else 4])\n42",
+      "(let ([a 1] [b 2]) (+ a b))\n(case x [(1 2) 'a] [else 'b])\n(a b c)",
+    ],
+    snippets: ["7", "(g 1)", "x", '"s"', "(define y 2)", "[a 1]"],
+    words: [
+      "(",
+      ")",
+      " ",
+      "\n",
+      "x",
+      "12",
+      "(f ",
+      "define",
+      '"',
+      "[",
+      "]",
+      "; c\n",
+      "if",
+      "#|",
+      "λ",
     ],
   },
   javascript: {
@@ -320,7 +352,13 @@ export function randomStep(
       const s = pick(lists);
       const n = pick(s.nodes);
       log.push(`remove ${n.kind} [${n.from},${n.to})`);
-      removeOracle(ed, [n], log, L !== LANGS.scheme, () => ed.removeNode(n));
+      removeOracle(
+        ed,
+        [n],
+        log,
+        L !== LANGS.scheme && L !== LANGS.wescheme,
+        () => ed.removeNode(n)
+      );
     } else if (r < 0.81) {
       const every = ed
         .roots()
@@ -342,8 +380,12 @@ export function randomStep(
       );
       if (sel.length) {
         try {
-          removeOracle(ed, sel, log, L !== LANGS.scheme, () =>
-            ed.removeNodes(sel)
+          removeOracle(
+            ed,
+            sel,
+            log,
+            L !== LANGS.scheme && L !== LANGS.wescheme,
+            () => ed.removeNodes(sel)
           );
         } catch (e) {
           if (!/overlap/.test((e as Error).message)) throw e; // two removals that cannot be one change

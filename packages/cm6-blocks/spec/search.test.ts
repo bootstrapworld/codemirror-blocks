@@ -7,9 +7,10 @@ import { queryOf } from "../src/search";
 import type { SoundEvent, SoundName } from "../src/sound";
 import type { BNode } from "../src/types";
 
-const LANGS = ["scheme", "javascript", "python"];
+const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const SRC: Record<string, string> = {
   scheme: "(f x)\n(g xy x)\nx",
+  wescheme: "(f x)\n(g xy x)\nx",
   javascript: "f(x);\ng(xy, x);\nx;",
   python: "f(x)\ng(xy, x)\nx",
 };

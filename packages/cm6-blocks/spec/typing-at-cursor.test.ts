@@ -6,16 +6,19 @@ import type { LezerBlockEditor } from "../src/lezer-view";
 
 const A: Record<string, string> = {
   scheme: "(a)",
+  wescheme: "(a)",
   javascript: "a();",
   python: "a()",
 };
 const B: Record<string, string> = {
   scheme: "(b)",
+  wescheme: "(b)",
   javascript: "b();",
   python: "b()",
 };
 const C: Record<string, string> = {
   scheme: "(c)",
+  wescheme: "(c)",
   javascript: "c();",
   python: "c()",
 };
@@ -41,7 +44,7 @@ const typeCommit = async (ed: LezerBlockEditor, pos: number, text: string) => {
   key(b, "Enter");
 };
 
-describe.each(["scheme", "javascript", "python"])(
+describe.each(["scheme", "wescheme", "javascript", "python"])(
   "typing at the cursor: %s",
   (l) => {
     const a = A[l],
@@ -79,7 +82,7 @@ describe.each(["scheme", "javascript", "python"])(
     test("text that does not parse is refused at the cursor, the box stays", async () => {
       const src = `${a}\n\n${b}\n`;
       const ed = make(l, src);
-      const bad = l === "scheme" ? "(c" : l === "javascript" ? "c(;" : "c(";
+      const bad = /scheme$/.test(l) ? "(c" : l === "javascript" ? "c(;" : "c(";
       await typeCommit(ed, a.length + 1, bad);
       expect(docText(ed)).toBe(src);
       expect(boxOf(ed)).not.toBeNull();

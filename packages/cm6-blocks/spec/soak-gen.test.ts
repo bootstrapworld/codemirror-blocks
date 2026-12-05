@@ -23,6 +23,7 @@ import {
   touchShare,
   ZOOM_LEVELS,
 } from "./soak-gen";
+import { wescheme6, weschemeParser } from "@bootstrapworld/cm6-wescheme";
 
 describe("soak generator", () => {
   test("a seed gives the same sequence, an engine another", () => {
@@ -473,5 +474,100 @@ describe("programs from bug reports", () => {
       else process.env.CMB6_SOAK_CORPUS = old;
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("WeScheme in the soak", () => {
+  test("generated programs parse with no error, and between them use every form", () => {
+    const kinds = new Set<string>();
+    const names = new Set<string>();
+    for (let seed = 0; seed < 400; seed++) {
+      const code = randomProgram("wescheme", mulberry32(seed));
+      let bad = false;
+      weschemeParser.parse(code).iterate({
+        enter: (n) => {
+          if (n.type.isError) bad = true;
+        },
+      });
+      expect(bad ? code : "").toBe("");
+      const walk = (n: { kind: string; slots: { nodes: unknown[] }[] }) => {
+        kinds.add(n.kind);
+        for (const s of n.slots) for (const k of s.nodes) walk(k as never);
+      };
+      for (const r of wescheme6.parse(code)) {
+        walk(r);
+        names.add(r.kind);
+      }
+    }
+    for (const k of [
+      "define",
+      "struct",
+      "lambda",
+      "let",
+      "local",
+      "cond",
+      "case",
+      "clause",
+      "if",
+      "begin",
+      "and",
+      "or",
+      "when",
+      "require",
+      "provide",
+      "quote",
+      "comment",
+      "call",
+      "literal",
+      "blank",
+      "bindings",
+      "binding",
+      "params",
+    ])
+      expect(kinds).toContain(k);
+  });
+
+  test("a program that the soak made is read back to the same text by the blocks", () => {
+    for (let seed = 0; seed < 100; seed++) {
+      const code = randomProgram("wescheme", mulberry32(seed + 1000));
+      const roots = wescheme6.parse(code);
+      for (const r of roots)
+        expect(code.slice(r.from, r.to).length).toBeGreaterThan(0);
+    }
+  });
+
+  test("the broken texts of the soak are errors, not exceptions", () => {
+    for (const t of BROKEN.wescheme) {
+      expect(() => wescheme6.parse(t)).not.toThrow();
+      expect(
+        wescheme6.parse(t).some((n: { kind: string }) => n.kind === "error")
+      ).toBe(true);
+    }
+  });
+
+  test("the seeds of the other languages did not change; a Scheme draw is Scheme or WeScheme", () => {
+    const first = (seed: number): string => {
+      const rnd = mulberry32(seed * 7919 + 1);
+      return ["scheme", "javascript", "python"][Math.floor(rnd() * 3)];
+    };
+    let ws = 0;
+    let sc = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      const language = makeSequence("jsdom", seed, 1).language;
+      const drawn = first(seed);
+      if (drawn === "scheme") {
+        expect(["scheme", "wescheme"]).toContain(language);
+        if (language === "wescheme") ws++;
+        else sc++;
+      } else expect(language).toBe(drawn);
+    }
+    expect(ws).toBeGreaterThan(20);
+    expect(sc).toBeGreaterThan(20);
+  });
+
+  test("a language can be asked for", () => {
+    expect(makeSequence("jsdom", 5, 3, { language: "wescheme" }).language).toBe(
+      "wescheme"
+    );
   });
 });

@@ -17,34 +17,38 @@ const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
   );
 const SIB: Record<string, [string, string]> = {
   scheme: ["(", "(g 7)"],
+  wescheme: ["(", "(g 7)"],
   javascript: ["f(", "g(7);"],
   python: ["f(", "g(7)"],
 };
 
-describe.each(["scheme", "javascript", "python"])("insertion box: %s", (l) => {
-  test("a text that does not parse is refused; a good one commits", () => {
-    const ed = make(l);
-    const before = ed.view.state.doc.toString();
-    const first = ed.roots()[0];
-    ed.focusNode(first);
-    key(ed.renderer.element(first), "]", { ctrlKey: true });
-    const input = ed.view.dom.querySelector(
-      "input.blocks-edit"
-    ) as HTMLInputElement;
-    input.value = SIB[l][0];
-    key(input, "Enter");
-    expect(ed.view.state.doc.toString()).toBe(before);
-    expect(input.isConnected).toBe(true);
-    expect(input.classList.contains("blocks-error")).toBe(true);
-    expect(input.title).not.toBe("");
-    expect(input.getAttribute("aria-invalid")).toBe("true");
-    input.value = SIB[l][1];
-    input.dispatchEvent(new Event("input"));
-    expect(input.classList.contains("blocks-error")).toBe(false);
-    key(input, "Enter");
-    expect(ed.view.state.doc.toString()).toContain(SIB[l][1]);
-  });
-});
+describe.each(["scheme", "wescheme", "javascript", "python"])(
+  "insertion box: %s",
+  (l) => {
+    test("a text that does not parse is refused; a good one commits", () => {
+      const ed = make(l);
+      const before = ed.view.state.doc.toString();
+      const first = ed.roots()[0];
+      ed.focusNode(first);
+      key(ed.renderer.element(first), "]", { ctrlKey: true });
+      const input = ed.view.dom.querySelector(
+        "input.blocks-edit"
+      ) as HTMLInputElement;
+      input.value = SIB[l][0];
+      key(input, "Enter");
+      expect(ed.view.state.doc.toString()).toBe(before);
+      expect(input.isConnected).toBe(true);
+      expect(input.classList.contains("blocks-error")).toBe(true);
+      expect(input.title).not.toBe("");
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+      input.value = SIB[l][1];
+      input.dispatchEvent(new Event("input"));
+      expect(input.classList.contains("blocks-error")).toBe(false);
+      key(input, "Enter");
+      expect(ed.view.state.doc.toString()).toContain(SIB[l][1]);
+    });
+  }
+);
 
 describe("messages", () => {
   const msg = (lang: typeof scheme, text: string, at: number, ins: string) =>

@@ -1,5 +1,48 @@
 // EXPERIMENT: a larger program per language, with the constructs the tables are checked against.
 export const BIG: Record<string, string> = {
+  wescheme: `; a WeScheme program with every form
+(require (lib "world.rkt"))
+(provide distance grade)
+(define-struct point (x y))
+(define-values (q r) (quotient/remainder 17 5))
+#| a block comment |#
+(define (distance a b)
+  (sqrt (+ (sqr (- (point-x a) (point-x b)))
+           (sqr (- (point-y a) (point-y b))))))
+(define (grade score)
+  (cond [(>= score 90) "A"]
+        [(>= score 80) "B"]
+        [else "C"]))
+(define (describe g)
+  (case g
+    [("A" "B") 'good]
+    [else 'ok]))
+(define double (lambda (x) (* x 2)))
+(define triple (λ (x) (* x 3)))
+(define (area r)
+  (let* ([pi 3.14159]
+         [sq (* r r)])
+    (* pi sq)))
+(define (count-up n)
+  (local [(define (loop i acc)
+            (if (> i n) acc (loop (+ i 1) (+ acc i))))]
+    (loop 1 0)))
+(define (check x)
+  (and (number? x) (or (> x 10) (< x -10)) (not (= x 0))))
+(when (check 5) (display "big") (newline))
+(unless (check 5) (display "small"))
+(begin (display 1) (display 2))
+(letrec ([even? (lambda (n) (if (= n 0) #true (odd? (- n 1))))]
+         [odd? (lambda (n) (if (= n 0) #false (even? (- n 1))))])
+  (even? 10))
+'(1 2 3)
+\`(a ,(+ 1 2) ,@(list 3 4))
+#;(this is skipped)
+(distance (make-point 0 0) (make-point 3 4))
+(describe (grade 85))
+(double 1/2)
+(triple #\\a)
+`,
   scheme: `; a small program with comments
 (define (f x) (+ x 1))
 (define xs (list 1 2 3))

@@ -149,7 +149,7 @@ describe("createAutoScroll", () => {
   });
 });
 
-describe.each(["scheme", "javascript", "python"])(
+describe.each(["scheme", "wescheme", "javascript", "python"])(
   "wired into the drag: %s",
   (l) => {
     beforeEach(() => jest.useFakeTimers());

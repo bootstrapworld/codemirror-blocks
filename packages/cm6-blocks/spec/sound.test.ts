@@ -9,7 +9,7 @@ import { walk } from "../src/doc";
 import type { LezerBlockEditor } from "../src/lezer-view";
 import type { BNode } from "../src/types";
 
-const LANGS = ["scheme", "javascript", "python"];
+const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
   el.dispatchEvent(
     new KeyboardEvent("keydown", {
@@ -216,7 +216,7 @@ describe.each(LANGS)("sounds: %s", (l) => {
   test("a delete that leaves a hole (a block that has to be there) beeps; deleting out of a list does not", () => {
     const { ed, heard } = rig(
       l,
-      l === "scheme"
+      /scheme$/.test(l)
         ? "(f 1 2)\n(if x 1 2)\n"
         : l === "javascript"
           ? "f(1, 2);\nif (x) { f(1); } else { f(2); }\n"
@@ -240,7 +240,7 @@ describe.each(LANGS)("sounds: %s", (l) => {
   test("a paste that cannot go there beeps (and says so): two blocks copied, pasted onto a hole", () => {
     const { ed, heard } = rig(
       l,
-      l === "scheme"
+      /scheme$/.test(l)
         ? "(f 1 2)\n(if x 1 2)\n"
         : l === "javascript"
           ? "f(1, 2);\nif (x) { f(1); } else { f(2); }\n"
@@ -334,7 +334,7 @@ describe.each(LANGS)("sounds: %s", (l) => {
       Object.defineProperty(e, "pointerId", { value: 1 });
       ed.beginTemplateDrag(e as PointerEvent, "if-else");
     };
-    if (l === "scheme") return; // (every Scheme template is an expression: it goes anywhere a gap is)
+    if (/scheme$/.test(l)) return; // (every Scheme template is an expression: it goes anywhere a gap is)
     down();
     ptr(document, "pointermove", 40);
     ptr(document, "pointerup", 40);

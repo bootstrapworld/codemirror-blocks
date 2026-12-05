@@ -5,7 +5,7 @@ import { walk } from "../src/doc";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";
 
-const LANGS = ["scheme", "javascript", "python"];
+const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
 const all = (ed: LezerBlockEditor): BNode[] => {
   const o: BNode[] = [];
@@ -87,6 +87,7 @@ describe.each(LANGS)("click edits a literal: %s", (l) => {
 
 const CM: Record<string, { src: string; mark: string }> = {
   scheme: { src: "(f 1)\n\n; apart\n\n(g 2)\n", mark: "; apart" },
+  wescheme: { src: "(f 1)\n\n; apart\n\n(g 2)\n", mark: "; apart" },
   javascript: { src: "f(1);\n\n// apart\n\ng(2);\n", mark: "// apart" },
   python: { src: "f(1)\n\n# apart\n\ng(2)\n", mark: "# apart" },
 };

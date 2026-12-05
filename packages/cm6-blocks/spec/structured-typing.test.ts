@@ -11,7 +11,7 @@ import { mulberry32 } from "./steps";
 import { structureOf, type LezerBlockEditor } from "../src/lezer-view";
 import { balanceOf } from "../src/structured-typing";
 
-const langs = ["scheme", "javascript", "python"] as const;
+const langs = ["scheme", "wescheme", "javascript", "python"] as const;
 const errs = (ed: LezerBlockEditor): number =>
   structureOf(ed).errorCount(ed.view.state);
 
@@ -131,7 +131,7 @@ describe("structured typing: pairs", () => {
   test.each(langs)(
     "%s: a selection is wrapped, the content stays selected",
     (l) => {
-      const src = l === "scheme" ? "(f x 1)" : "f(x, 1)";
+      const src = /scheme$/.test(l) ? "(f x 1)" : "f(x, 1)";
       const ed = fresh(l, src);
       const i = src.indexOf("x");
       sel(ed, i, i + 1);
@@ -273,6 +273,19 @@ describe.each(langs)("structured typing property (%s)", (l) => {
       "; c\n",
       "(g 1)",
     ],
+    wescheme: [
+      "(",
+      ")",
+      "[",
+      "]",
+      "x",
+      " ",
+      "(f ",
+      "1) ",
+      '"s',
+      "; c\n",
+      "(g 1)",
+    ],
     javascript: [
       "(",
       ")",
@@ -311,7 +324,7 @@ describe.each(langs)("structured typing property (%s)", (l) => {
       const pick = <T>(a: readonly T[]): T => a[Math.floor(rnd() * a.length)];
       const ed = fresh(
         l,
-        l === "scheme"
+        /scheme$/.test(l)
           ? "(a (b 1) c)\n(d)"
           : l === "javascript"
             ? "f(a, [1], {b: 2});\ng();"
@@ -387,7 +400,7 @@ describe.each([
       expect(text(ed)).toContain('"' + tok + '"');
     });
     test("a quote in a string or comment is plain text, wrapped or not", () => {
-      const s2 = l === "scheme" ? '(f "ab")' : 'f("ab")';
+      const s2 = /scheme$/.test(l) ? '(f "ab")' : 'f("ab")';
       const ed = fresh(l, s2);
       const i = s2.indexOf("ab");
       sel(ed, i, i + 2);

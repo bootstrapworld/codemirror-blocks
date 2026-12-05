@@ -43,7 +43,7 @@ describe("1. active descendant and ids", () => {
   });
 });
 
-describe.each(["scheme", "javascript", "python"])(
+describe.each(["scheme", "wescheme", "javascript", "python"])(
   "2. a root that goes leaves its line: %s",
   (l) => {
     test("delete: the line stays, blank lines pile up, undo restores the text exactly", () => {
@@ -256,7 +256,7 @@ describe("4. the last block goes: focus goes to the editor, not to the page body
   });
 });
 
-describe.each(["scheme", "javascript", "python"])(
+describe.each(["scheme", "wescheme", "javascript", "python"])(
   "6. a box emptied and committed with Enter does nothing: %s",
   (l) => {
     const key = (

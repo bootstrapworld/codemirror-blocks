@@ -5,7 +5,7 @@ import { walk } from "../src/doc";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";
 
-const LANGS = ["scheme", "javascript", "python"];
+const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
 const ok = (ed: LezerBlockEditor) => expect(checkLezerEditor(ed)).toEqual([]);
 const all = (ed: LezerBlockEditor): BNode[] => {
@@ -58,11 +58,13 @@ const editAsText = (ed: LezerBlockEditor, n: BNode, v: string) => {
 };
 const SEVERAL: Record<string, string> = {
   scheme: "7 8",
+  wescheme: "7 8",
   javascript: "7, 8",
   python: "7, 8",
 };
 const CALL: Record<string, string> = {
   scheme: "(g 2 3 4)",
+  wescheme: "(g 2 3 4)",
   javascript: "g(2, 3, 4)",
   python: "g(2, 3, 4)",
 };
@@ -83,9 +85,9 @@ describe.each(LANGS)("focus follows a rebuilt block: %s", (l) => {
   });
   test("edit a leaf into a call: focus is on the new block", () => {
     const ed = make(l);
-    editLeaf(ed, lit(ed, "2"), l === "scheme" ? "(m 1)" : "m(1)");
+    editLeaf(ed, lit(ed, "2"), /scheme$/.test(l) ? "(m 1)" : "m(1)");
     const f = ed.focusedNode()!;
-    expect(src(ed, f)).toBe(l === "scheme" ? "(m 1)" : "m(1)");
+    expect(src(ed, f)).toBe(/scheme$/.test(l) ? "(m 1)" : "m(1)");
     ok(ed);
   });
   test("edit as text: focus on the new call; one block into several: the first", () => {
@@ -101,9 +103,9 @@ describe.each(LANGS)("focus follows a rebuilt block: %s", (l) => {
   test("edit as text of a top-level block", () => {
     const ed = make(l);
     const h = ed.roots()[1];
-    editAsText(ed, h, l === "scheme" ? "(hh 4 5)" : "hh(4, 5)");
+    editAsText(ed, h, /scheme$/.test(l) ? "(hh 4 5)" : "hh(4, 5)");
     expect(src(ed, ed.focusedNode()!)).toBe(
-      l === "scheme" ? "(hh 4 5)" : "hh(4, 5)"
+      /scheme$/.test(l) ? "(hh 4 5)" : "hh(4, 5)"
     );
     ok(ed);
   });

@@ -6,7 +6,7 @@ import * as vm from "node:vm";
 import { createLezerBlockEditor } from "../src/lezer-view";
 import { OPTS, TEXT } from "./helpers";
 
-const LANGS = ["scheme", "javascript", "python"];
+const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const proto = EventTarget.prototype;
 
 describe("destroy", () => {

@@ -232,6 +232,8 @@ const sKey = (k: { mac: string; other: string }, mac: boolean): string =>
 const FOLDY: Record<string, string> = {
   scheme:
     "(define (f x)\n  (let ((a 1))\n    (g a)\n    (h x)))\n(k 1)\n(m\n  (n 2)\n  3)",
+  wescheme:
+    "(define (f x)\n  (let ([a 1])\n    (cond [(g a) (h x)]\n          [else 0])))\n(k 1)\n(m\n  (n 2)\n  3)",
   javascript:
     "function f(x) {\n  if (x) {\n    g(x);\n  }\n  return h(x);\n}\nk(1);",
   python: "def f(a):\n    if a:\n        g(a)\n    return a\nf(1)",

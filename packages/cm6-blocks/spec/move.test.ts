@@ -5,7 +5,7 @@ import { walk } from "../src/doc";
 import { make, TEXT } from "./helpers";
 import type { BNode } from "../src/types";
 
-const LANGS = ["scheme", "javascript", "python"];
+const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
 const ok = (ed: LezerBlockEditor) => expect(checkLezerEditor(ed)).toEqual([]);
 const all = (ed: LezerBlockEditor): BNode[] => {
@@ -72,7 +72,7 @@ describe.each(LANGS)("moving blocks: %s", (l) => {
     expect(blank).toBeDefined();
     ed.pasteText(blank, "zz");
     expect(text(ed)).toContain(
-      "zz(4)".replace("(4)", l === "scheme" ? " 4" : "(4)").replace(" 4", "")
+      "zz(4)".replace("(4)", /scheme$/.test(l) ? " 4" : "(4)").replace(" 4", "")
     );
     expect(all(ed).filter((n) => ed.isBlank(n)).length).toBe(0);
     ok(ed);

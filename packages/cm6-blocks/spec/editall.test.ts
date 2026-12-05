@@ -5,7 +5,7 @@ import { walk } from "../src/doc";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";
 
-const LANGS = ["scheme", "javascript", "python"];
+const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
 const ok = (ed: LezerBlockEditor) => expect(checkLezerEditor(ed)).toEqual([]);
 const all = (ed: LezerBlockEditor): BNode[] => {
@@ -42,11 +42,13 @@ afterEach(() => setPlatform(""));
 
 const MULTI: Record<string, string> = {
   scheme: "(define (f x)\n  (+ x 1))\n(f 2)\n",
+  wescheme: "(define (f x)\n  (+ x 1))\n(f 2)\n",
   javascript: "function f(x) {\n  return x + 1;\n}\nf(2);\n",
   python: "def f(x):\n    y = x + 1\n    return y\nf(2)\n",
 };
 const REPLACEMENT: Record<string, string> = {
   scheme: "(define (f x)\n  (* x 2))",
+  wescheme: "(define (f x)\n  (* x 2))",
   javascript: "function f(x) {\n  return x * 2;\n}",
   python: "def f(x):\n    y = x * 2\n    return y",
 };
@@ -60,17 +62,17 @@ describe.each(LANGS)("edit a block as text: %s", (l) => {
     key(ed.renderer.element(call), "Enter", ctrl);
     const b = box(ed)!;
     expect(b).not.toBeNull();
-    expect(b.value).toMatch(l === "scheme" ? /^\(g 2\)$/ : /^g\(2\)$/);
+    expect(b.value).toMatch(/scheme$/.test(l) ? /^\(g 2\)$/ : /^g\(2\)$/);
     expect(ed.renderer.element(call).classList.contains("blocks-editing")).toBe(
       true
     );
     expect(ed.renderer.element(call).contains(b)).toBe(true);
     expect(document.activeElement).toBe(b);
-    b.value = l === "scheme" ? "(g 2 3 4)" : "g(2, 3, 4)";
+    b.value = /scheme$/.test(l) ? "(g 2 3 4)" : "g(2, 3, 4)";
     key(b, "Enter");
     expect(box(ed)).toBeNull();
     expect(text(ed).split("\n")[0]).toContain(
-      l === "scheme" ? "(g 2 3 4)" : "g(2, 3, 4)"
+      /scheme$/.test(l) ? "(g 2 3 4)" : "g(2, 3, 4)"
     );
     expect(ed.focusedNode()).not.toBeNull();
     // parsed again: the new call has three arguments
@@ -93,7 +95,7 @@ describe.each(LANGS)("edit a block as text: %s", (l) => {
       else if (how === "altq") key(b, "q", { altKey: true, code: "KeyQ" });
       else {
         b.value = b.defaultValue;
-        b.value = l === "scheme" ? "(g 2)" : "g(2)";
+        b.value = /scheme$/.test(l) ? "(g 2)" : "g(2)";
         key(b, "Enter");
       }
       expect(box(ed)).toBeNull();
@@ -109,7 +111,7 @@ describe.each(LANGS)("edit a block as text: %s", (l) => {
     const ed = make(l);
     const before = text(ed);
     const call = withText(ed, /^[(]?g[( ]2/);
-    for (const v of ["", l === "scheme" ? "(g 2)" : "g(2)"]) {
+    for (const v of ["", /scheme$/.test(l) ? "(g 2)" : "g(2)"]) {
       ed.focusNode(call);
       key(ed.renderer.element(call), "Enter", ctrl);
       const b = box(ed)!;
@@ -121,7 +123,7 @@ describe.each(LANGS)("edit a block as text: %s", (l) => {
     ed.focusNode(call);
     key(ed.renderer.element(call), "Enter", ctrl);
     const b = box(ed)!;
-    b.value = l === "scheme" ? "(g 22)" : "g(22)";
+    b.value = /scheme$/.test(l) ? "(g 22)" : "g(22)";
     b.dispatchEvent(new FocusEvent("blur"));
     expect(box(ed)).toBeNull();
     expect(text(ed)).toContain("22");
@@ -135,24 +137,27 @@ describe.each(LANGS)("edit a block as text: %s", (l) => {
     ed.focusNode(call);
     key(ed.renderer.element(call), "Enter", ctrl);
     const b = box(ed)!;
-    b.value = l === "scheme" ? "(((" : "g(((";
+    b.value = /scheme$/.test(l) ? "(((" : "g(((";
     key(b, "Enter");
     expect(text(ed)).toBe(before);
     expect(box(ed)).toBe(b);
     expect(b.classList.contains("blocks-error")).toBe(true);
     expect(b.title).not.toBe("");
     expect(b.getAttribute("aria-invalid")).toBe("true");
-    if (l === "scheme") expect(b.title).toMatch(/^Missing "\)"/);
+    // (each language words its own errors: WeScheme says what the old lexer said)
+    if (l === "wescheme")
+      expect(b.title).toMatch(/^read: expected a \) to close \(/);
+    else if (l === "scheme") expect(b.title).toMatch(/^Missing "\)"/);
     else expect(b.title).toMatch(/^(Unexpected|Unexpected end)/);
     // editing the text clears the red; a good text then commits
-    b.value = l === "scheme" ? "(g 9)" : "g(9)";
+    b.value = /scheme$/.test(l) ? "(g 9)" : "g(9)";
     b.dispatchEvent(new Event("input"));
     expect(b.classList.contains("blocks-error")).toBe(false);
     expect(b.hasAttribute("title")).toBe(false);
     expect(b.hasAttribute("aria-invalid")).toBe(false);
     key(b, "Enter");
     expect(box(ed)).toBeNull();
-    expect(text(ed)).toContain(l === "scheme" ? "(g 9)" : "g(9)");
+    expect(text(ed)).toContain(/scheme$/.test(l) ? "(g 9)" : "g(9)");
     ok(ed);
     const { undo } = jest.requireActual("@codemirror/commands");
     undo(ed.view);
@@ -182,7 +187,7 @@ describe.each(LANGS)("edit a block as text: %s", (l) => {
     key(b, "Enter");
     expect(text(ed)).toBe(
       MULTI[l]
-        .replace(/\+ x 1|x \+ 1|x \+ 1/, l === "scheme" ? "* x 2" : "x * 2")
+        .replace(/\+ x 1|x \+ 1|x \+ 1/, /scheme$/.test(l) ? "* x 2" : "x * 2")
         .replace(/return x \* 2;/, "return x * 2;")
     );
     ok(ed);
@@ -191,6 +196,7 @@ describe.each(LANGS)("edit a block as text: %s", (l) => {
   test("a multi-line block that is indented (a method / a nested body) round-trips: no change, then an edit", () => {
     const src: Record<string, string> = {
       scheme: "(define (f x)\n  (define (g y)\n    (+ y 1))\n  (g x))\n",
+      wescheme: "(define (f x)\n  (define (g y)\n    (+ y 1))\n  (g x))\n",
       javascript:
         "function f(x) {\n  function g(y) {\n    return y + 1;\n  }\n  return g(x);\n}\n",
       python:

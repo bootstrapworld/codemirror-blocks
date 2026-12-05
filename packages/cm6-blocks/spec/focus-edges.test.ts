@@ -7,11 +7,13 @@ import { walk } from "../src/doc";
 
 const SRC: Record<string, string> = {
   scheme: "(f 1 (g 2) 3)\n(h 4)\n(k 5)",
+  wescheme: "(f 1 (g 2) 3)\n(h 4)\n(k 5)",
   javascript: "f(1, g(2), 3);\nh(4);\nk(5);",
   python: "f(1, g(2), 3)\nh(4)\nk(5)",
 };
 const TWO: Record<string, string> = {
   scheme: "(a 1)\n(b 2)",
+  wescheme: "(a 1)\n(b 2)",
   javascript: "a(1);\nb(2);",
   python: "a(1)\nb(2)",
 };
@@ -25,7 +27,7 @@ const all = (ed: LezerBlockEditor): BNode[] => {
 const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
 const active = () => document.activeElement as HTMLElement;
 
-describe.each(["scheme", "javascript", "python"])(
+describe.each(["scheme", "wescheme", "javascript", "python"])(
   "focus follows an API edit, edge cases: %s",
   (l) => {
     test("the focused root replaced by several blocks: the first of them has the focus", () => {

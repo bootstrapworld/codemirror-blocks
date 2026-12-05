@@ -64,7 +64,7 @@ describe.each(Object.keys(CASES))("describe: %s", (l) => {
     expect(checkLezerEditor(ed)).toEqual([]);
     expect(label(ed, "call")).toBe(CASES[l].calls[1]);
     // an ancestor's label (the return, which names its value) follows the change too
-    if (l !== "scheme") expect(label(ed, "return")).toBe("return g(2, 3)");
+    if (!/scheme$/.test(l)) expect(label(ed, "return")).toBe("return g(2, 3)");
   });
   test("a leaf is named by what it is, not by the first row of its kind", () => {
     const ed = make(l, CASES[l].text);

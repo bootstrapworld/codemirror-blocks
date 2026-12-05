@@ -9,7 +9,7 @@ import type { LezerBlockEditor } from "../src/lezer-view";
 import { make, TEXT } from "./helpers";
 import type { BNode } from "../src/types";
 
-const LANGS = ["scheme", "javascript", "python"];
+const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
 const all = (ed: LezerBlockEditor): BNode[] => {
   const o: BNode[] = [];
@@ -129,7 +129,7 @@ describe.each(LANGS)("block mode keys from structured mode: %s", (l) => {
     expect(ids(ed)).toEqual(kids.slice(at, at + 3).map((n) => n.id));
     extend(ed, "Up");
     // (the siblings the eye sees include the function, but never across a bracket: `f(1, 2)` refuses, `(f 1 2)` takes it)
-    const lo = l === "scheme" ? at - 1 : at;
+    const lo = /scheme$/.test(l) ? at - 1 : at;
     expect(ids(ed)).toEqual(kids.slice(lo, at + 3).map((n) => n.id));
     // (the end of the siblings: nothing more, the selection stays)
     for (let i = 0; i < kids.length; i++) extend(ed, "Down");
@@ -137,7 +137,7 @@ describe.each(LANGS)("block mode keys from structured mode: %s", (l) => {
     ed.clearSelection();
     siblings(ed);
     expect(ids(ed)).toEqual(
-      kids.slice(l === "scheme" ? 0 : at).map((n) => n.id)
+      kids.slice(/scheme$/.test(l) ? 0 : at).map((n) => n.id)
     );
     // the descendants are selected with them, as with Space
     expect(ed.selection().length).toBeGreaterThanOrEqual(kids.length);

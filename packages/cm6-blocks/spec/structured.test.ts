@@ -14,7 +14,7 @@ import {
 } from "../src/lezer-view";
 import { shouldAnnounce } from "../src/structured";
 
-const langs = ["scheme", "javascript", "python"] as const;
+const langs = ["scheme", "wescheme", "javascript", "python"] as const;
 const at = (text: string, s: string, n = 0): number => {
   let i = -1;
   for (let k = 0; k <= n; k++) i = text.indexOf(s, i + 1);

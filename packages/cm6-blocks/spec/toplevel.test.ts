@@ -6,16 +6,19 @@ import type { LezerBlockEditor } from "../src/lezer-view";
 
 const START: Record<string, string> = {
   scheme: "(f 1)\n(g 2)",
+  wescheme: "(f 1)\n(g 2)",
   javascript: "f(1);\ng(2);",
   python: "f(1)\ng(2)",
 };
 const NEW: Record<string, string> = {
   scheme: "(h 3)",
+  wescheme: "(h 3)",
   javascript: "h(3);",
   python: "h(3)",
 };
 const BAD: Record<string, string> = {
   scheme: "(h 3",
+  wescheme: "(h 3",
   javascript: "h(3;",
   python: "h(3",
 };
@@ -37,7 +40,7 @@ const key = (el: Element, k: string) =>
     new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })
   );
 
-describe.each(["scheme", "javascript", "python"])(
+describe.each(["scheme", "wescheme", "javascript", "python"])(
   "top-level typing: %s",
   (l) => {
     test("a typed character goes into a pending box, not the document; Enter commits it as one undo step", async () => {

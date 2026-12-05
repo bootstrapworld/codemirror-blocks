@@ -17,7 +17,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "format:check": "prettier --check .",
     "prepare": "husky",
-    "soak": "node scripts/soak.js",
+    "soak": "npm run soak --workspace=@bootstrapworld/cm6-blocks --",
     "test:e2e": "npm run test:e2e --workspace=@bootstrapworld/cm6-blocks",
     "build": "npm run build --workspace=@bootstrapworld/cm6-blocks"
   },

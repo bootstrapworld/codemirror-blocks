@@ -211,15 +211,27 @@ function read(text: string, errors: ReadError[] = []): N[] {
         const inner: N[] = [];
         const d = datum(inner);
         if (!d) {
+          // (the error is the `#;` alone: the comments that were read looking for the datum are nodes of their own, after it)
           into.push(
             bad(
               from,
-              pos,
+              from + 2,
               "read: expected a commented-out element for `#;' (found end-of-file)"
-            )
+            ),
+            ...inner
           );
           continue;
         }
+        if (d.type === "⚠") {
+          // (a datum with an error in it stays an error that is seen: a comment must not hide it from the editor, which refuses edits while the text does not parse)
+          into.push(
+            { type: "DatumComment", from, to: from + 2, kids: [] },
+            ...inner,
+            d
+          );
+          continue;
+        }
+        // (comments between `#;` and its datum are inside the comment)
         into.push({ type: "DatumComment", from, to: d.to, kids: [] });
         continue;
       }

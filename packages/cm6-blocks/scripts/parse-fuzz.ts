@@ -27,6 +27,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { execSync } from "child_process";
 import { TreeFragment, type Parser, type Tree } from "@lezer/common";
+import { weschemeParser } from "@bootstrapworld/cm6-wescheme";
 import { schemeParser } from "../src/lang-scheme";
 import { javascriptParser } from "../src/lang-javascript";
 import { pythonParser } from "../src/lang-python";
@@ -50,6 +51,7 @@ import {
 
 export const PARSERS: Record<Lang, Parser> = {
   scheme: schemeParser as unknown as Parser,
+  wescheme: weschemeParser as unknown as Parser,
   javascript: javascriptParser as unknown as Parser,
   python: pythonParser as unknown as Parser,
 };
@@ -565,16 +567,36 @@ const files = (lang: Lang): string[] => {
 
 const COMMENTS: Record<Lang, { line: string; open: string; close: string }> = {
   scheme: { line: ";", open: "#|", close: "|#" },
+  wescheme: { line: ";", open: "#|", close: "|#" },
   javascript: { line: "//", open: "/*", close: "*/" },
   python: { line: "#", open: '"""', close: '"""' },
 };
 const OPENERS: Record<Lang, string[]> = {
   scheme: ["#|", '"', "(", "[", "(define (f x"],
+  wescheme: ["#|", '"', "(", "[", "(define (f x"],
   javascript: ["/*", '"', "`", "(", "{", "[", "function f(a, b) "],
   python: ['"""', '"', "(", "[", "{", "def f(x):\n    if x:"],
 };
 const TOKENS: Record<Lang, string[]> = {
   scheme: [
+    "(",
+    ")",
+    "[",
+    "]",
+    '"',
+    "'",
+    ";",
+    "#|",
+    "|#",
+    "#;",
+    " ",
+    "\n",
+    "\n  ",
+    "x",
+    "(f x)",
+    "\\",
+  ],
+  wescheme: [
     "(",
     ")",
     "[",

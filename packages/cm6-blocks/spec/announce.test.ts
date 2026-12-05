@@ -6,7 +6,7 @@ import { make } from "./helpers";
 import { walk } from "../src/doc";
 import type { BNode } from "../src/types";
 
-const LANGS = ["scheme", "javascript", "python"];
+const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const find = (ed: LezerBlockEditor, src: string): BNode => {
   let f: BNode | null = null;
   ed.roots().forEach((r) =>

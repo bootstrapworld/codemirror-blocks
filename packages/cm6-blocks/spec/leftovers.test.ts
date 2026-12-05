@@ -4,9 +4,10 @@ import { checkLezerEditor, LezerBlockEditor } from "../src/lezer-view";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";
 
-const LANGS = ["scheme", "javascript", "python"];
+const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const TEXTS: Record<string, string> = {
   scheme: "; about f\n(f 1)\n(g 2)\n(h 3) ; about h\n",
+  wescheme: "; about f\n(f 1)\n(g 2)\n(h 3) ; about h\n",
   javascript: "// about f\nf(1);\ng(2);\nh(3); // about h\n",
   python: "# about f\nf(1)\ng(2)\nh(3)  # about h\n",
 };

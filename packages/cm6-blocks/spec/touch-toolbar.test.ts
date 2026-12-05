@@ -5,7 +5,7 @@ import { walk } from "../src/doc";
 import { make, TEXT } from "./helpers";
 import type { BNode } from "../src/types";
 
-const LANGS = ["scheme", "javascript", "python"];
+const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
 const all = (ed: LezerBlockEditor): BNode[] => {
   const o: BNode[] = [];
@@ -156,7 +156,7 @@ describe.each(LANGS)(
       const { ed, at, down } = setup();
       const x = make(
         l,
-        l === "scheme"
+        /scheme$/.test(l)
           ? "(f ... 2)\n(if x 1 2)\n"
           : l === "javascript"
             ? "f(1, 2);\nif (x) { f(1); } else { f(2); }\n"

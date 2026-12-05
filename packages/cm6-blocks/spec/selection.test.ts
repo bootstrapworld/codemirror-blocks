@@ -5,7 +5,7 @@ import { walk } from "../src/doc";
 import { make, TEXT } from "./helpers";
 import type { BNode } from "../src/types";
 
-const LANGS = ["scheme", "javascript", "python"];
+const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
 const ok = (ed: LezerBlockEditor) => expect(checkLezerEditor(ed)).toEqual([]);
 const all = (ed: LezerBlockEditor): BNode[] => {
@@ -192,7 +192,11 @@ describe.each(LANGS)("selection: %s", (l) => {
     expect(ed.selectedBlocks().length).toBe(3);
     key(ed.renderer.element(args.nodes[0]), "Backspace");
     expect(text(ed).split("\n")[0].replace(/\s/g, "")).toMatch(
-      l === "scheme" ? /^\(f\)$/ : l === "javascript" ? /^f\(\);$/ : /^f\(\)$/
+      /scheme$/.test(l)
+        ? /^\(f\)$/
+        : l === "javascript"
+          ? /^f\(\);$/
+          : /^f\(\)$/
     );
     ok(ed);
   });
@@ -248,7 +252,7 @@ describe.each(LANGS)("selection: %s", (l) => {
     // its parent edited as text: everything inside is new, nothing stale stays
     ed.replaceText(
       ed.roots()[0],
-      l === "scheme" ? "(q 1)" : l === "javascript" ? "q(1);" : "q(1)"
+      /scheme$/.test(l) ? "(q 1)" : l === "javascript" ? "q(1);" : "q(1)"
     );
     ok(ed);
     for (const n of ed.selection()) expect(ed.doc.byId.get(n.id)).toBe(n);

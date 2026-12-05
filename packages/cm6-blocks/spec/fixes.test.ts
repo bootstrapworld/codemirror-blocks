@@ -80,14 +80,14 @@ describe.each(Object.keys(OPTS))("A3: focus after Delete: %s", (l) => {
     const ed = make(l);
     ed.focusNode(withText(ed, "1"));
     del(ed.renderer.element(ed.focusedNode()!), "Delete");
-    expect(focusedText(ed)).toBe(l === "scheme" ? "(g 2)" : "g(2)");
-    ed.focusNode(withText(ed, l === "scheme" ? "3" : "3"));
+    expect(focusedText(ed)).toBe(/scheme$/.test(l) ? "(g 2)" : "g(2)");
+    ed.focusNode(withText(ed, /scheme$/.test(l) ? "3" : "3"));
     del(ed.renderer.element(ed.focusedNode()!), "Delete");
-    expect(focusedText(ed)).toBe(l === "scheme" ? "(g 2)" : "g(2)");
+    expect(focusedText(ed)).toBe(/scheme$/.test(l) ? "(g 2)" : "g(2)");
     ed.focusNode(withText(ed, "4"));
     del(ed.renderer.element(ed.focusedNode()!), "Delete");
     expect(focusedText(ed)).toBe(
-      l === "scheme" ? "(h)" : l === "python" ? "h()" : "h()"
+      /scheme$/.test(l) ? "(h)" : l === "python" ? "h()" : "h()"
     );
     ok(ed);
   });

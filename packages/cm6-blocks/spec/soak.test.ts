@@ -17,7 +17,7 @@ const replay = process.env.CMB6_SOAK_REPLAY
 
 if (process.env.CMB6_SOAK_WARM)
   test("read the corpora into the cache file", () => {
-    for (const l of ["scheme", "javascript", "python"] as const)
+    for (const l of ["scheme", "wescheme", "javascript", "python"] as const)
       randomProgram(l, () => 0.9);
   }, 600_000);
 else if (!job && !replay)

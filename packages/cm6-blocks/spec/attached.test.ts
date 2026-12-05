@@ -5,14 +5,16 @@ import { checkLezerEditor, LezerBlockEditor } from "../src/lezer-view";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";
 
-const LANGS = ["scheme", "javascript", "python"];
+const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const TEXTS: Record<string, string> = {
   scheme: "; first\n(f 1)\n\n(g 2)\n(h 3) ; trailing\n(k 4)\n",
+  wescheme: "; first\n(f 1)\n\n(g 2)\n(h 3) ; trailing\n(k 4)\n",
   javascript: "// first\nf(1);\n\ng(2);\nh(3); // trailing\nk(4);\n",
   python: "# first\nf(1)\n\ng(2)\nh(3)  # trailing\nk(4)\n",
 };
 const PRE: Record<string, string> = {
   scheme: ";",
+  wescheme: ";",
   javascript: "//",
   python: "#",
 };
@@ -187,6 +189,7 @@ describe.each(LANGS)("comments that go with a block: %s", (l) => {
   test("a comment inside a block goes with the block under it; the box on an inner expression comments the outermost block that starts there", () => {
     const INNER: Record<string, string> = {
       scheme: "(f x\n  ; inside\n  (g x))\n",
+      wescheme: "(f x\n  ; inside\n  (g x))\n",
       javascript: "function f(x) {\n  // inside\n  return g(x);\n}\n",
       python: "def f(x):\n    # inside\n    return g(x)\n",
     };

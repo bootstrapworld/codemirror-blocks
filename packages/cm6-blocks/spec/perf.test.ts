@@ -8,9 +8,10 @@ import {
 } from "../src/lezer-view";
 import { OPTS } from "./helpers";
 
-const LANGS = ["scheme", "javascript", "python"];
+const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const LINE: Record<string, (i: number) => string> = {
   scheme: (i) => `(define (f${i} x) (+ x ${i}))`,
+  wescheme: (i) => `(define (f${i} x) (+ x ${i}))`,
   javascript: (i) => `function f${i}(x) { return x + ${i}; }`,
   python: (i) => `def f${i}(x):\n    return x + ${i}`,
 };
@@ -52,7 +53,7 @@ describe.each(LANGS)("per-edit cost: %s", (l) => {
         changes: {
           from: p,
           to: p,
-          insert: l === "scheme" ? "(" : l === "javascript" ? "{" : "(",
+          insert: /scheme$/.test(l) ? "(" : l === "javascript" ? "{" : "(",
         },
         userEvent: "input.block",
       });

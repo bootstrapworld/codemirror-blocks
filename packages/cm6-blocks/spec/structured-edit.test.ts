@@ -12,7 +12,7 @@ import { structureOf, type LezerBlockEditor } from "../src/lezer-view";
 import { selectedNodes } from "../src/structured-edit";
 import type { BNode } from "../src/types";
 
-const langs = ["scheme", "javascript", "python"] as const;
+const langs = ["scheme", "wescheme", "javascript", "python"] as const;
 type Lang = (typeof langs)[number];
 
 /** per language: the program and the source of the nodes the cases use */
@@ -30,6 +30,16 @@ const F: Record<
   }
 > = {
   scheme: {
+    prog: "(f 1 (g 2) 3)\n(h 4)\n(k 5)",
+    g: "(g 2)",
+    h: "(h 4)",
+    k: "(k 5)",
+    commentedProg: "; about h\n(h 4)\n(k 5)",
+    commented: "(h 4)",
+    up: "(f (g 2) 1 3)\n(h 4)\n(k 5)",
+    down: "(f 1 3 (g 2))\n(h 4)\n(k 5)",
+  },
+  wescheme: {
     prog: "(f 1 (g 2) 3)\n(h 4)\n(k 5)",
     g: "(g 2)",
     h: "(h 4)",
@@ -531,7 +541,7 @@ describe.each(langs)(
       run(s);
       return { b, s };
     };
-    const scheme = l === "scheme";
+    const scheme = /scheme$/.test(l);
     test("extend previous from the first argument: the function in Scheme, a refusal past the bracket elsewhere", () => {
       const { b, s } = both(
         f.prog,

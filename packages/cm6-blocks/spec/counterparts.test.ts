@@ -10,7 +10,7 @@ import { make, TEXT } from "./helpers";
 import { walk } from "../src/doc";
 import type { BNode } from "../src/types";
 
-const LANGS = ["scheme", "javascript", "python"];
+const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
 const blocks = (ed: LezerBlockEditor) =>
   ed.view.dom.querySelectorAll(".blocks-node").length;
@@ -61,11 +61,11 @@ describe.each(LANGS)("%s: switching between text and block mode", (l) => {
     ed.setBlockMode(false);
     const end = ed.view.state.doc.length;
     ed.view.dispatch({
-      changes: { from: end, insert: l === "scheme" ? "\n(z 9)" : "\nz(9)" },
+      changes: { from: end, insert: /scheme$/.test(l) ? "\n(z 9)" : "\nz(9)" },
     });
     ed.setBlockMode(true);
     expect(ed.roots().length).toBe(4);
-    expect(text(ed).endsWith(l === "scheme" ? "(z 9)" : "z(9)")).toBe(true);
+    expect(text(ed).endsWith(/scheme$/.test(l) ? "(z 9)" : "z(9)")).toBe(true);
     expect(checkLezerEditor(ed)).toEqual([]);
   });
 

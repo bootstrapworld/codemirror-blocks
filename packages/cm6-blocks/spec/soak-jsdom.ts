@@ -681,6 +681,8 @@ export function runJsdom(
           view.dispatch({ selection: { anchor: a.from, head: b.to } });
         };
         select(pickAt(Number(s.a)));
+        // (a node with no text, the blank of an empty list `[]`, is a caret: ordinary text, where Delete may take a bracket alone: not what these edits are about)
+        if (view.state.selection.main.empty) return;
         const textBefore = view.state.doc.toString();
         const depth = undoDepth(view.state);
         const errsBefore = structureOf(ed!).errorCount(view.state);
@@ -934,8 +936,12 @@ export function runJsdom(
           q.nodes[
             Math.floor(Number(s.b ?? s.a) * q.nodes.length) % q.nodes.length
           ];
-        removeOracle(ed!, [n], log, seq.language !== "scheme", () =>
-          ed!.removeNode(n)
+        removeOracle(
+          ed!,
+          [n],
+          log,
+          seq.language !== "scheme" && seq.language !== "wescheme",
+          () => ed!.removeNode(n)
         );
         return;
       }
@@ -943,8 +949,12 @@ export function runJsdom(
         if (!blocks) return;
         const sel = ed!.selectedBlocks().filter((n) => n.slot);
         if (sel.length)
-          removeOracle(ed!, sel, log, seq.language !== "scheme", () =>
-            ed!.removeNodes(sel)
+          removeOracle(
+            ed!,
+            sel,
+            log,
+            seq.language !== "scheme" && seq.language !== "wescheme",
+            () => ed!.removeNodes(sel)
           );
         return;
       }

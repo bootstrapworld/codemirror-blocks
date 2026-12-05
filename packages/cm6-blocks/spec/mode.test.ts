@@ -55,7 +55,7 @@ describe("the mode of the editor", () => {
     expect(undoDepth(ed.view.state)).toBe(0);
   });
 
-  test.each(["scheme", "javascript", "python"])(
+  test.each(["scheme", "wescheme", "javascript", "python"])(
     "%s: the history is kept over blocks <-> structured when the text was not edited, and starts over when it was (as with text mode)",
     (lang) => {
       const src =
@@ -81,7 +81,7 @@ describe("the mode of the editor", () => {
     }
   );
 
-  describe.each(["scheme", "javascript", "python"])(
+  describe.each(["scheme", "wescheme", "javascript", "python"])(
     "%s: text-mode edits that net to zero keep the history",
     (l) => {
       const prep = () => {

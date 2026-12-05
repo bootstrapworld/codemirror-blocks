@@ -232,7 +232,7 @@ describe.each(Object.keys(LANGS))("keys and mouse: %s", (l) => {
       "input.blocks-edit"
     ) as HTMLInputElement;
     const before = textOf(ed);
-    input.value = l === "scheme" ? "(((" : "2 +* (";
+    input.value = /scheme$/.test(l) ? "(((" : "2 +* (";
     key(input, "Enter");
     expect(textOf(ed)).toBe(before);
     expect(input.isConnected).toBe(true);

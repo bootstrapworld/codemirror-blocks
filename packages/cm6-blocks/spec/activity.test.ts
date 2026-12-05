@@ -11,7 +11,7 @@ import { make, OPTS, TEXT } from "./helpers";
 import { walk } from "../src/doc";
 import type { BNode } from "../src/types";
 
-const NAMES = ["scheme", "javascript", "python"];
+const NAMES = ["scheme", "wescheme", "javascript", "python"];
 const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
   el.dispatchEvent(
     new KeyboardEvent("keydown", {
@@ -148,7 +148,7 @@ describe.each(NAMES)("activity log: %s", (l) => {
   test("the character that opens a box on a hole is not recorded (the box's text is, when it is committed)", () => {
     const ed = make(
       l,
-      l === "scheme"
+      /scheme$/.test(l)
         ? "(f 1 2)\n(if x 1 2)\n"
         : l === "javascript"
           ? "f(1, 2);\nif (x) { f(1); } else { f(2); }\n"

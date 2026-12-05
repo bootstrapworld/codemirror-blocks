@@ -102,7 +102,7 @@ describe("11. the content hash", () => {
 });
 
 describe("2. cut with nothing selected beeps (CHANGED from the old editor, which only says it)", () => {
-  test.each(["scheme", "javascript", "python"])(
+  test.each(["scheme", "wescheme", "javascript", "python"])(
     "%s: says Nothing selected, beeps, cuts nothing: text, clipboard, history and focus stay",
     (l) => {
       const { ed, heard } = rig(l);
@@ -124,7 +124,7 @@ describe("2. cut with nothing selected beeps (CHANGED from the old editor, which
     }
   );
 
-  test.each(["scheme", "javascript", "python"])(
+  test.each(["scheme", "wescheme", "javascript", "python"])(
     "%s: copy with nothing selected still takes the focused block (as the old editor does), silently; cut of a selection works",
     (l) => {
       const { ed, heard } = rig(l);

@@ -5,11 +5,13 @@ import type { LezerBlockEditor } from "../src/lezer-view";
 
 const MARK: Record<string, string> = {
   scheme: ";",
+  wescheme: ";",
   javascript: "//",
   python: "#",
 };
 const CALL: Record<string, string> = {
   scheme: "(f 1)",
+  wescheme: "(f 1)",
   javascript: "f(1);",
   python: "f(1)",
 };
@@ -41,7 +43,7 @@ const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
 const comments = (ed: LezerBlockEditor) =>
   ed.roots().filter((r) => r.kind === "comment");
 
-describe.each(["scheme", "javascript", "python"])(
+describe.each(["scheme", "wescheme", "javascript", "python"])(
   "comment shortcut: %s",
   (l) => {
     const src = `${CALL[l]}\n\n${MARK[l]} apart\n\n${CALL[l]}\n`;

@@ -91,7 +91,7 @@ describe("chordMatches", () => {
   });
 });
 
-describe.each(["scheme", "javascript", "python"])(
+describe.each(["scheme", "wescheme", "javascript", "python"])(
   "structured mode, Mac key values: %s",
   (l) => {
     const rig = () => {
@@ -192,7 +192,7 @@ describe.each(["scheme", "javascript", "python"])(
   }
 );
 
-describe.each(["scheme", "javascript", "python"])(
+describe.each(["scheme", "wescheme", "javascript", "python"])(
   "block mode, the shared defaults: %s",
   (l) => {
     const all = (ed: LezerBlockEditor): BNode[] => {

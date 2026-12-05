@@ -12,6 +12,7 @@ import type { BNode } from "../src/types";
 import { schemeParser, schemeTable } from "../src/lang-scheme";
 import { javascriptParser, javascriptTable } from "../src/lang-javascript";
 import { pythonParser, pythonTable } from "../src/lang-python";
+import { weschemeParser, weschemeTable } from "@bootstrapworld/cm6-wescheme";
 
 const zeroRect = {
   x: 0,
@@ -31,11 +32,13 @@ if (!Range.prototype.getBoundingClientRect)
 
 export const OPTS: Record<string, LezerOptions> = {
   scheme: { parser: schemeParser as never, table: schemeTable },
+  wescheme: { parser: weschemeParser as never, table: weschemeTable },
   javascript: { parser: javascriptParser as never, table: javascriptTable },
   python: { parser: pythonParser as never, table: pythonTable },
 };
 export const TEXT: Record<string, string> = {
   scheme: "(f 1 (g 2) 3)\n(h 4)\n(k 5)",
+  wescheme: "(f 1 (g 2) 3)\n(h 4)\n(k 5)",
   javascript: "f(1, g(2), 3);\nh(4);\nk(5);",
   python: "f(1, g(2), 3)\nh(4)\nk(5)",
 };
