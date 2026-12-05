@@ -31,7 +31,7 @@ const headerOf = (d: SN): SN | null => {
 
 const CLOSER: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
 /** a sentence for the first unbalanced bracket or quote of `text`, if there is one */
-function explainBrackets(text: string): string | undefined {
+export function explainBrackets(text: string): string | undefined {
   const open: { ch: string; at: number }[] = [];
   const where = (pos: number) => place(text, pos);
   for (let i = 0; i < text.length; i++) {

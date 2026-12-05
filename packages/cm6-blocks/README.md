@@ -83,6 +83,19 @@ blocks it moves new copies, so keep an id (`ed.hold(node)`) or call
 Lezer parser and a `BlockTable`; `src/wescheme.ts` is WeScheme, with its own
 reader (`src/wescheme-reader`, taken from wescheme-js).
 
+### WeScheme
+
+`src/lang-wescheme.ts` is a second Scheme mode, with the forms WeScheme's own
+parser read: `define` (a value, a function), `define-struct`, `define-values`,
+`lambda` and `λ`, `let`, `let*`, `letrec`, `local`, `cond`, `case`, `if`,
+`begin`, `and`, `or`, `when`, `unless`, `require` and `provide`. A form of the
+wrong shape is a call, as in the old parser. It does not use a Lezer grammar:
+the reader (numbers with rationals and `#x`-style prefixes, `|sym|`, characters,
+nested `#| |#` and `#;` comments) is a small `Parser` of our own, written from
+the old lexer's rules, and a parse error is an error node, so the rest of the
+program stays blocks. It is the "WeScheme" choice in the demo; pass
+`weschemeParser` and `weschemeTable` to `createLezerBlockEditor`.
+
 ### Adding a language
 
 You need a Lezer parser (an existing `@lezer/*` package, or one you generate

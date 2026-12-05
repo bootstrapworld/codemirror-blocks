@@ -13,6 +13,7 @@ import { BIG } from "./samples";
 import { schemeParser, schemeTable } from "../src/lang-scheme";
 import { javascriptParser, javascriptTable } from "../src/lang-javascript";
 import { pythonParser, pythonTable } from "../src/lang-python";
+import { weschemeParser, weschemeTable } from "../src/lang-wescheme";
 
 const LANGS = {
   scheme: {
@@ -28,6 +29,24 @@ const LANGS = {
         [else "C"]))
 (fact 5)
 (square (fact 3))
+`,
+  },
+  wescheme: {
+    opts: { parser: weschemeParser as never, table: weschemeTable },
+    sample: `(define-struct point (x y))
+(define (distance a b)
+  (sqrt (+ (sqr (- (point-x a) (point-x b)))
+           (sqr (- (point-y a) (point-y b))))))
+(define (grade score)
+  (cond [(>= score 90) "A"]
+        [(>= score 80) "B"]
+        [else "C"]))
+(let ([p (make-point 3 4)]
+      [q (make-point 0 0)])
+  (distance p q))
+(case (grade 85)
+  [("A" "B") 'good]
+  [else 'ok])
 `,
   },
   javascript: {
