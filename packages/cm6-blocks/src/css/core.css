@@ -103,17 +103,32 @@
   background: #fdd;
 }
 
-/* the refusal's message, visible under the box (also its title) */
+/* the refusal's message, visible under the box (also its title): a callout, opaque and above what is drawn next to it, so that the
+   text under it cannot cover it */
 .blocks-error-message {
   display: block;
-  color: #c00;
-  font: 11px monospace;
-  margin: 1px 2px;
+  position: relative;
+  z-index: 5;
+  box-sizing: border-box;
+  color: #7a0000;
+  background: #fff4f4;
+  border: 1px solid #d33;
+  border-left: 4px solid #d33;
+  border-radius: 4px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
+  padding: 4px 8px;
+  margin: 4px 2px;
   white-space: normal;
   max-width: 40em;
 }
+.blocks-error-message::before {
+  content: "\26A0\FE0E  ";
+}
 .blocks-lang-scheme .blocks-error-message {
-  margin: 1px 5px;
+  margin: 4px 5px;
 }
 
 /* ---- glue words, comments, classes, members ---- */
