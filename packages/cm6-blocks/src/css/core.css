@@ -263,7 +263,19 @@
 }
 /* the whole block edited as text (Cmd-Enter / Ctrl-Enter): the box takes the place of what is inside */
 .blocks-editing > :not(.blocks-edit) {
-  display: none;
+  display: none !important;
+}
+/* (and the block's own frame goes too, as in the old editor: the box replaces the block, then the block comes back) */
+.blocks-editing {
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  min-width: 0 !important;
+}
+.blocks-editing::before,
+.blocks-editing::after {
+  display: none !important;
 }
 .blocks-edit-all {
   font-family: monospace;
