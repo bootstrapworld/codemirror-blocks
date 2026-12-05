@@ -36,7 +36,7 @@
     "@playwright/test": "^1.65.0",
     "@types/node": "^24.19.2",
     "eslint": "^10.14.0",
-    "eslint-config-prettier": "^10.1.8",
+    "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.14.0",
     "husky": "^9.1.7",
