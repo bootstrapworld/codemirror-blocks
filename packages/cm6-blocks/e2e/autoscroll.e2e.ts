@@ -378,6 +378,9 @@ for (const lang of Object.keys(LONG)) {
         await page.keyboard.press("ControlOrMeta+z");
         expect(await doc(page)).toBe(original);
         await page.keyboard.press("ControlOrMeta+Shift+z");
+        // (the redo is checked, as in the mouse test: a slow run that has not redone yet
+        // would otherwise wait for a 777 that is not at the end until the test times out)
+        await expect.poll(() => doc(page), { timeout: 10000 }).toBe(after);
         if (kind === "block") {
           // and back to the top, with a finger
           await toEnd(page);
