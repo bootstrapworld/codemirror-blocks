@@ -1,3 +1,5 @@
+> **Written about the CodeMirror 5 / React editor** (the `CM5` branch). Kept as a record: the CodeMirror 6 editor's own notes are `doc/experiments/cm6-*.md`.
+
 # Test plan: interactions to cover
 
 An inventory of every way a user (or the API) can change the document or the

@@ -3,19 +3,53 @@
 
 # codemirror-blocks
 
-codemirror-blocks is a project to make programming languages editable using visual blocks.
+codemirror-blocks edits programs as visual blocks, in the browser. It is built on
+[CodeMirror 6](https://codemirror.net/) and [Lezer](https://lezer.codemirror.net/)
+grammars, with no UI framework. A program can be shown and edited in three modes,
+and the same text, undo history and selection carry over between them:
+
+- **blocks**: each expression is a block that you navigate, select, drag and
+  edit by structure;
+- **structured**: plain-looking text in which the structure is still edited as a
+  unit (move, select and delete whole expressions from the keyboard);
+- **text**: ordinary CodeMirror text editing.
+
+It is made to be usable with a keyboard and a screen reader as well as a mouse.
 
 ## About this repository
 
-This repository holds the CodeMirror 6 editor, [`packages/cm6-blocks`](packages/cm6-blocks/), built on Lezer grammars, with languages for Scheme, WeScheme, JavaScript and Python. The earlier CodeMirror 5 / React editor, with its language packages, lives on the [`CM5` branch](https://github.com/bootstrapworld/codemirror-blocks/tree/CM5).
+The editor is the package [`packages/cm6-blocks`](packages/cm6-blocks/), with
+languages for Scheme, WeScheme, JavaScript and Python. Its README covers how to
+use it, how to add a language, and how it is tested. The earlier CodeMirror 5 /
+React editor, with its language packages, lives on the
+[`CM5` branch](https://github.com/bootstrapworld/codemirror-blocks/tree/CM5).
 
-## Experiments
+## Developing
 
-Ideas we have tried or are considering, with what we learned. None of these are in the released editor.
+You need Node 24 or later (`.nvmrc` pins the version CI uses) and npm 11.
 
-- [CodeMirror 6 + Lezer](doc/experiments/cm6-lezer-spike.md): a feasibility spike for rebuilding on CodeMirror 6. Conditional go; months of work and a major API break.
-- [Plain mode](doc/experiments/plain-mode.md): structured editing that looks like plain text (issue #106). Looks viable; the obstacle is that block mode re-prints the program on every edit.
-- [Profiling large documents](doc/experiments/profile-large-doc.md): where the time goes (React renders the whole tree on every edit), with a reusable [profiler](doc/experiments/profile-large-doc/README.md).
+```
+npm install
+npm test                 # jest (jsdom): the editor's specs and the scripts' tests
+npm run lint             # ESLint
+npm run typecheck        # TypeScript, strict
+npm run format:check     # Prettier; `npx prettier --write .` fixes
+npm run test:e2e         # Playwright, in Chromium (first: npx playwright install chromium)
+npm run serve -w @bootstrapworld/cm6-blocks   # the demo page, http://localhost:8177
+```
+
+`npm test -- --coverage` writes a coverage report to `.coverage/`.
+
+## Design notes
+
+How the editor came to be the way it is, round by round, with what was measured:
+
+- [Direct tree](doc/experiments/cm6-direct-tree.md): the main design record: one tree edited directly, with the tests ported from the old editor.
+- [Plain mode](doc/experiments/cm6-plain-mode.md) (and, for the original idea, [plain-mode.md](doc/experiments/plain-mode.md)): the structured and text modes.
+- [Immutable tree](doc/experiments/cm6-immutable-tree.md): states whose nodes are never changed, and what it cost.
+- [API map](doc/experiments/cm6-api-map.md): the old editor's API and its counterparts here.
+- [CodeMirror 6 + Lezer spike](doc/experiments/cm6-lezer-spike.md): the feasibility study that started it.
+- [Profiling large documents](doc/experiments/profile-large-doc.md): measured on the old editor.
 
 ## Keyboard shortcuts
 
@@ -69,6 +103,21 @@ same on all platforms.
 | PageDown / PageUp          | Next / previous match       |
 | Ctrl-F3 / Shift-Ctrl-F3    | Next / previous search type |
 
+**Moving blocks and selecting by structure** (these work in blocks and structured
+mode, and from a caret in structured mode; on a Mac laptop, Fn-Option-Up/Down
+for the two Page keys)
+
+| Key                                | Action                                                         |
+| ---------------------------------- | -------------------------------------------------------------- |
+| Alt-Page Up / Alt-Page Down        | Move the block(s) before the previous / after the next sibling |
+| Alt-= / Alt--                      | Select the parent / go back to the selection before            |
+| Shift-Ctrl-Alt-Page Down / Page Up | Add the next / previous sibling to the selection               |
+| Alt-S                              | Select all the siblings                                        |
+| Alt-Space                          | Select (or unselect) the node at the caret                     |
+| Ctrl-Alt-Page Down / Page Up       | Next / previous node in tree order                             |
+| Ctrl-Alt-Right / Ctrl-Alt-Left     | Into the first child / out to the parent                       |
+| Alt-Home / Alt-End                 | First / last node                                              |
+
 The bindings are defined in
 [`packages/cm6-blocks/src/keys.ts`](packages/cm6-blocks/src/keys.ts).
 
@@ -90,96 +139,9 @@ this is worth revisiting.)
 
 ### What blocks are called
 
-Each kind of node declares a human-readable `label` (and a `pluralLabel` when
-adding an "s" is wrong) in its `nodeSpec`, for example "function definition".
-It is what a screenreader reads for a block that has no `ariaLabel` of its own,
-and what the program summary calls that kind of node. A language can give a
-node its own `ariaLabel` (a string, or a function of the node, so it can use
-`node.label`), and can call a core kind of node something else by passing
-`label` in the node's options: WeScheme calls variable definitions "value
-definitions", for instance.
+Each row of a language's table declares a human-readable `label`, for example
+"function definition", and optionally a `describe` template (with `${slot}`,
+`${slot.length|one|many}` and `${value}`) for what a screen reader says. The
+label is also what the program summary calls that kind of node.
 
-## Contributing Changes
-
-To contribute changes to any of the packages in this repository, you'll need to setup a development
-environment.
-
-### Dev Environment
-
-To get your dev environment up and running, follow these steps.
-
-1. Clone the repository onto your local machine
-
-1. Use Node 24 or later (`.nvmrc` pins the version that CI uses: with [nvm](https://github.com/nvm-sh/nvm), run `nvm use`)
-
-1. Install dependencies with `npm`
-
-   ```
-   npm install
-   ```
-
-   _Note:_ This repository uses [npm workspaces](https://docs.npmjs.com/cli/v7/using-npm/workspaces), so you'll need to use npm v8 or later.
-
-1. build the library and generate type declarations
-
-   ```
-   npm run build --workspaces
-   npm run build-types --workspaces --if-present
-   ```
-
-1. run tests to confirm everything is setup correctly. This will run all tests in all sub-packages
-
-   ```
-   npm run test
-   ```
-
-1. Before sending a change, also run the same checks that CI does, from the repository root:
-
-   ```
-   npm run lint          # ESLint (flat config in eslint.config.mjs)
-   npm run typecheck     # TypeScript, in strict mode
-   npm run format:check  # Prettier; use `npx prettier --write .` to fix
-   ```
-
-### Development Workflow
-
-At any given time, you'll probably be working in only one of the repo's sub-packages. Each package
-provides it's own set of npm scripts to help with the build/test process. You can either run these scripts from the repository root and specify which package you are working on with `--workspace=<package-name>` or you can run the scripts from that packages directory without the `--workspace` setting. The following assumes you are doing the latter.
-
-CMB is written in typescript, with some language extensions (like jsx syntax) that are handled by babel. As such, before any code can actually be executed outside of the tests, it must be transpiled to javascript. The easiest way to do this during development is to run each of the following commands in their own terminal:
-
-1. Continuously transpile code from the **`src/`** directory to the **`lib/`** directory with babel:
-
-   ```
-   npm run build-watch
-   ```
-
-1. Continuously run typechecks and generate type declaration files in `lib/` with typescript:
-
-   ```
-   npm run build-types-watch
-   ```
-
-1. With these two processes running, you can then start the development server in yet another terminal with:
-
-   ```
-   npm start
-   ```
-
-   then open http://localhost:8080 in your browser to see CMB running on a web page. This web page just executes the example javascript from `example/editor-example.js`, which imports the transpiled code from `lib/`, so keep `build-watch` running to see your changes. The page also exposes the editor's API as `window.cmb` for use from the browser console.
-
-1. Finally, you can also run tests continuously whenever code is changed. This should always be
-   done from the repository root to make sure you don't inadvertently break an API that another
-   package is depending on.
-
-   ```
-   npm run test-watch
-   ```
-
-**Coverage reports** can be generated by passing the `--coverage` flag to the test command:
-
-```
-npm test -- --coverage
-```
-
-The reports will be written to the `.coverage/` directory.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to send a change.

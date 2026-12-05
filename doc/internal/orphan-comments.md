@@ -1,3 +1,5 @@
+> **Written about the CodeMirror 5 / React editor** (the `CM5` branch). Kept as a record: the CodeMirror 6 editor's own notes are `doc/experiments/cm6-*.md`.
+
 # Orphan comments (exploration)
 
 A comment is one of two things.

@@ -1,3 +1,5 @@
+> **Written about the CodeMirror 5 / React editor** (the `CM5` branch). Kept as a record: the CodeMirror 6 editor's own notes are `doc/experiments/cm6-*.md`.
+
 # Experiment: "plain" mode (structured editing that looks like text)
 
 Status: idea, spike pending. Block mode already edits through the AST and rejects any change that would not leave a valid program. A "plain" look would draw the blocks with no decoration (no borders, colours, drag handles; the editor's own font) and style the inline edit box like text, keeping focus movement, screen-reader labels and keyboard commands. See issue #106.
