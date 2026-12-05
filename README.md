@@ -7,16 +7,7 @@ codemirror-blocks is a project to make programming languages editable using visu
 
 ## About this repository
 
-This repository contains the code for all the packages maintained by the codemirror-blocks team, including the core codemirror-blocks library, and various language modules that implement block
-editors for individual languages using the core library. Documentation for individual packages
-can be found in their respective directories:
-
-- [codemirror-blocks](packages/codemirror-blocks/) - the editor: everything but the languages. Start here if you'd like to implement a new block editor for a programming language of your choice (see the [language guide](doc/language.md)).
-- The languages, each a module of its own that is added to the editor (an npm package, or a `<script>` tag):
-  [wescheme](packages/wescheme/) (WeScheme), [lambda](packages/lambda/) (a small language of functions),
-  [routine](packages/routine/) (a language for plans, to try the API with) and [example](packages/example/) (a start for a language of your own).
-- [wescheme-blocks](packages/wescheme-blocks/) - the editor and WeScheme in one file, for wescheme.org.
-- [cmb-toolkit](packages/cmb-toolkit/) - the build tools (webpack configurations, a CSS build) for the packages above and for a language of your own.
+This repository holds the CodeMirror 6 editor, [`packages/cm6-blocks`](packages/cm6-blocks/), built on Lezer grammars, with languages for Scheme, WeScheme, JavaScript and Python. The earlier CodeMirror 5 / React editor, with its language packages, lives on the [`CM5` branch](https://github.com/bootstrapworld/codemirror-blocks/tree/CM5).
 
 ## Experiments
 
@@ -79,7 +70,7 @@ same on all platforms.
 | Ctrl-F3 / Shift-Ctrl-F3    | Next / previous search type |
 
 The bindings are defined in
-[`packages/codemirror-blocks/src/keymap.tsx`](packages/codemirror-blocks/src/keymap.tsx).
+[`packages/cm6-blocks/src/keys.ts`](packages/cm6-blocks/src/keys.ts).
 
 ### Screen readers
 

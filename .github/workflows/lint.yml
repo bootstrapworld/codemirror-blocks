@@ -23,10 +23,8 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
-      # (the packages are built in order: the languages are typed against the
-      # editor's declarations, and its tests against theirs)
-      - name: Build the packages
-        run: npm run build:all
+      - name: Build
+        run: npm run build
       - name: Type-check
         run: npm run typecheck
 

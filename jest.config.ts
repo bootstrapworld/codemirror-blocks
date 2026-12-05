@@ -6,25 +6,10 @@
 const sharedConfig = {
   // A list of paths to modules that run some code to configure or set up the testing framework before each test
   setupFilesAfterEnv: [
-    "<rootDir>/packages/codemirror-blocks/spec/globalSetup.ts",
+    "<rootDir>/packages/cm6-blocks/spec/compat/global-setup.ts",
   ],
   // (a worktree of the repository has the same package names: not another copy)
   modulePathIgnorePatterns: ["<rootDir>/.claude/"],
-  // The packages of the monorepo are used from their source, as one copy of each:
-  // a language is a module of its own that imports the editor by its name, and
-  // the editor's tests import the languages by theirs.
-  moduleNameMapper: {
-    "^@bootstrapworld/codemirror-blocks$":
-      "<rootDir>/packages/codemirror-blocks/src/CodeMirrorBlocks.tsx",
-    "^@bootstrapworld/codemirror-blocks/testing$":
-      "<rootDir>/packages/codemirror-blocks/src/toolkit/test-utils.tsx",
-    "^@bootstrapworld/codemirror-blocks/conformance$":
-      "<rootDir>/packages/codemirror-blocks/src/toolkit/comment-conformance.ts",
-    "^@bootstrapworld/codemirror-blocks/debug$":
-      "<rootDir>/packages/codemirror-blocks/src/toolkit/debug.ts",
-    "^@bootstrapworld/(wescheme|lambda|routine|example)$":
-      "<rootDir>/packages/$1/src/index.ts",
-  },
   // A shared CI runner, with coverage instrumentation, is several times slower than a laptop: a test that takes 1 s here took more than 5 s there
   // (spec/destroy.test.ts, 2026-12-04, with nothing wrong). A test that hangs is found at 30 s as well as at 5.
   testTimeout: process.env.CI ? 30000 : 5000,
@@ -36,7 +21,7 @@ const sharedConfig = {
     "\\.css$": "<rootDir>/scripts/jest-css-text.cjs",
     "\\.[jt]sx?$": [
       "babel-jest",
-      { configFile: "./packages/codemirror-blocks/.babelrc.js" },
+      { configFile: "./packages/cm6-blocks/.babelrc.js" },
     ],
   },
   // An array of regexp pattern strings that are matched against all source file paths, matched files will skip transformation
@@ -161,31 +146,6 @@ export default {
   projects: [
     {
       ...sharedConfig,
-      displayName: "cmb",
-
-      // The glob patterns Jest uses to detect test files
-      testMatch: [
-        "**/__tests__/**/*.[jt]s?(x)",
-        "**/?(*.)+(spec|test).[tj]s?(x)",
-        "<rootDir>/packages/codemirror-blocks/**/?(*-)+(spec|test).[tj]s?(x)",
-        "<rootDir>/packages/cmb-toolkit/**/?(*-)+(spec|test).[tj]s?(x)",
-        "<rootDir>/packages/{wescheme,lambda,routine,example}/spec/**/?(*-)+(spec|test).[tj]s?(x)",
-      ],
-      // (runs in Node, below; the CodeMirror 6 editor's specs are the project after this one)
-      testPathIgnorePatterns: [
-        "/node_modules/",
-        "/cmb-toolkit/spec/webpack-",
-        "/packages/cm6-blocks/",
-      ],
-      // (the old editor is React: its specs also check the kept answers of its blocks)
-      setupFilesAfterEnv: [
-        "<rootDir>/packages/codemirror-blocks/spec/globalSetup.ts",
-        "<rootDir>/packages/codemirror-blocks/spec/keptAnswerSetup.ts",
-      ],
-    },
-    {
-      // the CodeMirror 6 editor does not use React: the same DOM setup as the old editor's specs, and nothing of the old editor
-      ...sharedConfig,
       displayName: "cm6",
       testMatch: [
         "<rootDir>/packages/cm6-blocks/**/?(*.)+(spec|test).[tj]s?(x)",
@@ -193,16 +153,12 @@ export default {
       testPathIgnorePatterns: ["/node_modules/"],
     },
     {
-      // the webpack configurations are for Node, and webpack needs APIs that
-      // jsdom does not have, so no browser environment and no DOM setup
+      // the repository's own scripts (the soak runner, the field reports)
       ...sharedConfig,
-      displayName: "toolkit-webpack",
+      displayName: "scripts",
       testEnvironment: "node",
       setupFilesAfterEnv: [],
-      testMatch: [
-        "<rootDir>/packages/cmb-toolkit/spec/webpack-test.ts",
-        "<rootDir>/packages/codemirror-blocks/spec/bundle-contents-test.ts",
-      ],
+      testMatch: ["<rootDir>/scripts/**/?(*.)+(spec|test).[tj]s?(x)"],
     },
   ],
   // Indicates whether the coverage information should be collected while executing the test
@@ -218,10 +174,7 @@ export default {
     "!**/node_modules/**",
     // (the reader taken from wescheme-js: code that is not ours, tested by
     // wescheme-js, and it is not to count for or against our number)
-    "!packages/wescheme/src/reader/**",
-    // (the animated mode switch measures the page and animates it, which jsdom
-    // cannot: it is tested in the browser, by e2e/morph.e2e.ts and the motion soak)
-    "!packages/codemirror-blocks/src/ui/morph.ts",
+    "!packages/cm6-blocks/src/wescheme-reader/**",
   ],
 
   // The directory where Jest should output its coverage files

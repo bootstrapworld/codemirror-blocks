@@ -11,8 +11,8 @@
  * own location is the mark's characters. Comments are not in the result (the
  * second thing `lexWithComments` returns lists them; we do not need it).
  */
-import { lexWithComments } from "../../wescheme/src/reader/lex";
-import { symbolExpr, literal } from "../../wescheme/src/reader/structures";
+import { lexWithComments } from "./wescheme-reader/lex";
+import { symbolExpr, literal } from "./wescheme-reader/structures";
 import { BNode, Language, ParseError, Slot } from "./types";
 
 import { nextId, makeNode } from "./node";

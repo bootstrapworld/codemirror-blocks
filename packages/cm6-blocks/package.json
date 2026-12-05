@@ -16,7 +16,8 @@
     "build:min:scheme": "esbuild demo/scheme-only.ts --bundle --format=iife --minify --loader:.css=text --outfile=demo/scheme-only.js",
     "build:min:javascript": "esbuild demo/javascript-only.ts --bundle --format=iife --minify --loader:.css=text --outfile=demo/javascript-only.js",
     "build:min:python": "esbuild demo/python-only.ts --bundle --format=iife --minify --loader:.css=text --outfile=demo/python-only.js",
-    "build:dev": "esbuild demo/demo.ts --bundle --format=iife --sourcemap --loader:.css=text --outfile=demo/demo.js"
+    "build:dev": "esbuild demo/demo.ts --bundle --format=iife --sourcemap --loader:.css=text --outfile=demo/demo.js",
+    "test:e2e": "playwright test -c e2e/playwright.config.ts"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"
