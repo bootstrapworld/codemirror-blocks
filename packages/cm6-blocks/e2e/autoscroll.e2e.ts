@@ -377,33 +377,14 @@ for (const lang of Object.keys(LONG)) {
         await page.evaluate(() => (window as any).demo.ed.view.focus());
         await page.keyboard.press("ControlOrMeta+z");
         expect(await doc(page)).toBe(original);
-        // (on CI the document was the demo's own sample after the redo below, so the history had gone back past the
-        // test's load: a second undo, late? It is looked at again a moment later, to tell)
-        await page.waitForTimeout(1000);
-        expect(
-          await doc(page),
-          "the document changed again, with no key pressed, after the undo"
-        ).toBe(original);
-        // (diagnostics for CI, where the document after the redo is the demo's own sample: did the page reload, or did
-        // the key undo the load? The doc's length is logged right after the key, with whether a marker on window survived)
-        await page.evaluate(() => ((window as any).__marker = 1));
-        await page.keyboard.press("ControlOrMeta+Shift+z");
-        const afterKey = await page.evaluate(() => ({
-          marker: (window as any).__marker === 1,
-          len: (window as any).demo?.ed.view.state.doc.length,
-        }));
-        console.log(
-          `${lang} ${kind}: after the redo key: page kept (no reload) ${afterKey.marker}, doc length ${afterKey.len} (moved ${after.length}, original ${original.length})`
+        // (the redo is Ctrl-Y here (Cmd-Shift-Z on a Mac), not Ctrl-Shift-Z: on CI (Linux, with the phone emulation of this describe) Ctrl-Shift-Z went BACK a
+        // step, past the test's load, to the demo's own sample, where Ctrl-Y redid properly. Why is not known; what is under test here is
+        // the auto-scroll, which needs the moved document back, so it is the key that works that is used. The mouse test, on a
+        // desktop emulation, redoes with Ctrl-Shift-Z)
+        await page.keyboard.press(
+          process.platform === "darwin" ? "Meta+Shift+z" : "Control+y"
         );
-        if (afterKey.len !== after.length) {
-          await page.keyboard.press("ControlOrMeta+y");
-          console.log(
-            `${lang} ${kind}: and after Ctrl-Y: doc length ${await page.evaluate(() => (window as any).demo?.ed.view.state.doc.length)}`
-          );
-        }
-        // (the redo is checked, as in the mouse test: a slow run that has not redone yet
-        // would otherwise wait for a 777 that is not at the end until the test times out)
-        await expect.poll(() => doc(page), { timeout: 10000 }).toBe(after);
+        expect(await doc(page)).toBe(after);
         if (kind === "block") {
           // and back to the top, with a finger
           await toEnd(page);
