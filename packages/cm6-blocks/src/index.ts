@@ -1,0 +1,34 @@
+/**
+ * The public API of the package: what an editor page and a language package (such as `@bootstrapworld/cm6-wescheme`) import. Everything
+ * else under `src/` is internal and may change.
+ */
+export {
+  createLezerBlockEditor,
+  checkLezerEditor,
+  type LezerBlockEditor,
+  type LezerOptions,
+} from "./lezer-view";
+export { mountModeToggle, type ModeToggle } from "./mode";
+export type { Mode } from "./mode-state";
+export {
+  lezerLanguage,
+  type BlockRow,
+  type BlockTable,
+  type LezerLanguage,
+} from "./lezer";
+export type { BNode, Slot, Language, TextChange } from "./types";
+export { explainError, refusal } from "./explain";
+// the languages that come with the editor, and the look of Scheme (a Scheme-like language draws itself with the same sheet)
+export {
+  scheme,
+  schemeParser,
+  schemeTable,
+  explainBrackets,
+} from "./lang-scheme";
+export {
+  javascript,
+  javascriptParser,
+  javascriptTable,
+} from "./lang-javascript";
+export { python, pythonParser, pythonTable } from "./lang-python";
+export { default as schemeCss } from "./css/scheme.css";

@@ -13,7 +13,7 @@ import { BIG } from "./samples";
 import { schemeParser, schemeTable } from "../src/lang-scheme";
 import { javascriptParser, javascriptTable } from "../src/lang-javascript";
 import { pythonParser, pythonTable } from "../src/lang-python";
-import { weschemeParser, weschemeTable } from "../src/lang-wescheme";
+import { weschemeParser, weschemeTable } from "@bootstrapworld/cm6-wescheme";
 
 const LANGS = {
   scheme: {

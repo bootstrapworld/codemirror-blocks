@@ -29,9 +29,13 @@ import {
   type PartialParse,
   type TreeFragment,
 } from "@lezer/common";
-import schemeCss from "./css/scheme.css";
-import { lezerLanguage, type BlockRow, type BlockTable } from "./lezer";
-import { explainBrackets } from "./lang-scheme";
+import {
+  explainBrackets,
+  lezerLanguage,
+  schemeCss,
+  type BlockRow,
+  type BlockTable,
+} from "@bootstrapworld/cm6-blocks";
 
 // ---- the tree ----
 
@@ -135,8 +139,22 @@ const NUMBER = (() => {
 })();
 const BOOLEAN = /^#(?:t|f|true|false)$/;
 
-function read(text: string): N[] {
+/** a parse error: where, and what the old lexer said (its wording, without the "source:line:column:" it put in front) */
+export interface ReadError {
+  from: number;
+  to: number;
+  message: string;
+}
+
+const STRING_ESCAPES = /^[abtnvfre"'\\\n]$/;
+
+function read(text: string, errors: ReadError[] = []): N[] {
   let pos = 0;
+  /** an error node from `from` to `to`, with the old lexer's message */
+  const bad = (from: number, to: number, message: string): N => {
+    errors.push({ from, to, message });
+    return { type: "⚠", from, to, kids: [] };
+  };
   const end = text.length;
 
   const skipSpace = (): void => {
@@ -165,7 +183,11 @@ function read(text: string): N[] {
             return { type: "BlockComment", from, to: pos, kids: [] };
         } else pos++;
       }
-      return { type: "⚠", from, to: end, kids: [] };
+      return bad(
+        from,
+        end,
+        "read: Unexpected EOF when reading a multiline comment"
+      );
     }
     return null;
   };
@@ -189,7 +211,13 @@ function read(text: string): N[] {
         const inner: N[] = [];
         const d = datum(inner);
         if (!d) {
-          into.push({ type: "⚠", from, to: pos, kids: [] });
+          into.push(
+            bad(
+              from,
+              pos,
+              "read: expected a commented-out element for `#;' (found end-of-file)"
+            )
+          );
           continue;
         }
         into.push({ type: "DatumComment", from, to: d.to, kids: [] });
@@ -214,11 +242,21 @@ function read(text: string): N[] {
           kids.push(d);
           continue;
         }
-        if (pos >= end) return { type: "⚠", from, to: end, kids: [] };
+        if (pos >= end)
+          return bad(
+            from,
+            end,
+            `read: expected a ${OPEN[open]} to close ${open}`
+          );
         // a closer
         pos++;
         if (text[pos - 1] !== OPEN[open])
-          return { type: "⚠", from, to: pos, kids: [] }; // (a mismatch ends the list as an error)
+          // (a mismatch ends the list as an error)
+          return bad(
+            from,
+            pos,
+            `read: expected a ${OPEN[open]} to close ${open} but found a ${text[pos - 1]}`
+          );
         return form(
           { type: vector ? "Vector" : "ParenList", from, to: pos, kids },
           text
@@ -227,12 +265,24 @@ function read(text: string): N[] {
     }
     if (ch === '"') {
       pos++;
-      while (pos < end && text[pos] !== '"') pos += text[pos] === "\\" ? 2 : 1;
+      let problem = "";
+      while (pos < end && text[pos] !== '"') {
+        if (text[pos] === "\\") {
+          const c = text[pos + 1] ?? "";
+          if (/[xuU]/.test(c)) {
+            if (!/^[0-9a-fA-F]$/.test(text[pos + 2] ?? ""))
+              problem ||= `read: no hex digit following \\${c} in string`;
+          } else if (!STRING_ESCAPES.test(c) && !/[0-7]/.test(c) && c)
+            problem ||= `read: unknown escape sequence \\${c} in string`;
+          pos += 2;
+        } else pos++;
+      }
       if (pos >= end) {
         pos = end;
-        return { type: "⚠", from, to: end, kids: [] };
+        return bad(from, end, "read: expected a closing '\"'");
       }
       pos++;
+      if (problem) return bad(from, pos, problem);
       return { type: "String", from, to: pos, kids: [] };
     }
     if (ch === "'" || ch === "`" || ch === ",") {
@@ -247,7 +297,20 @@ function read(text: string): N[] {
       pos += type === "UnquoteSplicing" ? 2 : 1;
       const kids: N[] = [];
       const d = datum(kids);
-      if (!d) return { type: "⚠", from, to: pos, kids: [] };
+      if (!d) {
+        const mark = text.slice(from, pos);
+        const action =
+          type === "Quote"
+            ? " quoting "
+            : type === "Quasiquote"
+              ? " quasiquoting "
+              : " unquoting ";
+        return bad(
+          from,
+          pos,
+          `read: expected an element for${action}${mark} (found end-of-file)`
+        );
+      }
       return { type, from, to: d.to, kids: [...kids, d] };
     }
     if (ch === "#" && text[pos + 1] === "\\") {
@@ -287,10 +350,37 @@ function read(text: string): N[] {
     }
     if (pos >= end) break;
     // a closer with nothing open
-    out.push({ type: "⚠", from: pos, to: pos + 1, kids: [] });
+    out.push(bad(pos, pos + 1, `read: unexpected \`${text[pos]}'`));
     pos++;
   }
   return out;
+}
+
+/** the parse errors of `text`, with the old lexer's messages (the table's `explain` rule gives one for the error node at a range) */
+export function weschemeErrors(text: string): ReadError[] {
+  const errors: ReadError[] = [];
+  read(text, errors);
+  return errors;
+}
+
+let lastText: string | null = null;
+let lastErrors: ReadError[] = [];
+/** the old lexer's sentence for the error node at `from`..`to` of `text`, else the Scheme mode's wording for the first unbalanced bracket */
+export function explainWescheme(
+  text: string,
+  from?: number,
+  to?: number
+): string | undefined {
+  if (text !== lastText) {
+    lastText = text;
+    lastErrors = weschemeErrors(text);
+  }
+  const hit =
+    from === undefined
+      ? lastErrors[0]
+      : (lastErrors.find((e) => e.from === from && e.to === to) ??
+        lastErrors.find((e) => e.from <= from && (to ?? from) <= e.to));
+  return hit?.message ?? explainBrackets(text);
 }
 
 // ---- the forms ----
@@ -774,7 +864,7 @@ export const weschemeTable: BlockTable = {
     char: { text: "#\\a", kind: "literal" },
     symbol: { text: "x", kind: "literal" },
   },
-  rules: [{ name: "explain", apply: explainBrackets }],
+  rules: [{ name: "explain", apply: explainWescheme }],
 };
 
 export const wescheme6 = lezerLanguage(weschemeParser as never, weschemeTable);

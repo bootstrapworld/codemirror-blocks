@@ -1,7 +1,13 @@
 /** @jest-environment jsdom */
-import { wescheme6, weschemeParser, weschemeTable } from "../src/lang-wescheme";
-import { createLezerBlockEditor, checkLezerEditor } from "../src/lezer-view";
-import type { BNode } from "../src/types";
+import { wescheme6, weschemeParser, weschemeTable } from "../src";
+import {
+  createLezerBlockEditor,
+  checkLezerEditor,
+  explainError,
+  refusal,
+  scheme,
+  type BNode,
+} from "@bootstrapworld/cm6-blocks";
 
 /** kind and value of each block, with its slots, on one line */
 const shape = (n: BNode): string =>
@@ -149,5 +155,76 @@ describe("the WeScheme language in the editor", () => {
       expect(checkLezerEditor(ed)).toEqual([]);
     }
     ed.destroy();
+  });
+});
+
+describe("the WeScheme reader's errors", () => {
+  const why = (text: string): string[] =>
+    wescheme6
+      .parse(text)
+      .flatMap((n) =>
+        n.kind === "error" ? [explainError(weschemeTable, text, n)] : []
+      );
+
+  test("say what the old lexer said", () => {
+    expect(why("(f 1")).toEqual(["read: expected a ) to close ("]);
+    expect(why("[f 1)")).toEqual([
+      "read: expected a ] to close [ but found a )",
+    ]);
+    expect(why("(f 1))")).toEqual(["read: unexpected `)'"]);
+    expect(why('"open')).toEqual(["read: expected a closing '\"'"]);
+    expect(why('"a\\qb"')).toEqual([
+      "read: unknown escape sequence \\q in string",
+    ]);
+    expect(why('"a\\xzz"')).toEqual([
+      "read: no hex digit following \\x in string",
+    ]);
+    expect(why("#| open")).toEqual([
+      "read: Unexpected EOF when reading a multiline comment",
+    ]);
+    expect(why("#;")).toEqual([
+      "read: expected a commented-out element for `#;' (found end-of-file)",
+    ]);
+    expect(why("'")).toEqual([
+      "read: expected an element for quoting ' (found end-of-file)",
+    ]);
+    expect(why("`")).toEqual([
+      "read: expected an element for quasiquoting ` (found end-of-file)",
+    ]);
+  });
+
+  test("good escapes are not errors", () => {
+    expect(why('"a\\n\\t\\\\\\"\\x41\\101"')).toEqual([]);
+  });
+
+  test("a refused edit gives the lexer's sentence", () => {
+    expect(refusal(wescheme6, "(f 1)", { from: 4, to: 5, insert: "" })).toBe(
+      "read: expected a ) to close ("
+    );
+  });
+});
+
+describe("what the standard Scheme grammar gets wrong (3d-point and the lines that start with < > or a non-ASCII word)", () => {
+  test("a name that starts with a digit is one symbol, as in WeScheme", () => {
+    expect(shapes("(define-struct 3d-point (x y z))")[0]).toMatch(
+      /struct\{name\(literal:3d-point\)/
+    );
+    expect(kinds("(define (3d-point x) x)")).toEqual(["define"]);
+  });
+  test("a line that starts with < > or a letter beyond ASCII is not glued to the next line", () => {
+    expect(kinds("<\n(f 1)")).toEqual(["literal", "call"]);
+    expect(kinds("é\n(f 1)")).toEqual(["literal", "call"]);
+    expect(kinds("> x\n(g)")).toEqual(["literal", "literal", "call"]);
+  });
+});
+
+describe("each language words its own errors", () => {
+  test("the Scheme mode keeps its wording; only WeScheme says what the old lexer said", () => {
+    const say = (table: typeof weschemeTable): string | undefined =>
+      table.rules?.find((r) => r.name === "explain")?.apply("(f 1", 0, 4);
+    expect(say(weschemeTable)).toBe("read: expected a ) to close (");
+    expect(say(scheme.table)).toBe(
+      'Missing ")" to close the "(" at line 1, column 1'
+    );
   });
 });

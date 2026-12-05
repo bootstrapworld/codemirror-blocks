@@ -1,0 +1,16 @@
+{
+  "name": "@bootstrapworld/cm6-wescheme",
+  "version": "0.0.0",
+  "private": true,
+  "description": "WeScheme for @bootstrapworld/cm6-blocks: a second Scheme mode, read by a parser of our own",
+  "main": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p . --noEmit"
+  },
+  "peerDependencies": {
+    "@bootstrapworld/cm6-blocks": "*"
+  },
+  "dependencies": {
+    "@lezer/common": "^1.5.5"
+  }
+}
