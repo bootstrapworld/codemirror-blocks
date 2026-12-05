@@ -171,8 +171,26 @@ export default {
         "<rootDir>/packages/cmb-toolkit/**/?(*-)+(spec|test).[tj]s?(x)",
         "<rootDir>/packages/{wescheme,lambda,routine,example}/spec/**/?(*-)+(spec|test).[tj]s?(x)",
       ],
-      // (runs in Node, below)
-      testPathIgnorePatterns: ["/node_modules/", "/cmb-toolkit/spec/webpack-"],
+      // (runs in Node, below; the CodeMirror 6 editor's specs are the project after this one)
+      testPathIgnorePatterns: [
+        "/node_modules/",
+        "/cmb-toolkit/spec/webpack-",
+        "/packages/cm6-blocks/",
+      ],
+      // (the old editor is React: its specs also check the kept answers of its blocks)
+      setupFilesAfterEnv: [
+        "<rootDir>/packages/codemirror-blocks/spec/globalSetup.ts",
+        "<rootDir>/packages/codemirror-blocks/spec/keptAnswerSetup.ts",
+      ],
+    },
+    {
+      // the CodeMirror 6 editor does not use React: the same DOM setup as the old editor's specs, and nothing of the old editor
+      ...sharedConfig,
+      displayName: "cm6",
+      testMatch: [
+        "<rootDir>/packages/cm6-blocks/**/?(*.)+(spec|test).[tj]s?(x)",
+      ],
+      testPathIgnorePatterns: ["/node_modules/"],
     },
     {
       // the webpack configurations are for Node, and webpack needs APIs that
