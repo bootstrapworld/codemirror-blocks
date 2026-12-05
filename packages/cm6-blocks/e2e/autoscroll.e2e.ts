@@ -377,6 +377,13 @@ for (const lang of Object.keys(LONG)) {
         await page.evaluate(() => (window as any).demo.ed.view.focus());
         await page.keyboard.press("ControlOrMeta+z");
         expect(await doc(page)).toBe(original);
+        // (on CI the document was the demo's own sample after the redo below, so the history had gone back past the
+        // test's load: a second undo, late? It is looked at again a moment later, to tell)
+        await page.waitForTimeout(1000);
+        expect(
+          await doc(page),
+          "the document changed again, with no key pressed, after the undo"
+        ).toBe(original);
         await page.keyboard.press("ControlOrMeta+Shift+z");
         // (the redo is checked, as in the mouse test: a slow run that has not redone yet
         // would otherwise wait for a 777 that is not at the end until the test times out)
