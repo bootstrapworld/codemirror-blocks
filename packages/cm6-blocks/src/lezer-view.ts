@@ -95,6 +95,7 @@ import {
 } from "./error-report";
 import type { ErrorReport } from "./error-report";
 import { describeKinds, summarizeProgram } from "./summary";
+import { messagesOf, phrase, type Messages } from "./messages";
 import type { Kind } from "./summary";
 import { structuredView, type Host } from "./structured";
 import { structuredTyping, type Lexical } from "./structured-typing";
@@ -424,6 +425,8 @@ export interface LezerBlockEditor extends ViewSurface {
   soundsOn(): boolean;
   /** announce `text` to a screen reader (a live region next to the editor); also kept in `said` */
   say(text: string): void;
+  /** the words the editor says (the table's `messages` over the English ones) */
+  readonly msg: Messages;
   /**
    * An error: a dismissible notice (role="alert") next to the editor, spoken once while it shows, with a "Report this problem" button that opens the
    * report form (see `LezerOptions.onReport`). The error is also written to the console. An action of the editor that meets an error calls this
@@ -821,6 +824,7 @@ export function createLezerBlockEditor(
     typeof b === "string" ? b : String(options.doc ?? options.value ?? "");
   const { parser, table } = options;
   const language = lezerLanguage(parser, table);
+  const msg = messagesOf(table.messages);
   const renderer = new Renderer(language);
   renderer.slotOf = (n) => slotOfN(n);
   /** a block's height changed without a document change (collapse, expand): CodeMirror re-reads the line heights only when its content's height changed or a redraw happened, and the editor box has a fixed height, so it is told (`mustMeasureContent`, the flag its own redraw sets) or the gutter's line numbers keep the old heights */
@@ -3478,7 +3482,8 @@ export function createLezerBlockEditor(
       say(text);
     }, ms);
   }
-  function say(text: string): void {
+  function say(raw: string): void {
+    const text = phrase(msg, raw);
     unqueue();
     said.push(text);
     if (said.length > 50) said.shift();
@@ -3643,23 +3648,29 @@ export function createLezerBlockEditor(
     t.changes.iterChanges((fa, ta, _fb, _tb, ins) => {
       const gone = before.doc.sliceString(fa, ta);
       const put = ins.toString();
-      if (!short(put)) out.push(`deleted ${short(gone)}`);
-      else out.push(`${short(gone) ? "changed" : "inserted"} ${short(put)}`);
+      if (!short(put)) out.push(msg.deleted(short(gone)));
+      else
+        out.push(
+          short(gone) ? msg.changed(short(put)) : msg.inserted(short(put))
+        );
     });
-    return out.slice(0, 3).join(" and ");
+    return out.slice(0, 3).join(msg.and);
   }
   /** what a node is, for counting: the table's label of its row (an unparsed piece is "unparsed text"; a kind with no row is its own name) */
   const kindOf = (n: BNode): Kind => {
     const row = table.nodes[keyOfNode(n) ?? ""];
     return {
       type: keyOfNode(n) ?? n.kind,
-      label: n.kind === "error" ? "unparsed text" : (row?.label ?? n.kind),
+      label:
+        n.kind === "error"
+          ? (table.words?.unparsed ?? "unparsed text")
+          : (row?.label ?? n.kind),
       orphan: n.kind === "comment",
     };
   };
   /** "At the top level, this program contains 2 definitions and 1 call.", or null when there is nothing but comments; the comments never count */
   const programSummary = (): string | null =>
-    summarizeProgram(liveValue().roots.map(kindOf));
+    summarizeProgram(liveValue().roots.map(kindOf), {}, msg);
   /** the first time the program is drawn as blocks: say it (once: after that the person knows their way around) */
   let summarized = false;
   function summarize(): void {
@@ -4048,8 +4059,9 @@ export function createLezerBlockEditor(
     exportActivity: () => recorder.export(),
     said,
     say,
+    msg,
     summarizeProgram: programSummary,
-    describeKinds: (nodes) => describeKinds(nodes.map(kindOf)),
+    describeKinds: (nodes) => describeKinds(nodes.map(kindOf), {}, msg),
     sayProgramSummary() {
       const s = programSummary();
       if (s) say(s);
@@ -4058,18 +4070,18 @@ export function createLezerBlockEditor(
     readAncestors(node) {
       const parts = [ed.language.describe(node)];
       for (let p = parentOfN(node); p && p.kind !== "program"; p = parentOfN(p))
-        parts.push(ed.language.describe(p) + ", at level " + levelOf(p));
-      return parts.length > 1 ? parts.join(", inside ") : null;
+        parts.push(msg.atLevel(ed.language.describe(p), levelOf(p)));
+      return parts.length > 1 ? parts.join(msg.inside) : null;
     },
     readChildren(node) {
       const c = node.slots
         .flatMap((s) => s.nodes)
         .filter((k) => k.kind !== "comment")
         .map((k) => ed.language.describe(k));
-      return c.length ? c.join(", ") : "no children";
+      return c.length ? c.join(", ") : msg.noChildren;
     },
     summarizeBlock: (node) =>
-      `${ed.language.describe(node)}, at level ${levelOf(node)}`,
+      msg.atLevel(ed.language.describe(node), levelOf(node)),
     reportError,
     errorReport,
     sound(name, event) {
@@ -4863,11 +4875,11 @@ export function createLezerBlockEditor(
           if (t.isUserEvent("undo")) {
             const d = done.pop();
             if (d !== undefined) undone.push(d);
-            say(d ? `UNDID: ${d}` : "UNDID");
+            say(msg.undid(d));
           } else if (t.isUserEvent("redo")) {
             const d = undone.pop();
             if (d !== undefined) done.push(d);
-            say(d ? `REDID: ${d}` : "REDID");
+            say(msg.redid(d));
           } else if (t.isUserEvent("input.block")) {
             done.push(describeChange(t, before));
             undone.length = 0;

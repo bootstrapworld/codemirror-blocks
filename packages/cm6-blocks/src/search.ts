@@ -257,15 +257,15 @@ export function createSearch(
           ? 0
           : count - 1
         : (at + (forward ? 1 : count - 1)) % count;
-    const position = `${next + 1} of ${count}`;
+    const position = ed.msg.position(next + 1, count);
     if (next < ts.length) {
       state.mode = "block";
       state.block = { blockType: ts[next] };
-      ed.say(`Searching by ${ts[next]}, ${position}`);
+      ed.say(ed.msg.searchingBy(ts[next], position));
     } else {
       state.mode = "text";
       state.text = { ...lastText! };
-      ed.say(`Searching for text '${lastText!.searchString}', ${position}`);
+      ed.say(ed.msg.searchingFor(lastText!.searchString, position));
     }
   }
 

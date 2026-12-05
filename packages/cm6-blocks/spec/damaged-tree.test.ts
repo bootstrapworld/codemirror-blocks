@@ -12,6 +12,12 @@ import type { BNode } from "../src/types";
 
 const P = {
   scheme: { prog: "(f 1 (g 2) 3)\n(h 4)", junk: "\n)", g: "(g 2)", h: "(h 4)" },
+  wescheme: {
+    prog: "(f 1 (g 2) 3)\n(h 4)",
+    junk: "\n)",
+    g: "(g 2)",
+    h: "(h 4)",
+  },
   javascript: {
     prog: "f(1, g(2), 3);\nh(4);",
     junk: "\n)",

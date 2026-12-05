@@ -11,7 +11,9 @@ import { outermost, siblingsAcross, type EyeHost } from "./eye-siblings";
 
 /** Delete: say what goes, clear the block selection, remove the nodes (comments that go with them stay, as in the old editor) */
 export function deleteNodes(ed: LezerBlockEditor, nodes: BNode[]): void {
-  ed.say("deleted " + nodes.map((x) => ed.language.describe(x)).join(" and "));
+  ed.say(
+    ed.msg.deleted(nodes.map((x) => ed.language.describe(x)).join(ed.msg.and))
+  );
   ed.clearSelection();
   ed.removeNodes(nodes);
 }
@@ -23,10 +25,8 @@ export function copyNodes(
   cut: boolean
 ): string[] {
   const items = ed.copyTexts(nodes);
-  ed.say(
-    (cut ? "cut " : "copied ") +
-      nodes.map((n) => ed.language.describe(n)).join(" and ")
-  );
+  const what = nodes.map((n) => ed.language.describe(n)).join(ed.msg.and);
+  ed.say(cut ? ed.msg.cut(what) : ed.msg.copied(what));
   return items;
 }
 

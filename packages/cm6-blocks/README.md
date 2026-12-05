@@ -104,6 +104,14 @@ field documented):
   text with `${name}` holes: they fill the toolbar and the "insert" keys.
 - `lineComment`, `blank`, `statementSlots` and `statementSuffix`, `opaque` (types
   drawn as their own text) and `attach` (which block a comment goes with).
+- `messages` and `words`: what the editor says that is not in a row, in the
+  language's own words (English when absent). `messages` is a `Partial<Messages>`
+  (`src/messages.ts`): functions for what has words of the program in it ("changed
+  x", the program summary, "UNDID: ...", the search announcements, the joiner
+  `and`), and `phrases`, a dictionary from a fixed English sentence ("Nothing
+  selected") to its translation; a sentence that is not in it is said in English, so
+  a translation can grow a few sentences at a time. `packages/cm6-wescheme-spanish`
+  is the example.
 - `css`: the language's own stylesheet, injected with the core one
   (`src/css/core.css`), under the class `blocks-lang-<lang>` that the editor
   gets from `lang`.

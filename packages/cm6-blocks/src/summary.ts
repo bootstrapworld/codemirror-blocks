@@ -5,6 +5,8 @@
  * goes with no node as a kind): `describeKinds` leaves out a comment unless `orphans: "count"` is asked for, and the editor never asks.
  */
 
+import { englishMessages, type Messages } from "./messages";
+
 /** what a node is, for counting: its type (two types with one label are two kinds), the words for it, and whether it is a comment */
 export interface Kind {
   type: string;
@@ -35,7 +37,8 @@ type Orphans = { orphans?: "count" | "skip" };
  */
 export function describeKinds(
   nodes: readonly Kind[],
-  { orphans = "skip" }: Orphans = {}
+  { orphans = "skip" }: Orphans = {},
+  m: Messages = englishMessages
 ): string {
   const kinds = new Map<string, { kind: Kind; n: number }>();
   for (const kind of nodes) {
@@ -44,11 +47,10 @@ export function describeKinds(
     if (k) k.n++;
     else kinds.set(kind.type, { kind, n: 1 });
   }
-  if (!kinds.size) return "nothing";
-  return joinWithAnd(
-    [...kinds.values()].map(
-      ({ kind, n }) =>
-        `${n} ${n === 1 ? kind.label : (kind.pluralLabel ?? pluralOf(kind.label))}`
+  if (!kinds.size) return m.nothing;
+  return m.list(
+    [...kinds.values()].map(({ kind, n }) =>
+      m.count(n, kind.label, kind.pluralLabel)
     )
   );
 }
@@ -56,8 +58,9 @@ export function describeKinds(
 /** "At the top level, this program contains ...", or null for a program with nothing in it (comments do not count) */
 export function summarizeProgram(
   roots: readonly Kind[],
-  { orphans = "skip" }: Orphans = {}
+  { orphans = "skip" }: Orphans = {},
+  m: Messages = englishMessages
 ): string | null {
   if (!roots.some((k) => orphans === "count" || !k.orphan)) return null;
-  return `At the top level, this program contains ${describeKinds(roots, { orphans })}.`;
+  return m.summary(describeKinds(roots, { orphans }, m));
 }

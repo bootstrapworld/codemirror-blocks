@@ -6,6 +6,7 @@
  * a leaf, which is punctuation or a keyword and is dropped (the table's
  * `keyword` says what is drawn at the head).
  */
+import { messagesOf, type Messages } from "./messages";
 import type { Parser, SyntaxNode, Tree } from "@lezer/common";
 import { BlockNode, makeNode } from "./node";
 import type { BNode, Language, Slot, TextChange, TextSource } from "./types";
@@ -94,6 +95,8 @@ export interface BlockTable {
     leaf?: (value: string, label: string) => string;
     compound?: (label: string, parts: string) => string;
   };
+  /** OPTIONAL: what the editor says (announcements, refusals, the program summary), in this language's words: see messages.ts (default: English) */
+  messages?: Partial<Messages>;
   /** put after an expression written where a statement goes (`;` in JavaScript) */
   statementSuffix?: string;
   /** text put where a node that has to be there (a "one" slot) is deleted; default "..." */
@@ -837,7 +840,7 @@ export function lezerLanguage(
                 return nodes.length < 2
                   ? nodes.map(short).join("")
                   : nodes.slice(0, -1).map(short).join(", ") +
-                      (table.words?.and ?? " and ") +
+                      (table.words?.and ?? messagesOf(table.messages).and) +
                       short(nodes[nodes.length - 1]);
               return nodes.map(short).join(", ");
             }

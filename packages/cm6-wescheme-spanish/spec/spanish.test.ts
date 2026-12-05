@@ -1,4 +1,8 @@
 /** @jest-environment jsdom */
+import { readdirSync, readFileSync } from "fs";
+import { join } from "path";
+import { redo, undo } from "@codemirror/commands";
+import { spanishMessages } from "../src";
 import {
   weschemeSpanish6,
   weschemeSpanishParser,
@@ -79,5 +83,89 @@ describe("WeScheme in Spanish", () => {
       "f: definición de función con 1 argumento: x"
     );
     ed.destroy?.();
+  });
+});
+
+describe("what the editor says, in Spanish", () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+  const mount = (text: string) => {
+    const parent = document.createElement("div");
+    document.body.appendChild(parent);
+    return createLezerBlockEditor(parent, text, {
+      parser: weschemeSpanishParser as never,
+      table: weschemeSpanishTable,
+    });
+  };
+  const key = (el: Element, k: string, mods: KeyboardEventInit = {}) =>
+    el.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: k,
+        bubbles: true,
+        cancelable: true,
+        ...mods,
+      })
+    );
+
+  test("the summary of the program", () => {
+    expect(mount("(f 1)\n(define x 2)\n(g 3)\n").said[0]).toBe(
+      "En el nivel superior, este programa contiene 2 llamada y 1 definición de valor."
+    );
+  });
+
+  test("an edit, its undo and redo, and an insertion", () => {
+    const ed = mount("(f 1 2)\n");
+    const leaf = ed.roots()[0].slots[1].nodes[0];
+    ed.focusNode(leaf);
+    key(ed.renderer.element(leaf), "Enter");
+    const box = ed.view.dom.querySelector(
+      "input.blocks-edit"
+    ) as HTMLInputElement;
+    expect(ed.said).toContain(
+      "editando 1.  Use Enter para guardar, y Alt-Q para cancelar"
+    );
+    box.value = "9";
+    key(box, "Enter");
+    expect(ed.said).toContain("se cambió a 9");
+    undo(ed.view);
+    expect(ed.said[ed.said.length - 1]).toBe("DESHECHO: se cambió a 9");
+    redo(ed.view);
+    expect(ed.said[ed.said.length - 1]).toBe("REHECHO: se cambió a 9");
+  });
+
+  test("a fixed sentence, a mode change, and a sentence that has no translation", () => {
+    const ed = mount("(f 1)\n");
+    ed.say("Nothing selected");
+    expect(ed.said[ed.said.length - 1]).toBe("No hay nada seleccionado");
+    ed.say("A sentence that is not in the dictionary");
+    expect(ed.said[ed.said.length - 1]).toBe(
+      "A sentence that is not in the dictionary"
+    );
+    ed.setMode("structured");
+    jest.advanceTimersByTime(600);
+    expect(ed.said[ed.said.length - 1]).toBe("Modo estructurado activado");
+  });
+
+  test("reading the structure", () => {
+    const ed = mount("(define (f x) (g x))\n");
+    const call = ed.roots()[0].slots[2].nodes[0];
+    expect(ed.readAncestors(call.slots[1].nodes[0])).toMatch(
+      /, dentro de .*, en el nivel \d/
+    );
+    expect(ed.readChildren(call.slots[1].nodes[0])).toBe("sin hijos");
+  });
+
+  test("every sentence in the dictionary is one the editor says (a changed English sentence would leave its translation unused)", () => {
+    const dir = join(__dirname, "../../cm6-blocks/src");
+    const source = readdirSync(dir)
+      .filter((f) => f.endsWith(".ts"))
+      .map((f) => readFileSync(join(dir, f), "utf8"))
+      .join("\n");
+    const missing = Object.keys(spanishMessages.phrases ?? {}).filter(
+      (k) =>
+        !source.includes(JSON.stringify(k).slice(1, -1)) &&
+        !(k.endsWith(" Mode Enabled") && source.includes("Mode Enabled"))
+    );
+    expect(missing).toEqual([]);
   });
 });

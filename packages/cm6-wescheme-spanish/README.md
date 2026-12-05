@@ -25,6 +25,12 @@ the English table is not changed. The Spanish of an error is made from the
 English sentence of the reader, so a new reader error needs a line in
 `explainWeschemeEs`.
 
-Not translated: the editor's own messages (what it says of an edit, "editing ...",
-the program summary at the top level, the help dialog). Those belong to the
-editor, not to a language's table.
+What the editor says is in Spanish too, through the table's `messages`
+(`spanishMessages`): the announcements for a screen reader ("se cambió a 9",
+"DESHECHO: ...", "Movido hacia arriba"), the program summary ("En el nivel
+superior, este programa contiene 2 llamada y 1 definición de valor."), and the
+refusals. A test checks that every English sentence in the dictionary is still
+one the editor says.
+
+Not translated: the visible labels of the toolbar, the help and search dialogs,
+and the `aria-label`s of the editor's own controls (they are not announcements).

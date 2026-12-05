@@ -383,9 +383,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
       if (text) text.classList.remove("blocks-text-hidden");
       ed.focusHeld(h);
     };
-    ed.say(
-      `editing ${typed ?? node.value ?? ""}.  Use Enter to save, and Alt-Q to cancel`
-    );
+    ed.say(ed.msg.editing(typed ?? node.value ?? ""));
     box(
       { action: "edit", target: h },
       typed ?? (node.kind === "blank" ? "" : (node.value ?? "")),
@@ -401,7 +399,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
         const n = ed.held(h);
         if (!n || t === (n.value ?? "")) return;
         ed.replaceText(n, t);
-        ed.say(`changed ${t}`);
+        ed.say(ed.msg.changed(t));
       },
       typed === undefined,
       // (a text with line breaks, such as a docstring, goes in a textarea: an input would drop the breaks, and leaving the box would write that)
@@ -430,9 +428,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
         .slice(0, node.from - line.from)
         .match(/^[ \t]*/) as RegExpMatchArray
     )[0];
-    ed.say(
-      `editing ${ed.language.describe(node)}.  Use Enter to save, and Alt-Q to cancel`
-    );
+    ed.say(ed.msg.editing(ed.language.describe(node)));
     // the text to write for what was typed (null: nothing to change)
     const allText = (t: string) => {
       const n = ed.held(h);
@@ -466,7 +462,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
         if (!r) return;
         try {
           ed.replaceText(r.node, r.snippet);
-          ed.say(`changed ${r.v.replace(/\s+/g, " ")}`);
+          ed.say(ed.msg.changed(r.v.replace(/\s+/g, " ")));
         } catch (err) {
           ed.lastError = (err as Error).message;
         }
@@ -491,7 +487,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
     const words = c ? plainComment(raw) : "";
     ed.say(
       c
-        ? `editing comment: ${words}.  Use Enter to save, and Alt-Q to cancel`
+        ? ed.msg.editingComment(words)
         : "adding a comment.  Use Enter to save, and Alt-Q to cancel"
     );
     const h = ed.hold(host);
@@ -551,7 +547,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
               ? now.nodes[index + (now.nodes.length - had) - 1]
               : null;
           if (made && made.kind !== "error") ed.focusNode(made);
-          ed.say(`inserted ${t}`);
+          ed.say(ed.msg.inserted(t));
         } catch (e) {
           ed.lastError = (e as Error).message;
         }
@@ -647,7 +643,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
         try {
           const r = ed.insertAt(at, t);
           focusLast(r);
-          ed.say(`inserted ${t}`);
+          ed.say(ed.msg.inserted(t));
         } catch (e) {
           ed.lastError = (e as Error).message;
         }
@@ -667,7 +663,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
       if (!message) {
         try {
           focusLast(ed.insertAt(from, text));
-          ed.say(`inserted ${text}`);
+          ed.say(ed.msg.inserted(text));
           return;
         } catch (e) {
           ed.lastError = (e as Error).message;
@@ -909,7 +905,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
             : "The block around this one is collapsed already"
         );
       ed.collapse(target, true); // (moves the focus to `target` when it was inside)
-      if (target !== n) ed.say("collapsed " + ed.language.describe(target));
+      if (target !== n) ed.say(ed.msg.collapsed(ed.language.describe(target)));
     },
     unfoldBlock: (n, _e, handled) => {
       handled();
@@ -1367,11 +1363,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
       ed.clearSelection();
     } catch (err) {
       ed.lastError = (err as Error).message;
-      ed.say(
-        d.over
-          ? "Cannot paste over this node."
-          : `Cannot paste ${before ? "before" : "after"} this node.`
-      );
+      ed.say(ed.msg.cannotPaste(!!d.over, before));
       beep("paste-refused");
     }
   }
