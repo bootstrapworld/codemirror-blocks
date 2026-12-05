@@ -2,7 +2,7 @@ name: Browser Tests
 on: [push, pull_request]
 jobs:
   e2e:
-    name: Playwright (Chromium)
+    name: Playwright (Chromium and WebKit)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -15,8 +15,8 @@ jobs:
 
       - run: npm ci
 
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+      - name: Install Chromium and WebKit
+        run: npx playwright install --with-deps chromium webkit
 
       # Builds the demo page and serves it itself
       - run: npm run test:e2e
