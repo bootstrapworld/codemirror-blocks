@@ -715,9 +715,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
     },
     pop(now: string): number[] | null {
       if (!this.stack.length || this.at !== now) return null;
-      const r = this.stack.pop()!;
-      this.at = r.join(",");
-      return r;
+      return this.stack.pop()!;
     },
     clear(): void {
       this.stack = [];
@@ -1066,7 +1064,8 @@ export function attachInteraction(ed: LezerBlockEditor): {
         return;
       }
       if (growHistory.at !== selectionKey()) growHistory.clear(); // (the selection was changed by something else: its history is not ours)
-      const before = ed.selectedBlocks();
+      // (all the selected blocks, not the outermost: an error block inside one is selected with it, and `flat` does not reach it)
+      const before = ed.selection();
       selectOnly(group);
       growHistory.push(
         before.map((b) => b.id),
@@ -1082,7 +1081,9 @@ export function attachInteraction(ed: LezerBlockEditor): {
         growHistory.clear();
         return refuse("select-refused", "Nothing to shrink back to");
       }
-      selectOnly(nodes as BNode[]);
+      // (exactly the blocks it was: what a grow came from can hold ones that `flat` leaves out, an error block that was selected)
+      renderer.replaceSelection(nodes as BNode[]);
+      growHistory.at = selectionKey();
     },
     extendNext: (n, _e, handled) => {
       handled();

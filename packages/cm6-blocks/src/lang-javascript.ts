@@ -431,6 +431,7 @@ export const javascriptTable: BlockTable = {
   lineComment: "//",
   separators: {
     args: ", ",
+    items: ", ",
     elements: ", ",
     properties: ", ",
     roots: "\n",

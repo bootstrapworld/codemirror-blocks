@@ -472,8 +472,13 @@ export function runJsdom(
             from,
             to
           );
+          // (a comment is a block the move can leave selected, which `nodes()` here does not list)
+          const isComment = /^(\/\/|\/\*|#|;)/.test(
+            view.state.doc.sliceString(from, to)
+          );
           if (
             !headWord &&
+            !isComment &&
             (!rs.some((r) => r.from === from) || !rs.some((r) => r.to === to))
           ) {
             fail(
@@ -495,7 +500,10 @@ export function runJsdom(
           (cmd === "moveUp" || cmd === "moveDown") &&
           probeAfter.comments !== probeBefore.comments &&
           // (text that glues: `#;` comments out what the move puts next to it, a `|` opens a symbol: the words that are comments change)
-          !asiHazard(seq.language, before.text, after.text)
+          !asiHazard(seq.language, before.text, after.text) &&
+          probeBefore.problem === null &&
+          // (a comment the text before read as no comment, in the error recovery of text such as `  #c\n gelse:(x)`: now it is read as one)
+          !(probeBefore.comments === "" && probeAfter.comments !== "")
         ) {
           fail(
             `${where}: the move lost, copied or changed a comment: ${JSON.stringify(probeBefore.comments.split("\u0001"))} became ${JSON.stringify(probeAfter.comments.split("\u0001"))} (text ${JSON.stringify(before.text.slice(0, 200))} -> ${JSON.stringify(after.text.slice(0, 200))})`
@@ -509,9 +517,9 @@ export function runJsdom(
             after.text,
             probeBefore.roots,
             probeAfter.roots,
-            probeBefore.rootsShareLine ||
-              // (a program that does not parse is read in pieces, and a move puts other pieces together: words glue or part)
-              probeBefore.problem !== null ||
+            probeBefore.rootsShareLine,
+            // (a program that does not parse is read in pieces, and a move puts other pieces together: words glue or part)
+            probeBefore.problem !== null ||
               asiHazard(seq.language, before.text, after.text)
           )
         ) {

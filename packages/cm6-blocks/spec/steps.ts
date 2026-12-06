@@ -227,7 +227,10 @@ export function removeOracle(
   };
   const key = (n: BNode): string => `${n.kind}:${n.from}-${n.to}`;
   const goneKeys = new Set(gone.map(key));
-  const mayCompare = check && shapes && !emptiesBraces;
+  // (the one parameter of an arrow function with no parentheses: `tr=>ue` without `tr` is `=>ue`, which the grammar reads some other way.
+  // Seeds 474657, 324772)
+  const bareArrowParam = gone.some((n) => /^\s*=>/.test(text.slice(n.to)));
+  const mayCompare = check && shapes && !emptiesBraces && !bareArrowParam;
   const editorDiverged = mayCompare && diverges();
   const before =
     mayCompare && !editorDiverged

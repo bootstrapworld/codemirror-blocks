@@ -925,7 +925,25 @@ export function insertChange(
         snippet,
     };
   }
-  return { from: ns[index].from, to: ns[index].from, insert: snippet + sep };
+  // (a line comment that starts its line at another indentation than the block it goes with: Python reads the new block at the comment's
+  // column, and a comment at column 0 inside an indented block ends the block. The new block takes the indentation of a block of the list. Seed 114570)
+  const at = ns[index].from;
+  const lineStart = text.lastIndexOf("\n", at - 1) + 1;
+  const own = text.slice(lineStart, at);
+  if (ns[index].kind === "comment" && sep.includes("\n") && !own.trim()) {
+    const other = ns.find((n) => n.kind !== "comment" && n.from >= at);
+    if (other) {
+      const ls = text.lastIndexOf("\n", other.from - 1) + 1;
+      const want = text.slice(ls, other.from);
+      if (!want.trim() && want.length > own.length && want.startsWith(own))
+        return {
+          from: at,
+          to: at,
+          insert: want.slice(own.length) + snippet + sep,
+        };
+    }
+  }
+  return { from: at, to: at, insert: snippet + sep };
 }
 
 /**

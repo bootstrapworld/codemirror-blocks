@@ -10,10 +10,13 @@ export function sameAtoms(
   b: string,
   rootsA: number,
   rootsB: number,
-  shared: boolean
+  shared: boolean,
+  /** text that glues or parts when it is moved (`asiHazard`, a program that does not parse): only the words are held to the move */
+  loose = false
 ): boolean {
   const atoms = (t: string): string =>
     t
+      .replace(/\/\//g, " // ")
       .split(/[\s()[\]{},:;#]+/)
       .filter(Boolean)
       .sort()
@@ -22,6 +25,7 @@ export function sameAtoms(
   // (a move may add or drop blank lines between blocks: the lines with text are the same count)
   const texty = (t: string): number =>
     t.split("\n").filter((l) => l.trim()).length;
+  if (loose) return atoms(a) === atoms(b);
   return (
     atoms(a) === atoms(b) &&
     (lines(a) === lines(b) ||
@@ -76,6 +80,13 @@ export function asiHazard(
     // text from the characters of the languages' tokens)
     ((language === "scheme" || language === "wescheme") &&
       /(^|[\s()[\]])#(\s|;|\||$)|\|/m.test(before + "\n" + after)) ||
+    // (JavaScript: a line that starts with `/` is a regular expression, or the start of one: what follows it on the line is inside it. Seed 223956)
+    (language === "javascript" &&
+      /^[ \t]*\/[^/*]/m.test(before + "\n" + after)) ||
+    // (Scheme: `#define` is the `#d` number prefix and then a word, a lone `'` quotes what follows on another line, `...` and `..` are words
+    // the reader takes as they come, a comment can sit right after a bracket. Seeds 303368, 214527, 479541, 532586, 353548)
+    ((language === "scheme" || language === "wescheme") &&
+      /(^|[\s()[\]])#[a-zA-Z]{2,}|'\s|\.\.|\(\s*;/m.test(before)) ||
     // (Python: a comment that starts right after code, `Tr#c`, gets a space before it when its line moves. Seed 157432)
     (language === "python" && /\S#/.test(before)) ||
     // (Python and JavaScript: a quote that is never closed on its line swallows what follows it, `x = 'aelse:` takes the next line's words; a
