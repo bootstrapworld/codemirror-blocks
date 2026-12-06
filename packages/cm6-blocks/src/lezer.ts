@@ -1238,12 +1238,30 @@ export function asiChanges(
   const fixes = new Set<number>(); // where in the result a `;` goes
   const check = (b: number): void => {
     let q = b;
-    while (q < out.length && /\s/.test(out[q])) q++;
+    // (white space and comments: a `//` line or a `/* */` between the statements does not keep the next line's `[` from joining the one before)
+    for (;;) {
+      while (q < out.length && /\s/.test(out[q])) q++;
+      if (out.startsWith("//", q)) {
+        const nl = out.indexOf("\n", q);
+        q = nl < 0 ? out.length : nl;
+      } else if (out.startsWith("/*", q)) {
+        const e = out.indexOf("*/", q + 2);
+        q = e < 0 ? out.length : e + 2;
+      } else break;
+    }
     if (q >= out.length || !/[[(`]/.test(out[q])) return;
     let p = q - 1;
     for (;;) {
       while (p >= 0 && /\s/.test(out[p])) p--;
       if (p < 0) return;
+      // (a `/* */` comment before the next line: the statement ends before it)
+      if (p >= 1 && out[p] === "/" && out[p - 1] === "*") {
+        const open = out.lastIndexOf("/*", p - 2);
+        if (open >= 0) {
+          p = open - 1;
+          continue;
+        }
+      }
       // (a `//` comment on the line is not the end of the statement: the `;` goes before it)
       const ls = out.lastIndexOf("\n", p) + 1;
       const line = out.slice(ls, p + 1);

@@ -189,6 +189,8 @@ function unseparated(info: MoveInfo, a: Rng, b: Rng, mid: string): string {
 /** a move that swaps texts across slots: the one text change, and how far the moved nodes are from where they were */
 export interface SwapPlan {
   change: TextChange;
+  /** the pieces of `change.insert`, in order (the two swapped texts and what lay between them): a line break inside a piece is not a place for `;` */
+  parts?: string[];
   shift: number;
 }
 
@@ -335,10 +337,12 @@ export function planEyeMove(
   return dir < 0
     ? {
         change: { from: nbr.from, to: mTo, insert: m + mid + n },
+        parts: [m, mid, n],
         shift: nbr.from - mFrom,
       }
     : {
         change: { from: mFrom, to: nbr.to, insert: n + mid + m },
+        parts: [n, mid, m],
         shift: nbr.to - mTo,
       };
 }
@@ -350,11 +354,15 @@ export function planEyeMove(
 export function swapWithAsi(
   text: string,
   change: TextChange,
-  shift: number
+  shift: number,
+  /** where the moved nodes started: with it, `shift` is where they END UP, `;` and all (a `;` between the two swapped statements comes before them) */
+  start?: number,
+  /** the pieces of `change.insert` (see `Move`): a line break inside one is not looked at, a statement that holds a `[` on its second line is one */
+  parts?: string[]
 ): { change: TextChange; shift: number } {
   // (`asiChanges` looks at the ends of a change: the swapped text is given to it line by line, so that a line the swap puts after another inside it
   // is looked at too: `h` + `[1]` swapped is `[1]` + `h`, and the one that follows is the one that needs it)
-  const lines = change.insert.split(/(?<=\n)/);
+  const lines = parts ?? change.insert.split(/(?<=\n)/);
   const pieces = lines.map((insert, i) =>
     i === 0 ? { ...change, insert } : { from: change.to, to: change.to, insert }
   );
@@ -373,6 +381,20 @@ export function swapWithAsi(
     at = c.to;
   }
   out += text.slice(at, to);
+  if (start !== undefined) {
+    // the same region with no `;` added, and where the nodes start in it: walk the two texts together, each extra character of the fixed one
+    // that comes before that place moves the nodes on
+    const plain =
+      text.slice(from, change.from) + change.insert + text.slice(change.to, to);
+    const place = start + shift - from;
+    let i = 0;
+    let j = 0;
+    while (j < out.length && (i < place || out[j] !== plain[place])) {
+      if (i < plain.length && out[j] === plain[i] && i < place) i++;
+      j++;
+    }
+    return { change: { from, to, insert: out }, shift: from + j - start };
+  }
   for (const c of fixed)
     if (c.from < change.from) shift += c.insert.length - (c.to - c.from);
   return { change: { from, to, insert: out }, shift };
@@ -403,7 +425,9 @@ export function moveNodesBy(
       ({ change, shift } = swapWithAsi(
         ed.view.state.doc.toString(),
         change,
-        shift
+        shift,
+        Math.min(...nodes.map((n) => info.range(n)?.from ?? Infinity)),
+        target.parts
       ));
     ed.change(change);
     return { shift };

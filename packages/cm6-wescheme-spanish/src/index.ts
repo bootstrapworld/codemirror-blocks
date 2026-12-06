@@ -150,6 +150,8 @@ export function explainWeschemeEs(
     return `lectura: se esperaba un ${r[1]} para cerrar ${r[2]}`;
   if ((r = m.match(/^read: unexpected `(.+)'$/)))
     return `lectura: ${r[1]} inesperado`;
+  if (m === "read: expected a closing '|'")
+    return "lectura: se esperaba un '|' de cierre";
   if (m === `read: expected a closing '"'`)
     return `lectura: se esperaba una comilla de cierre '"'`;
   if ((r = m.match(/^read: unknown escape sequence (\\.) in string$/)))

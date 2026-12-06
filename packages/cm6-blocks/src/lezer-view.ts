@@ -4863,6 +4863,17 @@ export function createLezerBlockEditor(
       const hadFocusId = hadFocus ? hadFocus.id : null;
       const hadComment = !!hadFocus && hadFocus.kind === "comment";
       v.update(trs);
+      // (the history's undo and redo skip the filters, and the selection they restore is one mapped through changes: an INVERTED range
+      // (from > to) can come out of it, and CodeMirror's own Delete then throws "Invalid change range")
+      if (v.state.selection.ranges.some((r) => r.from > r.to))
+        v.dispatch({
+          selection: EditorSelection.create(
+            v.state.selection.ranges.map((r) =>
+              r.from > r.to ? EditorSelection.cursor(r.to) : r
+            ),
+            v.state.selection.mainIndex
+          ),
+        });
       // (a line next to a changed range that CodeMirror estimates again, and whose block did not change size, is not told about by the
       // observer of the roots: its height is read again once the page is laid out)
       if (isBlockMode() && snap) remeasureLater();

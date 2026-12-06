@@ -493,9 +493,13 @@ export function runJsdom(
         const probeAfter = keysProbe(ed!, structured);
         if (
           (cmd === "moveUp" || cmd === "moveDown") &&
-          probeAfter.comments !== probeBefore.comments
+          probeAfter.comments !== probeBefore.comments &&
+          // (text that glues: `#;` comments out what the move puts next to it, a `|` opens a symbol: the words that are comments change)
+          !asiHazard(seq.language, before.text, after.text)
         ) {
-          fail(`${where}: the move lost, copied or changed a comment`);
+          fail(
+            `${where}: the move lost, copied or changed a comment: ${JSON.stringify(probeBefore.comments.split("\u0001"))} became ${JSON.stringify(probeAfter.comments.split("\u0001"))} (text ${JSON.stringify(before.text.slice(0, 200))} -> ${JSON.stringify(after.text.slice(0, 200))})`
+          );
           return;
         }
         if (
@@ -506,6 +510,8 @@ export function runJsdom(
             probeBefore.roots,
             probeAfter.roots,
             probeBefore.rootsShareLine ||
+              // (a program that does not parse is read in pieces, and a move puts other pieces together: words glue or part)
+              probeBefore.problem !== null ||
               asiHazard(seq.language, before.text, after.text)
           )
         ) {
@@ -821,8 +827,24 @@ export function runJsdom(
           if (n && ed!.toggleSelect(n) === "selected") last = n;
         }
         if (!last) return;
+        // (the node as the editor holds it now: a later toggle may have drawn the tree again, and `last` is then a node of an older state. Seeds 43074, 498603)
+        let now = null as BNode | null;
+        const lastId = last.id;
+        for (const r of ed!.roots())
+          walk(r, (q) => void (q.id === lastId && (now = q)));
+        if (!now) return; // (a toggle after it took it out of the tree)
+        last = now;
         ed!.focusNode(last);
-        const el = () => ed!.renderer.element(ed!.focusedNode() ?? last!);
+        // (`last` is a node of the state before the focus drew the tree again: the one with its id now, or the editor itself. Seeds 43074, 498603)
+        const lastId2 = last.id;
+        const el = (): Element => {
+          const f = ed!.focusedNode();
+          if (f) return ed!.renderer.element(f);
+          let again = null as BNode | null;
+          for (const r of ed!.roots())
+            walk(r, (q) => void (q.id === lastId2 && (again = q)));
+          return again ? ed!.renderer.element(again) : view.dom;
+        };
         if (s.then === "delete") {
           press("Delete");
         } else {
@@ -1137,7 +1159,10 @@ export function runJsdom(
       if (!REFUSALS.test(msg))
         return done({
           invariant: "exception",
-          message: `${msg}\n${((e as Error).stack ?? "").split("\n").slice(1, 4).join(" | ")}`,
+          message: `${msg}\n${((e as Error).stack ?? "")
+            .split("\n")
+            .slice(1, process.env.CMB6_SOAK_STACK ? 14 : 4)
+            .join(" | ")}`,
           step: i,
           op: step.op,
         });

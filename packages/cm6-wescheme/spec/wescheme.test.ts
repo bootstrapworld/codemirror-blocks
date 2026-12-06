@@ -1,5 +1,10 @@
 /** @jest-environment jsdom */
-import { wescheme6, weschemeParser, weschemeTable } from "../src";
+import {
+  weschemeErrors,
+  wescheme6,
+  weschemeParser,
+  weschemeTable,
+} from "../src";
 import {
   createLezerBlockEditor,
   checkLezerEditor,
@@ -238,5 +243,20 @@ describe("each language words its own errors", () => {
     expect(say(scheme.table)).toBe(
       'Missing ")" to close the "(" at line 1, column 1'
     );
+  });
+});
+
+describe("a `|` with no `|` after it", () => {
+  test("is a read error, as in the old lexer (its pattern for a symbol does not match it); a pair of bars is a symbol", () => {
+    expect(wescheme6.parse("(a |b)").some((n) => n.kind === "error")).toBe(
+      true
+    );
+    expect(weschemeErrors("x |#\n(y)")[0]?.message).toBe(
+      "read: expected a closing '|'"
+    );
+    expect(wescheme6.parse("|a b| (c)").map((n) => n.kind)).toEqual([
+      "literal",
+      "call",
+    ]);
   });
 });

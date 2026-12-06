@@ -34,6 +34,26 @@ describe("asiChanges", () => {
       "b = 2;\na = 1; // one\n// two\n[1];\n"
     );
   });
+  it("sees a `[` line past the comment lines that come before it (soak seeds 244087, 426974, 303039)", () => {
+    // `true` + `// TODO` + `[1, 2]` is the index `true[1, 2]` with a comment in it: the comment is no longer one of the program's
+    const t = "// TODO\n[1, 2]\ntrue\ntrue;\n";
+    // (`true` moves above the comment: the comment and the array now follow it)
+    const cs = [
+      { from: 16, to: 21, insert: "" },
+      { from: 0, to: 0, insert: "true\n" },
+    ];
+    expect(apply(t, asiChanges(t, cs))).toBe("true;\n// TODO\n[1, 2]\ntrue;\n");
+    const block = "/* c */\n[1]\nx\nx;\n";
+    expect(
+      apply(
+        block,
+        asiChanges(block, [
+          { from: 12, to: 14, insert: "" },
+          { from: 0, to: 0, insert: "x\n" },
+        ])
+      )
+    ).toBe("x;\n/* c */\n[1]\nx;\n");
+  });
   it("leaves text alone that already has semicolons", () => {
     const t = "a;\n[1];\n";
     expect(asiChanges(t, [{ from: 0, to: 3, insert: "" }])).toEqual([

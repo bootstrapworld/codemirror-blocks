@@ -30,3 +30,24 @@ describe.each([
     ).not.toThrow();
   });
 });
+
+// Soak seed 505787: the history's undo and redo skip the transaction filters, and the selection they restore is one mapped through the
+// changes in between; a range that holds the replaced text came out inverted, and the next Delete threw "Invalid change range".
+import { redo, undo } from "@codemirror/commands";
+
+describe("the history restores an ordered selection", () => {
+  test("undo, then redo of a replaced document", () => {
+    const src = "f(1, g(2), 3);\nh(4);\nk(5, 6);";
+    const ed = make("javascript", src);
+    const v = ed.view;
+    v.dispatch({ selection: { anchor: 4, head: 20 } });
+    v.dispatch({
+      changes: { from: 0, to: v.state.doc.length, insert: "z(1);" },
+      selection: { anchor: 0 },
+    });
+    undo(v);
+    redo(v);
+    for (const r of v.state.selection.ranges)
+      expect(r.from).toBeLessThanOrEqual(r.to);
+  });
+});

@@ -14,7 +14,7 @@ export function sameAtoms(
 ): boolean {
   const atoms = (t: string): string =>
     t
-      .split(/[\s()[\]{},:;]+/)
+      .split(/[\s()[\]{},:;#]+/)
       .filter(Boolean)
       .sort()
       .join("\u0001");
@@ -70,6 +70,19 @@ export function asiHazard(
     // the grammar is the package `cm6-lezer-scheme-common-lang`'s)
     // (and a non-ASCII word, `你`, which the grammar reads as the head of the call that the block on the next line makes. Seed 17200306)
     (language === "scheme" &&
-      /^[ \t]*([<>]|[\u0080-\uffff])/m.test(before + "\n" + after))
+      /^[ \t]*([<>=*]|[\u0080-\uffff])/m.test(before + "\n" + after)) ||
+    // (Scheme and WeScheme: a `#` on its own is the start of a vector, a datum comment `#;` comments out the next block, and a `|` opens a
+    // symbol that holds what follows it: a block moved next to one is read with it. Seeds 164440, 399474, 251067. The generator writes such
+    // text from the characters of the languages' tokens)
+    ((language === "scheme" || language === "wescheme") &&
+      /(^|[\s()[\]])#(\s|;|\||$)|\|/m.test(before + "\n" + after)) ||
+    // (Python: a comment that starts right after code, `Tr#c`, gets a space before it when its line moves. Seed 157432)
+    (language === "python" && /\S#/.test(before)) ||
+    // (Python and JavaScript: a quote that is never closed on its line swallows what follows it, `x = 'aelse:` takes the next line's words; a
+    // move that changes what the quote reaches changes the text's words. Seed 102427)
+    ((language === "python" || language === "javascript") &&
+      (/^[^'"`\n]*(['"`])[^'"`\n]*$/m.test(before) ||
+        // (and a template literal or a string that runs over lines, with an odd number of one quote: the same reach. Seeds 68858, 267164)
+        ["'", '"', "`"].some((q) => before.split(q).length % 2 === 0)))
   );
 }

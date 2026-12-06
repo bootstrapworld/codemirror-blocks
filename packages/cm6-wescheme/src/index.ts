@@ -335,12 +335,15 @@ function read(text: string, errors: ReadError[] = []): N[] {
       return { type: "Char", from, to: pos, kids: [] };
     }
     // a symbol, a number or a boolean: up to a delimiter (a `|...|` run may hold delimiters)
+    let open = -1; // (a `|` with no `|` after it: the old lexer's pattern for a symbol does not match it, so the text is an error, not a symbol)
     while (pos < end && !DELIM.test(text[pos])) {
       if (text[pos] === "|") {
         const close = text.indexOf("|", pos + 1);
+        if (close < 0) open = pos;
         pos = close < 0 ? end : close + 1;
       } else pos++;
     }
+    if (open >= 0) return bad(from, pos, "read: expected a closing '|'");
     if (pos === from) pos++; // (cannot happen: every delimiter was handled; never loop)
     const word = text.slice(from, pos);
     const type = BOOLEAN.test(word)
