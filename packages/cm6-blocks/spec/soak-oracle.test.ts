@@ -1,0 +1,40 @@
+// The soak's rule for an accepted move (spec/keys-atoms.ts): strict for ordinary text, loose for text that glues or parts when it is moved.
+import { asiHazard, sameAtoms } from "./keys-atoms";
+
+describe("sameAtoms", () => {
+  test("the same words in another order, the same lines and blocks", () => {
+    expect(sameAtoms("a\nb\n", "b\na\n", 2, 2, false)).toBe(true);
+  });
+  test("a word that is gone or new is not accepted", () => {
+    expect(sameAtoms("a\nb\n", "a\nc\n", 2, 2, false)).toBe(false);
+  });
+  test("a joined line or another block count is not accepted unless the text is loose", () => {
+    expect(sameAtoms("a\nb\n", "a b\n", 2, 2, false)).toBe(false);
+    expect(sameAtoms("a\nb\n", "b a\n", 2, 1, false)).toBe(false);
+    expect(sameAtoms("a\nb\n", "b a\n", 2, 1, false, true)).toBe(true);
+  });
+  test("loose still holds the words", () => {
+    expect(sameAtoms("a\nb\n", "b c\n", 2, 1, false, true)).toBe(false);
+  });
+  test("a comment marker is its own word (`x//c` and `x //c`)", () => {
+    expect(sameAtoms("x//c\ny", "y\nx //c", 2, 2, false)).toBe(true);
+  });
+});
+
+describe("asiHazard", () => {
+  test.each([
+    ["javascript", "a\n[1]\n", true],
+    ["javascript", "a\n/re/.test(b)\n", true],
+    ["javascript", "a\nb\n", false],
+    ["scheme", "(a)\n#define\n", true],
+    ["scheme", "(define\n' x y)", true],
+    ["scheme", "(a ... ..)", true],
+    ["scheme", "(a)\n(b)\n", false],
+    ["wescheme", "(; c\ndefine x)", true],
+    ["python", "Tr#c\n()", true],
+    ["python", "x = 'abc\ny = 2\n", true],
+    ["python", "x = 1\ny = 2\n", false],
+  ])("%s %j", (language, text, want) => {
+    expect(asiHazard(language, text, text)).toBe(want);
+  });
+});
