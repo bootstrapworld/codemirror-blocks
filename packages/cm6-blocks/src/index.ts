@@ -12,9 +12,13 @@ export { mountModeToggle, type ModeToggle } from "./mode";
 export type { Mode } from "./mode-state";
 export {
   lezerLanguage,
+  localesOf,
+  localized,
+  withLocales,
   type BlockRow,
   type BlockTable,
   type LezerLanguage,
+  type Locale,
 } from "./lezer";
 export { englishMessages, messagesOf, type Messages } from "./messages";
 export type { BNode, Slot, Language, TextChange } from "./types";

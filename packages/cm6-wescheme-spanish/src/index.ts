@@ -5,8 +5,10 @@
  */
 import {
   lezerLanguage,
-  type BlockRow,
+  localized,
+  withLocales,
   type BlockTable,
+  type Locale,
   type Messages,
 } from "@bootstrapworld/cm6-blocks";
 import {
@@ -123,10 +125,11 @@ const WORDS: Record<string, { label: string; describe?: string }> = {
   Provide: { label: "proveer", describe: "proveer ${items}" },
 };
 
-const nodes: Record<string, BlockRow> = {};
-for (const [name, row] of Object.entries(weschemeTable.nodes)) {
+/** the rows' words: only the ones the table says in Spanish */
+const nodes: Record<string, { label: string; describe?: string }> = {};
+for (const name of Object.keys(weschemeTable.nodes)) {
   const w = WORDS[name];
-  nodes[name] = w ? { ...row, label: w.label, describe: w.describe } : row;
+  if (w) nodes[name] = { label: w.label, describe: w.describe };
 }
 
 /** "line 9, column 17" */
@@ -290,24 +293,34 @@ export const spanishMessages: Partial<Messages> = {
   },
 };
 
-export const weschemeSpanishTable: BlockTable = {
-  messages: spanishMessages,
-  ...weschemeTable,
+/** WeScheme's words in Spanish, as a locale to add to the table of WeScheme: `withLocales(weschemeTable, { es: spanish })` */
+export const spanish: Locale = {
+  name: "Español",
   nodes,
+  messages: spanishMessages,
   words: {
     and: " y ",
     unparsed: "texto sin interpretar",
     leaf: (value, label) => `${value}, ${label}`,
     compound: (label, parts) => `${label} con ${parts}`,
   },
-  rules: [
-    ...(weschemeTable.rules ?? []).filter((r) => r.name !== "explain"),
-    { name: "explain", apply: explainWeschemeEs },
-  ],
+  explain: explainWeschemeEs,
 };
+
+/** WeScheme with Spanish added (`es`), the base words (English) still there; starts in English unless the editor's `locale` says `es` */
+export const weschemeLocalizedTable: BlockTable = withLocales(weschemeTable, {
+  es: spanish,
+});
+
+/** the old way: WeScheme that starts in Spanish (the same table, `defaultLocale: "es"`; English is still `en`) */
+export const weschemeSpanishTable: BlockTable = withLocales(
+  weschemeTable,
+  { es: spanish },
+  "es"
+);
 
 export { weschemeParser as weschemeSpanishParser };
 export const weschemeSpanish6 = lezerLanguage(
   weschemeParser as never,
-  weschemeSpanishTable
+  localized(weschemeSpanishTable)
 );

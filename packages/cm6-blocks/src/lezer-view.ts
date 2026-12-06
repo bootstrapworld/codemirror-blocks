@@ -64,6 +64,8 @@ import {
   insertEmptyChange,
   LezerLanguage,
   lezerLanguage,
+  localesOf,
+  localized,
   removeChanges,
   separatorFor,
   asiChanges,
@@ -141,6 +143,8 @@ export interface LezerOptions {
   doc?: string | Text;
   value?: string;
   extensions?: Extension;
+  /** the spoken language to start in: a code of the table's `locales` (default: the table's `defaultLocale`, else its own words) */
+  locale?: string;
   /** start with every block collapsed */
   collapseAll?: boolean;
   /** lay a touched root over its old nodes (reconcile.ts); false rebuilds it whole, as before the fourth round (for measuring) */
@@ -425,8 +429,17 @@ export interface LezerBlockEditor extends ViewSurface {
   soundsOn(): boolean;
   /** announce `text` to a screen reader (a live region next to the editor); also kept in `said` */
   say(text: string): void;
-  /** the words the editor says (the table's `messages` over the English ones) */
+  /** the words the editor says (the table's `messages` over the English ones, in the current locale) */
   readonly msg: Messages;
+  /** the code of the spoken language the editor is in ("en", or one of the table's `locales`) */
+  locale(): string;
+  /** the spoken languages the table has, the table's own first: `{ code, name }` each */
+  locales(): { code: string; name: string }[];
+  /**
+   * Say the editor in another of the table's locales: what each block says of itself, the editor's announcements and refusals, the
+   * explanation of a parse error. The text, the blocks, the history and the selection are not touched. False for a code the table has not.
+   */
+  setLocale(code: string): boolean;
   /**
    * An error: a dismissible notice (role="alert") next to the editor, spoken once while it shows, with a "Report this problem" button that opens the
    * report form (see `LezerOptions.onReport`). The error is also written to the console. An action of the editor that meets an error calls this
@@ -822,9 +835,18 @@ export function createLezerBlockEditor(
     document.createElement("div");
   const text =
     typeof b === "string" ? b : String(options.doc ?? options.value ?? "");
-  const { parser, table } = options;
+  const { parser } = options;
+  const baseTable = options.table;
+  const localeList = localesOf(baseTable);
+  let localeCode = localeList.some((l) => l.code === options.locale)
+    ? (options.locale as string)
+    : localeList.some((l) => l.code === baseTable.defaultLocale)
+      ? (baseTable.defaultLocale as string)
+      : localeList[0].code;
+  // (the table and the messages are objects that stay the same while the locale changes: everything reads them as they are at the time)
+  const table: BlockTable = { ...localized(baseTable, localeCode) };
+  const msg: Messages = { ...messagesOf(table.messages) };
   const language = lezerLanguage(parser, table);
-  const msg = messagesOf(table.messages);
   const renderer = new Renderer(language);
   renderer.slotOf = (n) => slotOfN(n);
   /** a block's height changed without a document change (collapse, expand): CodeMirror re-reads the line heights only when its content's height changed or a redraw happened, and the editor box has a fixed height, so it is told (`mustMeasureContent`, the flag its own redraw sets) or the gutter's line numbers keep the old heights */
@@ -2641,7 +2663,7 @@ export function createLezerBlockEditor(
   // structured mode only: pairs, step-over, whole-pair delete and the gesture filter (stage D); a block's edit box keeps its own rules
   const structuredEditing = structuredTyping({
     ready: () => !!structuredHost.whole && internals.has(structuredHost.whole),
-    lang: () => options.table.lang ?? "",
+    lang: () => table.lang ?? "",
     lexical: (s, pos) =>
       lexicalAt(structuredHost.whole as LezerBlockEditor, s, pos),
     errorCount: (s) =>
@@ -2710,7 +2732,7 @@ export function createLezerBlockEditor(
     EditorView.decorations.from(field, (v) => v.decos),
     EditorView.atomicRanges.of((v) => v.state.field(field).decos),
     EditorView.editorAttributes.of({
-      class: options.table.lang ? `blocks-lang-${options.table.lang}` : "",
+      class: table.lang ? `blocks-lang-${table.lang}` : "",
     }),
     EditorView.contentAttributes.of({
       role: "tree",
@@ -3688,7 +3710,7 @@ export function createLezerBlockEditor(
     const st = view.state.field(field);
     const text = view.state.doc.toString();
     const bad = errorsIn(st.roots, 0, text.length);
-    if (bad.length) return explainError(options.table, text, bad[0]);
+    if (bad.length) return explainError(table, text, bad[0]);
     if (st.errs.length) {
       const [from, to] = st.errs[0];
       return to >= text.trimEnd().length
@@ -4086,6 +4108,24 @@ export function createLezerBlockEditor(
     errorReport,
     sound(name, event) {
       if (soundOn()) (options.playSound ?? defaultPlayer)(name, event); // (the option is read each time: a page may set it later)
+    },
+    locale: () => localeCode,
+    locales: () => localeList.map((l) => ({ ...l })),
+    setLocale(code) {
+      if (gone || !localeList.some((l) => l.code === code)) return false;
+      if (code === localeCode) return true;
+      localeCode = code;
+      const fresh = localized(baseTable, code);
+      table.nodes = fresh.nodes;
+      table.words = fresh.words;
+      table.messages = fresh.messages;
+      table.rules = fresh.rules;
+      for (const k of Object.keys(msg)) delete (msg as never)[k];
+      Object.assign(msg, messagesOf(table.messages));
+      // (what a screen reader says of each drawn block is the language's words: said again)
+      renderer.relabelAll();
+      if (isBlockMode()) summarize();
+      return true;
     },
     setSounds(on) {
       if (on !== soundOn())

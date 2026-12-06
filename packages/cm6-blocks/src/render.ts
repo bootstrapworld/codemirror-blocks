@@ -147,6 +147,11 @@ export class Renderer {
     return c ? `${base}, with comment: ${plainComment(c.value ?? "")}` : base;
   }
 
+  /** the spoken label of every drawn block, again (the language's words changed) */
+  relabelAll(): void {
+    for (const n of this.drawnNodes()) this.relabel(n);
+  }
+
   /** label and comment marker of a drawn block */
   relabel(node: BNode): void {
     const el = this.els.get(node.id);

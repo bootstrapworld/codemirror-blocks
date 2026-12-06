@@ -8,20 +8,25 @@ syntax error ("lectura: se esperaba un ) para cerrar (").
 
 ```ts
 import { createLezerBlockEditor } from "@bootstrapworld/cm6-blocks";
-import {
-  weschemeSpanishParser,
-  weschemeSpanishTable,
-} from "@bootstrapworld/cm6-wescheme-spanish";
+import { weschemeParser } from "@bootstrapworld/cm6-wescheme";
+import { weschemeLocalizedTable } from "@bootstrapworld/cm6-wescheme-spanish";
 
-createLezerBlockEditor(parent, "(define (f x) x)\n", {
-  parser: weschemeSpanishParser as never,
-  table: weschemeSpanishTable,
+const ed = createLezerBlockEditor(parent, "(define (f x) x)\n", {
+  parser: weschemeParser as never,
+  table: weschemeLocalizedTable, // WeScheme with the locale `es` added
+  locale: "es", // or leave it out for English, and switch with ed.setLocale("es")
 });
+ed.locales(); // [{ code: "en", name: "English" }, { code: "es", name: "Español" }]
 ```
 
-It is a copy of the WeScheme table with `label`, `describe`, the table's `words`
-(the joiner "y", what an unparsed block is called) and the `explain` rule replaced;
-the English table is not changed. The Spanish of an error is made from the
+Spanish is a `Locale` (`spanish`), a translation pack for the table of WeScheme, not a
+language of its own: `withLocales(weschemeTable, { es: spanish })` adds it to any
+table that is built on WeScheme's. `weschemeSpanishTable` is the same table that
+starts in Spanish when no `locale` is given.
+
+The locale gives `label` and `describe` of the rows, the table's `words` (the joiner
+"y", what an unparsed block is called) and the `explain` rule; the English table is
+not changed. The Spanish of an error is made from the
 English sentence of the reader, so a new reader error needs a line in
 `explainWeschemeEs`.
 

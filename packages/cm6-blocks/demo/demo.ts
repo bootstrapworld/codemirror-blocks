@@ -13,11 +13,8 @@ import { BIG } from "./samples";
 import { schemeParser, schemeTable } from "../src/lang-scheme";
 import { javascriptParser, javascriptTable } from "../src/lang-javascript";
 import { pythonParser, pythonTable } from "../src/lang-python";
-import { weschemeParser, weschemeTable } from "@bootstrapworld/cm6-wescheme";
-import {
-  weschemeSpanishParser,
-  weschemeSpanishTable,
-} from "@bootstrapworld/cm6-wescheme-spanish";
+import { weschemeParser } from "@bootstrapworld/cm6-wescheme";
+import { weschemeLocalizedTable } from "@bootstrapworld/cm6-wescheme-spanish";
 
 const LANGS = {
   scheme: {
@@ -36,7 +33,7 @@ const LANGS = {
 `,
   },
   wescheme: {
-    opts: { parser: weschemeParser as never, table: weschemeTable },
+    opts: { parser: weschemeParser as never, table: weschemeLocalizedTable },
     sample: `(define-struct point (x y))
 (define (distance a b)
   (sqrt (+ (sqr (- (point-x a) (point-x b)))
@@ -51,21 +48,6 @@ const LANGS = {
 (case (grade 85)
   [("A" "B") 'good]
   [else 'ok])
-`,
-  },
-  "wescheme-spanish": {
-    opts: {
-      parser: weschemeSpanishParser as never,
-      table: weschemeSpanishTable,
-    },
-    sample: `(define (area-del-circulo radio)
-  (* 3.14 (sqr radio)))
-(define (nota puntos)
-  (cond [(>= puntos 90) "A"]
-        [(>= puntos 80) "B"]
-        [else "C"]))
-(area-del-circulo 5)
-(nota 85)
 `,
   },
   javascript: {
@@ -111,6 +93,8 @@ const $ = <T extends HTMLElement>(id: string) =>
 let ed: LezerBlockEditor | null = null;
 let toggle: ModeToggle | null = null;
 let lang: LangName = "scheme";
+/** the spoken language the editor is in (a code of the language's table, kept across a new document or language when the new one has it) */
+let locale = "en";
 
 function bigDoc(l: LangName): string {
   const s = LANGS[l].sample;
@@ -150,6 +134,7 @@ function show(
   const t0 = performance.now();
   ed = createLezerBlockEditor($("editor"), text, {
     ...LANGS[lang].opts,
+    locale,
     extensions: [
       ...(more.lineNumbers === false ? [] : [lineNumbers()]),
       ...(more.lineWrapping ? [EditorView.lineWrapping] : []),
@@ -169,6 +154,7 @@ function show(
       ($("templates").querySelector("button") as HTMLElement | null)?.focus(),
   });
   ed.setMode(mode);
+  syncLocales();
   toggle = mountModeToggle(ed, $("app"), {
     cycle: location.search.includes("structured"), // (?structured: the button cycles text, structured, blocks)
   });
@@ -180,6 +166,7 @@ function show(
     firstDrawMs: -1,
     paintedMs: -1,
     setLanguage,
+    setLocale,
     show,
     loadBig,
     loadSample,
@@ -247,6 +234,22 @@ function stats(): void {
     `${ed.view.state.doc.lines} lines, ${ed.doc.program.slots[0].nodes.length} roots, ${ed.view.dom.querySelectorAll(".cm-content > .cm-line > .blocks-node").length} drawn, ` +
     `${s.edits} edits, ${s.rootsRebuilt} roots rebuilt`;
 }
+/** the menu of spoken languages: what the editor's table offers (hidden when it has only one); the editor's own choice is shown */
+function syncLocales(): void {
+  const sel = $<HTMLSelectElement>("locale");
+  if (!ed) return;
+  const have = ed.locales();
+  sel.textContent = "";
+  for (const l of have) sel.add(new Option(l.name, l.code));
+  locale = ed.locale();
+  sel.value = locale;
+  ($("localeLabel") as HTMLElement).hidden = have.length < 2;
+}
+function setLocale(code: string): void {
+  if (!ed || !ed.setLocale(code)) return;
+  locale = code;
+  $<HTMLSelectElement>("locale").value = code;
+}
 function setLanguage(l: LangName): void {
   lang = l;
   $<HTMLSelectElement>("lang").value = l;
@@ -262,10 +265,11 @@ function loadBig(): void {
 $<HTMLSelectElement>("lang").addEventListener("change", (e) =>
   setLanguage((e.target as HTMLSelectElement).value as LangName)
 );
-$("big").addEventListener("click", loadBig);
-$("constructs").addEventListener("click", () =>
-  show(BIG[lang === "wescheme-spanish" ? "wescheme" : lang])
+$<HTMLSelectElement>("locale").addEventListener("change", (e) =>
+  setLocale((e.target as HTMLSelectElement).value)
 );
+$("big").addEventListener("click", loadBig);
+$("constructs").addEventListener("click", () => show(BIG[lang]));
 $("small").addEventListener("click", loadSample);
 setInterval(stats, 1000);
 const q = new URLSearchParams(location.search);
@@ -274,7 +278,7 @@ if (q.get("lang") && q.get("lang")! in LANGS) {
   lang = q.get("lang") as LangName;
   $<HTMLSelectElement>("lang").value = lang;
 }
+if (q.get("locale")) locale = q.get("locale")!;
 if (q.get("big")) loadBig();
-else if (q.get("constructs"))
-  show(BIG[lang === "wescheme-spanish" ? "wescheme" : lang]);
+else if (q.get("constructs")) show(BIG[lang]);
 else loadSample();

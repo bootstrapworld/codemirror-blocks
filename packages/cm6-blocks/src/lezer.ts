@@ -138,6 +138,85 @@ export interface BlockTable {
    *                (a sentence for the error node at from..to of text; see explain.ts)
    */
   rules?: { name: string; apply: (...args: any[]) => any }[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+  /**
+   * OPTIONAL: other spoken languages the editor can say this language in, by code ("es"): the table's own words are the base language
+   * (`baseLocale`, English by default). A host picks one with the editor's `locale` option or `ed.setLocale`; see `Locale`, `localized`.
+   */
+  locales?: Record<string, Locale>;
+  /** the code and name of the table's own words (default `en`, "English") */
+  baseLocale?: { code: string; name: string };
+  /** the locale a new editor starts in when its options give none (default: the base language) */
+  defaultLocale?: string;
+}
+
+/**
+ * The words of one spoken language for a table: what a block is called and how a screen reader says it (`nodes`, over the rows of the same
+ * name: only `label` and `describe` are taken), the table's `words`, the editor's `messages` and the explanation of a parse error (`explain`).
+ * What a locale does not give is the table's (English).
+ */
+export interface Locale {
+  /** the language's name in itself ("Español"), for a menu */
+  name: string;
+  nodes?: Record<string, { label?: string; describe?: string }>;
+  words?: BlockTable["words"];
+  messages?: Partial<Messages>;
+  /** the explain rule (see `BlockTable.rules`): replaces the table's */
+  explain?: (...args: any[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+
+/** a table with more locales (the table itself is not changed): a translation pack is added to a language this way */
+export function withLocales(
+  table: BlockTable,
+  more: Record<string, Locale>,
+  defaultLocale?: string
+): BlockTable {
+  return {
+    ...table,
+    locales: { ...table.locales, ...more },
+    ...(defaultLocale ? { defaultLocale } : {}),
+  };
+}
+
+/** the locales of a table, the base language first: `{ code, name }` each */
+export function localesOf(table: BlockTable): { code: string; name: string }[] {
+  const base = table.baseLocale ?? { code: "en", name: "English" };
+  return [
+    base,
+    ...Object.entries(table.locales ?? {}).map(([code, l]) => ({
+      code,
+      name: l.name,
+    })),
+  ];
+}
+
+/** the table said in `code`: the table's own words over the locale's. An unknown code, or the base language's, is the table itself */
+export function localized(table: BlockTable, code?: string): BlockTable {
+  const want = code ?? table.defaultLocale;
+  const loc = want ? table.locales?.[want] : undefined;
+  if (!loc) return table;
+  const nodes: Record<string, BlockRow> = {};
+  for (const [name, row] of Object.entries(table.nodes)) {
+    const w = loc.nodes?.[name];
+    nodes[name] = w
+      ? {
+          ...row,
+          ...(w.label !== undefined ? { label: w.label } : {}),
+          ...("describe" in w ? { describe: w.describe } : {}),
+        }
+      : row;
+  }
+  return {
+    ...table,
+    nodes,
+    words: loc.words ?? table.words,
+    messages: loc.messages ?? table.messages,
+    rules: loc.explain
+      ? [
+          ...(table.rules ?? []).filter((r) => r.name !== "explain"),
+          { name: "explain", apply: loc.explain },
+        ]
+      : table.rules,
+  };
 }
 
 export type LezerLanguage = Language & {

@@ -7,11 +7,13 @@ import {
   weschemeSpanish6,
   weschemeSpanishParser,
   weschemeSpanishTable,
+  weschemeLocalizedTable,
 } from "../src";
 import { wescheme6, weschemeTable } from "@bootstrapworld/cm6-wescheme";
 import {
   createLezerBlockEditor,
   explainError,
+  localized,
   type BNode,
 } from "@bootstrapworld/cm6-blocks";
 
@@ -56,7 +58,7 @@ describe("WeScheme in Spanish", () => {
   });
 
   test("the errors are in Spanish, and WeScheme's stay English", () => {
-    const er = (t: string, table = weschemeSpanishTable) =>
+    const er = (t: string, table = localized(weschemeSpanishTable)) =>
       weschemeSpanish6
         .parse(t)
         .flatMap((n) =>
@@ -167,5 +169,82 @@ describe("what the editor says, in Spanish", () => {
         !(k.endsWith(" Mode Enabled") && source.includes("Mode Enabled"))
     );
     expect(missing).toEqual([]);
+  });
+});
+
+describe("one table, two spoken languages", () => {
+  const make = (locale?: string) => {
+    const parent = document.createElement("div");
+    document.body.appendChild(parent);
+    return createLezerBlockEditor(parent, "(define (f x y) x)\n(g 1)", {
+      parser: weschemeSpanishParser as never,
+      table: weschemeLocalizedTable,
+      locale,
+    });
+  };
+  const labels = (ed: ReturnType<typeof make>): string[] =>
+    Array.from(ed.view.contentDOM.querySelectorAll("[role=treeitem]")).map(
+      (e) => e.getAttribute("aria-label") ?? ""
+    );
+
+  test("the table offers English and Spanish, English first and the default", () => {
+    const ed = make();
+    expect(ed.locales()).toEqual([
+      { code: "en", name: "English" },
+      { code: "es", name: "Español" },
+    ]);
+    expect(ed.locale()).toBe("en");
+    expect(labels(ed)[0]).toMatch(/function definition/);
+    ed.destroy();
+  });
+
+  test("the `locale` option starts the editor in Spanish", () => {
+    const ed = make("es");
+    expect(ed.locale()).toBe("es");
+    expect(labels(ed)[0]).toMatch(/definición de función/);
+    ed.destroy();
+  });
+
+  test("setLocale says the drawn blocks, the messages and the errors again, and leaves the text and history alone", () => {
+    const ed = make();
+    const text = ed.view.state.doc.toString();
+    const before = ed.view.state.doc;
+    expect(ed.setLocale("es")).toBe(true);
+    expect(labels(ed)[0]).toMatch(/definición de función con 2 argumentos/);
+    expect(ed.msg.and).toBe(" y ");
+    expect(ed.view.state.doc).toBe(before);
+    expect(ed.view.state.doc.toString()).toBe(text);
+    expect(ed.setLocale("en")).toBe(true);
+    expect(labels(ed)[0]).toMatch(/function definition with 2 arguments/);
+    expect(ed.msg.and).not.toBe(" y ");
+    ed.destroy();
+  });
+
+  test("an unknown code is refused and changes nothing", () => {
+    const ed = make();
+    expect(ed.setLocale("fr")).toBe(false);
+    expect(ed.locale()).toBe("en");
+    expect(labels(ed)[0]).toMatch(/function definition/);
+    ed.destroy();
+  });
+
+  test("an edit after the switch is said in the new language", () => {
+    const ed = make();
+    ed.setLocale("es");
+    ed.view.dispatch({ changes: { from: 0, to: 0, insert: "(h 1)\n" } });
+    expect(labels(ed).some((l) => /llamada|expresión/.test(l))).toBe(true);
+    expect(labels(ed).some((l) => /function call|call with/.test(l))).toBe(
+      false
+    );
+    ed.destroy();
+  });
+
+  test("the blocks are the same in both languages", () => {
+    const en = make("en");
+    const es = make("es");
+    expect(en.view.state.doc.toString()).toBe(es.view.state.doc.toString());
+    expect(en.roots().map(shape)).toEqual(es.roots().map(shape));
+    en.destroy();
+    es.destroy();
   });
 });
