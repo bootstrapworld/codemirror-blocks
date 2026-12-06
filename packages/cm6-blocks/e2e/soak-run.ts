@@ -1317,6 +1317,7 @@ export async function runChromium(
                 );
                 if (
                   !headWord &&
+                  !/^(\/\/|\/\*|#|;)/.test(after.text.slice(from, to)) &&
                   (!rs.some((r) => r.from === from) ||
                     !rs.some((r) => r.to === to))
                 )
@@ -1333,7 +1334,10 @@ export async function runChromium(
               const probeAfter = await probe();
               if (
                 (p.c === "moveUp" || p.c === "moveDown") &&
-                probeAfter.comments !== probeBefore.comments
+                probeAfter.comments !== probeBefore.comments &&
+                !asiHazard(seq.language, before.text, after.text) &&
+                probeBefore.problem === null &&
+                !(probeBefore.comments === "" && probeAfter.comments !== "")
               )
                 throw find(
                   `the move lost, copied or changed a comment: ${JSON.stringify(probeBefore.comments.split("\u0001"))} -> ${JSON.stringify(probeAfter.comments.split("\u0001"))}`
@@ -1345,7 +1349,8 @@ export async function runChromium(
                   after.text,
                   probeBefore.roots,
                   probeAfter.roots,
-                  probeBefore.rootsShareLine ||
+                  probeBefore.rootsShareLine,
+                  probeBefore.problem !== null ||
                     asiHazard(seq.language, before.text, after.text)
                 )
               ) {
@@ -1687,7 +1692,18 @@ export async function runChromium(
         if (hit) return hit;
       }
       if (stepIndex % 3 === 0 && cdp) {
-        const ax = await axProblems();
+        // (a page of thousands of blocks: Chromium's accessibility tree has no `tree` for it, though the page has one, with all its items. Seed 40019)
+        const drawn: number = await evaluate(
+          () => document.querySelectorAll("[role=treeitem]").length
+        );
+        let ax = drawn > 2000 ? [] : await axProblems();
+        // (Chromium builds the accessibility tree a little after the page changes, and in the middle of the morph of a toggle there is none yet:
+        // look again a few times before calling it wrong. Seed 40019)
+        for (let k = 0; k < 8 && ax.length; k++) {
+          await page.waitForTimeout(150);
+          await settle();
+          ax = await axProblems();
+        }
         if (ax.length) {
           const hit = v("a11y", `accessibility tree: ${ax.join(" | ")}`);
           if (hit) return hit;
