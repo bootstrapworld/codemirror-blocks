@@ -97,7 +97,13 @@ import {
 } from "./error-report";
 import type { ErrorReport } from "./error-report";
 import { describeKinds, summarizeProgram } from "./summary";
-import { messagesOf, phrase, type Messages } from "./messages";
+import {
+  mergeMessages,
+  messagesOf,
+  phrase,
+  type EditorLocale,
+  type Messages,
+} from "./messages";
 import type { Kind } from "./summary";
 import { structuredView, type Host } from "./structured";
 import { structuredTyping, type Lexical } from "./structured-typing";
@@ -143,6 +149,8 @@ export interface LezerOptions {
   doc?: string | Text;
   value?: string;
   extensions?: Extension;
+  /** the editor's words in other spoken languages, by code ("es"): packs that are optional packages; see `EditorLocale`. `locale` picks one, `ed.setLocale` changes it */
+  editorLocales?: Record<string, EditorLocale>;
   /** the spoken language to start in: a code of the table's `locales` (default: the table's `defaultLocale`, else its own words) */
   locale?: string;
   /** start with every block collapsed */
@@ -837,14 +845,29 @@ export function createLezerBlockEditor(
     typeof b === "string" ? b : String(options.doc ?? options.value ?? "");
   const { parser } = options;
   const baseTable = options.table;
-  const localeList = localesOf(baseTable);
+  const localeList = localesOf(baseTable, options.editorLocales);
   let localeCode = localeList.some((l) => l.code === options.locale)
     ? (options.locale as string)
     : localeList.some((l) => l.code === baseTable.defaultLocale)
       ? (baseTable.defaultLocale as string)
       : localeList[0].code;
   // (the table and the messages are objects that stay the same while the locale changes: everything reads them as they are at the time)
-  const table: BlockTable = { ...localized(baseTable, localeCode) };
+  /** the table's words and the editor's, in `code`: the table's own messages, the editor pack's over them, the table locale's over those */
+  const tableIn = (code: string): BlockTable => {
+    const t = localized(baseTable, code);
+    const pack = options.editorLocales?.[code]?.messages;
+    return pack
+      ? {
+          ...t,
+          messages: mergeMessages(
+            baseTable.messages,
+            pack,
+            baseTable.locales?.[code]?.messages
+          ),
+        }
+      : t;
+  };
+  const table: BlockTable = { ...tableIn(localeCode) };
   const msg: Messages = { ...messagesOf(table.messages) };
   const language = lezerLanguage(parser, table);
   const renderer = new Renderer(language);
@@ -4115,7 +4138,7 @@ export function createLezerBlockEditor(
       if (gone || !localeList.some((l) => l.code === code)) return false;
       if (code === localeCode) return true;
       localeCode = code;
-      const fresh = localized(baseTable, code);
+      const fresh = tableIn(code);
       table.nodes = fresh.nodes;
       table.words = fresh.words;
       table.messages = fresh.messages;

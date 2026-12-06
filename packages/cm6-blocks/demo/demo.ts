@@ -10,11 +10,16 @@ import { keysProbe, keysNodes } from "../spec/keys-probe";
 import { mountModeToggle, ModeToggle } from "../src/mode";
 import { mountKeyProbe } from "./key-probe";
 import { BIG } from "./samples";
+import { spanishEditor } from "../src/locales/es";
+import { withLocales } from "../src/lezer";
 import { schemeParser, schemeTable } from "../src/lang-scheme";
 import { javascriptParser, javascriptTable } from "../src/lang-javascript";
 import { pythonParser, pythonTable } from "../src/lang-python";
-import { weschemeParser } from "@bootstrapworld/cm6-wescheme";
-import { weschemeLocalizedTable } from "@bootstrapworld/cm6-wescheme-spanish";
+import {
+  weschemeParser,
+  weschemeTable,
+  weschemeEs,
+} from "@bootstrapworld/cm6-wescheme";
 
 const LANGS = {
   scheme: {
@@ -33,7 +38,10 @@ const LANGS = {
 `,
   },
   wescheme: {
-    opts: { parser: weschemeParser as never, table: weschemeLocalizedTable },
+    opts: {
+      parser: weschemeParser as never,
+      table: withLocales(weschemeTable, { es: weschemeEs }),
+    },
     sample: `(define-struct point (x y))
 (define (distance a b)
   (sqrt (+ (sqr (- (point-x a) (point-x b)))
@@ -134,6 +142,8 @@ function show(
   const t0 = performance.now();
   ed = createLezerBlockEditor($("editor"), text, {
     ...LANGS[lang].opts,
+    // (the editor's own words in Spanish are a pack of their own, for every language; a language's blocks in Spanish are its table's locale)
+    editorLocales: { es: spanishEditor },
     locale,
     extensions: [
       ...(more.lineNumbers === false ? [] : [lineNumbers()]),

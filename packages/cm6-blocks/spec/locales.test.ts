@@ -2,7 +2,7 @@
 // Several spoken languages on one table: `locales`, `localized`, `withLocales`, the editor's `locale` option and `setLocale`.
 import { localesOf, localized, withLocales, type Locale } from "../src/lezer";
 import { javascriptTable } from "../src/lang-javascript";
-import { englishMessages } from "../src/messages";
+import { englishMessages, mergeMessages } from "../src/messages";
 import { make } from "./helpers";
 
 const fr: Locale = {
@@ -109,5 +109,66 @@ describe("the editor", () => {
     const ed = make("javascript", src, { table, locale: "fr" });
     ed.say("Moved up");
     expect(ed.said[ed.said.length - 1]).toBe("Déplacé vers le haut");
+  });
+});
+
+describe("the editor's own words, a pack of their own", () => {
+  const es = {
+    name: "Español",
+    messages: { nothing: "nada", phrases: { "Moved up": "Arriba" } },
+  };
+  test("mergeMessages puts fixed sentences together and lets later parts win", () => {
+    const m = mergeMessages(
+      { nothing: "a", phrases: { x: "1", y: "2" } },
+      undefined,
+      { nothing: "b", phrases: { y: "3" } }
+    );
+    expect(m.nothing).toBe("b");
+    expect(m.phrases).toEqual({ x: "1", y: "3" });
+    expect(mergeMessages().phrases).toBeUndefined();
+  });
+  test("a pack's code is on offer for a table that has none of its own, once", () => {
+    expect(localesOf(javascriptTable, { es })).toEqual([
+      { code: "en", name: "English" },
+      { code: "es", name: "Español" },
+    ]);
+    expect(localesOf(table, { fr, es }).map((l) => l.code)).toEqual([
+      "en",
+      "fr",
+      "es",
+    ]);
+  });
+  test("the editor says it in the pack's words, and the blocks in English, when the table has no locale", () => {
+    const ed = make("javascript", "f(1);\n", {
+      editorLocales: { es },
+      locale: "es",
+    });
+    expect(ed.locale()).toBe("es");
+    expect(ed.msg.nothing).toBe("nada");
+    ed.say("Moved up");
+    expect(ed.said[ed.said.length - 1]).toBe("Arriba");
+    expect(ed.language.describe(ed.roots()[0])).toMatch(/statement|call/);
+  });
+  test("the table's locale wins over the pack where both have a word", () => {
+    const ed = make("javascript", "f(1);\n", {
+      table: withLocales(javascriptTable, {
+        es: { name: "Español", messages: { nothing: "ninguno" } },
+      }),
+      editorLocales: { es },
+      locale: "es",
+    });
+    expect(ed.msg.nothing).toBe("ninguno");
+    ed.say("Moved up");
+    expect(ed.said[ed.said.length - 1]).toBe("Arriba");
+  });
+  test("switching to English again gives the English words", () => {
+    const ed = make("javascript", "f(1);\n", {
+      editorLocales: { es },
+      locale: "es",
+    });
+    ed.setLocale("en");
+    expect(ed.msg.nothing).toBe(englishMessages.nothing);
+    ed.say("Moved up");
+    expect(ed.said[ed.said.length - 1]).toBe("Moved up");
   });
 });

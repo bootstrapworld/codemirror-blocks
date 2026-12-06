@@ -19,6 +19,7 @@
  * The tree: Program > nodes. A form's keyword is a `Keyword` node (no table row: it is drawn by the row's `keyword`); a list that is a
  * part of a form (a header, parameters, bindings, a clause) has a node type of its own, so the table picks slots by type.
  */
+import { spanishWords, translateError } from "./spanish";
 import {
   NodeProp,
   NodeSet,
@@ -35,6 +36,7 @@ import {
   schemeCss,
   type BlockRow,
   type BlockTable,
+  type Locale,
 } from "@bootstrapworld/cm6-blocks";
 
 // ---- the tree ----
@@ -880,6 +882,18 @@ export const weschemeTable: BlockTable = {
     symbol: { text: "x", kind: "literal" },
   },
   rules: [{ name: "explain", apply: explainWescheme }],
+};
+
+/**
+ * WeScheme's words in Spanish: a locale of its own, not part of the table, so a bundle that never names it does not carry it.
+ * `withLocales(weschemeTable, { es: weschemeEs })`, then `ed.setLocale("es")` or the `locale` option.
+ */
+export const weschemeEs: Locale = {
+  ...spanishWords,
+  explain: (text: string, from?: number, to?: number) => {
+    const m = explainWescheme(text, from, to);
+    return m === undefined ? m : translateError(m);
+  },
 };
 
 export const wescheme6 = lezerLanguage(weschemeParser as never, weschemeTable);

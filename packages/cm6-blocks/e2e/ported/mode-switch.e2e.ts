@@ -44,7 +44,18 @@ test.describe("switching modes", () => {
     );
     const before = await scrollTop(page);
     expect(before).toBeGreaterThan(500);
-    const line = await topLine(page);
+    // (CodeMirror measures the lines it has scrolled to after the jump, and the first line in view moves with it: take the line once it holds still)
+    let last = -1;
+    await expect
+      .poll(async () => {
+        const now = await topLine(page);
+        const still = now === last;
+        last = now;
+        await page.waitForTimeout(150);
+        return still;
+      })
+      .toBe(true);
+    const line = last;
     expect(line).toBeGreaterThan(20);
     const near = async () => Math.abs((await topLine(page)) - line) <= 2;
     await page.getByRole("button", { name: /switch to text mode/i }).click();

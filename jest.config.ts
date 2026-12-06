@@ -150,7 +150,6 @@ export default {
       testMatch: [
         "<rootDir>/packages/cm6-blocks/**/?(*.)+(spec|test).[tj]s?(x)",
         "<rootDir>/packages/cm6-wescheme/**/?(*.)+(spec|test).[tj]s?(x)",
-        "<rootDir>/packages/cm6-wescheme-spanish/**/?(*.)+(spec|test).[tj]s?(x)",
       ],
       testPathIgnorePatterns: ["/node_modules/"],
     },

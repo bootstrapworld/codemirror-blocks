@@ -2,6 +2,7 @@
   "name": "@bootstrapworld/cm6-wescheme",
   "version": "0.0.0",
   "private": true,
+  "sideEffects": false,
   "description": "WeScheme for @bootstrapworld/cm6-blocks: a second Scheme mode, read by a parser of our own",
   "main": "./src/index.ts",
   "scripts": {

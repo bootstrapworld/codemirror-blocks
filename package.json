@@ -8,8 +8,7 @@
   },
   "workspaces": [
     "packages/cm6-blocks",
-    "packages/cm6-wescheme",
-    "packages/cm6-wescheme-spanish"
+    "packages/cm6-wescheme"
   ],
   "scripts": {
     "test": "jest",

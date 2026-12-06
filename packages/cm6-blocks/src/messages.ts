@@ -83,6 +83,32 @@ export const englishMessages: Messages = {
 };
 
 /** the messages of a table: its own over the English ones */
+/**
+ * The editor's words in one spoken language, whatever programming language it is used with: a pack of its own (an optional package, not part
+ * of the editor), given to the editor as `editorLocales: { es: pack }`. A programming language's own `Locale` (blocks, descriptions, error
+ * wording) is the table's. Both are chosen by the same code (`ed.setLocale`).
+ */
+export interface EditorLocale {
+  /** the language's name in itself ("Español"), for a menu */
+  name: string;
+  messages: Partial<Messages>;
+}
+
+/** messages put over each other, later ones first to win; the fixed sentences (`phrases`) are put together, not replaced */
+export const mergeMessages = (
+  ...parts: (Partial<Messages> | undefined)[]
+): Partial<Messages> => {
+  const out: Partial<Messages> = {};
+  for (const p of parts) {
+    if (!p) continue;
+    Object.assign(out, p, {
+      phrases: { ...out.phrases, ...p.phrases },
+    });
+  }
+  if (!Object.keys(out.phrases ?? {}).length) delete out.phrases;
+  return out;
+};
+
 export const messagesOf = (own?: Partial<Messages>): Messages =>
   own ? { ...englishMessages, ...own } : englishMessages;
 

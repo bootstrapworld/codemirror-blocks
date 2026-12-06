@@ -20,7 +20,13 @@ export {
   type LezerLanguage,
   type Locale,
 } from "./lezer";
-export { englishMessages, messagesOf, type Messages } from "./messages";
+export {
+  englishMessages,
+  mergeMessages,
+  messagesOf,
+  type EditorLocale,
+  type Messages,
+} from "./messages";
 export type { BNode, Slot, Language, TextChange } from "./types";
 export { explainError, refusal } from "./explain";
 // the languages that come with the editor, and the look of Scheme (a Scheme-like language draws itself with the same sheet)
@@ -37,3 +43,5 @@ export {
 } from "./lang-javascript";
 export { python, pythonParser, pythonTable } from "./lang-python";
 export { default as schemeCss } from "./css/scheme.css";
+
+export { spanishEditor, spanishMessages } from "./locales/es";

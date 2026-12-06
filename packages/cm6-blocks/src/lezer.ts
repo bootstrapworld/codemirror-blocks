@@ -177,16 +177,24 @@ export function withLocales(
   };
 }
 
-/** the locales of a table, the base language first: `{ code, name }` each */
-export function localesOf(table: BlockTable): { code: string; name: string }[] {
+/**
+ * The spoken languages on offer, the table's own first: those of the table's `locales` and of the editor packs (`editorLocales`), each
+ * once, `{ code, name }`. A code that only the table has says the editor in English; one that only a pack has says the blocks in English.
+ */
+export function localesOf(
+  table: BlockTable,
+  editorLocales?: Record<string, { name: string }>
+): { code: string; name: string }[] {
   const base = table.baseLocale ?? { code: "en", name: "English" };
-  return [
-    base,
-    ...Object.entries(table.locales ?? {}).map(([code, l]) => ({
-      code,
-      name: l.name,
-    })),
-  ];
+  const out = [base];
+  const add = (code: string, name: string): void => {
+    if (!out.some((l) => l.code === code)) out.push({ code, name });
+  };
+  for (const [code, l] of Object.entries(editorLocales ?? {}))
+    add(code, l.name);
+  for (const [code, l] of Object.entries(table.locales ?? {}))
+    add(code, l.name);
+  return out;
 }
 
 /** the table said in `code`: the table's own words over the locale's. An unknown code, or the base language's, is the table itself */

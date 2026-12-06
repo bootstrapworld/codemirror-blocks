@@ -1,22 +1,27 @@
 /** @jest-environment jsdom */
-import { readdirSync, readFileSync } from "fs";
-import { join } from "path";
 import { redo, undo } from "@codemirror/commands";
-import { spanishMessages } from "../src";
+import { spanishEditor } from "@bootstrapworld/cm6-blocks";
 import {
-  weschemeSpanish6,
-  weschemeSpanishParser,
-  weschemeSpanishTable,
-  weschemeLocalizedTable,
+  wescheme6,
+  weschemeParser,
+  weschemeTable as englishTable,
+  weschemeEs,
 } from "../src";
-import { wescheme6, weschemeTable } from "@bootstrapworld/cm6-wescheme";
 import {
   createLezerBlockEditor,
   explainError,
+  lezerLanguage,
   localized,
+  withLocales,
   type BNode,
 } from "@bootstrapworld/cm6-blocks";
 
+// (Spanish is a locale of its own: the host adds it)
+const weschemeTable = withLocales(englishTable, { es: weschemeEs });
+const weschemeSpanish6 = lezerLanguage(
+  weschemeParser as never,
+  localized(weschemeTable, "es")
+);
 const say = (text: string): string[] =>
   weschemeSpanish6.parse(text).map((n) => weschemeSpanish6.describe(n));
 const shape = (n: BNode): string =>
@@ -51,14 +56,15 @@ describe("WeScheme in Spanish", () => {
   });
 
   test("the English table is untouched", () => {
-    expect(weschemeTable.words).toBeUndefined();
+    expect(englishTable.words).toBeUndefined();
+    expect(englishTable.locales).toBeUndefined();
     expect(wescheme6.describe(wescheme6.parse("(define (f x y z) x)")[0])).toBe(
       "f: function definition with 3 arguments: x, y and z"
     );
   });
 
   test("the errors are in Spanish, and WeScheme's stay English", () => {
-    const er = (t: string, table = localized(weschemeSpanishTable)) =>
+    const er = (t: string, table = localized(weschemeTable, "es")) =>
       weschemeSpanish6
         .parse(t)
         .flatMap((n) =>
@@ -78,8 +84,10 @@ describe("WeScheme in Spanish", () => {
     const parent = document.createElement("div");
     document.body.appendChild(parent);
     const ed = createLezerBlockEditor(parent, "(define (f x) x)\n", {
-      parser: weschemeSpanishParser as never,
-      table: weschemeSpanishTable,
+      parser: weschemeParser as never,
+      table: weschemeTable,
+      editorLocales: { es: spanishEditor },
+      locale: "es",
     });
     expect(ed.language.describe(ed.roots()[0])).toBe(
       "f: definición de función con 1 argumento: x"
@@ -95,8 +103,10 @@ describe("what the editor says, in Spanish", () => {
     const parent = document.createElement("div");
     document.body.appendChild(parent);
     return createLezerBlockEditor(parent, text, {
-      parser: weschemeSpanishParser as never,
-      table: weschemeSpanishTable,
+      parser: weschemeParser as never,
+      table: weschemeTable,
+      editorLocales: { es: spanishEditor },
+      locale: "es",
     });
   };
   const key = (el: Element, k: string, mods: KeyboardEventInit = {}) =>
@@ -156,20 +166,6 @@ describe("what the editor says, in Spanish", () => {
     );
     expect(ed.readChildren(call.slots[1].nodes[0])).toBe("sin hijos");
   });
-
-  test("every sentence in the dictionary is one the editor says (a changed English sentence would leave its translation unused)", () => {
-    const dir = join(__dirname, "../../cm6-blocks/src");
-    const source = readdirSync(dir)
-      .filter((f) => f.endsWith(".ts"))
-      .map((f) => readFileSync(join(dir, f), "utf8"))
-      .join("\n");
-    const missing = Object.keys(spanishMessages.phrases ?? {}).filter(
-      (k) =>
-        !source.includes(JSON.stringify(k).slice(1, -1)) &&
-        !(k.endsWith(" Mode Enabled") && source.includes("Mode Enabled"))
-    );
-    expect(missing).toEqual([]);
-  });
 });
 
 describe("one table, two spoken languages", () => {
@@ -177,8 +173,9 @@ describe("one table, two spoken languages", () => {
     const parent = document.createElement("div");
     document.body.appendChild(parent);
     return createLezerBlockEditor(parent, "(define (f x y) x)\n(g 1)", {
-      parser: weschemeSpanishParser as never,
-      table: weschemeLocalizedTable,
+      parser: weschemeParser as never,
+      table: weschemeTable,
+      editorLocales: { es: spanishEditor },
       locale,
     });
   };

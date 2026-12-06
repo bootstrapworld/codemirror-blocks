@@ -110,8 +110,17 @@ field documented):
   x", the program summary, "UNDID: ...", the search announcements, the joiner
   `and`), and `phrases`, a dictionary from a fixed English sentence ("Nothing
   selected") to its translation; a sentence that is not in it is said in English, so
-  a translation can grow a few sentences at a time. `packages/cm6-wescheme-spanish`
-  is the example.
+  a translation can grow a few sentences at a time.
+- `locales`, `baseLocale`, `defaultLocale`: the language in other spoken languages, by
+  code (`es`): each `Locale` gives the rows' `label` and `describe`, `words`, `messages`
+  and the `explain` rule, and what it leaves out is the table's (English). The editor's
+  `locale` option and `ed.setLocale(code)` choose one; `ed.locales()` lists them for a
+  menu. The editor's own words are not the language's: they are an `EditorLocale` pack
+  (`editorLocales: { es: spanishEditor }`, `src/locales/es.ts`), good for every
+  language, picked by the same code. Every locale is a named export of its own and the
+  package is `sideEffects: false`, so a bundle carries only the ones it imports
+  (`withLocales(table, { es })` adds a language's). `packages/cm6-wescheme` exports
+  `weschemeEs` (`src/spanish.ts`) and is the example.
 - `css`: the language's own stylesheet, injected with the core one
   (`src/css/core.css`), under the class `blocks-lang-<lang>` that the editor
   gets from `lang`.
