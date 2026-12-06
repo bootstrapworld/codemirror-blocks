@@ -192,9 +192,18 @@ export function runJsdom(
   const collect =
     (kind: string) =>
     (...a: unknown[]) => {
-      const text = a.map(String).join(" ");
+      // (CMB6_SOAK_STACK=1: an Error is written with its stack, for a replay that needs to know where it was thrown)
+      const text = a
+        .map((x) =>
+          x instanceof Error && process.env.CMB6_SOAK_STACK
+            ? String(x.stack)
+            : String(x)
+        )
+        .join(" ");
       if (!/Not implemented/.test(text))
-        errors.push(`console.${kind}: ${text.slice(0, 300)}`);
+        errors.push(
+          `console.${kind}: ${text.slice(0, process.env.CMB6_SOAK_STACK ? 3000 : 300)}`
+        );
     };
   console.error = collect("error");
   console.warn = collect("warn");
