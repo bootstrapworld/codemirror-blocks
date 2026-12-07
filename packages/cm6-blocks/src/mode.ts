@@ -11,6 +11,8 @@ import {
   endMorph,
   morphing,
   switchWithMorph,
+  lookOf,
+  type Look,
   type OutlineBox,
   type OutlineSource,
 } from "./morph";
@@ -83,7 +85,14 @@ export function openModeError(
 }
 
 /** where the structures of `ed` are, in text and in blocks (morph.ts): the nodes in view, parents before children */
-function outlineSource(ed: LezerBlockEditor): OutlineSource {
+/** the class a node's block is built with (render.ts) */
+const classOf = (n: BNode): string =>
+  `blocks-node blocks-${n.kind} ${n.slots.length ? "blocks-compound" : "blocks-value"}`;
+
+function outlineSource(
+  ed: LezerBlockEditor,
+  looks: Map<string, Look>
+): OutlineSource {
   const { view, renderer } = ed;
   const walk = (
     keep: (n: BNode) => boolean,
@@ -106,9 +115,27 @@ function outlineSource(ed: LezerBlockEditor): OutlineSource {
   };
   return {
     text() {
+      // (the text has no blocks drawn: the look of each kind is read from a hidden block of the class that kind is built with, see render.ts)
+      const probe = view.dom.ownerDocument.createElement("span");
+      Object.assign(probe.style, {
+        position: "absolute",
+        visibility: "hidden",
+        pointerEvents: "none",
+      });
+      probe.setAttribute("aria-hidden", "true");
+      view.dom.appendChild(probe);
+      const lookFor = (n: BNode): Look => {
+        const cls = classOf(n);
+        let l = looks.get(cls);
+        if (!l) {
+          probe.className = cls;
+          looks.set(cls, (l = lookOf(probe)));
+        }
+        return l;
+      };
       const vp = view.viewport;
       const doc = view.state.doc;
-      return walk(
+      const out = walk(
         (n) => n.to >= vp.from && n.from <= vp.to,
         (n, depth, leaf) => {
           const a = view.coordsAtPos(n.from, 1);
@@ -131,6 +158,7 @@ function outlineSource(ed: LezerBlockEditor): OutlineSource {
             id: n.id,
             depth,
             leaf,
+            look: lookFor(n),
             rect: {
               left,
               top,
@@ -140,6 +168,8 @@ function outlineSource(ed: LezerBlockEditor): OutlineSource {
           };
         }
       );
+      probe.remove();
+      return out;
     },
     blocks() {
       return walk(
@@ -149,6 +179,8 @@ function outlineSource(ed: LezerBlockEditor): OutlineSource {
           if (!el) return null;
           const r = el.getBoundingClientRect();
           if (r.width === 0 || r.height === 0) return null;
+          // (remembered: the text has no blocks, and its boxes take the look the blocks of their kind had last)
+          looks.set(classOf(n), lookOf(el));
           return {
             id: n.id,
             depth,
@@ -178,6 +210,8 @@ export function mountModeToggle(
   options: ModeToggleOptions = {}
 ): ModeToggle {
   const cycle = !!options.cycle;
+  /** the look of the blocks of each kind, as last seen (for the outlines of the text) */
+  const looks = new Map<string, Look>();
   const doc = root.ownerDocument;
   const button = doc.createElement("button");
   button.className = "blocks-toggle-btn btn btn-default btn-sm";
@@ -247,7 +281,7 @@ export function mountModeToggle(
           ? options.outlines()
           : options.outlines
       )
-        ? { outlines: outlineSource(ed) }
+        ? { outlines: outlineSource(ed, looks) }
         : {}),
     });
   };

@@ -45,6 +45,8 @@ export type OutlineBox = {
   rect: Rect;
   /** in blocks: the element, read for the look the outline grows into */
   el?: HTMLElement;
+  /** in text: the look its block will have (read from a hidden block of its kind: the text has none drawn) */
+  look?: Look;
 };
 
 /**
@@ -71,7 +73,7 @@ export const outlineStats = {
   drawn: 0,
 };
 
-type Look = {
+export type Look = {
   color: string;
   width: string;
   background: string;
@@ -79,7 +81,7 @@ type Look = {
 };
 
 /** how a block looks (what its box grows into, or from) */
-function lookOf(el: HTMLElement): Look {
+export function lookOf(el: HTMLElement): Look {
   const s = getComputedStyle(el);
   return {
     color: s.borderTopColor,
@@ -91,7 +93,8 @@ function lookOf(el: HTMLElement): Look {
 /** how a structure looks in text: a thin border in the color of its block, no fill */
 const textLook = (block: Look): Look => ({
   color: block.color,
-  width: "1px",
+  // (a block with no border is no box in the text either)
+  width: parseFloat(block.width) > 0 ? "1px" : "0px",
   background: "rgba(0, 0, 0, 0)",
   radius: "3px",
 });
@@ -261,6 +264,10 @@ function makeWord(word: Word, layer: HTMLElement): HTMLElement {
   return el;
 }
 
+/** the look of the block of a box (in text, the one the editor read from a hidden block of its kind) */
+const blockLookOf = (b: OutlineBox): Look =>
+  b.el ? lookOf(b.el) : (b.look ?? FALLBACK);
+
 const FALLBACK: Look = {
   color: "#888",
   width: "1px",
@@ -423,7 +430,7 @@ export function switchWithMorph(
       }
       // (the look of the block, whichever side it is on; the text's is made from it)
       const block = toBlocks ? to : b;
-      const blockLook = block.el ? lookOf(block.el) : FALLBACK;
+      const blockLook = blockLookOf(block);
       const text = textLook(blockLook);
       const [a, z] = toBlocks ? [text, blockLook] : [blockLook, text];
       // (the translation is a transform; the size is the box's own, so that the border and the corners keep their look and are not stretched)
@@ -457,7 +464,7 @@ export function switchWithMorph(
     }
     // (a structure that was not drawn before: it fades in where it is)
     for (const to of [...byId.values()].sort((x, y) => x.depth - y.depth)) {
-      const look = to.el ? lookOf(to.el) : FALLBACK;
+      const look = blockLookOf(to);
       const el = makeBox(to.rect, toBlocks ? look : textLook(look), own, false);
       out.push(el.animate([{ opacity: 0 }, { opacity: 1 }], opts));
     }
@@ -603,8 +610,7 @@ export function switchWithMorph(
       made.appendChild(outlineLayer);
       const own = outlineLayer;
       for (const b of [...boxesBefore].sort((x, y) => x.depth - y.depth)) {
-        const look = b.el ? lookOf(b.el) : undefined;
-        boxEls.set(b.id, makeBox(b.rect, look ?? FALLBACK, own, !look));
+        boxEls.set(b.id, makeBox(b.rect, blockLookOf(b), own, toBlocks));
       }
     }
     fragments = before.map((w) => makeWord(w, made));
