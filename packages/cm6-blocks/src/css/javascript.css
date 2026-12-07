@@ -1,0 +1,169 @@
+/* ---- EXPERIMENT: JavaScript's body-holding statements as C-clamp blocks (loops, function, if/else) ----
+   The block itself is the solid shape: its padding-left is the spine, its first line the header, its padding-bottom the foot. The body is
+   a "mouth" cut out of it in the page's colour, which reaches the block's right edge, so the C is open on the right. Only blocks whose body
+   has braces are clamps (`while (x) y();` stays as it was), and a collapsed one is just its header. */
+.blocks-lang-javascript
+  .blocks-node:is(
+    .blocks-for,
+    .blocks-while,
+    .blocks-do,
+    .blocks-if,
+    .blocks-function
+  ):has(> .blocks-slot > .blocks-block) {
+  --blocks-clamp: #c3e3ca;
+  background-color: var(--blocks-clamp);
+  border: 0;
+  border-radius: 7px;
+  padding: 3px 0 8px 14px;
+  width: fit-content;
+}
+.blocks-lang-javascript
+  .blocks-node.blocks-if:has(> .blocks-slot > .blocks-block) {
+  --blocks-clamp: #f4d9b0;
+}
+.blocks-lang-javascript
+  .blocks-node.blocks-function:has(> .blocks-slot > .blocks-block) {
+  --blocks-clamp: #cfdcf5;
+}
+/* the header: the keyword without its stripe (the shape says what it is), and room after the last thing in it */
+.blocks-lang-javascript
+  .blocks-node:is(
+    .blocks-for,
+    .blocks-while,
+    .blocks-do,
+    .blocks-if,
+    .blocks-function
+  ):has(> .blocks-slot > .blocks-block)
+  > .blocks-operator {
+  border-left: 0;
+  padding-left: 0;
+}
+.blocks-lang-javascript
+  .blocks-node:is(
+    .blocks-for,
+    .blocks-while,
+    .blocks-do,
+    .blocks-if,
+    .blocks-function
+  ):has(> .blocks-slot > .blocks-block)
+  > :is(.blocks-slot, .blocks-args):not(:has(> .blocks-block, > .blocks-if)) {
+  margin-right: 8px;
+}
+/* the mouth */
+.blocks-lang-javascript
+  .blocks-node:is(
+    .blocks-for,
+    .blocks-while,
+    .blocks-do,
+    .blocks-if,
+    .blocks-function
+  ):not(.blocks-collapsed)
+  > .blocks-slot:has(> .blocks-block) {
+  display: block;
+  margin: 3px 0 0;
+}
+.blocks-lang-javascript
+  .blocks-node:is(
+    .blocks-for,
+    .blocks-while,
+    .blocks-do,
+    .blocks-if,
+    .blocks-function
+  )
+  > .blocks-slot
+  > .blocks-block {
+  display: block;
+  margin: 0;
+  padding: 2px 6px 2px 2px;
+  min-width: 7em;
+  border: 0;
+  border-radius: 6px 0 0 6px;
+  background-color: var(--blocks-mouth, #fff);
+}
+/* statements in a mouth are as wide as what they hold, so that the open side reads as open */
+.blocks-lang-javascript .blocks-block > .blocks-args > .blocks-node {
+  width: fit-content;
+}
+/* an empty body keeps a mouth a statement high, and its one gap fills it (a drop anywhere in it goes in) */
+.blocks-lang-javascript .blocks-block > .blocks-args > .blocks-gap:only-child {
+  height: 1.4em;
+}
+
+/* if / else: an E. The "else" word is on the middle bar, and what follows it (a block, or the next if) is the second mouth */
+.blocks-lang-javascript
+  .blocks-node.blocks-if:not(.blocks-collapsed):has(
+    > .blocks-slot > .blocks-block
+  )
+  > .blocks-glue {
+  display: block;
+  margin: 3px 0;
+  color: inherit;
+}
+.blocks-lang-javascript
+  .blocks-node.blocks-if:not(.blocks-collapsed):has(
+    > .blocks-slot > .blocks-block
+  )
+  > .blocks-args:has(> .blocks-node) {
+  display: flex;
+  align-items: stretch;
+  margin: 0;
+}
+.blocks-lang-javascript .blocks-if > .blocks-args > .blocks-gap {
+  height: auto;
+  flex: none;
+}
+.blocks-lang-javascript .blocks-if > .blocks-args > .blocks-node {
+  flex: 1 0 auto;
+  margin: 0;
+}
+.blocks-lang-javascript .blocks-if > .blocks-args > .blocks-block {
+  display: block;
+  padding: 2px 6px 2px 2px;
+  min-width: 7em;
+  border: 0;
+  border-radius: 6px 0 0 6px;
+  background-color: var(--blocks-mouth, #fff);
+}
+/* without an else, the (empty) else list is the foot itself: still a place to drop on */
+.blocks-lang-javascript
+  .blocks-node.blocks-if:not(.blocks-collapsed):has(
+    > .blocks-slot > .blocks-block
+  ):has(> .blocks-args:not(:has(> .blocks-node))) {
+  padding-bottom: 0;
+}
+.blocks-lang-javascript
+  .blocks-node.blocks-if:not(.blocks-collapsed):has(
+    > .blocks-slot > .blocks-block
+  )
+  > .blocks-args:not(:has(> .blocks-node)) {
+  display: flex;
+  height: 8px;
+  margin: 0;
+}
+.blocks-lang-javascript
+  .blocks-if
+  > .blocks-args:not(:has(> .blocks-node))
+  > .blocks-gap {
+  width: 4em;
+  height: 8px;
+}
+
+/* collapsed: only the header bar */
+.blocks-lang-javascript
+  .blocks-node.blocks-collapsed:is(
+    .blocks-for,
+    .blocks-while,
+    .blocks-do,
+    .blocks-if,
+    .blocks-function
+  ):has(> .blocks-slot > .blocks-block) {
+  padding: 3px 8px 3px 14px;
+}
+
+/* (the gap after what follows "else" takes no room, so that the second mouth reaches the open side) */
+.blocks-lang-javascript
+  .blocks-if
+  > .blocks-args:has(> .blocks-node)
+  > .blocks-gap:last-child {
+  margin-right: -4px;
+}
