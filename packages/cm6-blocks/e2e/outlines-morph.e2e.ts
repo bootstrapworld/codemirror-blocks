@@ -95,7 +95,7 @@ test.describe("morph with outlines", () => {
         await page.evaluate((f) => {
           for (const a of document.getAnimations()) {
             a.pause();
-            a.currentTime = f * 450;
+            a.currentTime = f * 900;
           }
         }, f);
         await page.waitForTimeout(60);

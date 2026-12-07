@@ -608,7 +608,7 @@
 }
 .Editor.blocks[data-morphing="play"] .cm-content {
   opacity: 1;
-  animation: cmb-morph-in 450ms ease-out both;
+  animation: cmb-morph-in 900ms ease-out both;
 }
 @keyframes cmb-morph-in {
   from {

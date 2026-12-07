@@ -25,7 +25,7 @@ type Word = {
 };
 
 /** how long the words take to float */
-export const MORPH_MS = 450;
+export const MORPH_MS = 900;
 /** the most words that are animated (the rest appear and disappear) */
 const MAX_WORDS = 400;
 /** what a word is: not spaces, and not brackets */
