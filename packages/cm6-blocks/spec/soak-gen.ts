@@ -175,6 +175,8 @@ export const SNIPPETS: Record<Lang, string[]> = {
     "{a: 1}",
     "x = 2",
     "x + 1",
+    "import m as n",
+    "t = table: a row: 1 end",
   ],
 };
 /** words for text edits: some make a program that does not parse (the editor must live with that) */
@@ -722,7 +724,24 @@ const gen = {
           "end",
         ];
       if (d > 0 && r < 0.42) return ["check:", ...block(d - 1, inFn), "end"];
-      if (r < 0.5) return [`${expr(2)} is ${atom()}`];
+      if (d > 0 && r < 0.45)
+        return [
+          `import ${pick(rnd, NAMES)} as ${pick(rnd, NAMES)}`,
+          `t = table: a, b :: Number`,
+          `  row: ${atom()}, ${atom()}`,
+          `  row: ${atom()}, ${atom()}`,
+          "end",
+        ];
+      if (d > 0 && r < 0.48)
+        return [
+          `data ${pick(rnd, ["Shape", "Tree", "Opt"])}:`,
+          `  | a with:`,
+          `    m(self): ${atom()} end`,
+          `sharing:`,
+          `  n(self): ${atom()} end`,
+          "end",
+        ];
+      if (r < 0.52) return [`${expr(2)} is ${atom()}`];
       if (r < 0.7) return [`${pick(rnd, NAMES)} = ${expr(3)}`];
       return [expr(3)];
     };

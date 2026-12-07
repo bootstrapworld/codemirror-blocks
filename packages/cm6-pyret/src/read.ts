@@ -578,6 +578,13 @@ class Reader {
       )
         return 1;
     }
+    // right after `sharing:` or `with:` a name and a parenthesis are a method, with its colon or without
+    if (
+      t === "NAME" &&
+      this.toks[k + 1]?.t === "PARENNOSPACE" &&
+      (this.toks[k - 1]?.t === "sharing:" || this.toks[k - 1]?.t === "with:")
+    )
+      return 1;
     return 0;
   }
 
@@ -922,8 +929,9 @@ class Reader {
       this.expect(kids, ")");
       return this.node("ImportSpecial", from, kids);
     }
+    // (a bare module name is a `Module`, so that a block does not mistake it for the name that follows `as`)
     return kids[0].from === from
-      ? kids[0]
+      ? { ...kids[0], type: "Module" }
       : this.node("ImportSpecial", from, kids);
   }
 
@@ -1057,12 +1065,13 @@ class Reader {
       !this.at(close) &&
       (this.at("NAME") || this.at("ref") || this.at("method"))
     ) {
-      kids.push(this.field(kids));
+      kids.push(this.field(kids, close !== "}"));
       if (this.at(",")) this.eat(kids);
       else break;
     }
   }
-  field(into: N[]): N {
+  /** `inData`: the fields of a variant or of `sharing:`, where a name and a parenthesis can only be a method (an object's `f(1)` may be a call) */
+  field(into: N[], inData = false): N {
     this.flush(into);
     const from = this.tok.from;
     const kids: N[] = [];
@@ -1083,7 +1092,9 @@ class Reader {
       kids.push(this.binop(kids));
       return this.node("RefField", from, kids);
     }
-    const short = this.isShorthand(this.i);
+    const short =
+      this.isShorthand(this.i) ||
+      (inData && this.toks[this.i + 1]?.t === "PARENNOSPACE");
     kids.push(this.leaf(kids, "Prop", "NAME"));
     // the shorthand `m(self): ... end`, a method without the keyword
     if (short) {

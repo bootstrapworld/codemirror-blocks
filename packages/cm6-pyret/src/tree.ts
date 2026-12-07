@@ -87,6 +87,7 @@ const NAMES = [
   "Because",
   "Spy",
   "Use",
+  "Module",
   "Include",
   "IncludeFrom",
   "Import",

@@ -6,7 +6,13 @@ import {
   refusal,
   type BNode,
 } from "@bootstrapworld/cm6-blocks";
-import { pyret, pyretParser, pyretTable } from "../src";
+import {
+  pyret,
+  pyretEs,
+  pyretParser,
+  pyretTable,
+  translateError,
+} from "../src";
 
 /** kind and value of each block, with its slots, on one line */
 const shape = (n: BNode): string =>
@@ -63,10 +69,23 @@ describe("Pyret blocks", () => {
     expect(kinds("check: 1 is 1 end")).toEqual(["check"]);
   });
 
-  test("forms that are text here", () => {
+  test("imports and tables are blocks; the other module forms are text", () => {
     expect(
-      kinds('include file("a.arr")\nimport x as y\nt = table: a row: 1 end')
-    ).toEqual(["unknown", "unknown", "assign"]);
+      kinds(
+        'include file("a.arr")\nimport x as y\nimport a, b from m\nt = table: a row: 1 end'
+      )
+    ).toEqual(["import", "import", "import", "assign"]);
+    expect(shapes("import x as y")).toEqual([
+      "import{source(literal:x) name(literal:y)}",
+    ]);
+    expect(
+      shapes("t = table: a, b :: Number\n  row: 1, 2\n  row: 3, 4\nend")[0]
+    ).toMatch(
+      /^assign\{binding.*value\(table\{columns\(binding.*binding.*\) rows\(row\{cells\(literal:1 literal:2\)\} row\{cells\(literal:3 literal:4\)\}\)\}\)\}$/
+    );
+    expect(
+      kinds("provide *\nprovide: x end\nuse context x\ninclude from m: * end")
+    ).toEqual(["unknown", "unknown", "unknown", "unknown"]);
   });
 
   test("comments", () => {
@@ -115,6 +134,51 @@ describe("the Pyret language in the editor", () => {
       expect(made).not.toBeNull();
       expect(checkLezerEditor(ed)).toEqual([]);
     }
+    ed.destroy();
+  });
+
+  test("every template kind is one of the toolbar's, and each makes a block of its kind", () => {
+    const ed = mount("x = 1\n");
+    const names = ed.templates().map((t) => t.name);
+    for (const want of [
+      "function",
+      "lambda",
+      "if",
+      "cases",
+      "for",
+      "data",
+      "check",
+      "table",
+      "import",
+    ])
+      expect(names).toContain(want);
+    for (const t of ed.templates()) {
+      const made = ed.insertTemplate(t.name)!;
+      expect(made).not.toBeNull();
+      expect(checkLezerEditor(ed)).toEqual([]);
+      expect(ed.view.state.doc.toString()).not.toMatch(/\$\{/);
+      expect(typeof made.kind).toBe("string");
+    }
+    ed.destroy();
+  });
+
+  test("imports and tables: moves, deletes and the editor stay consistent", () => {
+    const ed = mount(
+      "import a as b\nt = table: x, y\n  row: 1, 2\n  row: 3, 4\nend\nz = 1\n"
+    );
+    const imp = ed.roots()[0];
+    expect(imp.kind).toBe("import");
+    const tbl = all(ed).find((n) => n.kind === "table")!;
+    const rows = slotOf(tbl, "rows");
+    expect(rows.nodes.length).toBe(2);
+    ed.moveNode(rows.nodes[1], { slot: rows, index: 0 });
+    expect(text(ed)).toMatch(/row: 3, 4\s+row: 1, 2/);
+    expect(checkLezerEditor(ed)).toEqual([]);
+    ed.removeNode(all(ed).find((n) => n.kind === "row")!);
+    expect(checkLezerEditor(ed)).toEqual([]);
+    ed.removeNode(ed.roots()[0]);
+    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(ed.roots().map((r) => r.kind)).toEqual(["assign", "assign"]);
     ed.destroy();
   });
 
@@ -262,5 +326,79 @@ describe("the Pyret language in the editor", () => {
     ed.removeNode(x);
     expect(checkLezerEditor(ed)).toEqual([]);
     ed.destroy();
+  });
+});
+
+describe("a method without its colon", () => {
+  test("is one error and the rest reads", () => {
+    for (const t of [
+      "data D:\n | a\nsharing:\n  m(self) 1 end\nend\ny = 1",
+      "data D:\n | a with:\n  m(self) 1 end\nend\ny = 1",
+    ]) {
+      const k = pyret.parse(t).map((n) => n.kind);
+      expect(k.filter((x) => x === "error").length).toBe(1);
+      expect(k[k.length - 1]).toBe("assign");
+      expect(k.length).toBe(2);
+    }
+  });
+});
+
+describe("Pyret parse errors in Spanish", () => {
+  const { readFileSync } = require("fs") as typeof import("fs");
+  /** the sentences of the reader, from its source: each literal inside a `fail(...)` call or given to the tokenizer's BAD tokens, `${...}` replaced by a sample */
+  const sentences = (): string[] => {
+    const src = readFileSync(`${__dirname}/../src/read.ts`, "utf8");
+    const out = new Set<string>();
+    const lit = /`((?:[^`\\]|\\.)*)`|"((?:[^"\\]|\\.)*)"/g;
+    const add = (seg: string) => {
+      for (const l of seg.matchAll(lit)) {
+        const t = l[1] ?? l[2];
+        if (/\s/.test(t) && !/^[A-Z]+$/.test(t)) out.add(t);
+      }
+    };
+    for (const m of src.matchAll(/this\.fail\(/g)) {
+      let d = 1;
+      let j = m.index! + m[0].length;
+      while (d) {
+        if (src[j] === "(") d++;
+        else if (src[j] === ")") d--;
+        j++;
+      }
+      add(src.slice(m.index! + m[0].length, j - 1));
+    }
+    for (const m of src.matchAll(/"BAD",\s*[^`"]*?(`[^`]*`|"[^"]*")/g))
+      add(m[1]);
+    return [...out];
+  };
+
+  test("every sentence of the reader has a translation", () => {
+    const all = sentences();
+    expect(all.length).toBeGreaterThan(15);
+    for (const s of all) {
+      // a template: `${...}` stands for a token, a name or an operator
+      const sample = s.replace(/\$\{[^}]*\}/g, "'x'");
+      if (/\$\{/.test(s) && /^\$\{/.test(s)) continue; // (the conditional of "the left of = ...": both of its sentences are listed below)
+      expect(translateError(sample)).not.toBe(sample);
+    }
+    for (const s of [
+      "the left of = must be a name",
+      "unexpected +",
+      "expected end, found the end of the program",
+      "expected a name, found 'x'",
+      "expected ( for the parameters, found the end of the program",
+      "expected an annotation, found the end of the program",
+    ])
+      expect(translateError(s)).not.toBe(s);
+  });
+
+  test("the Spanish locale explains an error in Spanish", () => {
+    const text = "fun f(x): x";
+    expect(pyretEs.explain!(text)).toBe(
+      "se esperaba end, pero el programa termina"
+    );
+    expect(pyretEs.explain!("x = 1")).toBeUndefined();
+    expect(translateError("expected end, found 'x'")).toBe(
+      "se esperaba end, pero se encontró 'x'"
+    );
   });
 });

@@ -13,7 +13,7 @@ import {
 import { explainPyret, pyretErrors, pyretParser } from "./tree";
 
 export { pyretErrors, pyretParser, explainPyret };
-export { pyretEs } from "./spanish";
+export { pyretEs, translateError } from "./spanish";
 
 const leaf = (kind: string, label: string, dataType?: string): BlockRow => ({
   kind,
@@ -91,6 +91,7 @@ export const pyretTable: BlockTable = {
   nodes: {
     Name: leaf("literal", "name", "symbol"),
     Prop: leaf("literal", "property"),
+    Module: leaf("literal", "module"),
     Number: leaf("literal", "number", "number"),
     String: leaf("literal", "string", "string"),
     Boolean: leaf("literal", "boolean", "boolean"),
@@ -368,6 +369,37 @@ export const pyretTable: BlockTable = {
     Sharing: keyed("with", "sharing", "sharing", undefined, [
       list("fields", "*"),
     ]),
+    Include: keyed("import", "include", "include", "include ${source}", [
+      one("source", ["Module", "ImportSpecial"]),
+    ]),
+    Import: keyed("import", "import", "import", "import ${source} as ${name}", [
+      one("source", ["Module", "ImportSpecial"]),
+      { ...one("name", ["Name"]), before: " as " },
+    ]),
+    ImportFrom: keyed(
+      "import",
+      "import from",
+      "import",
+      "import ${names.length|name|names} from ${source}",
+      [
+        list("names", ["Name"]),
+        { ...one("source", ["Module", "ImportSpecial"]), before: " from " },
+      ]
+    ),
+    Table: keyed(
+      "table",
+      "table",
+      "table:",
+      "table with ${columns.length|column|columns} and ${rows.length|row|rows}",
+      [list("columns", ["TableHeader"]), list("rows", ["TableRow"])]
+    ),
+    TableHeader: {
+      kind: "binding",
+      label: "column",
+      describe: "${name}[?ann:, a ${ann}]",
+      slots: [one("name", ["Name"]), ann("ann", " :: ")],
+    },
+    TableRow: keyed("row", "row", "row:", "row", [list("cells", "*")]),
     Check: keyed("check", "check block", "check", "check block", [
       list("title", ["String"]),
       one("body", BLOCK),
@@ -427,10 +459,7 @@ export const pyretTable: BlockTable = {
   // the forms that are text here: modules, tables, reactors and the rest of the language's corners
   opaque: [
     "Use",
-    "Include",
     "IncludeFrom",
-    "Import",
-    "ImportFrom",
     "ImportSpecial",
     "Provide",
     "ProvideBlock",
@@ -439,7 +468,6 @@ export const pyretTable: BlockTable = {
     "MultiLet",
     "Letrec",
     "TypeLet",
-    "Table",
     "TableSelect",
     "TableSieve",
     "TableOrder",
@@ -457,6 +485,9 @@ export const pyretTable: BlockTable = {
     items: ", ",
     fields: ", ",
     names: ", ",
+    columns: ", ",
+    cells: ", ",
+    rows: "\n",
     types: ", ",
     roots: "\n",
   },
@@ -477,6 +508,27 @@ export const pyretTable: BlockTable = {
     "if-else": {
       text: "if ${test}:\n  ${then}\nelse:\n  ${else}\nend",
       kind: "if",
+      stmt: true,
+    },
+    if: { text: "if ${test}:\n  ${then}\nend", kind: "if", stmt: true },
+    cases: {
+      text: "cases(${type|Any}) ${value}:\n  | ${pattern|empty} => ${body}\n  | else => ${other}\nend",
+      kind: "switch",
+      stmt: true,
+    },
+    data: {
+      text: "data ${name|D}:\n  | ${variant|v}\nend",
+      kind: "class",
+      stmt: true,
+    },
+    table: {
+      text: "table: ${column|a}, ${other|b}\n  row: ${x}, ${y}\nend",
+      kind: "table",
+      stmt: true,
+    },
+    import: {
+      text: "import ${module|m} as ${name|M}",
+      kind: "import",
       stmt: true,
     },
     when: { text: "when ${test}:\n  ${body}\nend", kind: "while", stmt: true },
