@@ -236,7 +236,9 @@
   padding-right: 0;
 }
 .blocks-lang-scheme .blocks-define > .blocks-slot[data-slot="name"],
-.blocks-lang-scheme .blocks-define > .blocks-slot[data-slot="params"],
+.blocks-lang-scheme
+  .blocks-define
+  > .blocks-slot:is([data-slot="params"], [data-slot="names"]),
 .blocks-lang-scheme .blocks-lambda > .blocks-slot[data-slot="params"] {
   grid-column: 3;
   grid-row: 1;
@@ -270,7 +272,9 @@
   word-spacing: 4px;
 }
 .blocks-lang-scheme
-  .blocks-define:not(.blocks-collapsed):has(> .blocks-slot[data-slot="params"])
+  .blocks-define:not(.blocks-collapsed):has(
+    > .blocks-slot:is([data-slot="params"], [data-slot="names"])
+  )
   > .blocks-operator::after {
   content: " (";
   white-space: pre;
@@ -299,10 +303,10 @@
   background: #fff;
   border: 2px inset #d3d3d3;
 }
-/* the parameters of a function definition: a block of their own, drawn flat inside the strip, with the closing bracket after them */
+/* the parameters of a function definition (and, in WeScheme, of a lambda and the names of define-values): a block of their own, drawn flat inside the strip, with the closing bracket after them */
 .blocks-lang-scheme
-  .blocks-define
-  > .blocks-slot[data-slot="params"]
+  :is(.blocks-define, .blocks-lambda)
+  > .blocks-slot:is([data-slot="params"], [data-slot="names"])
   > .blocks-params {
   display: inline-flex;
   flex-direction: row;
@@ -314,8 +318,8 @@
   cursor: default;
 }
 .blocks-lang-scheme
-  .blocks-define
-  > .blocks-slot[data-slot="params"]
+  :is(.blocks-define, .blocks-lambda)
+  > .blocks-slot:is([data-slot="params"], [data-slot="names"])
   > .blocks-params::after {
   content: ")";
   color: #fff;
@@ -323,8 +327,8 @@
   align-self: center;
 }
 .blocks-lang-scheme
-  .blocks-define
-  > .blocks-slot[data-slot="params"]
+  :is(.blocks-define, .blocks-lambda)
+  > .blocks-slot:is([data-slot="params"], [data-slot="names"])
   > .blocks-params
   > .blocks-args {
   display: inline-flex;
@@ -338,8 +342,8 @@
   align-items: center;
 }
 .blocks-lang-scheme
-  .blocks-define
-  > .blocks-slot[data-slot="params"]
+  :is(.blocks-define, .blocks-lambda)
+  > .blocks-slot:is([data-slot="params"], [data-slot="names"])
   > .blocks-params
   > .blocks-args
   > .blocks-gap {
@@ -348,14 +352,52 @@
   width: 10px;
 }
 .blocks-lang-scheme
-  .blocks-define
-  > .blocks-slot[data-slot="params"]
+  :is(.blocks-define, .blocks-lambda)
+  > .blocks-slot:is([data-slot="params"], [data-slot="names"])
   > .blocks-params
   > .blocks-args
   > .blocks-literal {
   background: #fff;
   border: 2px inset #d3d3d3;
   font-weight: normal;
+}
+/* define-struct (WeScheme): the word and the name in the strip, the fields under them */
+.blocks-lang-scheme .blocks-struct {
+  display: inline-grid;
+  grid-template-columns: 1fr auto auto 1fr;
+  align-items: stretch;
+  background:
+    linear-gradient(#000, #000) 0 -2px / 100% 22px no-repeat,
+    #eee;
+}
+.blocks-lang-scheme .blocks-struct > .blocks-operator {
+  grid-column: 2;
+  grid-row: 1;
+  background: none;
+  border-radius: 0;
+  padding-right: 0;
+}
+.blocks-lang-scheme .blocks-struct > .blocks-slot[data-slot="name"] {
+  grid-column: 3;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  padding: 1px 5px 1px 0;
+  flex-grow: 0;
+  background: none;
+  transform: translate(0, -2px);
+}
+.blocks-lang-scheme
+  .blocks-struct
+  > .blocks-slot[data-slot="name"]
+  > .blocks-literal {
+  background: transparent;
+  border: 2px inset #000;
+  font-weight: bold;
+}
+.blocks-lang-scheme .blocks-struct > .blocks-slot[data-slot="fields"] {
+  grid-column: 1 / 5;
+  grid-row: 2;
 }
 /* the name and parameters of a lambda, a call that is not a block of its own here */
 .blocks-lang-scheme .blocks-slot[data-slot="params"] > .blocks-call {
