@@ -173,12 +173,13 @@ const meets = (r: Word["rect"], v: DOMRect) =>
 function collectWords(root: HTMLElement, parts: MorphParts): Word[] {
   const lines = parts.lines;
   const view = viewOf(root, parts);
-  // (a screen above and below the view: the lines CodeMirror has drawn)
+  // (the words in view, and a little around it: a word that floats is in view at both ends (see `animate`), and words from further away would
+  // only be matched with the wrong ones: the two modes show different amounts of the program on a screen)
   const near = new DOMRect(
     view.left,
-    view.top - view.height,
+    view.top - 24,
     view.width,
-    view.height * 3
+    view.height + 48
   );
   const words: Word[] = [];
   const range = document.createRange();
@@ -493,7 +494,7 @@ export function switchWithMorph(
     const outlineRuns = mp.outlines && outlineLayer ? animateBoxes(view) : [];
     // (a word that would have to travel far, from or to a place outside the view, is not the same word: the two lists cover other parts of the
     // program, and the match by order pairs the words at their edges with whatever is nearest in the list. It fades, where it is)
-    const reach = Math.max(200, (view?.height ?? 800) * 0.6);
+    const reach = Math.max(150, (view?.height ?? 800) * 0.25);
     // (nor does a word float in from below the view, or out to it: it is in view at both ends, or it fades)
     const pairs = match(before, after).filter(
       ([i, j]) =>
