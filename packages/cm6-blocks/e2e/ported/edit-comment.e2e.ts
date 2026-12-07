@@ -224,9 +224,15 @@ test.describe("a comment that goes with no block", () => {
     const box = page.locator("input:focus, textarea:focus");
     await expect(box).toBeVisible();
     await page.keyboard.type("a note");
-    const b = (await box.boundingBox())!;
-    const blk = (await g.boundingBox())!;
-    const ed = (await page.locator(".cm-editor").boundingBox())!;
+    // (measured in one go: the editor can still scroll a line just after the typing, which would move one and not the other between two reads)
+    const { b, blk, ed } = await g.evaluate((node) => {
+      const rect = (el: Element) => el.getBoundingClientRect().toJSON();
+      return {
+        b: rect(document.activeElement!),
+        blk: rect(node),
+        ed: rect(document.querySelector(".cm-editor")!),
+      };
+    });
     // (the box hangs at the top of its block, and the block grows to make room for it, so that nothing of the block is under it)
     expect(Math.abs(b.y - blk.y)).toBeLessThan(6);
     expect(blk.height).toBeGreaterThan(b.height + 10);
