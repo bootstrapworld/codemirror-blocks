@@ -276,6 +276,17 @@ export function mountModeToggle(
     switchWithMorph(root, toBlocks, () => ed.setMode(next) === null, {
       scroller: ed.view.scrollDOM,
       lines: ed.view.contentDOM,
+      anchor: {
+        save() {
+          const { view } = ed;
+          const pad = view.documentPadding.top;
+          const top = view.scrollDOM.scrollTop;
+          const b = view.lineBlockAtHeight(top - pad);
+          const off = b.top + pad - top;
+          const pos = b.from;
+          return () => view.lineBlockAt(pos).top + pad - off;
+        },
+      },
       ...((
         typeof options.outlines === "function"
           ? options.outlines()

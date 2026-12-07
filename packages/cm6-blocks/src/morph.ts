@@ -61,6 +61,12 @@ export type MorphParts = {
   scroller: HTMLElement;
   lines: HTMLElement;
   outlines?: OutlineSource;
+  /**
+   * Keeps the same part of the program on the screen across the switch: `save()` is called before it and notes what is at the top of the
+   * view; the function it returns, called after, gives the scroll position that puts that part at the same place again. (The other mode has
+   * other heights, and left alone the editor can come to rest on another part: the words would then slide in from far away.)
+   */
+  anchor?: { save(): () => number };
 };
 
 /** the most outline boxes that are animated */
@@ -357,6 +363,8 @@ export function switchWithMorph(
   let boxesBefore: OutlineBox[] = [];
   const boxEls = new Map<number, HTMLElement>();
   let outlineLayer: HTMLElement | undefined;
+  /** the scroll position that keeps the part of the program that was on the screen (see `anchor`) */
+  let restore: (() => number) | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const stop = (delayToolbar = false) => {
@@ -549,8 +557,21 @@ export function switchWithMorph(
     let last = "";
     let still = 0;
     let tries = 0;
+    let fixes = 0;
     const wait = () => {
       if (done) return;
+      // (the same part of the program where it was: the heights of the lines are estimated until they are measured, so this goes on while they change)
+      if (restore && fixes < 10) {
+        const want = restore();
+        if (Math.abs(want - mp.scroller.scrollTop) > 1) {
+          fixes++;
+          mp.scroller.scrollTop = want;
+          still = 0;
+          last = "";
+          timer = setTimeout(wait, 16);
+          return;
+        }
+      }
       const now = collectWords(root, mp);
       // (the same words in the same places as the frame before)
       const seen = now
@@ -577,6 +598,7 @@ export function switchWithMorph(
     if (done || !waiting) return;
     waiting = false;
     before = collectWords(root, mp);
+    restore = mp.anchor?.save();
     if (!before.length) {
       switchOnce();
       stop(true);
