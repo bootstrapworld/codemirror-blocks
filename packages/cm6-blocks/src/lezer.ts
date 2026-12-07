@@ -1043,7 +1043,30 @@ export function insertChange(
         };
     }
   }
+  // (a snippet that ends in a line comment, put before another block on a separator with no line break: the block would be part of the comment.
+  // Soak seed 332161: a comment moved up past a list item became `# comment, 'walk'`)
+  if (endsInLineComment(table, snippet) && !sep.includes("\n"))
+    return {
+      from: at,
+      to: at,
+      insert: snippet + "\n" + (own.trim() ? "" : own),
+    };
   return { from: at, to: at, insert: snippet + sep };
+}
+
+/** is the last line of `snippet` a line comment of the table's language, alone on its line (a block with a comment after it is dealt with elsewhere: the comment goes above it)? */
+function endsInLineComment(table: BlockTable, snippet: string): boolean {
+  const sign =
+    table.lang === "javascript"
+      ? "//"
+      : table.lang === "python" || table.lang === "pyret"
+        ? "#"
+        : table.lang === "scheme" || table.lang === "wescheme"
+          ? ";"
+          : "";
+  const t = snippet.slice(snippet.lastIndexOf("\n") + 1).trim();
+  // (`#|` starts a block comment in Pyret and Scheme)
+  return !!sign && t.startsWith(sign) && !(sign !== "//" && t[1] === "|");
 }
 
 /**

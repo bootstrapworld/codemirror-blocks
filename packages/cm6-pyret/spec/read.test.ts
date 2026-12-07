@@ -101,6 +101,20 @@ describe("the Pyret reader", () => {
     check(text);
   });
 
+  test("a comment before a variant, a row or a branch, or alone in a body, stays inside the tree (soak seeds 351141, 366849, 310795, 326231)", () => {
+    for (const t of [
+      "data Tree:\n  | a\n  # note\n  | b(acc :: Number)\nend\n",
+      "data Opt:\n # c\n | a\n  | b(lst :: Number)\nend\n",
+      "t = table: a, b :: Number\n  # TODO: fix\n  row: true, 68\n  row: true, 35\nend",
+      "if x:\n  f()\nelse if y:\n  # note\nelse:\n  h()\nend\n[list: 1, 2]",
+      "if x: 1 else: # c\nend",
+      "fun f():\n  # only a comment\nend\nx = 1",
+    ]) {
+      expect(pyretErrors(t)).toEqual([]);
+      check(t);
+    }
+  });
+
   test("a broken form is one error up to its own end", () => {
     const t = "fun f(: if a: 1 else: 2 end end\nx = 1";
     expect(pyretErrors(t).length).toBe(1);

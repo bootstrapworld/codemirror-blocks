@@ -495,7 +495,10 @@ class Reader {
     return `'${this.text.slice(t.from, t.to)}'`;
   }
   node(type: string, from: number, kids: N[]): N {
-    return { type, from, to: this.last, kids };
+    // a comment before the node's first token went into its kids (`eat` flushes the token's comments): the node begins where its first kid
+    // does, so that no child lies outside its parent (soak seeds 351141, 366849, 310795, 326231: a comment before a variant or a table row)
+    const first = kids.length ? kids[0].from : from;
+    return { type, from: Math.min(from, first), to: this.last, kids };
   }
   /** a leaf made of the next token */
   leaf(into: N[], type: string, t: string): N {
@@ -601,6 +604,8 @@ class Reader {
       to: body.length ? body[body.length - 1].to : from,
       kids: body,
     };
+    // (comments are no tokens: a body of comments only must still be inside the node that holds it; soak seed 326231)
+    this.last = Math.max(this.last, n.to);
     kids.push(n);
     return n;
   }

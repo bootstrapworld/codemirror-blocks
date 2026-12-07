@@ -244,6 +244,29 @@ describe("findings of the keys op", () => {
       })
     ).toBeNull();
   });
+  test("seed 332161 (python): Alt-PageUp on the last comment of a list moves it before the item, and the item must not end up on the comment's line", () => {
+    const code =
+      "\"\"\"Various types of useful iterators and generators.\"\"\"\n\n__all__ = [\n    'body_line_iterator',\n    'typed_subpart_iterator',\n    'walk',\n    # Do not include _structure() since it's part of the debugging API.\n    ]\n\n";
+    expect(
+      runJsdom({
+        engine: "jsdom",
+        seed: 332161,
+        language: "python",
+        code,
+        motion: "reduced",
+        steps: [
+          {
+            op: "structuredType",
+            a: 0.7439564550295472,
+            len: 0,
+            how: "paste",
+            w: "'a",
+          },
+          keys("structured", 0.8639558230061084, ["moveUp"]),
+        ],
+      })
+    ).toBeNull();
+  });
   test("seed 118 (scheme): moving define-struct down past 3d-point (which the grammar reads as 3 and d-point) glues the text into (3 define-structd-point ...)", () => {
     const code = "(define-struct 3d-point (x y z))\n";
     expect(
