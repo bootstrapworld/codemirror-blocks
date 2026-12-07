@@ -1,6 +1,7 @@
 // EXPERIMENT: a page that runs the Lezer block editor in a browser.
 import { redo, undo } from "@codemirror/commands";
-import { EditorView, lineNumbers } from "@codemirror/view";
+import { StateEffect, StateField } from "@codemirror/state";
+import { Decoration, EditorView, lineNumbers } from "@codemirror/view";
 import {
   checkLezerEditor,
   createLezerBlockEditor,
@@ -190,6 +191,48 @@ function detectStale(): boolean {
   }
 }
 
+/** the page's own marks, to try from the console what the old editor's `markText` did: `demo.mark("1", "background: yellow")` */
+const addMark = StateEffect.define<{
+  from: number;
+  to: number;
+  style: string;
+} | null>();
+const pageMarks = StateField.define({
+  create: () => Decoration.none,
+  update(marks, tr) {
+    marks = marks.map(tr.changes);
+    for (const e of tr.effects)
+      if (e.is(addMark)) {
+        const v = e.value;
+        marks = v
+          ? marks.update({
+              add: [
+                Decoration.mark({ attributes: { style: v.style } }).range(
+                  v.from,
+                  v.to
+                ),
+              ],
+              sort: true,
+            })
+          : Decoration.none;
+      }
+    return marks;
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
+
+/** mark the `nth` place where `code` is written; false if it is not in the program. Only the text of a whole block shows in block mode */
+function mark(code: string, style: string, nth = 0): boolean {
+  const doc = ed!.view.state.doc.toString();
+  let from = doc.indexOf(code);
+  for (let i = 0; i < nth && from >= 0; i++) from = doc.indexOf(code, from + 1);
+  if (from < 0) return false;
+  ed!.view.dispatch({
+    effects: addMark.of({ from, to: from + code.length, style }),
+  });
+  return true;
+}
+
 function show(
   text: string,
   reconcile = true,
@@ -207,6 +250,7 @@ function show(
     editorLocales: { es: spanishEditor },
     locale,
     extensions: [
+      pageMarks,
       ...(more.lineNumbers === false ? [] : [lineNumbers()]),
       ...(more.lineWrapping ? [EditorView.lineWrapping] : []),
     ],
@@ -243,6 +287,8 @@ function show(
     show,
     loadBig,
     loadSample,
+    mark,
+    clearMarks: () => ed!.view.dispatch({ effects: addMark.of(null) }),
     undo: () => undo(ed!.view),
     redo: () => redo(ed!.view),
     check: () => checkLezerEditor(ed!),
