@@ -185,14 +185,25 @@
   cursor: grabbing;
   user-select: none;
 }
+/* (a drag makes the gaps easier to hit WITHOUT changing the layout: the extra room is a pseudo-element out of the flow, which
+   `elementFromPoint` counts as the gap. Gaps that grew would grow every block around them, and move the target the pointer is going to) */
 .blocks-dragging .blocks-gap {
-  width: 12px;
   transition: none;
-} /* (no animation: where a gap is must not change while the pointer travels to it) */
-.blocks-dragging .blocks-block > .blocks-args > .blocks-gap,
-.blocks-dragging .blocks-body > .blocks-args > .blocks-gap {
-  width: auto;
-  height: 8px;
+}
+.blocks-dragging .blocks-gap::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  right: -4px;
+}
+.blocks-dragging .blocks-block > .blocks-args > .blocks-gap::after,
+.blocks-dragging .blocks-body > .blocks-args > .blocks-gap::after {
+  left: 0;
+  right: 0;
+  top: -2px;
+  bottom: -3px;
 }
 .blocks-drag-source {
   opacity: 0.5;

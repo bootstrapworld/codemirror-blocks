@@ -195,6 +195,9 @@
 .blocks-lang-scheme .blocks-gap.blocks-gap-active::after {
   content: none; /* (scheme colours the gap itself, whose size is the same hovered or not) */
 }
+.blocks-lang-scheme .blocks-gap::after {
+  content: none; /* (these gaps are big enough to hit as they are, drag or no drag) */
+}
 .blocks-lang-scheme .blocks-dragging .blocks-gap {
   width: auto;
   background: transparent;
