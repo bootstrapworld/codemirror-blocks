@@ -389,7 +389,7 @@ export async function runChromium(
         const len = v.state.doc.length;
         const from = Math.min(len, Math.floor(a * (len + 1)));
         v.focus();
-        v.dispatch({ selection: { anchor: from } });
+        v.dispatch({ selection: { anchor: from }, scrollIntoView: true });
       },
       Number(a) as any
     );
@@ -771,7 +771,7 @@ export async function runChromium(
           const len = v.state.doc.length;
           const from = Math.min(len, Math.floor(a.a * (len + 1)));
           v.focus();
-          v.dispatch({ selection: { anchor: from } });
+          v.dispatch({ selection: { anchor: from }, scrollIntoView: true });
         }, s as any);
         if (s.nl) await page.keyboard.press("Enter");
         await page.keyboard.type(String(s.w));
@@ -831,7 +831,10 @@ export async function runChromium(
         } else {
           if (blocks) await toggleAndSettle();
           if ((await mode()) !== "text") return;
+          // (the caret is on the screen when a person composes. Chrome's emulated input method, begun with the caret far outside the view,
+          // replaced everything from the start of the document with the composed text once the editor scrolled to it: Pyret seed 10757)
           await caretAt(s.a);
+          await settle();
         }
         for (const p of parts) {
           // (the composition goes to the element that has the focus: if the box lost it, there is no composition to go on with)

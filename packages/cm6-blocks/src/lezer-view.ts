@@ -32,6 +32,7 @@ import {
   Transaction,
 } from "@codemirror/state";
 import {
+  BlockType,
   Decoration,
   DecorationSet,
   EditorView,
@@ -1212,15 +1213,14 @@ export function createBlockEditor(
    * the old one on the page; nothing draws them until the next change, and CodeMirror's own mouse selection (a press on the text, a drag
    * of a block) asks it for the position under the pointer in the meantime: `posAtCoords` finds no line for the block the height map
    * puts there ("Cannot read properties of null (reading 'length')" in `scanTile`). The check above waits two frames; this one runs as
-   * soon as the update that ended in it has finished (a microtask, an update cannot start inside one), and draws again if no line of the
-   * page lies in the viewport. At most a few tries in a row (a viewport that never settles is CodeMirror's to settle).
+   * soon as the update that ended in it has finished, and draws again if a line of the
+   * viewport is not on the page. At most a few tries in a row (a viewport that never settles is CodeMirror's to settle).
    */
   let redraws = 0;
   let redrawReset: ReturnType<typeof requestAnimationFrame> | null = null;
-  const redrawIfUndrawn = (): void => {
-    if (redraws >= 4 || typeof queueMicrotask === "undefined") return;
-    queueMicrotask(() => {
-      if (gone || !isBlockMode() || !viewportUndrawn()) return;
+  const redrawIfUndrawn = (measured: boolean): void => {
+    const redraw = (): void => {
+      if (gone || redraws >= 4 || !isBlockMode() || !viewportUndrawn()) return;
       redraws++;
       if (redrawReset === null && typeof requestAnimationFrame !== "undefined")
         redrawReset = requestAnimationFrame(() =>
@@ -1230,10 +1230,39 @@ export function createBlockEditor(
           })
         );
       view.dispatch({});
-    });
+    };
+    // (after a measure, at once: CodeMirror measures inside its own `posAtCoords`, which goes on to read the page as soon as the measure
+    // returns, so a microtask comes too late: Pyret soak seed 10121, a long press. Not for the update of a transaction, whose dispatch has
+    // more to do after it)
+    if (
+      measured &&
+      (view as unknown as { updateState: number }).updateState === 0
+    )
+      redraw();
+    else if (typeof queueMicrotask !== "undefined") queueMicrotask(redraw);
   };
-  /** true when the page has lines, and none of them is one that the viewport holds */
+  /**
+   * true when the page has not drawn what the viewport holds: a line of text of the viewport has no line on the page (the case that
+   * `posAtCoords` throws on, also when other lines of the viewport are drawn: Pyret soak seed 10121), or the page has lines and none of
+   * them is one that the viewport holds
+   */
   const viewportUndrawn = (): boolean => {
+    // (CodeMirror's own lookup, as `posAtCoords` makes it; not public)
+    const dv = (
+      view as unknown as {
+        docView?: { lineAt?(pos: number, side: number): unknown };
+      }
+    ).docView;
+    if (
+      dv?.lineAt &&
+      view.viewportLineBlocks.some(
+        (b) =>
+          b.type === BlockType.Text &&
+          !dv.lineAt!(b.from, 2) &&
+          !dv.lineAt!(b.from, -2)
+      )
+    )
+      return true;
     const vp = view.viewport;
     let any = false;
     for (const el of Array.from(
@@ -2584,7 +2613,7 @@ export function createBlockEditor(
       if (u.heightChanged || u.viewportChanged) checkGutterLater();
       if (u.viewportChanged) {
         checkDrawnLater();
-        redrawIfUndrawn();
+        redrawIfUndrawn(!u.transactions.length);
       }
     }),
     // typing or pasting at the top level (no block under the change) is held in a pending box, not written: nothing half-typed
