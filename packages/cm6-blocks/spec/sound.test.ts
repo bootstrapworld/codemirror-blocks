@@ -9,7 +9,7 @@ import { walk } from "../src/doc";
 import type { LezerBlockEditor } from "../src/lezer-view";
 import type { BNode } from "../src/types";
 
-const LANGS = ["scheme", "wescheme", "javascript", "python"];
+const LANGS = ["scheme", "wescheme", "javascript", "python", "pyret"];
 const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
   el.dispatchEvent(
     new KeyboardEvent("keydown", {
@@ -244,7 +244,9 @@ describe.each(LANGS)("sounds: %s", (l) => {
         ? "(f 1 2)\n(if x 1 2)\n"
         : l === "javascript"
           ? "f(1, 2);\nif (x) { f(1); } else { f(2); }\n"
-          : "f(1, 2)\nif x:\n    f(1)\nelse:\n    f(2)\n"
+          : l === "pyret"
+            ? "f(1, 2)\nif x: f(1) else: f(2) end\n"
+            : "f(1, 2)\nif x:\n    f(1)\nelse:\n    f(2)\n"
     );
     const one = all(ed).find(
       (n) =>

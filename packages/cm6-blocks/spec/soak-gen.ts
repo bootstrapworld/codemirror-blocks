@@ -41,12 +41,13 @@ import * as path from "path";
 import { DEFAULT_KEYS } from "../src/keys";
 
 export type Rnd = () => number;
-export type Lang = "scheme" | "wescheme" | "javascript" | "python";
+export type Lang = "scheme" | "wescheme" | "javascript" | "python" | "pyret";
 export const LANG_NAMES: Lang[] = [
   "scheme",
   "wescheme",
   "javascript",
   "python",
+  "pyret",
 ];
 /** the languages a sequence's language is drawn from when none is asked for: the three there were before WeScheme, so that the seeds of earlier soaks keep their language (a Scheme draw becomes WeScheme for half the seeds, by a draw of its own: see `makeSequence`) */
 const DRAWN: Lang[] = ["scheme", "javascript", "python"];
@@ -163,6 +164,18 @@ export const SNIPPETS: Record<Lang, string[]> = {
   ],
   javascript: ["1", "g(2)", "x", '"s"', "[1, 2]", "f()", "true", "{a: 1}"],
   python: ["1", "g(2)", "x", '"s"', "[1, 2]", "f()", "True", "{1: 2}"],
+  pyret: [
+    "1",
+    "g(2)",
+    "x",
+    '"s"',
+    "[list: 1, 2]",
+    "f()",
+    "true",
+    "{a: 1}",
+    "x = 2",
+    "x + 1",
+  ],
 };
 /** words for text edits: some make a program that does not parse (the editor must live with that) */
 export const WORDS: Record<Lang, string[]> = {
@@ -246,6 +259,29 @@ export const WORDS: Record<Lang, string[]> = {
     "if a:\n    b",
     "lambda",
   ],
+  pyret: [
+    "(",
+    ")",
+    " ",
+    "\n",
+    "x",
+    "12",
+    "f(",
+    ":",
+    "end",
+    "fun f(x):",
+    "if a:",
+    "else:",
+    "where:",
+    "|",
+    "=>",
+    "::",
+    "[list: ",
+    '"',
+    "# c\n",
+    "#|",
+    " + ",
+  ],
 };
 /** text for an edit box: the first four parse as a block in every language, the others are refused */
 export const BOX_TEXTS: string[] = [
@@ -324,6 +360,19 @@ export const BROKEN: Record<Lang, string[]> = {
     "  stray",
     "x = 'a",
   ],
+  pyret: [
+    "fun f(:",
+    "if x:",
+    "fun f(x): x",
+    '"abc',
+    "[list: 1,",
+    "else:",
+    "f(1,",
+    "end",
+    "data D: | a",
+    "x = ",
+    "#| open",
+  ],
 };
 export const COMMENT_WORDS = ["note", "a b c", "", "TODO: fix", "x; y"];
 export const SEARCH_WORDS = ["x", "f", "1", "define", "zzz", "("];
@@ -360,6 +409,14 @@ const START: Record<Lang, string[]> = {
     "if x:\n    f(1)\nelif y:\n    g()\nelse:\n    h()\n[1, 2]",
     '# a comment\ntotal = 0\nfor x in [1, 2, 3]:\n    total = total + x\nprint(total, "done")\n',
     "class A:\n    def m(self):\n        return 1\nA().m()\n",
+    "",
+  ],
+  pyret: [
+    "x = 1 + 2\nf(x, 3)\nwhen x < 9:\n  g(x)\nend\ny = 2",
+    "fun f(a, b):\n  y = a\n  y + b\nwhere:\n  f(1, 2) is 3\nend\nf(1, 2)\n",
+    "if x:\n  f(1)\nelse if y:\n  g()\nelse:\n  h()\nend\n[list: 1, 2]",
+    "# a comment\ndata Shape:\n  | circle(r :: Number)\n  | square(s :: Number)\nend\nfun area(sh): cases (Shape) sh: | circle(r) => r * r | square(s) => s * s end end\n",
+    "check:\n  1 + 1 is 2\n  f(2) is 3\nend\nlam(x): x + 1 end\n",
     "",
   ],
 };
@@ -614,6 +671,69 @@ const gen = {
     }
     return out.join("\n") + (rnd() < 0.7 ? "\n" : "");
   },
+  pyret(rnd: Rnd): string {
+    const atom = (): string =>
+      pick(rnd, [
+        String(int(rnd, 0, 99)),
+        pick(rnd, NAMES),
+        '"s' + int(rnd, 0, 9) + '"',
+        "true",
+        "false",
+      ]);
+    const expr = (d: number): string => {
+      if (d <= 0 || rnd() < 0.3) return atom();
+      const r = rnd();
+      const args = (k: number) =>
+        Array.from({ length: k }, () => expr(d - 1)).join(", ");
+      if (r < 0.4) return `${pick(rnd, NAMES)}(${args(int(rnd, 0, 3))})`;
+      if (r < 0.58)
+        return `${expr(d - 1)} ${pick(rnd, ["+", "-", "*", "<", "=="])} ${atom()}`;
+      if (r < 0.7) return `[list: ${args(int(rnd, 0, 3))}]`;
+      if (r < 0.78) return `{a: ${expr(d - 1)}, b: ${atom()}}`;
+      if (r < 0.86)
+        return `${pick(rnd, NAMES)}.${pick(rnd, NAMES)}(${args(int(rnd, 0, 2))})`;
+      return `lam(${pick(rnd, NAMES)}): ${expr(d - 1)} end`;
+    };
+    const block = (d: number, inFn: boolean): string[] =>
+      Array.from({ length: int(rnd, 1, 3) }, () => stmt(d, inFn))
+        .flat()
+        .map((l) => "  " + l);
+    const stmt = (d: number, inFn: boolean): string[] => {
+      const r = rnd();
+      if (d > 0 && r < 0.12) {
+        const o = [`if ${expr(2)}:`, ...block(d - 1, inFn)];
+        if (rnd() < 0.4) o.push("else:", ...block(d - 1, inFn));
+        o.push("end");
+        return o;
+      }
+      if (d > 0 && r < 0.2)
+        return [`when ${expr(2)}:`, ...block(d - 1, inFn), "end"];
+      if (d > 0 && r < 0.3)
+        return [
+          `fun ${pick(rnd, NAMES)}(${pick(rnd, NAMES)}, ${pick(rnd, NAMES)}):`,
+          ...block(d - 1, true),
+          "end",
+        ];
+      if (d > 0 && r < 0.36)
+        return [
+          `data ${pick(rnd, ["Shape", "Tree", "Opt"])}:`,
+          `  | a`,
+          `  | b(${pick(rnd, NAMES)} :: Number)`,
+          "end",
+        ];
+      if (d > 0 && r < 0.42) return ["check:", ...block(d - 1, inFn), "end"];
+      if (r < 0.5) return [`${expr(2)} is ${atom()}`];
+      if (r < 0.7) return [`${pick(rnd, NAMES)} = ${expr(3)}`];
+      return [expr(3)];
+    };
+    const out: string[] = [];
+    for (let i = int(rnd, 1, 8); i > 0; i--) {
+      if (rnd() < 0.2) out.push(`# ${pick(rnd, ["note", "TODO", "a b c"])}`);
+      out.push(...stmt(2, false));
+      if (rnd() < 0.15) out.push("");
+    }
+    return out.join("\n") + (rnd() < 0.7 ? "\n" : "");
+  },
 };
 
 // ---- chunks of real files (the corpora of scripts/corpus-lib.ts), cached in a file so that parallel workers do not each scan the repository ----
@@ -629,14 +749,18 @@ const PARSERS: Record<Lang, string> = {
   wescheme: "@bootstrapworld/cm6-wescheme",
   javascript: "@lezer/javascript",
   python: "@lezer/python",
+  pyret: "@bootstrapworld/cm6-pyret",
 };
 function parsesClean(lang: Lang, text: string): boolean {
   try {
     const mod = require(PARSERS[lang]) as {
       parser?: unknown;
       weschemeParser?: unknown;
+      pyretParser?: unknown;
     };
-    const { parser } = { parser: mod.weschemeParser ?? mod.parser } as {
+    const { parser } = {
+      parser: mod.weschemeParser ?? mod.pyretParser ?? mod.parser,
+    } as {
       parser: { parse(s: string): import("@lezer/common").Tree };
     };
     let bad = false;
@@ -748,6 +872,7 @@ const COMMENT_LINE: Record<Lang, string> = {
   wescheme: ";",
   javascript: "//",
   python: "#",
+  pyret: "#",
 };
 /** the number of top-level forms (lines that start at column 0 with something that is not a closer or a comment) */
 export function topLevelForms(code: string): number {
@@ -966,6 +1091,23 @@ export const TYPED: Record<Lang, string[]> = {
     "g([1, {1: 2}])\n",
     "f(a, [b",
     "))",
+    "'a",
+    "# c\n",
+  ],
+  pyret: [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    "x",
+    " ",
+    "f(",
+    "1) ",
+    "g([list: 1, {a: 2}])\n",
+    "f(a, [list: b",
+    "end",
     "'a",
     "# c\n",
   ],

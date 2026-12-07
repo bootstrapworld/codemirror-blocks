@@ -1,5 +1,31 @@
 // EXPERIMENT: a larger program per language, with the constructs the tables are checked against.
 export const BIG: Record<string, string> = {
+  pyret: `# a Pyret program with many forms
+include string-dict
+import lists as L
+data Shape:
+  | circle(r :: Number)
+  | rect(w :: Number, h :: Number)
+sharing:
+  method area(self): 0 end
+end
+fun area(s :: Shape) -> Number:
+  doc: "the area of a shape"
+  cases (Shape) s:
+    | circle(r) => 3 * r * r
+    | rect(w, h) => w * h
+  end
+where:
+  area(rect(2, 3)) is 6
+end
+fun total(l :: List<Shape>) -> Number:
+  for fold(acc from 0, s from l): acc + area(s) end
+end
+x = [list: circle(1), rect(2, 3)]
+y = if total(x) > 5: "big" else: "small" end
+check:
+  total(x) is 9
+end`,
   wescheme: `; a WeScheme program with every form
 (require (lib "world.rkt"))
 (provide distance grade)

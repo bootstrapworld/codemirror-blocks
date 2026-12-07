@@ -11,6 +11,7 @@ import { schemeParser, schemeTable } from "../src/lang-scheme";
 import { javascriptParser, javascriptTable } from "../src/lang-javascript";
 import { pythonParser, pythonTable } from "../src/lang-python";
 import { weschemeParser, weschemeTable } from "@bootstrapworld/cm6-wescheme";
+import { pyretParser, pyretTable } from "@bootstrapworld/cm6-pyret";
 import type { BNode } from "../src/types";
 
 export type Lang = {
@@ -137,6 +138,35 @@ export const LANGS: Record<string, Lang> = {
       '"',
       "#c\n",
       "if a:\n    b",
+    ],
+  },
+  pyret: {
+    opts: {
+      parser: pyretParser as never,
+      table: pyretTable,
+      freezeTrees: true,
+      detectStale: true,
+    },
+    start: [
+      "x = 1 + 2\nf(x, 3)\nwhen x < 9:\n  g(x)\nend\ny = 2",
+      "fun f(a, b):\n  y = a\n  y + b\nwhere:\n  f(1, 2) is 3\nend\nf(1, 2)\n",
+      "if x:\n  f(1)\nelse if y:\n  g()\nelse:\n  h()\nend\n[list: 1, 2]",
+    ],
+    snippets: ["1", "g(2)", "x", '"s"', "[list: 1, 2]", "x = 2"],
+    words: [
+      "(",
+      ")",
+      " ",
+      "\n",
+      "x",
+      "12",
+      "f(",
+      ":",
+      "end",
+      "fun f(x):",
+      "where:",
+      '"',
+      "# c\n",
     ],
   },
 };

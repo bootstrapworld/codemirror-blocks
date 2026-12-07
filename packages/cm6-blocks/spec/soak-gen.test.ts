@@ -48,7 +48,10 @@ describe("soak generator", () => {
     const seen = new Set(
       Array.from({ length: 60 }, (_, i) => makeSequence("jsdom", i, 1).language)
     );
-    expect([...seen].sort()).toEqual([...LANG_NAMES].sort());
+    // (Pyret is run with `--language pyret`: it is not in the default mix, so that the seeds of earlier soaks keep their language)
+    expect([...seen].sort()).toEqual(
+      LANG_NAMES.filter((l) => l !== "pyret").sort()
+    );
     const rnd = mulberry32(3);
     for (const l of LANG_NAMES)
       expect(typeof randomProgram(l, rnd)).toBe("string");

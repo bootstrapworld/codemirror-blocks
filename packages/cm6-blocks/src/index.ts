@@ -12,6 +12,7 @@ export { mountModeToggle, type ModeToggle } from "./mode";
 export type { Mode } from "./mode-state";
 export {
   lezerLanguage,
+  lineSeparator,
   localesOf,
   localized,
   withLocales,
@@ -43,5 +44,10 @@ export {
 } from "./lang-javascript";
 export { python, pythonParser, pythonTable } from "./lang-python";
 export { default as schemeCss } from "./css/scheme.css";
+export { default as statementsCss } from "./css/statements.css";
 
 export { spanishEditor, spanishMessages } from "./locales/es";
+export { schemeEs } from "./locales/scheme-es";
+export { javascriptEs } from "./locales/javascript-es";
+export { pythonEs } from "./locales/python-es";
+export { spanishTableWords } from "./locales/words-es";

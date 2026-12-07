@@ -902,8 +902,16 @@ export function lezerLanguage(
       };
       if (row?.describe) {
         const said = row.describe
+          // `[?slot: text]`: the text only when the slot has blocks (`${name}[?ann:, a ${ann}]`: "x, a Number")
+          .replace(/\[\?(\w+):([^\]]*)\]/g, (_m, name: string, text: string) =>
+            node.slots
+              .find((q) => q.name === name)
+              ?.nodes.some((q) => q.kind !== "comment")
+              ? text
+              : ""
+          )
           .replace(
-            /\$\{(\w+)(\.length|\.describe|\.and)?(?:\|([^|}]*)\|([^}]*))?\}/g,
+            /\$\{(\w+)(\.length|\.describe|\.and|\.bare)?(?:\|([^|}]*)\|([^}]*))?\}/g,
             (_m, name: string, len?: string, one?: string, many?: string) => {
               const sl = node.slots.find((q) => q.name === name);
               if (!sl)
@@ -921,6 +929,11 @@ export function lezerLanguage(
                     : "")
                 );
               // `.describe`: what each block says of itself (a block inside a block); `.and`: "a, b and c", as the old editor lists identifiers
+              // `.bare`: the text of each without the quotes around it (a string read aloud)
+              if (len === ".bare")
+                return nodes
+                  .map((q) => short(q).replace(/^(["'])(.*)\1$/s, "$2"))
+                  .join(", ");
               if (len === ".describe")
                 return nodes.map((q) => lang.describe(q)).join(", ");
               if (len === ".and")

@@ -11,6 +11,9 @@ import { mountModeToggle, ModeToggle } from "../src/mode";
 import { mountKeyProbe } from "./key-probe";
 import { BIG } from "./samples";
 import { spanishEditor } from "../src/locales/es";
+import { schemeEs } from "../src/locales/scheme-es";
+import { javascriptEs } from "../src/locales/javascript-es";
+import { pythonEs } from "../src/locales/python-es";
 import { withLocales } from "../src/lezer";
 import { schemeParser, schemeTable } from "../src/lang-scheme";
 import { javascriptParser, javascriptTable } from "../src/lang-javascript";
@@ -21,9 +24,14 @@ import {
   weschemeEs,
 } from "@bootstrapworld/cm6-wescheme";
 
+import { pyretEs, pyretParser, pyretTable } from "@bootstrapworld/cm6-pyret";
+
 const LANGS = {
   scheme: {
-    opts: { parser: schemeParser as never, table: schemeTable },
+    opts: {
+      parser: schemeParser as never,
+      table: withLocales(schemeTable, { es: schemeEs }),
+    },
     sample: `(define (square x) (* x x))
 (define (fact n)
   (if (<= n 1)
@@ -58,8 +66,51 @@ const LANGS = {
   [else 'ok])
 `,
   },
+  pyret: {
+    opts: {
+      parser: pyretParser as never,
+      table: withLocales(pyretTable, { es: pyretEs }),
+    },
+    sample: `include gdrive-sheets
+fun fact(n :: Number) -> Number:
+  doc: "the factorial of n"
+  if n <= 1:
+    1
+  else:
+    n * fact(n - 1)
+  end
+where:
+  fact(0) is 1
+  fact(5) is 120
+end
+
+data Shape:
+  | circle(radius :: Number)
+  | rect(w :: Number, h :: Number)
+end
+
+fun area(s :: Shape) -> Number:
+  cases (Shape) s:
+    | circle(r) => 3 * r * r
+    | rect(w, h) => w * h
+  end
+end
+
+total = for fold(acc from 0, x from [list: 1, 2, 3]):
+  acc + fact(x)
+end
+
+check:
+  area(rect(2, 3)) is 6
+  total is 9
+end
+`,
+  },
   javascript: {
-    opts: { parser: javascriptParser as never, table: javascriptTable },
+    opts: {
+      parser: javascriptParser as never,
+      table: withLocales(javascriptTable, { es: javascriptEs }),
+    },
     sample: `function fact(n) {
   if (n <= 1) {
     return 1;
@@ -78,7 +129,10 @@ console.log(total, "done");
 `,
   },
   python: {
-    opts: { parser: pythonParser as never, table: pythonTable },
+    opts: {
+      parser: pythonParser as never,
+      table: withLocales(pythonTable, { es: pythonEs }),
+    },
     sample: `def fact(n):
     if n <= 1:
         return 1

@@ -13,6 +13,7 @@ import { schemeParser, schemeTable } from "../src/lang-scheme";
 import { javascriptParser, javascriptTable } from "../src/lang-javascript";
 import { pythonParser, pythonTable } from "../src/lang-python";
 import { weschemeParser, weschemeTable } from "@bootstrapworld/cm6-wescheme";
+import { pyretParser, pyretTable } from "@bootstrapworld/cm6-pyret";
 
 const zeroRect = {
   x: 0,
@@ -35,12 +36,14 @@ export const OPTS: Record<string, LezerOptions> = {
   wescheme: { parser: weschemeParser as never, table: weschemeTable },
   javascript: { parser: javascriptParser as never, table: javascriptTable },
   python: { parser: pythonParser as never, table: pythonTable },
+  pyret: { parser: pyretParser as never, table: pyretTable },
 };
 export const TEXT: Record<string, string> = {
   scheme: "(f 1 (g 2) 3)\n(h 4)\n(k 5)",
   wescheme: "(f 1 (g 2) 3)\n(h 4)\n(k 5)",
   javascript: "f(1, g(2), 3);\nh(4);\nk(5);",
   python: "f(1, g(2), 3)\nh(4)\nk(5)",
+  pyret: "f(1, g(2), 3)\nh(4)\nk(5)",
 };
 /**
  * A structural snapshot of a tree, for the test that a state's tree is never written to: every node's id, kind, offsets, the id of its

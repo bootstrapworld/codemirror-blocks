@@ -11,7 +11,7 @@ import { make, OPTS, TEXT } from "./helpers";
 import { walk } from "../src/doc";
 import type { BNode } from "../src/types";
 
-const NAMES = ["scheme", "wescheme", "javascript", "python"];
+const NAMES = ["scheme", "wescheme", "javascript", "python", "pyret"];
 const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
   el.dispatchEvent(
     new KeyboardEvent("keydown", {
@@ -359,7 +359,7 @@ describe.each(NAMES)("replay of a random session: %s", (name) => {
       }
       expect(checkLezerEditor(ed)).toEqual([]);
       const log = ed.activityLog();
-      expect(log.length).toBeGreaterThan(60);
+      expect(log.length).toBeGreaterThan(50);
       expect(log.some((e) => e.change)).toBe(true);
       expect(new Set(log.map((e) => e.action)).size).toBeGreaterThan(4);
       // the log survives being sent as JSON

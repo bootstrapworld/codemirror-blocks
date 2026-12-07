@@ -28,6 +28,7 @@ import * as path from "path";
 import { execSync } from "child_process";
 import { TreeFragment, type Parser, type Tree } from "@lezer/common";
 import { weschemeParser } from "@bootstrapworld/cm6-wescheme";
+import { pyretParser } from "@bootstrapworld/cm6-pyret";
 import { schemeParser } from "../src/lang-scheme";
 import { javascriptParser } from "../src/lang-javascript";
 import { pythonParser } from "../src/lang-python";
@@ -54,6 +55,7 @@ export const PARSERS: Record<Lang, Parser> = {
   wescheme: weschemeParser as unknown as Parser,
   javascript: javascriptParser as unknown as Parser,
   python: pythonParser as unknown as Parser,
+  pyret: pyretParser as unknown as Parser,
 };
 
 export interface Change {
@@ -570,12 +572,14 @@ const COMMENTS: Record<Lang, { line: string; open: string; close: string }> = {
   wescheme: { line: ";", open: "#|", close: "|#" },
   javascript: { line: "//", open: "/*", close: "*/" },
   python: { line: "#", open: '"""', close: '"""' },
+  pyret: { line: "#", open: "#|", close: "|#" },
 };
 const OPENERS: Record<Lang, string[]> = {
   scheme: ["#|", '"', "(", "[", "(define (f x"],
   wescheme: ["#|", '"', "(", "[", "(define (f x"],
   javascript: ["/*", '"', "`", "(", "{", "[", "function f(a, b) "],
   python: ['"""', '"', "(", "[", "{", "def f(x):\n    if x:"],
+  pyret: ["#|", '"', "(", "[", "{", "fun f(x):\n  if x:"],
 };
 const TOKENS: Record<Lang, string[]> = {
   scheme: [
@@ -660,6 +664,30 @@ const TOKENS: Record<Lang, string[]> = {
     "return ",
     "\\\n",
     "x",
+  ],
+  pyret: [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    '"',
+    "'",
+    "#",
+    "#|",
+    "|#",
+    ":",
+    "::",
+    "\n",
+    "\n  ",
+    " ",
+    "end",
+    "else:",
+    "fun f(x):",
+    "lam(x):",
+    "x",
+    "| ",
   ],
 };
 

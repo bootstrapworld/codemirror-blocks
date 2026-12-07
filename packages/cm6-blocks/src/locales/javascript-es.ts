@@ -1,0 +1,103 @@
+/**
+ * JavaScript's blocks in Spanish (what each block is called and what a screen reader says of it), as a `Locale` of the JavaScript table,
+ * code `es`: `withLocales(javascriptTable, { es: javascriptEs })`. Parse errors stay in English.
+ */
+import type { Locale } from "../lezer";
+import { spanishTableWords } from "./words-es";
+
+const L = (label: string, describe?: string) => ({ label, describe });
+
+export const javascriptEs: Locale = {
+  name: "Español",
+  nodes: {
+    Number: L("número"),
+    String: L("cadena"),
+    VariableName: L("nombre"),
+    VariableDefinition: L("nombre"),
+    PropertyName: L("propiedad"),
+    PropertyDefinition: L("propiedad"),
+    BooleanLiteral: L("booleano"),
+    this: L("this"),
+    null: L("nulo"),
+    ArithOp: L("operador"),
+    CompareOp: L("operador"),
+    LogicOp: L("operador"),
+    UpdateOp: L("operador"),
+    KwOp: L("operador"),
+    BinaryExpression: L("operación", "${left} ${rest}"),
+    UnaryExpression: L("operación unaria"),
+    AssignmentExpression: L("asignación", "asignar ${value} a ${target}"),
+    UpdateAssign: L("actualización"),
+    VariableDeclaration: L("declaración", "declarar ${name} como ${value}"),
+    FunctionDeclaration: L(
+      "función",
+      "función ${name} con ${params.length|parámetro|parámetros}"
+    ),
+    ReturnStatement: L("retorno", "devolver ${value}"),
+    IfStatement: L("si", "si ${test}"),
+    WhileStatement: L("mientras", "mientras ${test}"),
+    ForOf: L("bucle for-of"),
+    ForStatement: L("bucle for"),
+    ForIn: L("bucle for-in"),
+    DoStatement: L("do-while"),
+    ClassDeclaration: L("clase", "clase ${name}"),
+    ClassBody: L("cuerpo de clase"),
+    MethodDeclaration: L("método"),
+    LineComment: L("comentario"),
+    BlockComment: L("comentario"),
+    ThrowStatement: L("lanzar"),
+    SwitchStatement: L("switch"),
+    SwitchBody: L("casos"),
+    CaseLabel: L("caso"),
+    DefaultLabel: L("por defecto"),
+    ArrowFunction: L("función flecha"),
+    FunctionExpression: L("expresión de función"),
+    ConditionalExpression: L("condicional"),
+    NewExpression: L("nuevo"),
+    AwaitExpression: L("await"),
+    SequenceExpression: L("secuencia"),
+    ObjectPattern: L("patrón de objeto"),
+    ArrayPattern: L("patrón de arreglo"),
+    PatternProperty: L("propiedad del patrón"),
+    TryStatement: L("try"),
+    CatchClause: L("catch"),
+    FinallyClause: L("finally"),
+    RegExp: L("expresión regular"),
+    LabeledStatement: L("instrucción con etiqueta"),
+    Label: L("etiqueta"),
+    BreakStatement: L("break"),
+    ContinueStatement: L("continue"),
+    ClassExpression: L("expresión de clase"),
+    PropertyDeclaration: L("campo"),
+    PrivatePropertyName: L("propiedad privada"),
+    YieldExpression: L("yield"),
+    PostfixExpression: L("operación posfija"),
+    ExportDeclaration: L("exportación"),
+    ExportDefault: L("exportación por defecto"),
+    ExportFrom: L("reexportación"),
+    ImportDeclaration: L("importación", "importar desde ${source}"),
+    ImportBare: L("importación", "importar ${source}"),
+    ImportGroup: L("nombres importados"),
+    ExportGroup: L("nombres exportados"),
+    Star: L("estrella"),
+    Block: L("bloque"),
+    ExpressionStatement: L("instrucción"),
+    CallExpression: L(
+      "llamada",
+      "llamada a ${func} con ${args.length|argumento|argumentos}"
+    ),
+    MemberExpression: L("miembro", "${property} de ${object}"),
+    Index: L("índice"),
+    TemplateString: L(
+      "plantilla de texto",
+      "plantilla de texto con ${parts.length|parte|partes}"
+    ),
+    ArrayExpression: L(
+      "arreglo",
+      "arreglo de ${elements.length|elemento|elementos}"
+    ),
+    ObjectExpression: L("objeto"),
+    Property: L("propiedad"),
+  },
+  words: spanishTableWords,
+};

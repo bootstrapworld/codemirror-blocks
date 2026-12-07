@@ -1,0 +1,495 @@
+/**
+ * Pyret for @bootstrapworld/cm6-blocks. Pyret's grammar is whitespace-sensitive (`f(x)` is a call, `f (x)` is two expressions;
+ * `a-b` is one name, `a - b` a subtraction) so the reader is a small parser of our own (`read.ts`), written from the grammar the
+ * language publishes, and not a Lezer grammar.
+ */
+import {
+  lezerLanguage,
+  lineSeparator,
+  statementsCss,
+  type BlockRow,
+  type BlockTable,
+} from "@bootstrapworld/cm6-blocks";
+import { explainPyret, pyretErrors, pyretParser } from "./tree";
+
+export { pyretErrors, pyretParser, explainPyret };
+export { pyretEs } from "./spanish";
+
+const leaf = (kind: string, label: string, dataType?: string): BlockRow => ({
+  kind,
+  label,
+  leaf: true,
+  ...(dataType ? { dataType } : {}),
+});
+const list = (name: string, take: string[] | "*") => ({
+  name,
+  kind: "list" as const,
+  take,
+});
+const one = (name: string, take: string[]) => ({
+  name,
+  kind: "one" as const,
+  take,
+});
+
+/** the annotation nodes, for the slots that hold one */
+const ANN = [
+  "AnnName",
+  "AnnDot",
+  "AnnApp",
+  "AnnArrow",
+  "AnnRecord",
+  "AnnTuple",
+  "AnnPred",
+];
+const ann = (name = "ann", before?: string) => ({
+  ...list(name, ANN),
+  ...(before ? { before } : {}),
+});
+
+/** a statement list: a `Block` (the body of a function, an `if` branch...) */
+const body = (kind: string, label: string): BlockRow => ({
+  kind,
+  label,
+  describe: "${body.length|statement|statements}",
+  // an empty body is zero width after the colon: its first statement goes right there
+  openList: true,
+  slots: [list("body", "*")],
+});
+
+/** a form with a keyword and a list of blocks */
+const keyed = (
+  kind: string,
+  label: string,
+  keyword: string,
+  describe: string | undefined,
+  slots: NonNullable<BlockRow["slots"]>
+): BlockRow => ({
+  kind,
+  label,
+  keyword,
+  ...(describe ? { describe } : {}),
+  slots,
+});
+
+const BLOCK = ["Block"];
+
+/** the parts of a function (`fun`, `lam`, `method`) */
+const funSlots = (named: boolean) => [
+  ...(named ? [one("name", ["Name", "Prop"])] : []),
+  list("typeParams", ["TyParams"]),
+  list("params", ["ParamList"]),
+  list("returns", ["ReturnAnn"]),
+  list("doc", ["Doc"]),
+  one("body", BLOCK),
+  list("where", ["Where"]),
+];
+
+export const pyretTable: BlockTable = {
+  lang: "pyret",
+  css: statementsCss,
+  nodes: {
+    Name: leaf("literal", "name", "symbol"),
+    Prop: leaf("literal", "property"),
+    Number: leaf("literal", "number", "number"),
+    String: leaf("literal", "string", "string"),
+    Boolean: leaf("literal", "boolean", "boolean"),
+    Blank: leaf("blank", "blank"),
+    Op: leaf("operator", "operator"),
+    CheckOp: leaf("operator", "test operator"),
+    Shadow: leaf("keyword", "shadow"),
+    Ref: leaf("keyword", "ref"),
+    AnnName: leaf("annotation", "annotation"),
+    AnnDot: leaf("annotation", "annotation"),
+    LineComment: { ...leaf("comment", "comment"), topLevelOnly: true },
+    BlockComment: { ...leaf("comment", "comment"), topLevelOnly: true },
+
+    Paren: {
+      kind: "paren",
+      label: "parentheses",
+      describe: "(${expr})",
+      brackets: true,
+      slots: [one("expr", ["#0"])],
+    },
+    Binary: {
+      kind: "binary",
+      label: "operation",
+      describe: "${left} ${rest}",
+      slots: [one("left", ["#0"]), list("rest", "*")],
+    },
+    App: {
+      kind: "call",
+      label: "call",
+      describe: "call to ${func} with ${args.length|argument|arguments}",
+      slots: [one("func", ["#0"]), list("args", ["ArgList"])],
+    },
+    Dot: {
+      kind: "member",
+      label: "field access",
+      describe: "${obj} dot ${prop}",
+      slots: [one("obj", ["#0"]), { ...one("prop", ["Prop"]), before: "." }],
+    },
+    GetBang: {
+      kind: "member",
+      label: "reference access",
+      describe: "${obj} bang ${prop}",
+      slots: [one("obj", ["#0"]), { ...one("prop", ["Prop"]), before: "!" }],
+    },
+    Bracket: {
+      kind: "index",
+      label: "index",
+      describe: "${obj} at ${index}",
+      slots: [one("obj", ["#0"]), one("index", ["#1"])],
+    },
+    Extend: {
+      kind: "extend",
+      label: "extension",
+      describe: "${obj} extended with ${fields.length|field|fields}",
+      slots: [one("obj", ["#0"]), list("fields", "*")],
+    },
+    Update: {
+      kind: "extend",
+      label: "update",
+      describe: "${obj} updated with ${fields.length|field|fields}",
+      slots: [one("obj", ["#0"]), list("fields", "*")],
+    },
+    TupleGet: {
+      kind: "member",
+      label: "tuple access",
+      describe: "${obj} part ${index}",
+      slots: [one("obj", ["#0"]), one("index", ["Number"])],
+    },
+    Tuple: {
+      kind: "tuple",
+      label: "tuple",
+      describe: "tuple of ${items.length|item|items}",
+      slots: [list("items", "*")],
+    },
+    Object: {
+      kind: "object",
+      label: "object",
+      describe: "object with ${fields.length|field|fields}",
+      slots: [list("fields", "*")],
+    },
+    Field: {
+      kind: "field",
+      label: "field",
+      describe: "${key}: ${value}",
+      slots: [one("key", ["Prop"]), { ...one("value", ["#1"]), before: ": " }],
+    },
+    RefField: {
+      kind: "field",
+      label: "ref field",
+      keyword: "ref",
+      describe: "${key}: ${value}",
+      slots: [
+        one("key", ["Prop"]),
+        ann("ann", " :: "),
+        { ...one("value", ["#1"]), before: ": " },
+      ],
+    },
+    MethodField: keyed("method", "method", "method", undefined, funSlots(true)),
+    Construct: {
+      kind: "array",
+      label: "construction",
+      describe: "${constructor} of ${items.length|item|items}",
+      slots: [one("constructor", ["#0"]), list("items", "*")],
+    },
+    Inst: {
+      kind: "instantiate",
+      label: "type arguments",
+      slots: [one("func", ["#0"]), list("types", "*")],
+    },
+    Lambda: keyed(
+      "function",
+      "lambda",
+      "lam",
+      "lambda with ${params.length|parameter|parameters}",
+      funSlots(false)
+    ),
+    Method: keyed("method", "method", "method", undefined, funSlots(false)),
+    Fun: keyed(
+      "function",
+      "function",
+      "fun",
+      "function ${name} with ${params.length|parameter|parameters}",
+      funSlots(true)
+    ),
+    UserBlock: keyed("block", "block", "block", "block", [one("body", BLOCK)]),
+    Block: body("body", "body"),
+    Where: keyed("where", "where", "where", "where block", [
+      one("body", BLOCK),
+    ]),
+    Doc: keyed("doc", "documentation", "doc", "documentation: ${text.bare}", [
+      one("text", ["String"]),
+    ]),
+    ReturnAnn: keyed("annotation", "return type", "->", undefined, [
+      one("ann", ANN),
+    ]),
+
+    Binding: {
+      kind: "binding",
+      label: "binding",
+      describe: "${name}[?ann:, a ${ann}]",
+      slots: [
+        list("marks", ["Shadow", "Ref"]),
+        one("name", ["Name"]),
+        ann("ann", " :: "),
+      ],
+    },
+    TupleBinding: {
+      kind: "binding",
+      label: "tuple binding",
+      slots: [list("parts", "*")],
+    },
+    Let: {
+      kind: "assign",
+      label: "definition",
+      describe: "define ${binding} as ${value}",
+      slots: [
+        one("binding", ["Binding", "TupleBinding"]),
+        { ...one("value", ["#1"]), before: " = " },
+      ],
+    },
+    Var: keyed("declare", "variable", "var", "variable ${binding}", [
+      one("binding", ["Binding"]),
+      { ...one("value", ["#1"]), before: " = " },
+    ]),
+    Rec: keyed("declare", "recursive definition", "rec", undefined, [
+      one("binding", ["Binding"]),
+      { ...one("value", ["#1"]), before: " = " },
+    ]),
+    Assign: {
+      kind: "assign",
+      label: "assignment",
+      describe: "set ${target} to ${value}",
+      slots: [
+        one("target", ["#0"]),
+        { ...one("value", ["#1"]), before: " := " },
+      ],
+    },
+    Contract: {
+      kind: "contract",
+      label: "contract",
+      describe: "${name} has the type ${ann}",
+      slots: [
+        one("name", ["Name"]),
+        list("typeParams", ["TyParams"]),
+        { ...one("ann", ANN), before: " :: " },
+      ],
+    },
+    TypeDef: keyed("type", "type definition", "type", undefined, [
+      one("name", ["Name"]),
+      list("typeParams", ["TyParams"]),
+      { ...one("value", ANN), before: " = " },
+    ]),
+    NewType: keyed("type", "new type", "newtype", undefined, [
+      one("name", ["#0"]),
+      { ...one("as", ["#1"]), before: " as " },
+    ]),
+    TyParams: {
+      kind: "typeparams",
+      label: "type parameters",
+      slots: [list("names", "*")],
+    },
+
+    If: keyed("if", "if", "if", "if ${test}", [
+      one("test", ["#0"]),
+      one("then", BLOCK),
+      list("elseIfs", ["ElseIf"]),
+      list("else", ["Else"]),
+    ]),
+    ElseIf: keyed("if", "else if", "else if", "else if ${test}", [
+      one("test", ["#0"]),
+      one("then", BLOCK),
+    ]),
+    Else: keyed("else", "else", "else", "else branch", [one("body", BLOCK)]),
+    When: keyed("while", "when", "when", "when ${test}", [
+      one("test", ["#0"]),
+      one("body", BLOCK),
+    ]),
+    Ask: keyed("if", "ask", "ask", undefined, [
+      list("branches", ["AskBranch", "Otherwise"]),
+    ]),
+    AskBranch: keyed("if", "branch", "|", "${test}", [
+      one("test", ["#0"]),
+      one("body", BLOCK),
+    ]),
+    Otherwise: keyed("else", "otherwise", "| otherwise", "otherwise branch", [
+      one("body", BLOCK),
+    ]),
+    Cases: keyed("switch", "cases", "cases", "cases on ${value}", [
+      one("type", ANN),
+      one("value", ["#1"]),
+      list("branches", ["CasesBranch", "CasesElse"]),
+    ]),
+    CasesBranch: keyed("case", "case", "|", "${name}", [
+      one("name", ["Name"]),
+      list("params", ["ParamList"]),
+      one("body", BLOCK),
+    ]),
+    CasesElse: keyed("else", "else case", "| else", "else branch", [
+      one("body", BLOCK),
+    ]),
+    For: keyed("for", "for", "for", "for ${iterator}", [
+      one("iterator", ["#0"]),
+      list("binds", ["ForBind"]),
+      list("returns", ["ReturnAnn"]),
+      one("body", BLOCK),
+    ]),
+    ForBind: {
+      kind: "binding",
+      label: "loop binding",
+      describe: "${binding} from ${source}",
+      slots: [
+        one("binding", ["Binding", "TupleBinding"]),
+        { ...one("source", ["#1"]), before: " from " },
+      ],
+    },
+    Data: keyed("class", "data definition", "data", "data ${name}", [
+      one("name", ["Name"]),
+      list("typeParams", ["TyParams"]),
+      list("variants", ["Variant"]),
+      list("sharing", ["Sharing"]),
+      list("where", ["Where"]),
+    ]),
+    Variant: {
+      kind: "variant",
+      label: "variant",
+      describe: "variant ${name}",
+      keyword: "|",
+      slots: [
+        one("name", ["Name"]),
+        list("members", ["ParamList"]),
+        list("with", ["With"]),
+      ],
+    },
+    With: keyed("with", "with", "with", undefined, [list("fields", "*")]),
+    Sharing: keyed("with", "sharing", "sharing", undefined, [
+      list("fields", "*"),
+    ]),
+    Check: keyed("check", "check block", "check", "check block", [
+      list("title", ["String"]),
+      one("body", BLOCK),
+    ]),
+    Examples: keyed("check", "examples block", "examples", "examples block", [
+      list("title", ["String"]),
+      one("body", BLOCK),
+    ]),
+    Test: {
+      kind: "test",
+      label: "test",
+      describe: "test that ${left} ${op} ${rest}",
+      slots: [one("left", ["#0"]), one("op", ["CheckOp"]), list("rest", "*")],
+    },
+    Refine: {
+      kind: "refine",
+      label: "within",
+      keyword: "%",
+      slots: [one("by", ["#0"])],
+    },
+    Because: keyed("because", "because", "because", undefined, [
+      one("why", ["#0"]),
+    ]),
+
+    AnnApp: {
+      kind: "annotation",
+      label: "type application",
+      describe: "${base} of ${args}",
+      slots: [one("base", ["#0"]), list("args", "*")],
+    },
+    AnnArrow: {
+      kind: "annotation",
+      label: "function type",
+      slots: [list("types", "*")],
+    },
+    AnnRecord: {
+      kind: "annotation",
+      label: "record type",
+      slots: [list("fields", "*")],
+    },
+    AnnField: {
+      kind: "annotation",
+      label: "field type",
+      slots: [one("key", ["Prop"]), { ...one("ann", ANN), before: " :: " }],
+    },
+    AnnTuple: {
+      kind: "annotation",
+      label: "tuple type",
+      slots: [list("types", "*")],
+    },
+    AnnPred: {
+      kind: "annotation",
+      label: "refinement type",
+      slots: [one("base", ["#0"]), { ...one("pred", ["Name"]), before: "%" }],
+    },
+  },
+  // the forms that are text here: modules, tables, reactors and the rest of the language's corners
+  opaque: [
+    "Use",
+    "Include",
+    "IncludeFrom",
+    "Import",
+    "ImportFrom",
+    "ImportSpecial",
+    "Provide",
+    "ProvideBlock",
+    "ProvideTypes",
+    "Spy",
+    "MultiLet",
+    "Letrec",
+    "TypeLet",
+    "Table",
+    "TableSelect",
+    "TableSieve",
+    "TableOrder",
+    "TableExtract",
+    "TableTransform",
+    "TableExtend",
+    "LoadTable",
+    "Reactor",
+  ],
+  blank: "...",
+  lineComment: "#",
+  separators: {
+    args: ", ",
+    params: ", ",
+    items: ", ",
+    fields: ", ",
+    names: ", ",
+    types: ", ",
+    roots: "\n",
+  },
+  statementSlots: ["body", "roots"],
+  rules: [{ name: "explain", apply: explainPyret }, lineSeparator()],
+  templates: {
+    variable: { text: "${name|x} = ${value}", kind: "assign", stmt: true },
+    function: {
+      text: "fun ${name|f}(${param|x}):\n  ${body}\nend",
+      kind: "function",
+      stmt: true,
+    },
+    lambda: {
+      text: "lam(${param|x}): ${body} end",
+      kind: "function",
+    },
+    call: { text: "${func}(${arg})", kind: "call" },
+    "if-else": {
+      text: "if ${test}:\n  ${then}\nelse:\n  ${else}\nend",
+      kind: "if",
+      stmt: true,
+    },
+    when: { text: "when ${test}:\n  ${body}\nend", kind: "while", stmt: true },
+    for: {
+      text: "for each(${item|x} from ${items}):\n  ${body}\nend",
+      kind: "for",
+      stmt: true,
+    },
+    check: { text: "check:\n  ${test}\nend", kind: "check", stmt: true },
+    number: { text: "0", kind: "literal" },
+    string: { text: '"text"', kind: "literal" },
+    list: { text: "[list: ${a}, ${b}]", kind: "array" },
+  },
+};
+
+export const pyret = lezerLanguage(pyretParser as never, pyretTable);
