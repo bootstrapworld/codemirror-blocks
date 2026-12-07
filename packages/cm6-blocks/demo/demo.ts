@@ -23,6 +23,8 @@ import {
   weschemeParser,
   weschemeTable,
   weschemeEs,
+  weschemePlt,
+  weschemeClassroom,
 } from "@bootstrapworld/cm6-wescheme";
 
 import { pyretEs, pyretParser, pyretTable } from "@bootstrapworld/cm6-pyret";
@@ -49,7 +51,11 @@ const LANGS = {
   wescheme: {
     opts: {
       parser: weschemeParser as never,
-      table: withLocales(weschemeTable, { es: weschemeEs }),
+      table: withLocales(weschemeTable, {
+        es: weschemeEs,
+        "en-x-plt": weschemePlt,
+        "en-x-class": weschemeClassroom,
+      }),
     },
     sample: `(define-struct point (x y))
 (define (distance a b)

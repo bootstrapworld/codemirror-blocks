@@ -896,4 +896,6 @@ export const weschemeEs: Locale = {
   },
 };
 
+export { weschemePlt, weschemeClassroom } from "./registers";
+
 export const wescheme6 = lezerLanguage(weschemeParser as never, weschemeTable);
