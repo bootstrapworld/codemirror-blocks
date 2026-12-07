@@ -393,8 +393,12 @@ export function switchWithMorph(
   }
   // (the switch itself can move the lines: only a scroll that goes on from where the switch left them ends it)
   let scrolled = mp.scroller.scrollTop;
+  /** the words are floating (before that, the switch itself moves the scroll position when the other mode is taller or shorter, and that is not the person scrolling) */
+  let playing = false;
   function onScroll() {
-    if (!switched || Math.abs(mp.scroller.scrollTop - scrolled) > 1) cancel();
+    if (!switched) cancel();
+    else if (!playing) scrolled = mp.scroller.scrollTop;
+    else if (Math.abs(mp.scroller.scrollTop - scrolled) > 1) cancel();
   }
   function cancel() {
     if (done) return;
@@ -476,6 +480,7 @@ export function switchWithMorph(
     // (the blocks come in with the words: see Editor.less)
     root.setAttribute("data-morphing", "play");
     scrolled = mp.scroller.scrollTop;
+    playing = true;
     const view = viewOf(root, mp);
     const outlineRuns = mp.outlines && outlineLayer ? animateBoxes(view) : [];
     const pairs = match(before, after);
