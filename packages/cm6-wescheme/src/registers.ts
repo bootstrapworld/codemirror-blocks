@@ -27,7 +27,7 @@ const same = (names: string[], said: Words): Record<string, Words> =>
   Object.fromEntries(names.map((n) => [n, said]));
 
 export const weschemePlt: Locale = {
-  name: "English (programming languages)",
+  name: "English (PL class)",
   words,
   nodes: {
     Blank: w("hole"),
