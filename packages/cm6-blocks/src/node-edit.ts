@@ -6,7 +6,7 @@
  */
 import type { EditorInternals } from "./lezer-view";
 import type { BNode, Slot, TextChange } from "./types";
-import { asiChanges } from "./lezer";
+import { asiChanges, type BlockTable } from "./lezer";
 import { outermost, siblingsAcross, type EyeHost } from "./eye-siblings";
 
 /** Delete: say what goes, clear the block selection, remove the nodes (comments that go with them stay, as in the old editor) */
@@ -56,7 +56,13 @@ export interface MoveInfo {
   between(from: number, to: number): string;
   /** the tree as the eye sees it (eye-siblings.ts): what a move's neighbours are */
   eye: EyeHost;
+  /** a statement list with no brackets of its own (`isOpenBody`): where it ends is said only by the word that comes after it */
+  openBody(n: BNode): boolean;
 }
+
+/** whether `table` reads `n` as a statement list with no brackets of its own (Pyret's bodies) */
+export const isOpenBody = (table: BlockTable, n: BNode): boolean =>
+  n.kind === "body" && !!table.nodes[n.rowKey ?? ""]?.openList;
 
 /**
  * The units of a slot: a node with the comments that go with it (a comment on a line of its own above it, one after it on its line).
@@ -311,6 +317,9 @@ export function planEyeMove(
     return planMove(info, sorted, dir);
   }
   // another slot: the texts swap
+  // (not a body with no brackets: `else:` swapped with the statements above it still parses, with them in the other branch. Seed 51363)
+  if ([...outs, nb].some((n) => info.openBody(n)))
+    return "Cannot move: statements would change which part they belong to";
   if (j - i + 1 !== idx.length)
     return "Select siblings that are next to each other to move them";
   const first = trimmed(info, rng(outs[0]));

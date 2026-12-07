@@ -26,6 +26,7 @@ import {
   deleteNodes,
   moveNodesBy,
   planEyeMove,
+  isOpenBody,
   placeTexts,
   type MoveInfo,
 } from "./node-edit";
@@ -85,6 +86,7 @@ export function caretPlace(
 
 /** how the move reads structured mode's nodes (the state's tree) */
 const moveInfo = (h: EditHost, s: EditorState): MoveInfo => ({
+  openBody: (n) => isOpenBody(h.editor().options.table, n),
   slotOf: (n) => h.slotOf(s, n),
   attached: (n) => h.attached(n),
   range: (n) => range(h, s, n),

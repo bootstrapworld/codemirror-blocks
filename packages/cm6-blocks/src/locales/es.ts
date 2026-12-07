@@ -66,6 +66,8 @@ export const spanishMessages: Partial<Messages> = {
       "No se puede mover: un operador se queda entre sus operandos",
     "Cannot move: a string is not closed":
       "No se puede mover: una cadena no está cerrada",
+    "Cannot move: statements would change which part they belong to":
+      "No se puede mover: las instrucciones cambiarían de parte",
     "Cannot move: a comment is in the way":
       "No se puede mover: hay un comentario en el camino",
     "No parent block to select": "No hay un bloque padre que seleccionar",

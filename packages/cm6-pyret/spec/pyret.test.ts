@@ -410,3 +410,53 @@ test("a keyword that is left out is not looked for outside its block (soak seed 
     .find((n) => n.kind === "variant")!;
   expect(variant.keywordTo).toBe(variant.from);
 });
+
+describe("a body with no brackets is not swapped with its neighbour (soak seed 51363)", () => {
+  const said = "Cannot move: statements would change which part they belong to";
+  const text = "if 83:\n  a\n  b\nelse:\n  c\nend";
+  const open = () => {
+    const parent = document.body.appendChild(document.createElement("div"));
+    return createBlockEditor(parent, text, {
+      parser: pyretParser as never,
+      table: pyretTable,
+    });
+  };
+  const press = (el: Element, key: "PageUp" | "PageDown") =>
+    el.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key,
+        code: key,
+        altKey: true,
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+  const find = (n: BNode, kind: string): BNode | undefined =>
+    n.kind === kind
+      ? n
+      : n.slots
+          .flatMap((s) => s.nodes)
+          .map((m) => find(m, kind))
+          .find((m) => m);
+
+  test("structured mode: `else:` does not move up over the statements", () => {
+    const ed = open();
+    ed.setMode("structured");
+    // the caret after `else`
+    ed.view.dispatch({ selection: { anchor: text.indexOf("else") + 5 } });
+    press(ed.view.contentDOM, "PageUp");
+    expect(ed.view.state.doc.toString()).toBe(text);
+    expect(ed.said[ed.said.length - 1]).toBe(said);
+    ed.destroy();
+  });
+
+  test("block mode: the same", () => {
+    const ed = open();
+    const clause = find(ed.roots()[0], "else")!;
+    ed.focusNode(clause);
+    press(ed.renderer.element(clause)!, "PageUp");
+    expect(ed.view.state.doc.toString()).toBe(text);
+    expect(ed.said[ed.said.length - 1]).toBe(said);
+    ed.destroy();
+  });
+});

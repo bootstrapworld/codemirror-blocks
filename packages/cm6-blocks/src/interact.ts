@@ -32,6 +32,7 @@ import { dropLineAt } from "./drop-line";
 import {
   copyNodes,
   deleteNodes,
+  isOpenBody,
   moveNodesBy,
   placeTexts,
   type MoveInfo,
@@ -796,6 +797,7 @@ export function attachInteraction(ed: EditorInternals): {
       range: (x) => ({ from: x.from, to: x.to }),
       between: (a, b) => view.state.sliceDoc(a, b),
       eye,
+      openBody: (x) => isOpenBody(ed.options.table, x),
     };
     const ids = cur.map((c) => c.id);
     const keep = n.id;
