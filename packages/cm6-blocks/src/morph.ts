@@ -491,7 +491,15 @@ export function switchWithMorph(
     playing = true;
     const view = viewOf(root, mp);
     const outlineRuns = mp.outlines && outlineLayer ? animateBoxes(view) : [];
-    const pairs = match(before, after);
+    // (a word that would have to travel far, from or to a place outside the view, is not the same word: the two lists cover other parts of the
+    // program, and the match by order pairs the words at their edges with whatever is nearest in the list. It fades, where it is)
+    const reach = Math.max(200, (view?.height ?? 800) * 0.6);
+    // (nor does a word float in from below the view, or out to it: it is in view at both ends, or it fades)
+    const pairs = match(before, after).filter(
+      ([i, j]) =>
+        Math.abs(centerY(after[j].rect) - centerY(before[i].rect)) <= reach &&
+        (!view || (meets(before[i].rect, view) && meets(after[j].rect, view)))
+    );
     const matchedAfter = new Set(pairs.map(([, j]) => j));
     const matchedBefore = new Set(pairs.map(([i]) => i));
     const options: KeyframeAnimationOptions = {
