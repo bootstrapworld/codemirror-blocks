@@ -620,8 +620,10 @@ export function lezerLanguage(
           ? (/^\w+/.exec(text.slice(n.from, n.to)) ?? [row.keyword])[0]
           : row.keyword;
       extra.keyword = kw;
-      const at = text.indexOf(kw, n.from);
-      extra.keywordTo = (at >= 0 ? at + kw.length : n.from) + offset;
+      // (only inside the node: a keyword that may be left out, as the `|` of Pyret's first variant, would be found further down the
+      // document, and the block would then depend on text outside it. Soak seed 11629)
+      const at = text.slice(n.from, n.to).indexOf(kw);
+      extra.keywordTo = n.from + (at >= 0 ? at + kw.length : 0) + offset;
     }
     if (row.modifiers) {
       const ms: string[] = [];

@@ -402,3 +402,13 @@ describe("Pyret parse errors in Spanish", () => {
     );
   });
 });
+
+test("a keyword that is left out is not looked for outside its block (soak seed 11629)", () => {
+  const text =
+    "data S:\n  a with:\n    m(self): h end\nend\ndata T:\n  | b\nend";
+  const first = pyret.parse(text)[0];
+  const variant = first.slots
+    .flatMap((s) => s.nodes)
+    .find((n) => n.kind === "variant")!;
+  expect(variant.keywordTo).toBe(variant.from);
+});
