@@ -8,6 +8,7 @@ import {
 } from "../src/lezer-view";
 import { keysProbe, keysNodes } from "../spec/keys-probe";
 import { mountModeToggle, ModeToggle } from "../src/mode";
+import { outlineStats } from "../src/morph";
 import { mountKeyProbe } from "./key-probe";
 import { BIG } from "./samples";
 import { spanishEditor } from "../src/locales/es";
@@ -221,12 +222,14 @@ function show(
   syncLocales();
   toggle = mountModeToggle(ed, $("app"), {
     cycle: location.search.includes("structured"), // (?structured: the button cycles text, structured, blocks)
+    outlines: () => $<HTMLInputElement>("outlines").checked, // (the morph draws a box around each structure: morph.ts)
   });
   const ms = performance.now() - t0;
   const demo = {
     ed,
     lang,
     createMs: ms,
+    outlineStats,
     firstDrawMs: -1,
     paintedMs: -1,
     setLanguage,

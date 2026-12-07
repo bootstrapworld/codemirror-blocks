@@ -34,8 +34,89 @@ const WORD = /[^\s()[\]{}]+/g;
 const SKIP =
   '[aria-hidden="true"], .blocks-comment, .blocks-comment-badge, .screenreader-only, .cm-gutters, .cmb-morph, .blocks-edit';
 
-/** the two parts of the editor the morph reads: what scrolls, and what holds the lines */
-export type MorphParts = { scroller: HTMLElement; lines: HTMLElement };
+/** a rectangle on the page */
+type Rect = { left: number; top: number; width: number; height: number };
+
+/** a structure (node) as it is on the page in one mode: its box, how deep it is (parents are drawn behind children), whether it has no children */
+export type OutlineBox = {
+  id: number;
+  depth: number;
+  leaf: boolean;
+  rect: Rect;
+  /** in blocks: the element, read for the look the outline grows into */
+  el?: HTMLElement;
+};
+
+/**
+ * Where the structures are, in each mode (the editor knows; this file knows no language). `text()` is the extent of each node of the text
+ * (its start to its end, the union of its lines); `blocks()` is the rectangle of its block. Both give the nodes in view only, and are called
+ * in the mode they measure. The same node has the same `id` in both modes.
+ */
+export type OutlineSource = { text(): OutlineBox[]; blocks(): OutlineBox[] };
+
+/** the two parts of the editor the morph reads: what scrolls, and what holds the lines (and, to draw the structures as boxes too, where they are) */
+export type MorphParts = {
+  scroller: HTMLElement;
+  lines: HTMLElement;
+  outlines?: OutlineSource;
+};
+
+/** the most outline boxes that are animated */
+export const MAX_BOXES = 300;
+/** what the last switch with outlines measured and drew (for measuring the cost) */
+export const outlineStats = {
+  beforeMs: 0,
+  afterMs: 0,
+  seen: 0,
+  drawn: 0,
+};
+
+type Look = {
+  color: string;
+  width: string;
+  background: string;
+  radius: string;
+};
+
+/** how a block looks (what its box grows into, or from) */
+function lookOf(el: HTMLElement): Look {
+  const s = getComputedStyle(el);
+  return {
+    color: s.borderTopColor,
+    width: s.borderTopWidth,
+    background: s.backgroundColor,
+    radius: s.borderTopLeftRadius,
+  };
+}
+/** how a structure looks in text: a thin border in the color of its block, no fill */
+const textLook = (block: Look): Look => ({
+  color: block.color,
+  width: "1px",
+  background: "rgba(0, 0, 0, 0)",
+  radius: "3px",
+});
+
+/** the boxes to animate: the compound ones first (then the biggest leaves) when there are too many; parents come before their children */
+function capBoxes(
+  measure: () => OutlineBox[],
+  view: DOMRect | null
+): OutlineBox[] {
+  let boxes: OutlineBox[] = [];
+  try {
+    boxes = measure();
+  } catch {
+    // (the boxes are decoration: a measure that fails is no boxes)
+  }
+  const seen = view ? boxes.filter((b) => meets(b.rect, view)) : boxes.slice();
+  outlineStats.seen = Math.max(outlineStats.seen, seen.length);
+  if (seen.length <= MAX_BOXES) return seen;
+  const rank = [...seen].sort(
+    (a, b) =>
+      Number(a.leaf) - Number(b.leaf) ||
+      (a.leaf ? b.rect.width - a.rect.width : a.depth - b.depth)
+  );
+  return rank.slice(0, MAX_BOXES);
+}
 
 /** is a switch with words going on (or waiting for the toolbar)? */
 export const morphing = (): boolean => active !== null;
@@ -180,6 +261,42 @@ function makeWord(word: Word, layer: HTMLElement): HTMLElement {
   return el;
 }
 
+const FALLBACK: Look = {
+  color: "#888",
+  width: "1px",
+  background: "rgba(0, 0, 0, 0)",
+  radius: "3px",
+};
+
+/** a box over the page at `rect`; `before` says its look is a block's (read from it) or a text's (made from the block's) */
+function makeBox(
+  rect: Rect,
+  look: Look,
+  layer: HTMLElement,
+  textSide: boolean
+): HTMLElement {
+  const el = document.createElement("div");
+  el.className = "cmb-morph-outline";
+  const l = textSide ? textLook(look) : look;
+  Object.assign(el.style, {
+    position: "fixed",
+    left: `${rect.left}px`,
+    top: `${rect.top}px`,
+    width: `${Math.max(1, rect.width)}px`,
+    height: `${Math.max(1, rect.height)}px`,
+    boxSizing: "border-box",
+    transformOrigin: "0 0",
+    borderStyle: "solid",
+    borderColor: l.color,
+    borderWidth: l.width,
+    backgroundColor: l.background,
+    borderRadius: l.radius,
+    pointerEvents: "none",
+  });
+  layer.appendChild(el);
+  return el;
+}
+
 const centerY = (r: Word["rect"]) => r.top + r.height / 2;
 
 /** set on the editor while the toolbar is held open (see Editor.less) */
@@ -229,6 +346,10 @@ export function switchWithMorph(
   let before: Word[] = [];
   let fragments: HTMLElement[] = [];
   let layer: HTMLElement | undefined;
+  /** the outline boxes: each node's, by id, as they are before the switch, and as they are drawn */
+  let boxesBefore: OutlineBox[] = [];
+  const boxEls = new Map<number, HTMLElement>();
+  let outlineLayer: HTMLElement | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const stop = (delayToolbar = false) => {
@@ -276,11 +397,80 @@ export function switchWithMorph(
     stop(early);
   }
 
+  /** the boxes of the structures grow from where they are to where they will be, and take the look of the other mode */
+  const animateBoxes = (view: DOMRect | null): Animation[] => {
+    const src = mp.outlines;
+    const own = outlineLayer;
+    if (!src || !own) return [];
+    const t0 = performance.now();
+    const after = capBoxes(() => (toBlocks ? src.blocks() : src.text()), view);
+    outlineStats.afterMs = performance.now() - t0;
+    const opts: KeyframeAnimationOptions = {
+      duration: MORPH_MS,
+      easing: "cubic-bezier(0.25, 0.8, 0.25, 1)",
+      fill: "forwards",
+    };
+    const out: Animation[] = [];
+    const byId = new Map(after.map((b) => [b.id, b]));
+    for (const b of boxesBefore) {
+      const el = boxEls.get(b.id);
+      if (!el) continue;
+      const to = byId.get(b.id);
+      byId.delete(b.id);
+      if (!to) {
+        out.push(el.animate([{ opacity: 1 }, { opacity: 0 }], opts));
+        continue;
+      }
+      // (the look of the block, whichever side it is on; the text's is made from it)
+      const block = toBlocks ? to : b;
+      const blockLook = block.el ? lookOf(block.el) : FALLBACK;
+      const text = textLook(blockLook);
+      const [a, z] = toBlocks ? [text, blockLook] : [blockLook, text];
+      // (the translation is a transform; the size is the box's own, so that the border and the corners keep their look and are not stretched)
+      const tr = (x: number, y: number) => `translate(${x}px, ${y}px)`;
+      const size = (r: Rect) => ({
+        width: `${Math.max(1, r.width)}px`,
+        height: `${Math.max(1, r.height)}px`,
+      });
+      const frame = (l: Look) => ({
+        borderColor: l.color,
+        borderWidth: l.width,
+        backgroundColor: l.background,
+        borderRadius: l.radius,
+      });
+      out.push(
+        el.animate(
+          [
+            { transform: tr(0, 0), ...size(b.rect), ...frame(a) },
+            {
+              transform: tr(
+                to.rect.left - b.rect.left,
+                to.rect.top - b.rect.top
+              ),
+              ...size(to.rect),
+              ...frame(z),
+            },
+          ],
+          opts
+        )
+      );
+    }
+    // (a structure that was not drawn before: it fades in where it is)
+    for (const to of [...byId.values()].sort((x, y) => x.depth - y.depth)) {
+      const look = to.el ? lookOf(to.el) : FALLBACK;
+      const el = makeBox(to.rect, toBlocks ? look : textLook(look), own, false);
+      out.push(el.animate([{ opacity: 0 }, { opacity: 1 }], opts));
+    }
+    outlineStats.drawn = boxesBefore.length;
+    return out;
+  };
+
   const animate = (after: Word[]) => {
     // (the blocks come in with the words: see Editor.less)
     root.setAttribute("data-morphing", "play");
     scrolled = mp.scroller.scrollTop;
     const view = viewOf(root, mp);
+    const outlineRuns = mp.outlines && outlineLayer ? animateBoxes(view) : [];
     const pairs = match(before, after);
     const matchedAfter = new Set(pairs.map(([, j]) => j));
     const matchedBefore = new Set(pairs.map(([i]) => i));
@@ -337,6 +527,7 @@ export function switchWithMorph(
     });
     // (the text of the new mode is drawn from the start, and shown when the
     // words have got to it)
+    running.push(...outlineRuns);
     if (!running.length) return stop();
     Promise.allSettled(running.map((a) => a.finished)).then(() => stop());
   };
@@ -400,6 +591,22 @@ export function switchWithMorph(
     }
     document.body.appendChild(layer);
     const made = layer;
+    if (mp.outlines) {
+      outlineStats.seen = 0;
+      const t0 = performance.now();
+      const o = mp.outlines;
+      boxesBefore = capBoxes(() => (toBlocks ? o.text() : o.blocks()), view);
+      outlineStats.beforeMs = performance.now() - t0;
+      // (behind the words, parents behind children)
+      outlineLayer = document.createElement("div");
+      outlineLayer.className = "cmb-morph-outlines";
+      made.appendChild(outlineLayer);
+      const own = outlineLayer;
+      for (const b of [...boxesBefore].sort((x, y) => x.depth - y.depth)) {
+        const look = b.el ? lookOf(b.el) : undefined;
+        boxEls.set(b.id, makeBox(b.rect, look ?? FALLBACK, own, !look));
+      }
+    }
     fragments = before.map((w) => makeWord(w, made));
     root.setAttribute("data-morphing", "");
     // (going to text, the toolbar stays open while the words float)

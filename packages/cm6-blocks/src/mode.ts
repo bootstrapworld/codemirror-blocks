@@ -6,14 +6,26 @@
  *   const toggle = mountModeToggle(ed, element);   // element: what holds the editor, and (optionally) a `.toolbar-pane` child
  *   toggle.destroy();
  */
-import type { LezerBlockEditor } from "./lezer-view";
-import { endMorph, morphing, switchWithMorph } from "./morph";
+import { inAnyMode, type LezerBlockEditor } from "./lezer-view";
+import {
+  endMorph,
+  morphing,
+  switchWithMorph,
+  type OutlineBox,
+  type OutlineSource,
+} from "./morph";
+import type { BNode } from "./types";
 import { modalOpen, trapTab } from "./modal";
 import type { Mode } from "./mode-state";
 
 export interface ModeToggleOptions {
   /** the button cycles text -> structured -> blocks -> text (stage A of cm6-plain-mode.md); without it, the old pair: text <-> blocks (structured goes to blocks) */
   cycle?: boolean;
+  /**
+   * Spike: the structures are drawn as boxes too, which grow from their extent in the text to the rectangle of their block, taking its look
+   * (and back) while the words float. A function: asked at each switch (a page can turn it on and off). Default off.
+   */
+  outlines?: boolean | (() => boolean);
 }
 
 export interface ModeToggle {
@@ -68,6 +80,91 @@ export function openModeError(
   release = modalOpen(box, finish);
   close.focus();
   return { close: finish };
+}
+
+/** where the structures of `ed` are, in text and in blocks (morph.ts): the nodes in view, parents before children */
+function outlineSource(ed: LezerBlockEditor): OutlineSource {
+  const { view, renderer } = ed;
+  const walk = (
+    keep: (n: BNode) => boolean,
+    box: (n: BNode, depth: number, leaf: boolean) => OutlineBox | null
+  ): OutlineBox[] => {
+    const out: OutlineBox[] = [];
+    const visit = (n: BNode, depth: number): void => {
+      if (n.kind === "error") return;
+      const kids = n.slots.flatMap((sl) => sl.nodes);
+      if (n.kind !== "program") {
+        if (!keep(n)) return;
+        const b = box(n, depth, kids.length === 0);
+        if (b) out.push(b);
+        depth++;
+      }
+      for (const c of kids) visit(c, depth);
+    };
+    for (const r of inAnyMode(ed).roots()) visit(r, 0);
+    return out;
+  };
+  return {
+    text() {
+      const vp = view.viewport;
+      const doc = view.state.doc;
+      return walk(
+        (n) => n.to >= vp.from && n.from <= vp.to,
+        (n, depth, leaf) => {
+          const a = view.coordsAtPos(n.from, 1);
+          const b = view.coordsAtPos(n.to, -1);
+          if (!a || !b) return null;
+          let left = a.left;
+          let right = b.left;
+          const top = a.top;
+          const bottom = b.bottom;
+          if (b.top > a.top + (a.bottom - a.top) / 2) {
+            // (several lines: from the start to the end of the first line, and the indent of the last)
+            const first = view.coordsAtPos(doc.lineAt(n.from).to, -1);
+            const last = doc.lineAt(n.to);
+            const indent = /^\s*/.exec(last.text)![0].length;
+            const c = view.coordsAtPos(last.from + indent, 1);
+            if (first) right = Math.max(right, first.left);
+            if (c) left = Math.min(left, c.left);
+          }
+          return {
+            id: n.id,
+            depth,
+            leaf,
+            rect: {
+              left,
+              top,
+              width: Math.max(1, right - left),
+              height: Math.max(1, bottom - top),
+            },
+          };
+        }
+      );
+    },
+    blocks() {
+      return walk(
+        (n) => renderer.has(n),
+        (n, depth, leaf) => {
+          const el = renderer.elementOf(n.id);
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) return null;
+          return {
+            id: n.id,
+            depth,
+            leaf,
+            el,
+            rect: {
+              left: r.left,
+              top: r.top,
+              width: r.width,
+              height: r.height,
+            },
+          };
+        }
+      );
+    },
+  };
 }
 
 /**
@@ -145,6 +242,13 @@ export function mountModeToggle(
     switchWithMorph(root, toBlocks, () => ed.setMode(next) === null, {
       scroller: ed.view.scrollDOM,
       lines: ed.view.contentDOM,
+      ...((
+        typeof options.outlines === "function"
+          ? options.outlines()
+          : options.outlines
+      )
+        ? { outlines: outlineSource(ed) }
+        : {}),
     });
   };
   const onClick = (): void => {
