@@ -48,10 +48,7 @@ describe("soak generator", () => {
     const seen = new Set(
       Array.from({ length: 60 }, (_, i) => makeSequence("jsdom", i, 1).language)
     );
-    // (Pyret is run with `--language pyret`: it is not in the default mix, so that the seeds of earlier soaks keep their language)
-    expect([...seen].sort()).toEqual(
-      LANG_NAMES.filter((l) => l !== "pyret").sort()
-    );
+    expect([...seen].sort()).toEqual([...LANG_NAMES].sort());
     const rnd = mulberry32(3);
     for (const l of LANG_NAMES)
       expect(typeof randomProgram(l, rnd)).toBe("string");
@@ -548,17 +545,19 @@ describe("WeScheme in the soak", () => {
     }
   });
 
-  test("the seeds of the other languages did not change; a Scheme draw is Scheme or WeScheme", () => {
+  test("the seeds of the other languages did not change (but one in five is Pyret); a Scheme draw is Scheme or WeScheme", () => {
     const first = (seed: number): string => {
       const rnd = mulberry32(seed * 7919 + 1);
       return ["scheme", "javascript", "python"][Math.floor(rnd() * 3)];
     };
     let ws = 0;
     let sc = 0;
+    let py = 0;
     for (let seed = 1; seed <= 300; seed++) {
       const language = makeSequence("jsdom", seed, 1).language;
       const drawn = first(seed);
-      if (drawn === "scheme") {
+      if (language === "pyret") py++;
+      else if (drawn === "scheme") {
         expect(["scheme", "wescheme"]).toContain(language);
         if (language === "wescheme") ws++;
         else sc++;
@@ -566,6 +565,8 @@ describe("WeScheme in the soak", () => {
     }
     expect(ws).toBeGreaterThan(20);
     expect(sc).toBeGreaterThan(20);
+    expect(py).toBeGreaterThan(30);
+    expect(py).toBeLessThan(90);
   });
 
   test("a language can be asked for", () => {

@@ -148,4 +148,119 @@ describe("the Pyret language in the editor", () => {
   test("a refused edit gives a sentence", () => {
     expect(refusal(pyret, "f(1)", { from: 3, to: 4, insert: "" })).toMatch(/./);
   });
+
+  /** every block, depth first */
+  const all = (ed: ReturnType<typeof mount>): BNode[] => {
+    const out: BNode[] = [];
+    const walk = (n: BNode): void => {
+      out.push(n);
+      n.slots.forEach((s) => s.nodes.forEach(walk));
+    };
+    ed.roots().forEach(walk);
+    return out;
+  };
+  const text = (ed: ReturnType<typeof mount>) => ed.view.state.doc.toString();
+  const slotOf = (n: BNode, name: string) =>
+    n.slots.find((s) => s.name === name)!;
+
+  test("moves: a statement goes into and out of a body, up and down", () => {
+    const ed = mount("a = 1\nfun f(x):\n  x\nend\nb = 2\n");
+    const [a, fn] = ed.roots();
+    const body = slotOf(slotOf(fn, "body").nodes[0], "body");
+    // into the body, ahead of `x`
+    ed.moveNode(a, { slot: body, index: 0 });
+    expect(text(ed)).toMatch(/fun f\(x\):\s+a = 1\s+x\s+end/);
+    expect(checkLezerEditor(ed)).toEqual([]);
+    // out again: the last statement goes to the end of the program
+    const inner = all(ed).find(
+      (n) => n.kind === "assign" && n.from === text(ed).indexOf("a = 1")
+    )!;
+    ed.moveNodes([inner], { at: text(ed).length });
+    expect(text(ed)).toMatch(/^\s*fun f\(x\):\s+x\s+end\s+b = 2\s+a = 1\s*$/);
+    expect(checkLezerEditor(ed)).toEqual([]);
+    ed.destroy();
+  });
+
+  test("moves: an expression goes into a branch of an if and a cases", () => {
+    const ed = mount(
+      "n = 5\nif a: 1 else: 2 end\ncases(L) l: | empty => 0 | link(f, r) => f end\n"
+    );
+    const [n, iff, sw] = ed.roots();
+    const lit = slotOf(n, "value").nodes[0];
+    ed.moveNode(lit, {
+      blank: slotOf(slotOf(iff, "else").nodes[0], "body").nodes[0],
+    });
+    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(text(ed)).toMatch(/else: 5 end|else:\s+5\s+end/);
+    expect(sw.kind).toBe("switch");
+    ed.destroy();
+  });
+
+  test("moves: a block cannot go inside itself", () => {
+    const ed = mount("fun f(x):\n  x\nend\n");
+    const fn = ed.roots()[0];
+    const body = slotOf(slotOf(fn, "body").nodes[0], "body");
+    expect(() => ed.moveNode(fn, { slot: body, index: 0 })).toThrow();
+    expect(text(ed)).toBe("fun f(x):\n  x\nend\n");
+    ed.destroy();
+  });
+
+  test("deletes: a statement and a body's only statement", () => {
+    const ed = mount("a = 1\nfun f(x):\n  x\nend\nb = 2\n");
+    ed.removeNode(ed.roots()[0]);
+    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(ed.roots().map((r) => r.kind)).toEqual(["function", "assign"]);
+    const only = all(ed).find(
+      (n) => n.kind === "literal" && n.value === "x" && n.from > 10
+    )!;
+    ed.removeNode(only);
+    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(ed.roots().map((r) => r.kind)).toEqual(["function", "assign"]);
+    ed.destroy();
+  });
+
+  test("inserts: a statement after another, and into a data's empty sharing", () => {
+    const ed = mount("a = 1\n");
+    ed.pasteText(ed.roots()[0], "b = 2");
+    expect(text(ed)).toMatch(/^a = 1\s+b = 2\s*$/);
+    expect(ed.roots().map((r) => r.kind)).toEqual(["assign", "assign"]);
+    expect(checkLezerEditor(ed)).toEqual([]);
+    ed.destroy();
+  });
+
+  test("text mode: breaking the program, then repairing it", () => {
+    const ed = mount("fun f(x):\n  x\nend\ny = 1\n");
+    expect(ed.setMode("text")).toBeNull();
+    ed.change({ from: 0, to: 3, insert: "fun f(" });
+    // `fun f(` + `f(x):`: broken; going back to blocks is refused with a sentence
+    const refused = ed.setMode("blocks");
+    expect(typeof refused).toBe("string");
+    ed.change({ from: 0, to: 6, insert: "fun" });
+    expect(ed.setMode("blocks")).toBeNull();
+    expect(ed.roots().map((r) => r.kind)).toEqual(["function", "assign"]);
+    expect(checkLezerEditor(ed)).toEqual([]);
+    ed.destroy();
+  });
+
+  test("a break inside a body leaves the rest as blocks", () => {
+    const ed = mount("fun f(x):\n  x\nend\ny = 1\n");
+    ed.change({ from: 9, to: 9, insert: " (" });
+    expect(all(ed).map((r) => r.kind)).toContain("error");
+    expect(ed.roots()[ed.roots().length - 1].kind).toBe("assign");
+    expect(checkLezerEditor(ed)).toEqual([]);
+    ed.change({ from: 9, to: 11, insert: "" });
+    expect(ed.roots().map((r) => r.kind)).toEqual(["function", "assign"]);
+    ed.destroy();
+  });
+
+  test("comments: own line, after a statement, and inside a body", () => {
+    const ed = mount("# top\nx = 1 # after\nfun f(a):\n  # inside\n  a\nend\n");
+    const kinds = all(ed).map((n) => n.kind);
+    expect(kinds.filter((k) => k === "comment").length).toBe(3);
+    expect(checkLezerEditor(ed)).toEqual([]);
+    const x = ed.roots().find((r) => r.kind === "assign")!;
+    ed.removeNode(x);
+    expect(checkLezerEditor(ed)).toEqual([]);
+    ed.destroy();
+  });
 });

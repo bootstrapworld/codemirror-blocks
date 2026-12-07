@@ -49,7 +49,7 @@ export const LANG_NAMES: Lang[] = [
   "python",
   "pyret",
 ];
-/** the languages a sequence's language is drawn from when none is asked for: the three there were before WeScheme, so that the seeds of earlier soaks keep their language (a Scheme draw becomes WeScheme for half the seeds, by a draw of its own: see `makeSequence`) */
+/** the languages a sequence's language is drawn from when none is asked for: the three there were before WeScheme, so that the seeds of earlier soaks keep their language (a Scheme draw becomes WeScheme for half the seeds, and one seed in five is Pyret, each by a draw of its own: see `makeSequence`) */
 const DRAWN: Lang[] = ["scheme", "javascript", "python"];
 export type Step = { op: string } & Record<string, unknown>;
 export type Engine = "jsdom" | "chromium";
@@ -1715,12 +1715,15 @@ export function makeSequence(
 ): Sequence {
   const rnd = mulberry32(seed * 7919 + (engine === "jsdom" ? 1 : 2));
   const drawn = pick(rnd, DRAWN);
-  // (WeScheme: half of the Scheme draws, by a draw that does not use `rnd`, so that no other seed changes)
+  // (WeScheme: half of the Scheme draws, by a draw that does not use `rnd`, so that no other seed changes. Pyret: one seed in five, by a draw of its
+  // own as well, so that `rnd` runs as before and a seed that is not drawn for Pyret keeps the language and the sequence it had)
   const language =
     opts.language ??
-    (drawn === "scheme" && mulberry32(seed * 31 + 17)() < 0.5
-      ? "wescheme"
-      : drawn);
+    (mulberry32(seed * 53 + 7)() < 0.2
+      ? "pyret"
+      : drawn === "scheme" && mulberry32(seed * 31 + 17)() < 0.5
+        ? "wescheme"
+        : drawn);
   const code = randomProgram(language, rnd, engine);
   const motion = rnd() < (opts.motion ? 0.8 : 0.35) ? "full" : "reduced";
   const long = topLevelForms(code) > 60;

@@ -531,10 +531,9 @@ class Reader {
       // the forms this statement opened are closed by their own `end`s: skip to them,
       // so the rest of the form is not read as statements of its own
       let depth = 0;
-      for (let k = startI; k < this.i; k++)
-        depth += this.depthOf(this.toks[k].t);
+      for (let k = startI; k < this.i; k++) depth += this.depthAt(k);
       while (depth > 0 && !this.at("EOF")) {
-        depth += this.depthOf(this.tok.t);
+        depth += this.depthAt(this.i);
         this.i++;
       }
       const from = this.toks[startI].from;
@@ -548,9 +547,38 @@ class Reader {
     }
   }
 
-  /** +1 for a token that opens a form closed by `end`, -1 for `end` */
-  depthOf(t: string): number {
-    return t === "end" ? -1 : OPENERS.has(t) ? 1 : 0;
+  /** is the token at `k` the name of a method shorthand `m(self): ... end` (the parenthesis closes before a colon or an arrow) */
+  isShorthand(k: number): boolean {
+    if (this.toks[k].t !== "NAME" || this.toks[k + 1]?.t !== "PARENNOSPACE")
+      return false;
+    let j = k + 2;
+    for (let d = 1; d > 0 && this.toks[j].t !== "EOF"; j++) {
+      if (this.toks[j].t.startsWith("PAREN")) d++;
+      else if (this.toks[j].t === ")") d--;
+    }
+    return this.toks[j]?.t === ":" || this.toks[j]?.t === "->";
+  }
+
+  /**
+   * +1 for the token at `k` if it opens a form closed by `end`, -1 for `end`. A method shorthand
+   * (`m(self): ... end` after `sharing:`, `with:`, a comma or `{`) has no keyword: it is a name,
+   * its parenthesis, and a colon or arrow after the matching one
+   */
+  depthAt(k: number): number {
+    const t = this.toks[k].t;
+    if (t === "end") return -1;
+    if (OPENERS.has(t)) return 1;
+    if (this.isShorthand(k)) {
+      const prev = this.toks[k - 1]?.t;
+      if (
+        prev === "sharing:" ||
+        prev === "with:" ||
+        prev === "," ||
+        prev === "{"
+      )
+        return 1;
+    }
+    return 0;
   }
 
   /** a run of statements as a node of `type` (its comments inside) */
@@ -1055,7 +1083,13 @@ class Reader {
       kids.push(this.binop(kids));
       return this.node("RefField", from, kids);
     }
+    const short = this.isShorthand(this.i);
     kids.push(this.leaf(kids, "Prop", "NAME"));
+    // the shorthand `m(self): ... end`, a method without the keyword
+    if (short) {
+      this.funRest(kids, "end");
+      return this.node("MethodField", from, kids);
+    }
     this.expect(kids, ":");
     kids.push(this.binop(kids));
     return this.node("Field", from, kids);
@@ -1403,6 +1437,7 @@ class Reader {
     if (
       this.at("ref") ||
       this.at("method") ||
+      this.isShorthand(this.i) ||
       (this.at("NAME") && this.peekT(1) === ":")
     ) {
       this.fields(kids, "}");

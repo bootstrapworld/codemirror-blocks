@@ -85,6 +85,15 @@ describe("the Pyret reader", () => {
     ["type T = Number", "(TypeDef Name:T AnnName:Number)"],
     ["when x: 1 end", "(When Name:x (Block Number:1))"],
     ["x := 3", "(Assign Name:x Number:3)"],
+    [
+      "x = {m(self): 1 end, n: 2}",
+      "(Let (Binding Name:x) (Object (MethodField Prop:m (ParamList (Binding Name:self)) (Block Number:1)) (Field Prop:n Number:2)))",
+    ],
+    ["{f(1); 2}", "(Tuple (App Name:f (ArgList Number:1)) Number:2)"],
+    [
+      "data D: | a with: m(self): 1 end sharing: n(self) -> Number: 2 end end",
+      "(Data Name:D (Variant Name:a (With (MethodField Prop:m (ParamList (Binding Name:self)) (Block Number:1)))) (Sharing (MethodField Prop:n (ParamList (Binding Name:self)) (ReturnAnn AnnName:Number) (Block Number:2))))",
+    ],
   ];
   test.each(cases)("%s", (text, expected) => {
     expect(show(text)).toBe(expected);
@@ -108,5 +117,48 @@ describe("the Pyret reader", () => {
     check("fun f(x): x");
     check("if x: 1 else: 2");
     check("a +b");
+  });
+
+  describe("error recovery skips to the form's own end", () => {
+    // each program has one broken form, then `y = 1`: the broken form is one error, `y = 1` is read
+    const after = "\ny = 1";
+    const forms: [string, string][] = [
+      ["check with a name", 'check "n":\n  1 is +\nend'],
+      ["else if", "fun f(x):\n  if x: 1 else if y 2 else: 3 end\nend"],
+      [
+        "else if, broken test",
+        "fun f(x):\n  if x: 1 else if: 2 else: 3 end\nend",
+      ],
+      [
+        "data with a method in sharing",
+        "data D:\n | a(x ::)\nsharing:\n  m(self): 1 end\nend",
+      ],
+      [
+        "data with a method in with",
+        "data D:\n | a(x ::) with:\n  m(self): 1 end\nend",
+      ],
+      ["for", "for map(x from ): x end"],
+      ["when", "when : 1 end"],
+      ["cases", "cases(L) l:\n | empty => \n | link(f, r) => (f\nend"],
+      ["where", "fun f(x):\n  x\nwhere:\n  f(1 is 1\nend"],
+      ["ask", "ask:\n | x then: )\n | otherwise: 2\nend"],
+      ["block", "block:\n  x = (\nend"],
+      ["lam", "lam(x): ) end"],
+      ["method", "method(self): ) end"],
+      ["table", "table: a, b\n  row: 1,\nend"],
+      ["examples", "examples:\n  1 is\nend"],
+    ];
+    test.each(forms)("%s", (_name, text) => {
+      const t = text + after;
+      const names: string[] = [];
+      const tree = pyretParser.parse(t);
+      for (let k = tree.topNode.firstChild; k; k = k.nextSibling)
+        names.push(k.name);
+      expect(names[names.length - 1]).toBe("Let");
+      // exactly one thing before it, and it holds the whole broken form
+      expect(names.length).toBe(2);
+      expect(tree.topNode.lastChild!.from).toBe(text.length + 1);
+      check(t);
+    });
   });
 });
