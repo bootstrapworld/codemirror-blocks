@@ -1,13 +1,13 @@
 /** @jest-environment jsdom */
 /* Eighth round, step 4: a finger dragging a template out of the toolbar (the rule: a long press, then the drag; a swipe is the toolbar's). */
-import { checkLezerEditor, LezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
 import { walk } from "../src/doc";
 import { make, TEXT } from "./helpers";
 import type { BNode } from "../src/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
-const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const all = (ed: LezerBlockEditor): BNode[] => {
+const text = (ed: EditorInternals) => ed.view.state.doc.toString();
+const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o;
@@ -118,7 +118,7 @@ describe.each(LANGS)(
         ?.dispatchEvent(
           new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
         );
-      expect(checkLezerEditor(ed)).toEqual([]);
+      expect(checkBlockEditor(ed)).toEqual([]);
     });
 
     test("a long press that is let go on the toolbar writes nothing and does not press the button", () => {

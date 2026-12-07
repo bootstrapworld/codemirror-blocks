@@ -54,7 +54,7 @@ const DRAWN: Lang[] = ["scheme", "javascript", "python"];
 export type Step = { op: string } & Record<string, unknown>;
 export type Engine = "jsdom" | "chromium";
 
-/** how the editor is created for a sequence (the options of `createLezerBlockEditor` that change what it does, and the page's `lineNumbers()` / `lineWrapping` extensions) */
+/** how the editor is created for a sequence (the options of `createBlockEditor` that change what it does, and the page's `lineNumbers()` / `lineWrapping` extensions) */
 export interface EditorChoice {
   lineNumbers: boolean;
   lineWrapping: boolean;

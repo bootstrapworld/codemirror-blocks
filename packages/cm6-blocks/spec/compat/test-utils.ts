@@ -4,9 +4,9 @@
  */
 import { fireEvent } from "@testing-library/dom";
 import {
-  checkLezerEditor,
-  createLezerBlockEditor,
-  LezerBlockEditor,
+  checkBlockEditor,
+  createBlockEditor,
+  EditorInternals,
 } from "../../src/lezer-view";
 import { schemeParser, schemeTable } from "../../src/lang-scheme";
 import { mountModeToggle } from "../../src/mode";
@@ -24,7 +24,7 @@ export const cmd_ctrl = mac ? { metaKey: true } : { ctrlKey: true };
 export const wait = (ms: number): Promise<void> =>
   new Promise((r) => setTimeout(r, ms));
 
-let mounted: { cmb: API; store: object; ed: LezerBlockEditor } | undefined;
+let mounted: { cmb: API; store: object; ed: EditorInternals } | undefined;
 export const getMountedCMB = () => mounted;
 
 /** the editor's own checker after every test that mounted one (the old setup checks its invariants the same way) */
@@ -41,7 +41,7 @@ afterEach(() => {
         cancelable: true,
       })
     );
-  expect(checkLezerEditor(mounted.ed)).toEqual([]);
+  expect(checkBlockEditor(mounted.ed)).toEqual([]);
 });
 
 const fixture = `<div id="root"><div id="cm6-editor" class="editor-container"></div><div class="TrashCan" aria-hidden="true">🗑️</div></div>`;
@@ -53,7 +53,7 @@ export function mountCMB(
 ) {
   document.body.insertAdjacentHTML("afterbegin", fixture);
   const container = document.getElementById("cm6-editor")!;
-  const ed = createLezerBlockEditor(container, "", {
+  const ed = createBlockEditor(container, "", {
     parser: schemeParser as never,
     table: schemeTable,
     freezeTrees: true,
@@ -71,7 +71,7 @@ export function mountCMB(
   const cmb = makeAPI(ed) as unknown as API;
   // (the old page's toggle button, and the `store` whose `blockMode` the old tests read)
   mountModeToggle(ed, document.getElementById("root")!);
-  const store = { getState: () => ({ blockMode: ed.isBlockMode() }) };
+  const store = { getState: () => ({ blockMode: ed.mode === "blocks" }) };
   mounted = { cmb, store, ed };
   return { cmb, store: mounted.store };
 }
@@ -237,7 +237,7 @@ export const typeAtCursor = (
   text: string,
   userEvent: "input.type" | "input.paste"
 ) => {
-  const ed = (cmb as unknown as { ed: LezerBlockEditor }).ed;
+  const ed = (cmb as unknown as { ed: EditorInternals }).ed;
   const sel = ed.view.state.selection.main;
   ed.view.dispatch({
     changes: { from: sel.from, to: sel.to, insert: text },

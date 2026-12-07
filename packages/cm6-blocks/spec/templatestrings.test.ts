@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 /* Fifth round, step 4: template strings (JavaScript) and f-strings (Python): blocks inside, the text between them drawn as pieces. */
-import { checkLezerEditor, LezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
 import { walk } from "../src/doc";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";
@@ -15,19 +15,19 @@ const CASES: Record<string, { text: string; head: string }> = {
     head: 'f"a {x + 1} b {f(y)!r} c {z:>5}"',
   },
 };
-const all = (ed: LezerBlockEditor): BNode[] => {
+const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o;
 };
 /** the text pieces drawn in the gaps of a template string's own list */
-const pieces = (ed: LezerBlockEditor, n: BNode): string[] =>
+const pieces = (ed: EditorInternals, n: BNode): string[] =>
   Array.from(
     ed.renderer
       .element(n)
       .querySelectorAll(":scope > .blocks-args > .blocks-gap")
   ).map((g) => g.textContent ?? "");
-const ok = (ed: LezerBlockEditor) => expect(checkLezerEditor(ed)).toEqual([]);
+const ok = (ed: EditorInternals) => expect(checkBlockEditor(ed)).toEqual([]);
 
 describe.each(Object.keys(CASES))("template strings: %s", (l) => {
   const C = CASES[l];

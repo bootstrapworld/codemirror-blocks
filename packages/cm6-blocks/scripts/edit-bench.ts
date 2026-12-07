@@ -5,7 +5,7 @@
  * Prints one JSON line: per place, the median / p95 of the CPU time (user+system, ms) of one dispatch. Runs on any version.
  */
 import { installDom } from "./parse-fuzz";
-import { createLezerBlockEditor } from "../src/lezer-view";
+import { createBlockEditor } from "../src/lezer-view";
 import { LANGS } from "../spec/steps";
 import { mulberry32 } from "../spec/soak-gen";
 
@@ -61,7 +61,7 @@ const where = (frac: number): number =>
 console.error = () => {};
 installDom();
 const host = document.body.appendChild(document.createElement("div"));
-const ed = createLezerBlockEditor(host, text, {
+const ed = createBlockEditor(host, text, {
   ...LANGS.scheme.opts,
   freezeTrees: false,
   detectStale: process.argv.includes("--detect"),

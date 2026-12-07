@@ -10,7 +10,7 @@ import {
   nodeAt,
   rangeOf,
   structureOf,
-  type LezerBlockEditor,
+  type EditorInternals,
 } from "../src/lezer-view";
 import { shouldAnnounce } from "../src/structured";
 
@@ -123,7 +123,7 @@ describe("structured mode: the pure reads", () => {
         let c: ReturnType<typeof nodeAt> =
           nodeAt(ed, s, pos) ?? nodeAt(ed, s, pos - 1);
         let found = false;
-        for (; c; c = (ed as LezerBlockEditor).parentOfNode(c))
+        for (; c; c = (ed as EditorInternals).parentOfNode(c))
           if (c.kind !== "program") {
             const rr = rangeOf(ed, s, c);
             if (rr && rr.from === r.from && rr.to === r.to) found = true;
@@ -136,7 +136,7 @@ describe("structured mode: the pure reads", () => {
 });
 
 describe("structured mode: the view", () => {
-  const marks = (ed: LezerBlockEditor, cls: string) =>
+  const marks = (ed: EditorInternals, cls: string) =>
     ed.view.dom.querySelectorAll("." + cls).length;
 
   test("decorations and panel exist in structured mode only", () => {

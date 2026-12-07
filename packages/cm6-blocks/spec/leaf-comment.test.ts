@@ -4,7 +4,7 @@
  * is cut down to what is needed: the fault depends on how much text there is around the edit.
  */
 import { TreeFragment } from "@lezer/common";
-import { checkLezerEditor, createLezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, createBlockEditor } from "../src/lezer-view";
 import { javascriptParser } from "../src/lang-javascript";
 import { LANGS, shape } from "./steps";
 
@@ -40,13 +40,13 @@ it("soak seed 255682: a name that Lezer's incremental parse ends after the comme
   });
   expect(inside).toBe(true); // (Lezer's: see above)
 
-  const ed = createLezerBlockEditor(host(), old, {
+  const ed = createBlockEditor(host(), old, {
     ...LANGS.javascript.opts,
     freshParseBelow: 0,
   });
   ed.view.dispatch({ changes: { from: a, to, insert: "" } });
-  expect(checkLezerEditor(ed)).toEqual([]);
-  const ref = createLezerBlockEditor(host(), text, {
+  expect(checkBlockEditor(ed)).toEqual([]);
+  const ref = createBlockEditor(host(), text, {
     ...LANGS.javascript.opts,
     freshParseBelow: 0,
   });

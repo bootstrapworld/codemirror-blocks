@@ -4,7 +4,7 @@
  * document is cut down to what is needed: the fault depends on how much text there is around the edit.
  */
 import { TreeFragment } from "@lezer/common";
-import { checkLezerEditor, createLezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, createBlockEditor } from "../src/lezer-view";
 import { pythonParser } from "../src/lang-python";
 import { LANGS } from "./steps";
 
@@ -30,13 +30,13 @@ it("soak seed 206576: an undo that makes Lezer read a loop's body over the state
   // (the fault is Lezer's: if a newer Lezer reads this right, the test no longer shows anything)
   expect(incremental.toString()).not.toBe(fresh.toString());
 
-  const ed = createLezerBlockEditor(host(), old, {
+  const ed = createBlockEditor(host(), old, {
     ...LANGS.python.opts,
     freshParseBelow: 0,
   });
   ed.view.dispatch({ changes: { from: at, to: old.length } });
-  expect(checkLezerEditor(ed)).toEqual([]);
-  const ref = createLezerBlockEditor(host(), old.slice(0, at), {
+  expect(checkBlockEditor(ed)).toEqual([]);
+  const ref = createBlockEditor(host(), old.slice(0, at), {
     ...LANGS.python.opts,
     freshParseBelow: 0,
   });
@@ -64,13 +64,13 @@ it("soak seed 400160: a statement after the change that Lezer reads over what fo
   // (the fault is Lezer's: if a newer Lezer reads this right, the test no longer shows anything)
   expect(incremental.toString()).not.toBe(pythonParser.parse(doc).toString());
 
-  const ed = createLezerBlockEditor(host(), old, {
+  const ed = createBlockEditor(host(), old, {
     ...LANGS.python.opts,
     freshParseBelow: 0,
   });
   ed.view.dispatch({ changes: { from: at, insert: PASTE_400160 } });
-  expect(checkLezerEditor(ed)).toEqual([]);
-  const ref = createLezerBlockEditor(host(), doc, {
+  expect(checkBlockEditor(ed)).toEqual([]);
+  const ref = createBlockEditor(host(), doc, {
     ...LANGS.python.opts,
     freshParseBelow: 0,
   });
@@ -99,13 +99,13 @@ it("soak seed 5503969: a node before the change that the pasted text now complet
   // (the fault is Lezer's: if a newer Lezer reads this right, the test no longer shows anything)
   expect(incremental.toString()).not.toBe(js.parse(doc).toString());
 
-  const ed = createLezerBlockEditor(host(), old, {
+  const ed = createBlockEditor(host(), old, {
     ...LANGS.javascript.opts,
     freshParseBelow: 0,
   });
   ed.view.dispatch({ changes: { from: at, insert: paste } });
-  expect(checkLezerEditor(ed)).toEqual([]);
-  const ref = createLezerBlockEditor(host(), doc, {
+  expect(checkBlockEditor(ed)).toEqual([]);
+  const ref = createBlockEditor(host(), doc, {
     ...LANGS.javascript.opts,
     freshParseBelow: 0,
   });

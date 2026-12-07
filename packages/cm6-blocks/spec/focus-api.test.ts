@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 // Focus rule (user decision 2026-11-23): when a block has the focus and an API call changes its contents, the block that replaces it (at its place) gets the focus.
 import { make } from "./helpers";
-import type { LezerBlockEditor } from "../src/lezer-view";
+import type { EditorInternals } from "../src/lezer-view";
 import type { BNode } from "../src/types";
 import { walk } from "../src/doc";
 
@@ -11,12 +11,12 @@ const SRC: Record<string, string> = {
   javascript: "f(1, g(2), 3);\nh(4);\nk(5);",
   python: "f(1, g(2), 3)\nh(4)\nk(5)",
 };
-const all = (ed: LezerBlockEditor): BNode[] => {
+const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o.filter((n) => n.kind !== "error");
 };
-const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
+const text = (ed: EditorInternals) => ed.view.state.doc.toString();
 const active = () => document.activeElement as HTMLElement;
 
 describe.each(["scheme", "wescheme", "javascript", "python"])(

@@ -1,9 +1,9 @@
 /** @jest-environment jsdom */
+import { createBlockEditor } from "../src/lezer-view";
 import { readdirSync, readFileSync } from "fs";
 import { join } from "path";
 import { redo, undo } from "@codemirror/commands";
 import {
-  createLezerBlockEditor,
   javascriptParser,
   javascriptTable,
   pythonParser,
@@ -18,7 +18,7 @@ const mount = (
 ) => {
   const parent = document.createElement("div");
   document.body.appendChild(parent);
-  return createLezerBlockEditor(parent, text, {
+  return createBlockEditor(parent, text, {
     parser: (lang === "python" ? pythonParser : javascriptParser) as never,
     table: lang === "python" ? pythonTable : javascriptTable,
     editorLocales: { es: spanishEditor },

@@ -4,14 +4,14 @@
  *   npx esbuild scripts/offsets-bench.ts --bundle --platform=node --format=cjs --loader:.css=text --external:jsdom --external:typescript \
  *     --outfile=scripts/offsets-bench.build.cjs && node --expose-gc scripts/offsets-bench.build.cjs [--lines 5000]
  *
- *   build:      ms for `createLezerBlockEditor` of the big document (parse, tree, first draw), median of 5
+ *   build:      ms for `createBlockEditor` of the big document (parse, tree, first draw), median of 5
  *   read1M:     ms for 1,000,000 reads of `node.from` over the nodes of the document (the same nodes in a loop: the hot case)
  *   passAll:    ms to read from, to and keywordTo of every node of the document once
  *   passAfter:  the same, right after an edit at the start (every root's start is asked again in the new state)
  *   rootEdit:   ms (CPU, p50 / p95) of an edit that adds a root (`(x)` + a line break) and one that takes it out again, at the start / middle / end
  */
 import { installDom } from "./parse-fuzz";
-import { createLezerBlockEditor } from "../src/lezer-view";
+import { createBlockEditor } from "../src/lezer-view";
 import { LANGS } from "../spec/steps";
 import { walk } from "../src/doc";
 import type { BNode } from "../src/types";
@@ -50,9 +50,9 @@ function program(n: number): string {
 const text = program(lines);
 const med = (a: number[]): number =>
   a.slice().sort((x, y) => x - y)[a.length >> 1];
-const open = (): ReturnType<typeof createLezerBlockEditor> => {
+const open = (): ReturnType<typeof createBlockEditor> => {
   const host = document.body.appendChild(document.createElement("div"));
-  return createLezerBlockEditor(host, text, {
+  return createBlockEditor(host, text, {
     ...LANGS.scheme.opts,
     freezeTrees: false,
     detectStale: false,

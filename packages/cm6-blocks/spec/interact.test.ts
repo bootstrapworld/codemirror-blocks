@@ -1,10 +1,10 @@
 /** @jest-environment jsdom */
 import { walk } from "../src/doc";
 import {
-  createLezerBlockEditor,
-  checkLezerEditor,
-  LezerBlockEditor,
-  LezerOptions,
+  createBlockEditor,
+  checkBlockEditor,
+  EditorInternals,
+  InternalOptions,
 } from "../src/lezer-view";
 import { nextBlock, prevBlock } from "../src/interact";
 import { schemeParser, schemeTable } from "../src/lang-scheme";
@@ -30,7 +30,7 @@ if (!Range.prototype.getBoundingClientRect)
 
 const LANGS: Record<
   string,
-  { opts: LezerOptions; text: string; blank: string; sib: string }
+  { opts: InternalOptions; text: string; blank: string; sib: string }
 > = {
   scheme: {
     opts: { parser: schemeParser as never, table: schemeTable },
@@ -52,33 +52,29 @@ const LANGS: Record<
   },
 };
 
-const made: LezerBlockEditor[] = [];
-function make(l: string, text?: string): LezerBlockEditor {
+const made: EditorInternals[] = [];
+function make(l: string, text?: string): EditorInternals {
   const parent = document.createElement("div");
   document.body.appendChild(parent);
-  const ed = createLezerBlockEditor(
-    parent,
-    text ?? LANGS[l].text,
-    LANGS[l].opts
-  );
+  const ed = createBlockEditor(parent, text ?? LANGS[l].text, LANGS[l].opts);
   made.push(ed);
   return ed;
 }
 afterEach(() => {
   while (made.length) {
-    const ed = made.pop() as LezerBlockEditor;
+    const ed = made.pop() as EditorInternals;
     const parent = ed.view.dom.parentElement;
     ed.destroy();
     parent?.remove();
   }
 });
-const textOf = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const all = (ed: LezerBlockEditor): BNode[] => {
+const textOf = (ed: EditorInternals) => ed.view.state.doc.toString();
+const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o;
 };
-const withText = (ed: LezerBlockEditor, t: string, nth = 0): BNode => {
+const withText = (ed: EditorInternals, t: string, nth = 0): BNode => {
   const m = all(ed).filter(
     (n) => textOf(ed).slice(n.from, n.to) === t && n.kind !== "statement"
   );
@@ -99,12 +95,12 @@ const del = (el: Element, k = "Delete") => {
   key(el, " ");
   key(el, k);
 };
-const focusOn = (ed: LezerBlockEditor, n: BNode) => {
+const focusOn = (ed: EditorInternals, n: BNode) => {
   ed.focusNode(n);
   expect(ed.focusedNode()).toBe(n);
   return ed.renderer.element(n);
 };
-const ok = (ed: LezerBlockEditor) => expect(checkLezerEditor(ed)).toEqual([]);
+const ok = (ed: EditorInternals) => expect(checkBlockEditor(ed)).toEqual([]);
 
 describe.each(Object.keys(LANGS))("keys and mouse: %s", (l) => {
   test("click focuses a block", () => {

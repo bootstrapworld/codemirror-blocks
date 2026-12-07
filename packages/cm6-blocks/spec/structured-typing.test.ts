@@ -8,15 +8,15 @@ import { EditorView, runScopeHandlers } from "@codemirror/view";
 import { undo } from "@codemirror/commands";
 import { make } from "./helpers";
 import { mulberry32 } from "./steps";
-import { structureOf, type LezerBlockEditor } from "../src/lezer-view";
+import { structureOf, type EditorInternals } from "../src/lezer-view";
 import { balanceOf } from "../src/structured-typing";
 
 const langs = ["scheme", "wescheme", "javascript", "python"] as const;
-const errs = (ed: LezerBlockEditor): number =>
+const errs = (ed: EditorInternals): number =>
   structureOf(ed).errorCount(ed.view.state);
 
 /** one typed character, through the editor's own input handlers, else CodeMirror's plain insertion */
-function typeChar(ed: LezerBlockEditor, c: string): void {
+function typeChar(ed: EditorInternals, c: string): void {
   const view = ed.view;
   const { from, to } = view.state.selection.main;
   const hs = view.state.facet(EditorView.inputHandler);
@@ -27,9 +27,9 @@ function typeChar(ed: LezerBlockEditor, c: string): void {
     userEvent: "input.type",
   });
 }
-const typeText = (ed: LezerBlockEditor, t: string): void =>
+const typeText = (ed: EditorInternals, t: string): void =>
   [...t].forEach((c) => typeChar(ed, c));
-const key = (ed: LezerBlockEditor, k: string): boolean =>
+const key = (ed: EditorInternals, k: string): boolean =>
   runScopeHandlers(
     ed.view,
     new KeyboardEvent("keydown", { key: k, bubbles: true }),
@@ -41,10 +41,10 @@ const fresh = (l: string, text = "", mode = "structured") => {
   ed.view.dispatch({ selection: { anchor: text.length } });
   return ed;
 };
-const text = (ed: LezerBlockEditor): string => ed.view.state.doc.toString();
-const sel = (ed: LezerBlockEditor, a: number, b = a): void =>
+const text = (ed: EditorInternals): string => ed.view.state.doc.toString();
+const sel = (ed: EditorInternals, a: number, b = a): void =>
   ed.view.dispatch({ selection: { anchor: a, head: b } });
-const paste = (ed: LezerBlockEditor, ins: string): void => {
+const paste = (ed: EditorInternals, ins: string): void => {
   const { from, to } = ed.view.state.selection.main;
   ed.view.dispatch({
     changes: { from, to, insert: ins },

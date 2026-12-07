@@ -2,7 +2,7 @@
 // Top-level typing (the old editor's quarantine): text typed or pasted where no block is goes into a pending box,
 // never into the document, until it parses.
 import { make } from "./helpers";
-import type { LezerBlockEditor } from "../src/lezer-view";
+import type { EditorInternals } from "../src/lezer-view";
 
 const START: Record<string, string> = {
   scheme: "(f 1)\n(g 2)",
@@ -22,9 +22,9 @@ const BAD: Record<string, string> = {
   javascript: "h(3;",
   python: "h(3",
 };
-const docText = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
+const docText = (ed: EditorInternals) => ed.view.state.doc.toString();
 const typeAt = async (
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   pos: number,
   text: string,
   ue = "input.type"
@@ -32,7 +32,7 @@ const typeAt = async (
   ed.view.dispatch({ changes: { from: pos, insert: text }, userEvent: ue });
   await Promise.resolve();
 };
-const boxOf = (ed: LezerBlockEditor) =>
+const boxOf = (ed: EditorInternals) =>
   ed.view.dom.querySelector(".blocks-pending .blocks-edit") as
     HTMLInputElement | HTMLTextAreaElement | null;
 const key = (el: Element, k: string) =>

@@ -2,7 +2,7 @@
 // Top-level typing writes the text AT the cursor when its line holds no block text (a blank line, an end of the document), as one
 // change with no added line break; next to a block on its line it stays a new root with a separator as needed.
 import { make } from "./helpers";
-import type { LezerBlockEditor } from "../src/lezer-view";
+import type { EditorInternals } from "../src/lezer-view";
 
 const A: Record<string, string> = {
   scheme: "(a)",
@@ -22,18 +22,18 @@ const C: Record<string, string> = {
   javascript: "c();",
   python: "c()",
 };
-const docText = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const boxOf = (ed: LezerBlockEditor) =>
+const docText = (ed: EditorInternals) => ed.view.state.doc.toString();
+const boxOf = (ed: EditorInternals) =>
   ed.view.dom.querySelector(".blocks-pending .blocks-edit") as
     HTMLInputElement | HTMLTextAreaElement | null;
 const key = (el: Element, k: string) =>
   el.dispatchEvent(
     new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })
   );
-const undo = (ed: LezerBlockEditor) =>
+const undo = (ed: EditorInternals) =>
   jest.requireActual("@codemirror/commands").undo(ed.view);
 /** type `text` at `pos` (as a box would hold it), commit with Enter */
-const typeCommit = async (ed: LezerBlockEditor, pos: number, text: string) => {
+const typeCommit = async (ed: EditorInternals, pos: number, text: string) => {
   ed.view.dispatch({
     changes: { from: pos, insert: text[0] },
     userEvent: "input.type",

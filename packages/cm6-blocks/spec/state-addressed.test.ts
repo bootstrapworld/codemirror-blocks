@@ -18,13 +18,13 @@ import {
   slotOf,
   nodeAt,
   treeOf,
-  type LezerBlockEditor,
+  type EditorInternals,
 } from "../src/lezer-view";
 import type { BNode } from "../src/types";
 
 /** one line per node of the state, from the API alone; `fail` collects what disagrees with the brute force walk */
 function describeState(
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   st: EditorState,
   fail: string[]
 ): string[] {

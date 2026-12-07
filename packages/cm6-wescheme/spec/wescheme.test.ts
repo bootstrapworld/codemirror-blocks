@@ -1,13 +1,15 @@
 /** @jest-environment jsdom */
 import {
+  createBlockEditor,
+  checkBlockEditor,
+} from "../../cm6-blocks/src/lezer-view";
+import {
   weschemeErrors,
   wescheme6,
   weschemeParser,
   weschemeTable,
 } from "../src";
 import {
-  createLezerBlockEditor,
-  checkLezerEditor,
   explainError,
   refusal,
   scheme,
@@ -141,7 +143,7 @@ describe("the WeScheme language in the editor", () => {
   const mount = (text: string) => {
     const parent = document.createElement("div");
     document.body.appendChild(parent);
-    return createLezerBlockEditor(parent, text, {
+    return createBlockEditor(parent, text, {
       parser: weschemeParser as never,
       table: weschemeTable,
     });
@@ -150,17 +152,17 @@ describe("the WeScheme language in the editor", () => {
   test("a program becomes blocks, and an edit keeps the editor consistent", () => {
     const ed = mount("(define x 1)\n(define (f a) (if a 1 2))\n");
     expect(ed.roots().map((r) => r.kind)).toEqual(["define", "define"]);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     ed.change({ from: 10, to: 11, insert: "42" });
     expect(ed.roots()[0].slots[1].nodes[0].value).toBe("42");
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     ed.destroy();
   });
 
   test("a parse error leaves the other forms as blocks", () => {
     const ed = mount("(define x 1)\n(oops\n(define y 2)\n");
     expect(ed.roots().length).toBeGreaterThan(0);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     ed.destroy();
   });
 
@@ -169,7 +171,7 @@ describe("the WeScheme language in the editor", () => {
     for (const t of ed.templates()) {
       const made = ed.insertTemplate(t.name);
       expect(made).not.toBeNull();
-      expect(checkLezerEditor(ed)).toEqual([]);
+      expect(checkBlockEditor(ed)).toEqual([]);
     }
     ed.destroy();
   });

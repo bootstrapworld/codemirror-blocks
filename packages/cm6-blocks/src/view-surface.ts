@@ -60,9 +60,35 @@ export const VIEW_MEMBERS = [
 export type ViewSurface = Pick<EditorView, (typeof VIEW_MEMBERS)[number]>;
 
 /** forward the members of `view()` to `target`, except those it has already */
+const WHOLE =
+  "a program drawn as blocks is, to CodeMirror, one widget for each top-level block, so this answers for the whole top-level block, not for the block or character inside it";
+
+/**
+ * The members that answer differently while blocks are drawn, and what to say about each (measured in a browser; the line and height
+ * queries are right, only as coarse as the widgets, and are not listed).
+ */
+export const BLOCK_MODE_NOTES: Partial<Record<keyof ViewSurface, string>> = {
+  coordsAtPos: WHOLE,
+  coordsForChar:
+    "there are no characters on the page inside a block: this is null there",
+  posAtCoords: WHOLE,
+  posAndSideAtCoords: WHOLE,
+  posAtDOM: WHOLE,
+  domAtPos: WHOLE,
+  moveByChar: WHOLE + ". Move between blocks with `focusNode`",
+  moveByGroup: WHOLE + ". Move between blocks with `focusNode`",
+  moveVertically: WHOLE + ". Move between blocks with `focusNode`",
+  moveToLineBoundary: WHOLE + ". Move between blocks with `focusNode`",
+  visualLineSide: WHOLE,
+  visibleRanges:
+    "the text drawn as blocks is not in it. Use `viewport` for what is on screen, or `roots()`",
+};
+
 export function forwardView<T extends object>(
   target: T,
-  view: () => EditorView
+  view: () => EditorView,
+  /** called each time one of the forwarded members is used */
+  used: (name: (typeof VIEW_MEMBERS)[number]) => void = () => {}
 ): T & ViewSurface {
   for (const name of VIEW_MEMBERS) {
     if (name in target) continue;
@@ -75,10 +101,17 @@ export function forwardView<T extends object>(
       name,
       method
         ? {
-            value: (...a: unknown[]) =>
-              (of()[name] as (...x: unknown[]) => unknown)(...a),
+            value: (...a: unknown[]) => {
+              used(name);
+              return (of()[name] as (...x: unknown[]) => unknown)(...a);
+            },
           }
-        : { get: () => of()[name] }
+        : {
+            get: () => {
+              used(name);
+              return of()[name];
+            },
+          }
     );
   }
   return target as T & ViewSurface;

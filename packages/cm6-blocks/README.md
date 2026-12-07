@@ -28,11 +28,14 @@ for one language, to measure what a single-language build weighs.
 ## Using the editor
 
 ```ts
-import { createLezerBlockEditor } from "./src/lezer-view";
-import { schemeParser, schemeTable } from "./src/lang-scheme";
-import { mountModeToggle } from "./src/mode";
+import {
+  createBlockEditor,
+  mountModeToggle,
+  schemeParser,
+  schemeTable,
+} from "@bootstrapworld/cm6-blocks";
 
-const ed = createLezerBlockEditor(
+const ed = createBlockEditor(
   document.getElementById("editor")!,
   "(define (f x) (* x x))\n(f 3)\n",
   {
@@ -45,11 +48,11 @@ const toggle = mountModeToggle(ed, document.getElementById("app")!, {
 });
 ```
 
-CodeMirror's own style also works: `createLezerBlockEditor({ parent, doc,
+CodeMirror's own style also works: `createBlockEditor({ parent, doc,
 extensions, parser, table })`. `ed.view` is the `EditorView`, and the editor
 forwards the usual `EditorView` members (`state`, `dispatch`, `focus`, ...).
 
-Options (`LezerOptions` in `src/lezer-view.ts`, each documented there) include
+Options (`BlockEditorOptions` in `src/api.ts`, each documented there) include
 `collapseAll`, `sounds`, `focusToolbar` (what Shift-Tab calls), and the
 error-report hooks `onReport`, `onError`, `reportRepo` and
 `watchUncaughtErrors`. When something throws, the editor shows a notice with a
@@ -58,24 +61,51 @@ open as a GitHub issue; nothing is sent by the editor itself.
 
 ### The editor's API
 
-`LezerBlockEditor` (`src/lezer-view.ts`) has, among others:
+The public API is `BlockEditor` and `BlockEditorOptions` in `src/api.ts`, and the
+forwarded `EditorView` members. The object has more (`EditorInternals`), which is
+the editor's own and may change.
 
-| for                  | members                                                                                                               |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| the tree             | `roots()`, `parentOfNode`, `slotOfNode`, `latest` (the current version of a node you hold), `hold`/`held`             |
-| editing              | `edit`, `insertText`, `insertTemplate`, `insertTemplateAt`, `removeNode(s)`, `replaceText`, `moveNodes`, `setComment` |
-| selection and focus  | `selection()`, `toggleSelect`, `clearSelection`, `focusNode`, `focusedNode`, `focusEditor`                            |
-| collapsing           | `collapse`, `collapseAll`, `collapseRoot`                                                                             |
-| clipboard            | `copyText(s)`, `pasteText(s)`                                                                                         |
-| modes                | `setMode("blocks" \| "structured" \| "text")`, `onModeChange`, `isBlockMode`                                          |
-| history and activity | `clearHistory`, `activityLog`, `exportActivity`                                                                       |
-| sound and speech     | `sound`, `setSounds`, `say`, `summarizeProgram`, `readAncestors`, `readChildren`                                      |
-| lifecycle            | `reconfigure(extensions)`, `destroy()`                                                                                |
+| for                 | members                                                                                                        |
+| ------------------- | -------------------------------------------------------------------------------------------------------------- |
+| the tree            | `roots()`, `parentOfNode`, `slotOfNode`, `latest`, `isBlank`, `commentOf`, `errorCount`                        |
+| editing             | `insertText`, `replaceText`, `removeNodes`, `moveNodes`, `pasteText`, `copyText`, `setComment`, `edit`         |
+| a toolbar           | `templates()`, `insertTemplate`, `beginTemplateDrag`                                                           |
+| selection and focus | `selection()`, `selectedBlocks()`, `toggleSelect`, `clearSelection`, `focusNode`, `focusedNode`, `focusEditor` |
+| collapsing          | `collapse`, `collapseAll`, `collapseRoot`                                                                      |
+| modes and languages | `setMode("blocks" \| "structured" \| "text")`, `mode`, `onModeChange`, `setLocale`, `locales`                  |
+| sound and speech    | `setSounds`, `say`, `summarizeProgram`, `readAncestors`, `readChildren`                                        |
+| lifecycle           | `reconfigure(extensions)`, `clearHistory`, `destroy()`                                                         |
+
+Where a call takes a block, it also takes the block's `id`.
+
+### What differs in block mode
+
+To CodeMirror, a program drawn as blocks is one widget for each top-level block.
+So, while blocks are shown:
+
+- **Decorations.** A page's `Decoration.mark` shows only when its range is
+  exactly one block's: the block takes the mark's `class`, and the `style` and
+  `title` of its `attributes` (what `markText` did in the old editor). A text
+  `color` loses to a literal's own syntax color. Other marks show again in text
+  mode. The page's widgets, line decorations and gutters are drawn as usual.
+- **Positions and coordinates** (`coordsAtPos`, `posAtCoords`, `posAtDOM`,
+  `domAtPos`, the `move...` calls) answer for the whole top-level block,
+  `coordsForChar` is null inside one, and `visibleRanges` leaves out what is
+  drawn as blocks. The editor object warns once in the console for each;
+  `ed.view` does not warn.
+- **Selection.** `dispatch({ selection })` moves CodeMirror's text selection only:
+  it selects no block and does not move the block focus. Use `focusNode` and
+  `toggleSelect`.
+- **Scrolling** works as usual (`scrollIntoView: true`,
+  `EditorView.scrollIntoView`), to the top-level block that holds the position.
+  `focusNode` scrolls to its block. A focused block that is scrolled far away
+  hands the focus to the editor.
+- **Focus.** `ed.focus()` and `ed.hasFocus` count the blocks too.
 
 A node (`BNode`, `src/types.ts`) has an `id` that stays the same across edits,
 a `kind`, `from`/`to`, `value` (for leaves) and `slots`. An edit gives the
 blocks it moves new copies, so keep an id (`ed.hold(node)`) or call
-`ed.latest(node)` rather than holding a node across edits.
+`ed.latest(node)` rather than holding a node across edits, or pass the id.
 
 ## Languages
 
@@ -85,7 +115,7 @@ packages of their own, as CodeMirror's are (`@codemirror/lang-*`): see
 [`packages/cm6-wescheme`](../cm6-wescheme/), a second Scheme mode.
 
 What a language package may import is `src/index.ts` (the package root):
-`createLezerBlockEditor`, `mountModeToggle`, `lezerLanguage`, the `BlockTable`
+`createBlockEditor`, `mountModeToggle`, `lezerLanguage`, the `BlockTable`
 and `BlockRow` types, `explainError`, and the three languages above.
 
 ### Adding a language

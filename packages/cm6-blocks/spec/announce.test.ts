@@ -1,13 +1,13 @@
 /** @jest-environment jsdom */
 /* Seventh round, step 3: the announcements of the old editor that were missing (compared with its `say` calls). */
 import { redo, undo } from "@codemirror/commands";
-import { LezerBlockEditor } from "../src/lezer-view";
+import { EditorInternals } from "../src/lezer-view";
 import { make } from "./helpers";
 import { walk } from "../src/doc";
 import type { BNode } from "../src/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
-const find = (ed: LezerBlockEditor, src: string): BNode => {
+const find = (ed: EditorInternals, src: string): BNode => {
   let f: BNode | null = null;
   ed.roots().forEach((r) =>
     walk(
@@ -90,12 +90,12 @@ describe.each(LANGS)("announcements: %s", (l) => {
   });
   test("switching modes says which mode is on, after half a second", () => {
     const ed = make(l);
-    ed.setBlockMode(false);
+    ed.setMode(false);
     jest.advanceTimersByTime(400);
     expect(ed.said).not.toContain("Text Mode Enabled");
     jest.advanceTimersByTime(200);
     expect(ed.said[ed.said.length - 1]).toBe("Text Mode Enabled");
-    ed.setBlockMode(true);
+    ed.setMode(true);
     jest.advanceTimersByTime(600);
     expect(ed.said[ed.said.length - 1]).toBe("Block Mode Enabled");
   });

@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 /* Fifth round, step 3: Python imports are blocks (import a.b as c, from x import y as z, w). */
-import { checkLezerEditor } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/lezer-view";
 import { walk } from "../src/doc";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";
@@ -34,7 +34,7 @@ describe("python imports", () => {
       'import:from(module=["x"] names=[alias(name=["*"] alias=[])])',
       'import:from(module=["x"] names=[alias(name=["y"] alias=[])])',
     ]);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 
   test("the words are drawn (from, import, as) and spoken", () => {
@@ -59,15 +59,15 @@ describe("python imports", () => {
     const names = (r: BNode) => r.slots.find((s) => s.name === "names")!;
     ed.removeNode(names(ed.roots()[0]).nodes[0]);
     expect(text()).toBe("from x import w\nimport a, b\n");
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     ed.insertText(names(ed.roots()[0]), 1, "q as r");
     expect(text()).toBe("from x import w, q as r\nimport a, b\n");
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     ed.insertText(names(ed.roots()[1]), 2, "c");
     expect(text()).toBe("from x import w, q as r\nimport a, b, c\n");
     ed.replaceText(ed.roots()[1].slots[0].nodes[1].slots[0].nodes[0], "bb");
     expect(text()).toBe("from x import w, q as r\nimport a, bb, c\n");
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     let all = 0;
     ed.roots().forEach((r) => walk(r, () => all++));
     expect(all).toBeGreaterThan(12);
@@ -84,7 +84,7 @@ describe("python imports", () => {
         cancelable: true,
       })
     );
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     const imp: BNode[] = [];
     ed.roots().forEach((r) =>
       walk(r, (n) => n.kind === "import" && imp.push(n))
@@ -93,6 +93,6 @@ describe("python imports", () => {
     ed.view.dispatch({
       changes: { from: 0, insert: "from import (\nimport , as\n" },
     });
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 });

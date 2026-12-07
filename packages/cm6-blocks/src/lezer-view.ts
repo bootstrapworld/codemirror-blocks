@@ -29,7 +29,6 @@ import {
   Extension,
   StateEffect,
   StateField,
-  Text,
   Transaction,
 } from "@codemirror/state";
 import {
@@ -55,7 +54,7 @@ import { aliveIds, idStateFields } from "./id-state";
 import { modeField, setMode, type Mode } from "./mode-state";
 import { setSoundsOn, soundField, soundsInitially } from "./sound-state";
 import { userMarks } from "./user-marks";
-import { forwardView, ViewSurface } from "./view-surface";
+import { BLOCK_MODE_NOTES, forwardView, ViewSurface } from "./view-surface";
 import {
   InnerCand,
   BlockTable,
@@ -77,6 +76,7 @@ import { Renderer } from "./render";
 import { RootWidget } from "./view";
 import { attachInteraction } from "./interact";
 import type { Search } from "./search";
+import type { BlockEditor, BlockEditorOptions } from "./api";
 import {
   ActivityExport,
   createRecorder,
@@ -97,13 +97,7 @@ import {
 } from "./error-report";
 import type { ErrorReport } from "./error-report";
 import { describeKinds, summarizeProgram } from "./summary";
-import {
-  mergeMessages,
-  messagesOf,
-  phrase,
-  type EditorLocale,
-  type Messages,
-} from "./messages";
+import { mergeMessages, messagesOf, phrase, type Messages } from "./messages";
 import type { Kind } from "./summary";
 import { structuredView, type Host } from "./structured";
 import { structuredTyping, type Lexical } from "./structured-typing";
@@ -141,20 +135,7 @@ export function injectSheets(
   put(table.lang ?? "lang", table.css);
 }
 
-export interface LezerOptions {
-  parser: Parser;
-  table: BlockTable;
-  /** CodeMirror 6's own configuration (an alternative to the arguments `parent` and `text`): where the editor goes; the program text (`doc`, or `value`, an alias); the extensions the page adds (keymaps, decorations, themes, `lineNumbers()`, ...); see `ed.reconfigure` */
-  parent?: HTMLElement;
-  doc?: string | Text;
-  value?: string;
-  extensions?: Extension;
-  /** the editor's words in other spoken languages, by code ("es"): packs that are optional packages; see `EditorLocale`. `locale` picks one, `ed.setLocale` changes it */
-  editorLocales?: Record<string, EditorLocale>;
-  /** the spoken language to start in: a code of the table's `locales` (default: the table's `defaultLocale`, else its own words) */
-  locale?: string;
-  /** start with every block collapsed */
-  collapseAll?: boolean;
+export interface InternalOptions extends BlockEditorOptions {
   /** lay a touched root over its old nodes (reconcile.ts); false rebuilds it whole, as before the fourth round (for measuring) */
   reconcile?: boolean;
   /** inside a touched root, take old nodes over without building them where the change is not near (the fifth round); false builds the whole root and compares it (for measuring) */
@@ -175,29 +156,6 @@ export interface LezerOptions {
    * accessor on every node).
    */
   detectStale?: boolean;
-  /** Shift-Tab on a block calls this (the old editor moves the focus to its toolbar); without it the key does what the browser does */
-  focusToolbar?: () => void;
-  /** sounds (the old editor's beep and wrap sound) are played; false: none (also `ed.setSounds`). Default true */
-  sounds?: boolean;
-  /** what plays a sound; the default is the browser's Audio (sound.ts). A test passes one that records what was asked for which event */
-  playSound?: SoundPlayer;
-  /**
-   * The error notice's report form (forty-fourth round). NOTHING is sent by the editor. The form shows the report text (the error, the program,
-   * the activity log, the browser) for the person to copy; if `onReport` is given, it also has a "Send" button that calls it with the report.
-   * Like the old editor's, the form also has a button that opens a new issue of the project's GitHub in a tab, the report in its body
-   * (`reportRepo`): the person reads it there and submits it, or closes the tab; the editor sends nothing itself.
-   */
-  onReport?: (report: ErrorReport) => void;
-  /** the GitHub repository ("owner/name") that the report form's "Open a GitHub issue" button opens a new issue in; false: no such button. Default: this project's */
-  reportRepo?: string | false;
-  /** called whenever the notice is raised, before the person does anything (a page that logs errors; the old editor's `setLogReporter`) */
-  onError?: (error: unknown, report: ErrorReport) => void;
-  /**
-   * Watch the window for uncaught errors and unhandled rejections, and show the notice for one that comes within 2 seconds of something done to
-   * the editor (the old editor's rule, and its default: it watched always). The errors are not swallowed: the browser reports them as usual.
-   * `false` installs no listener. The watcher goes away with `ed.destroy()`.
-   */
-  watchUncaughtErrors?: boolean;
   /** how many entries of the activity log are kept (default 200, as the old editor); the oldest are dropped, their changes folded into the log's starting text */
   activityLimit?: number;
   /**
@@ -300,27 +258,20 @@ export interface LezerStats {
  * The editor. It can stand where an `EditorView` is expected (`state`, `dispatch`, `dom`, `focus`, `requestMeasure`, `coordsAtPos`, ...
  * are the view's: see view-surface.ts); `view` is the real `EditorView`.
  */
-export interface LezerBlockEditor extends ViewSurface {
-  readonly view: EditorView;
-  /** replace the extensions the page gave (the option `extensions`) with `extensions`, as `Compartment.reconfigure` does */
-  reconfigure(extensions: Extension): void;
+/** the editor object as the editor's own parts and its tests see it: the public `BlockEditor` (api.ts) and what is not part of it */
+export interface EditorInternals extends BlockEditor {
+  /** `focusNode` for a block that is drawn: nothing happens, and nothing scrolls, for one that CodeMirror has not drawn */
+  focusDrawn(node: BNode): void;
   readonly doc: Doc;
   readonly language: LezerLanguage;
   readonly renderer: Renderer;
-  readonly options: LezerOptions;
+  readonly options: InternalOptions;
   /** the message of the last edit the keyboard or mouse could not make (e.g. insert into an empty list) */
   lastError: string | null;
-  roots(): BNode[];
-  /** the parent / slot of a node in the state the view holds (a root's are the state's program node and its slot) */
+
   parentOfNode(n: BNode): BNode | null;
   slotOfNode(n: BNode): Slot | null;
-  /** the templates of the language (the table's), in the order written */
-  templates(): { name: string; kind: string; stmt: boolean }[];
-  /**
-   * Write template `name` after `anchor` (or the nearest ancestor that sits in a list that takes it),
-   * else at the end of the program. Holes are the language's blank. Returns the first hole (or the
-   * new block), also focused with its edit box open.
-   */
+
   insertTemplate(name: string, anchor?: BNode | null): BNode | null;
   /**
    * Write template `name` at a gap (`slot`, `index`) or in place of a blank, as a drop from the toolbar does. Throws where it cannot go
@@ -330,21 +281,8 @@ export interface LezerBlockEditor extends ViewSurface {
     name: string,
     target: { slot: Slot; index: number } | { blank: BNode } | { at: number }
   ): BNode | null;
-  /** start dragging template `name` from the toolbar: call from a `pointerdown` on a toolbar button; the block goes where the pointer is let go over a gap or a blank (a press that does not move is left to the button's own click) */
-  beginTemplateDrag(e: PointerEvent, name: string): void;
-  /** edit a leaf in place (its box); `typed` starts the text with that key */
+
   edit(node: BNode, typed?: string): void;
-  /** put the focus back in the editor, after a trip to the toolbar: on the block that had it last, else the first one */
-  focusEditor(): void;
-  /** the block that had focus last (it may have lost it to a toolbar), if it is still in the tree */
-  lastFocused(): BNode | null;
-  /**
-   * The current version of a node or a slot you hold (or of those in an array or in a plain object): an edit gives the blocks that it
-   * moves a new copy, so what was held before it has the old offsets. The same id is the same block; one that is gone comes back as it was.
-   */
-  latest<T>(x: T): T;
-  /** insert source text `snippet` as element `index` of a list slot (a text change, one undo step) */
-  insertText(slot: Slot, index: number, snippet: string): void;
   /**
    * Set by the interaction layer: text typed or pasted at the top level (outside every block) never reaches the document; this is
    * called with it instead (a microtask later), and opens the pending box (the old editor's "quarantine").
@@ -383,20 +321,11 @@ export interface LezerBlockEditor extends ViewSurface {
   ): string | null;
   /** remove a node: out of a list with one separator, or (a "one" slot) put the table's blank there */
   removeNode(node: BNode): void;
-  /** remove several nodes (none inside another) in ONE text change, one undo step */
+
   removeNodes(nodes: BNode[], withComments?: boolean): void;
-  /** the selected blocks (Space), in document order, each with the blocks inside it (like the old editor's selection set) */
-  selection(): BNode[];
-  /** the selected blocks that have no selected ancestor, in document order: what Delete, cut, copy and drag use */
-  selectedBlocks(): BNode[];
-  /**
-   * Space: select the block (and everything inside it) or, if it is selected, unselect it, what is inside it and its
-   * ancestors. Selecting a block inside a selected one is refused ("refused"; the old editor beeps and says so);
-   * selecting a block that holds selected ones takes them over.
-   */
+
   toggleSelect(node: BNode): "selected" | "unselected" | "refused";
-  clearSelection(): void;
-  /** the comment block that goes with a block (directly above it, or after it on its line), if any */
+
   commentOf(node: BNode): BNode | null;
   /** is `node` a comment that goes with a block? (Such a comment is not drawn as a block: it is the popup of its block.) */
   isAttachedComment(node: BNode): boolean;
@@ -404,13 +333,11 @@ export interface LezerBlockEditor extends ViewSurface {
   remeasureHeights(): void;
   /** the block a comment written for `node` goes with: the outermost block that starts where `node` does and is first on its line */
   commentHost(node: BNode): BNode;
-  /** set the words of the comment of a block: writes a line comment above it if there is none; empty text removes the comment */
+
   setComment(node: BNode, words: string): void;
-  /** collapse (only the head and an ellipsis are drawn; the inside is not reachable) or expand a compound block; the text is untouched */
+
   collapse(node: BNode, on: boolean): void;
-  /** collapse / expand every block */
-  collapseAll(on: boolean): void;
-  /** collapse / expand a root and everything inside it */
+
   collapseRoot(root: BNode, on: boolean): void;
   /** search: the dialog (F3, Ctrl-F, Cmd-F), PageDown / PageUp, the rotor; see search.ts */
   readonly search: Search;
@@ -433,50 +360,19 @@ export interface LezerBlockEditor extends ViewSurface {
   ): T;
   /** ask for a sound for an event (nothing happens while sounds are off); the player is the option `playSound` */
   sound(name: SoundName, event: SoundEvent): void;
-  setSounds(on: boolean): void;
-  soundsOn(): boolean;
-  /** announce `text` to a screen reader (a live region next to the editor); also kept in `said` */
-  say(text: string): void;
   /** the words the editor says (the table's `messages` over the English ones, in the current locale) */
   readonly msg: Messages;
-  /** the code of the spoken language the editor is in ("en", or one of the table's `locales`) */
-  locale(): string;
-  /** the spoken languages the table has, the table's own first: `{ code, name }` each */
-  locales(): { code: string; name: string }[];
-  /**
-   * Say the editor in another of the table's locales: what each block says of itself, the editor's announcements and refusals, the
-   * explanation of a parse error. The text, the blocks, the history and the selection are not touched. False for a code the table has not.
-   */
-  setLocale(code: string): boolean;
-  /**
-   * An error: a dismissible notice (role="alert") next to the editor, spoken once while it shows, with a "Report this problem" button that opens the
-   * report form (see `LezerOptions.onReport`). The error is also written to the console. An action of the editor that meets an error calls this
-   * (a key), and so does the watcher of uncaught errors.
-   */
-  reportError(error: unknown): void;
-  /** the report the form shows: the latest error (or `error`), the document, the activity log; null if there has been no error */
-  errorReport(error?: unknown): ErrorReport | null;
   /** what was announced, newest last (the last 50) */
   said: string[];
-  /**
-   * The summary of the program, the old editor's words: "At the top level, this program contains 2 function definitions and 1 call." (each kind
-   * named by its table row's `label`, in the order the kinds first appear); null when there is nothing in it. Comments never count. Works in both modes.
-   */
-  summarizeProgram(): string | null;
   /** what a list of blocks is made of, as part of a sentence ("2 calls and 1 number"; "nothing" for none); comments are left out */
   describeKinds(nodes: readonly BNode[]): string;
-  /** say the summary of the program (a live region, also in `said`); false when there is nothing to say. The first time blocks are drawn it is said by itself */
-  sayProgramSummary(): boolean;
-  /** what the old editor says for "Read Ancestors": the block's description, then each ancestor's, "inside", with its level; null at the top level (it beeps) */
+
   readAncestors(node: BNode): string | null;
-  /** what it says for "Read Children": the descriptions of the children, comments left out, joined with commas ("no children" for none) */
+
   readChildren(node: BNode): string;
-  /** the summary of one block: what a screenreader says of it, and where it is ("call with 2 arguments, at level 2") */
+
   summarizeBlock(node: BNode): string;
-  /**
-   * Move several blocks (none inside another) to a gap, in document order: ONE text change, one undo step. A drag leaves the line a top-level
-   * block was on, blank, as the old editor does; the keys (`closeLine`) take the line with the block.
-   */
+
   moveNodes(
     nodes: BNode[],
     target: { slot: Slot; index: number } | { blank: BNode } | { at: number },
@@ -492,14 +388,11 @@ export interface LezerBlockEditor extends ViewSurface {
     texts: string[],
     before?: boolean
   ): BNode | null;
-  /** replace the text of a node */
+
   replaceText(node: BNode, snippet: string): void;
-  /** the source text of a block, its later lines moved left by the indentation of its first line (what the clipboard holds); `withComment`: with the comment that goes with it, on a line above */
+
   copyText(node: BNode, withComment?: boolean): string;
-  /**
-   * Write source text `text` after `anchor` (in the nearest list that holds it; replacing `anchor` if it is a blank; at
-   * the end of the program when there is no anchor). The new block is focused. Returns it, if found.
-   */
+
   pasteText(anchor: BNode | null, text: string, before?: boolean): BNode | null;
   /** Move a block to a gap (`slot`, `index`) or onto a blank: ONE text change (cut and paste), one undo step. Throws if the target is inside the block. */
   moveNode(
@@ -512,12 +405,10 @@ export interface LezerBlockEditor extends ViewSurface {
    * takes one block throws. The first pasted block is focused. Returns it, if found.
    */
   replaceWithTexts(node: BNode, texts: string[], through?: BNode): BNode | null;
-  /** is this block a hole (a blank): what a drop or a paste replaces */
+
   isBlank(node: BNode): boolean;
   /** apply one text change as one undo step */
   change(c: TextChange): void;
-  /** how many parse errors the text has now (what a guarded edit compares before and after) */
-  errorCount(state?: EditorState): number;
   focusNode(node: BNode): void;
   /**
    * A block that something holds while edits can come (an edit box, a dialog, a timer): its id, and where it was (the slot and index at
@@ -532,30 +423,9 @@ export interface LezerBlockEditor extends ViewSurface {
   heldSlot(h: SlotHeld): Slot | null;
   /** focus the block that `h` stands for; if it is gone, the block nearest to the place it had (as `focusNode` does for a gone node) */
   focusHeld(h: Held): void;
-  focusedNode(): BNode | null;
-  /**
-   * The mode: "blocks" (the program drawn as blocks over the text), "text" (plain CodeMirror text, no block layer, no block keys) or "structured"
-   * (stage A of doc/experiments/cm6-plain-mode.md: the middle state, which for now behaves exactly like text; it needs no parse). `setMode` switches at
-   * once, with no animation (`mountModeToggle` of mode.ts has the animated switch and the button). Going to blocks needs text that parses: a text with
-   * a parse error stays in text mode, and the answer is the message that says why (null when the mode is the one asked for). Focus and scroll position
-   * are kept; going back to blocks after the text was edited in text mode starts the undo history over (the old editor's rule).
-   */
-  setMode(mode: Mode | boolean): string | null;
-  readonly mode: Mode;
-  /** why the text cannot be shown as blocks now (the parser's message), or null when it can */
-  modeProblem(): string | null;
-  /** `fn` is called after each switch of the mode; returns the function that stops it */
-  onModeChange(fn: (mode: Mode) => void): () => void;
-  /** forget the undo and redo history (the text stays) */
-  clearHistory(): void;
-  /** `setMode` for a boolean (the old editor's name); a switch refused for a parse error is silent here: ask `modeProblem` or use `setMode` */
-  setBlockMode(on: boolean): void;
-  /** are the blocks showing (not the text mode) */
-  isBlockMode(): boolean;
   stats(): LezerStats;
   /** counters of the height check (see `HeightStats`) */
   heightStats(): HeightStats;
-  destroy(): void;
 }
 
 interface LState {
@@ -825,24 +695,23 @@ function shiftTree(n: BNode, d: number): void {
   });
 }
 
-/** `createLezerBlockEditor(parent, text, options)`, or CodeMirror 6's way: `createLezerBlockEditor({parent, doc, extensions, parser, table, ...})` */
-export function createLezerBlockEditor(
+/** `createBlockEditor(parent, text, options)`, or CodeMirror 6's way: `createBlockEditor({parent, doc, extensions, parser, table, ...})` */
+export function createBlockEditor(
   parent: HTMLElement,
   text: string,
-  options: LezerOptions
-): LezerBlockEditor;
-export function createLezerBlockEditor(config: LezerOptions): LezerBlockEditor;
-export function createLezerBlockEditor(
-  a: HTMLElement | LezerOptions,
+  options: InternalOptions
+): EditorInternals;
+export function createBlockEditor(config: InternalOptions): EditorInternals;
+export function createBlockEditor(
+  a: HTMLElement | InternalOptions,
   b?: string,
-  c?: LezerOptions
-): LezerBlockEditor {
-  const options = (typeof b === "string" ? c : a) as LezerOptions;
+  c?: InternalOptions
+): EditorInternals {
+  const options = (typeof b === "string" ? c : a) as InternalOptions;
   const parent =
     (typeof b === "string" ? (a as HTMLElement) : options.parent) ??
     document.createElement("div");
-  const text =
-    typeof b === "string" ? b : String(options.doc ?? options.value ?? "");
+  const text = typeof b === "string" ? b : String(options.doc ?? "");
   const { parser } = options;
   const baseTable = options.table;
   const localeList = localesOf(baseTable, options.editorLocales);
@@ -1757,7 +1626,7 @@ export function createLezerBlockEditor(
   };
   /** focus a block and give it back as it is after that: moving the focus can close an edit box, whose text is written (the block may be a new copy) */
   const focusFound = (found: BNode): BNode => {
-    ed.focusNode(found);
+    ed.focusDrawn(found);
     return byId(found.id) ?? found;
   };
   /** the node of the current state with this id, null if there is none (a block that an edit took out of the tree) */
@@ -2677,7 +2546,7 @@ export function createLezerBlockEditor(
     );
   };
   // what the structured and the blocks modes share (stage A: nothing yet; text uses neither); blocks adds its layer on top
-  const structuredHost: { whole?: LezerBlockEditor } = {};
+  const structuredHost: { whole?: EditorInternals } = {};
   const structuredExtension: Extension = [];
   // structured mode only: the tree shown through the text (block mode draws it itself)
   const structuredPresentation = structuredView(
@@ -2688,11 +2557,11 @@ export function createLezerBlockEditor(
     ready: () => !!structuredHost.whole && internals.has(structuredHost.whole),
     lang: () => table.lang ?? "",
     lexical: (s, pos) =>
-      lexicalAt(structuredHost.whole as LezerBlockEditor, s, pos),
+      lexicalAt(structuredHost.whole as EditorInternals, s, pos),
     errorCount: (s) =>
-      lstate(structuredHost.whole as LezerBlockEditor, s).errs.length,
+      lstate(structuredHost.whole as EditorInternals, s).errs.length,
     refuse: (m) => {
-      const e = structuredHost.whole as LezerBlockEditor;
+      const e = structuredHost.whole as EditorInternals;
       e.sound("beep", "paste-refused");
       e.say(m);
     },
@@ -2701,9 +2570,9 @@ export function createLezerBlockEditor(
   const structuredEditing2 = structuredEdit({
     ...structureHost(() => structuredHost.whole),
     ready: () => !!structuredHost.whole && internals.has(structuredHost.whole),
-    editor: () => structuredHost.whole as LezerBlockEditor,
+    editor: () => structuredHost.whole as EditorInternals,
     errorCount: (s) =>
-      lstate(structuredHost.whole as LezerBlockEditor, s).errs.length,
+      lstate(structuredHost.whole as EditorInternals, s).errs.length,
   });
   const blockExtension: Extension = [
     structuredExtension,
@@ -3815,7 +3684,7 @@ export function createLezerBlockEditor(
     m === true ? "blocks" : m === false ? "text" : m;
 
   // (the members of the view are added by `forwardView`, once the view exists)
-  const ed: Omit<LezerBlockEditor, keyof ViewSurface> = {
+  const ed: Omit<EditorInternals, keyof ViewSurface> = {
     get view() {
       return view;
     },
@@ -4023,7 +3892,7 @@ export function createLezerBlockEditor(
         ed.lastFocused() ??
         liveValue().roots.find((r) => r.kind !== "error") ??
         null;
-      if (n) ed.focusNode(n);
+      if (n) ed.focusDrawn(n);
       // (a block that is not drawn cannot take the focus: the text takes it, so that the keys go somewhere)
       if (!view.contentDOM.contains(view.root.activeElement)) view.focus();
     },
@@ -4092,7 +3961,7 @@ export function createLezerBlockEditor(
         return;
       }
       const target = nearestDrawn(resolvePlace(place).node);
-      if (target && target.kind !== "program") ed.focusNode(target);
+      if (target && target.kind !== "program") ed.focusDrawn(target);
     },
     get search() {
       return interaction.search;
@@ -4265,7 +4134,7 @@ export function createLezerBlockEditor(
         let inside = false;
         for (let c = parentOfN(f); c; c = parentOfN(c))
           if (c.id === node.id) inside = true;
-        if (inside) ed.focusNode(node);
+        if (inside) ed.focusDrawn(node);
       }
     },
     collapseAll(on) {
@@ -4284,7 +4153,7 @@ export function createLezerBlockEditor(
       renderer.setCollapsedMany(every, on);
       remeasureHeights();
       const h = holder ? byId(holder.id) : null;
-      if (h) ed.focusNode(h);
+      if (h) ed.focusDrawn(h);
     },
     collapseRoot(root, on) {
       const many: BNode[] = [];
@@ -4294,7 +4163,7 @@ export function createLezerBlockEditor(
       renderer.setCollapsedMany(many, on);
       remeasureHeights();
       const f = isBlockMode() ? ed.focusedNode() : null; // (in text mode no block has the focus; the reader throws)
-      if (on && f) ed.focusNode(root);
+      if (on && f) ed.focusDrawn(root);
     },
     clearSelection() {
       renderer.replaceSelection([]);
@@ -4776,11 +4645,11 @@ export function createLezerBlockEditor(
         shift0 +
         put.insert.indexOf(snippets[j].split("\n")[0], upTo);
       const found = blockAt(at, snippets[j].length);
-      if (found) ed.focusNode(found);
+      if (found) ed.focusDrawn(found);
     },
     change: dispatch,
     errorCount: (state) =>
-      lstate(structuredHost.whole as LezerBlockEditor, state ?? view.state).errs
+      lstate(structuredHost.whole as EditorInternals, state ?? view.state).errs
         .length,
     hold: (node) => ({ id: node.id, kind: node.kind, place: placeOf(node) }),
     held: (h) => byId(h.id),
@@ -4793,11 +4662,26 @@ export function createLezerBlockEditor(
       byId(h.ownerId)?.slots.find((q) => q.name === h.name) ?? null,
     focusHeld(h) {
       const now = byId(h.id);
-      if (now) return ed.focusNode(now);
+      if (now) return ed.focusDrawn(now);
       const near = nearestDrawn(resolvePlace([...h.place]).node);
-      if (near) ed.focusNode(near);
+      if (near) ed.focusDrawn(near);
     },
     focusNode(node) {
+      // (CodeMirror draws only what is near the screen: a block far from it is brought there first, which draws it. The editor's own
+      // code calls `focusDrawn`, which leaves the page where the person scrolled it)
+      if (
+        isBlockMode() &&
+        alive(node) &&
+        !hiddenByFold(node) &&
+        !isAttached(node) &&
+        !isDrawn(node)
+      )
+        view.dispatch({
+          effects: EditorView.scrollIntoView(node.from, { y: "nearest" }),
+        });
+      ed.focusDrawn(node);
+    },
+    focusDrawn(node) {
       // (a comment that goes with a block is not a block: the focus goes to the block)
       notStale(node, byId(node.id));
       if (currentMode() === "structured") {
@@ -4830,14 +4714,10 @@ export function createLezerBlockEditor(
         el.scrollIntoView({ block: "nearest", inline: "nearest" });
     },
     focusedNode: focusedBlock,
-    isBlockMode: () => isBlockMode(),
     get mode() {
       return currentMode();
     },
     setMode: (mode) => switchMode(asMode(mode)),
-    setBlockMode(on) {
-      switchMode(asMode(on));
-    },
     modeProblem,
     onModeChange(fn) {
       modeListeners.add(fn);
@@ -4882,39 +4762,40 @@ export function createLezerBlockEditor(
     renderer.watch = (el) => heightWatch?.observe(el);
     renderer.unwatch = (el) => heightWatch?.unobserve(el);
   }
+  /** what the block editor needs of a state, beside the page's own extensions (`userComp`) */
+  const ownExtensions = (): Extension[] => [
+    historyComp.of(history()),
+    focusInHistory,
+    editGuardFilter(
+      (s) => lstate(structuredHost.whole as EditorInternals, s).errs.length
+    ),
+    keymap.of([...defaultKeymap, ...historyKeymap]),
+    field,
+    patchPage,
+    modeField,
+    soundField,
+    soundsInitially.of(options.sounds !== false),
+    // (after the tree field: they drop the ids of nodes that left the tree, which the tree field has just updated)
+    idStateFields,
+    aliveIds.of((st) => {
+      st.field(field); // (computes the tree field first, in the state being made)
+      const v = st.field(field);
+      return (id) => id === programId || v.ids.has(id);
+    }),
+    keepRangesOrdered,
+    compartment.of(blockExtension),
+    // (the heights are checked in text mode too: the gutter's numbers go stale there the same way)
+    EditorView.updateListener.of((u) => {
+      renderer.paintMarks(u.startState, u.state);
+      if (u.heightChanged || u.viewportChanged || u.geometryChanged)
+        checkGutterLater();
+    }),
+  ];
   view = new EditorView({
     parent,
     state: EditorState.create({
       doc: text,
-      extensions: [
-        userComp.of(options.extensions ?? []),
-        historyComp.of(history()),
-        focusInHistory,
-        editGuardFilter(
-          (s) => lstate(structuredHost.whole as LezerBlockEditor, s).errs.length
-        ),
-        keymap.of([...defaultKeymap, ...historyKeymap]),
-        field,
-        patchPage,
-        modeField,
-        soundField,
-        soundsInitially.of(options.sounds !== false),
-        // (after the tree field: they drop the ids of nodes that left the tree, which the tree field has just updated)
-        idStateFields,
-        aliveIds.of((st) => {
-          st.field(field); // (computes the tree field first, in the state being made)
-          const v = st.field(field);
-          return (id) => id === programId || v.ids.has(id);
-        }),
-        keepRangesOrdered,
-        compartment.of(blockExtension),
-        // (the heights are checked in text mode too: the gutter's numbers go stale there the same way)
-        EditorView.updateListener.of((u) => {
-          renderer.paintMarks(u.startState, u.state);
-          if (u.heightChanged || u.viewportChanged || u.geometryChanged)
-            checkGutterLater();
-        }),
-      ],
+      extensions: [userComp.of(options.extensions ?? []), ...ownExtensions()],
     }),
     dispatchTransactions(trs, v) {
       for (const t of trs) recorder.transaction(t);
@@ -4964,7 +4845,7 @@ export function createLezerBlockEditor(
         hadComment && hadFocusId !== null ? byId(hadFocusId) : null;
       if (nowFocus) {
         const owner = isAttached(nowFocus) ? ownerOf(nowFocus) : null;
-        if (owner && isDrawn(owner)) ed.focusNode(owner);
+        if (owner && isDrawn(owner)) ed.focusDrawn(owner);
       }
       carryMarks(snap);
       // blocks that are new inside a selected block are selected with it
@@ -5170,7 +5051,7 @@ export function createLezerBlockEditor(
     listen(view.dom, type, settleHistoryFocus as EventListener, true);
   // the API entry points that change something are logged as actions of their own when called by a page or a test (inside a key or a mouse
   // handler they are part of that action)
-  const named = <K extends keyof LezerBlockEditor>(
+  const named = <K extends keyof EditorInternals>(
     name: K,
     action: (...a: never[]) => string,
     target: (...a: never[]) => BNode | null,
@@ -5202,12 +5083,6 @@ export function createLezerBlockEditor(
       t: { slot: Slot; index: number } | { blank: BNode } | { at: number }
     ) => ("at" in t ? null : "blank" in t ? t.blank : t.slot.owner)) as never,
     ((n: string) => ({ name: n })) as never
-  );
-  named(
-    "setBlockMode",
-    () => "mode",
-    () => null,
-    ((on: boolean) => ({ blocks: on })) as never
   );
   named(
     "setMode",
@@ -5312,15 +5187,72 @@ export function createLezerBlockEditor(
   // The editor's own code (the interaction layer, the search) works on `raw`, whose methods take what they are given as it is: they keep ids
   // and look nodes up in the current state. What a page or a test calls is `whole`: the same methods, each taking the current version of the
   // nodes and slots it is given (a caller may hold one across an edit). `lastError` and the other plain properties are forwarded.
-  const raw = forwardView(ed, () => view) as LezerBlockEditor;
-  const whole = {} as LezerBlockEditor;
+  /**
+   * `EditorView.setState`: another state, with another document. A state that is not one of this editor's (`EditorState.create(...)`) keeps
+   * its own extensions and gets the editor's beside them, as a new editor would; the page's earlier ones go, as in CodeMirror. The mode is
+   * kept. A state saved from this editor (`ed.state`) is put back as it is.
+   */
+  const setState = (next: EditorState): void => {
+    if (gone) return;
+    const mode = currentMode();
+    if (next.field(field, false) === undefined)
+      next = next.update({
+        effects: StateEffect.appendConfig.of([
+          userComp.of([]),
+          ...ownExtensions(),
+        ]),
+      }).state;
+    view.setState(next);
+    // (a view that gets a state this way calls no listener: what an edit would have brought up to date is done here)
+    done.length = 0;
+    undone.length = 0;
+    ed.clearActivityLog();
+    if (currentMode() !== mode) switchMode(mode);
+    if (isBlockMode()) {
+      renderer.refreshComments(true);
+      marks();
+    }
+    remeasureHeights();
+    checkGutterLater();
+  };
+  Object.assign(ed, { setState });
+  // (CodeMirror's `focus` and `hasFocus` are of its text; a block that has the focus is the editor's focus too)
+  Object.defineProperty(ed, "focus", {
+    value: () => {
+      if (isBlockMode()) ed.focusEditor();
+      // (no block to take it, or the one that had it is scrolled away: the editor still gets the focus)
+      if (!isBlockMode() || !view.dom.contains(document.activeElement))
+        view.focus();
+    },
+  });
+  Object.defineProperty(ed, "hasFocus", {
+    get: () =>
+      view.hasFocus ||
+      (view.dom.ownerDocument.hasFocus() &&
+        view.dom.contains(view.dom.ownerDocument.activeElement)),
+  });
+  // (one warning for each member, for the developer of the page; `ed.view` is CodeMirror's own and says nothing)
+  const warned = new Set<string>();
+  const raw = forwardView(
+    ed,
+    () => view,
+    (name) => {
+      const note = BLOCK_MODE_NOTES[name];
+      if (!note || warned.has(name) || !isBlockMode()) return;
+      warned.add(name);
+      console.warn(
+        `cm6-blocks: \`${name}\` in block mode: ${note}. (\`ed.view.${name}\` does the same without this warning.)`
+      );
+    }
+  ) as EditorInternals;
+  const whole = {} as EditorInternals;
   structuredHost.whole = whole;
   for (const name of Reflect.ownKeys(raw)) {
     const desc = Object.getOwnPropertyDescriptor(
       raw,
       name
     ) as PropertyDescriptor;
-    const key = name as keyof LezerBlockEditor;
+    const key = name as keyof EditorInternals;
     if ("value" in desc && typeof desc.value === "function") {
       const f = desc.value as (...x: unknown[]) => unknown;
       Object.defineProperty(whole, name, {
@@ -5444,7 +5376,66 @@ export function createLezerBlockEditor(
     blockMode: () => isBlockMode(),
     unguarded,
   });
+  acceptIds(whole, byId);
   return whole;
+}
+
+/**
+ * The public calls (`BlockEditor`, api.ts) also take a block's id where they take a block, and `pasteText` a list of texts. Done here, over
+ * the finished methods, so that the editor's own code goes on passing nodes.
+ */
+function acceptIds(
+  ed: EditorInternals,
+  byId: (id: number) => BNode | null
+): void {
+  const node = (x: unknown): unknown => {
+    if (typeof x !== "number") return x;
+    const n = byId(x);
+    if (!n) throw new Error(`no block with id ${x}`);
+    return n;
+  };
+  const methods = ed as unknown as Record<string, (...a: unknown[]) => unknown>;
+  const wrap = (name: string, map: (args: unknown[]) => unknown[]): void => {
+    const f = methods[name];
+    methods[name] = (...args) => f.apply(ed, map(args));
+  };
+  const first = ([x, ...more]: unknown[]) => [node(x), ...more];
+  for (const name of [
+    "parentOfNode",
+    "slotOfNode",
+    "isBlank",
+    "commentOf",
+    "replaceText",
+    "setComment",
+    "copyText",
+    "edit",
+    "focusNode",
+    "toggleSelect",
+    "collapse",
+    "collapseRoot",
+    "summarizeBlock",
+    "readAncestors",
+    "readChildren",
+  ])
+    wrap(name, first);
+  wrap("removeNodes", ([ns, ...more]) => [
+    (ns as unknown[]).map(node),
+    ...more,
+  ]);
+  wrap("moveNodes", ([ns, target, ...more]) => {
+    const t = target as { blank?: unknown };
+    return [
+      (ns as unknown[]).map(node),
+      "blank" in t ? { blank: node(t.blank) } : t,
+      ...more,
+    ];
+  });
+  wrap("insertTemplate", ([name, anchor]) => [name, node(anchor)]);
+  const paste = methods.pasteText;
+  methods.pasteText = (anchor, text, before) =>
+    Array.isArray(text)
+      ? methods.pasteTexts(node(anchor), text, before)
+      : paste.call(ed, node(anchor), text, before);
 }
 
 /**
@@ -5452,7 +5443,7 @@ export function createLezerBlockEditor(
  * tree is never written to: this is how a test looks at an old state, or at one that was never applied.
  */
 export function treeOf(
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   state: EditorState
 ): readonly BNode[] {
   const inner = internals.get(ed) as { field: StateField<LState> };
@@ -5464,7 +5455,7 @@ export function treeOf(
  * node's `from` / `to` are relative to its root, and the root's start is in a state: this is how a test reads the offsets of another state.
  */
 export function inState<T>(
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   state: EditorState,
   fn: () => T
 ): T {
@@ -5482,7 +5473,7 @@ export function inState<T>(
 
 /** the node with this id in the tree that `state` holds (null: it has none); the look-up is the editor's own, by the state's id index */
 export function nodeInState(
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   state: EditorState,
   id: number
 ): BNode | null {
@@ -5498,7 +5489,7 @@ export function nodeInState(
  * A node answers for the state it is asked in; a node that the state does not hold (a root that state does not have, or anything in it)
  * is "not there": null.
  */
-const lstate = (ed: LezerBlockEditor, state: EditorState): LState =>
+const lstate = (ed: EditorInternals, state: EditorState): LState =>
   state.field((internals.get(ed) as { field: StateField<LState> }).field);
 /** the parent pointer of a node, read on purpose whatever state the node is of (the answer is then checked against the state asked) */
 const up = (n: BNode): BNode | null => {
@@ -5517,7 +5508,7 @@ const rankIn = (v: LState, r: BNode): number | undefined => {
   return at !== undefined && v.roots[at] === r ? at : undefined;
 };
 const asNode = (
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   state: EditorState,
   n: BNode | number
 ): BNode | null => {
@@ -5527,12 +5518,12 @@ const asNode = (
   return rankIn(v, topOf(n)) === undefined ? null : n;
 };
 /** the program node of `state` (its one slot holds the state's roots) */
-export function programOf(ed: LezerBlockEditor, state: EditorState): BNode {
+export function programOf(ed: EditorInternals, state: EditorState): BNode {
   return lstate(ed, state).prog;
 }
 /** the parent of a node in `state` (a root's is the state's program node); null for the program, and for a node that `state` does not hold */
 export function parentOf(
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   state: EditorState,
   n: BNode | number
 ): BNode | null {
@@ -5542,7 +5533,7 @@ export function parentOf(
 }
 /** the slot of the parent that holds the node, in `state` */
 export function slotOf(
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   state: EditorState,
   n: BNode | number
 ): Slot | null {
@@ -5552,7 +5543,7 @@ export function slotOf(
 }
 /** the place of a node in `state`: its root (and the root's position in the roots) and the steps down from the root, each a slot index and an index in the slot */
 export function placeOf(
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   state: EditorState,
   n: BNode | number
 ): {
@@ -5583,7 +5574,7 @@ const rootStart = (v: LState, n: BlockNode): number | undefined => {
 };
 /** the range of a node in `state`: [from, to) (null: the state does not hold it). The program's is the whole text */
 export function rangeOf(
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   state: EditorState,
   n: BNode | number
 ): { from: number; to: number } | null {
@@ -5597,7 +5588,7 @@ export function rangeOf(
 }
 /** the start of a node in `state` (null: the state does not hold it) */
 export function posOf(
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   state: EditorState,
   n: BNode | number
 ): number | null {
@@ -5605,7 +5596,7 @@ export function posOf(
 }
 /** the innermost node of `state` that has `from <= pos < to` (null: none; the program is never answered) */
 export function nodeAt(
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   state: EditorState,
   pos: number
 ): BNode | null {
@@ -5638,7 +5629,7 @@ export function nodeAt(
 }
 
 const internals = new WeakMap<
-  LezerBlockEditor,
+  EditorInternals,
   {
     lookup: (v: LState, id: number) => BNode | null;
     field: StateField<LState>;
@@ -5649,7 +5640,7 @@ const internals = new WeakMap<
 >();
 
 /** the block-only methods without the text-mode check (`roots`, `focusedNode`, `selection`, `selectedBlocks`): for tests and tools that read the tree in either mode */
-export function inAnyMode(ed: LezerBlockEditor): {
+export function inAnyMode(ed: EditorInternals): {
   roots(): BNode[];
   focusedNode(): BNode | null;
   selection(): BNode[];
@@ -5708,7 +5699,7 @@ function domDiff(live: Element, fresh: Element, path = ""): string {
  * ranges); links and byId are right; decorations match the roots; the live DOM
  * equals a fresh drawing. Empty is fine.
  */
-export function checkLezerEditor(ed: LezerBlockEditor): string[] {
+export function checkBlockEditor(ed: EditorInternals): string[] {
   const problems: string[] = [];
   const say = (m: string) => {
     if (problems.length < 30) problems.push(m);
@@ -5890,8 +5881,8 @@ export function checkLezerEditor(ed: LezerBlockEditor): string[] {
 }
 
 /** the queries of the structured mode's presentation, for the editor `get()` returns (read at call time) */
-function structureHost(get0: () => LezerBlockEditor | undefined): Host {
-  const get = (): LezerBlockEditor => get0() as LezerBlockEditor;
+function structureHost(get0: () => EditorInternals | undefined): Host {
+  const get = (): EditorInternals => get0() as EditorInternals;
   const host: Host = {
     attached: (n) => get().isAttachedComment(n),
     closed: (s, n) => structured.isClosed(host, s, n),
@@ -5920,7 +5911,7 @@ function structureHost(get0: () => LezerBlockEditor | undefined): Host {
 }
 /** the error ranges of `state` that touch [from, to]: the parser's unparsed ranges, and the error nodes of the roots there (range-limited: only roots that touch the range are walked) */
 export function errorRangesIn(
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   state: EditorState,
   from: number,
   to: number
@@ -5954,7 +5945,7 @@ export function errorRangesIn(
 }
 /** is `pos` in code, a string or a comment, by the Lezer tree (point queries only) */
 function lexicalAt(
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   state: EditorState,
   pos: number
 ): Lexical {
@@ -5983,7 +5974,7 @@ function lexicalAt(
   return "code";
 }
 /** the structured mode's pure reads, bound to an editor: each is a function of a state and a position */
-export function structureOf(ed: LezerBlockEditor) {
+export function structureOf(ed: EditorInternals) {
   const h = structureHost(() => ed);
   return {
     host: h,

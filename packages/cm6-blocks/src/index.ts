@@ -2,12 +2,23 @@
  * The public API of the package: what an editor page and a language package (such as `@bootstrapworld/cm6-wescheme`) import. Everything
  * else under `src/` is internal and may change.
  */
-export {
-  createLezerBlockEditor,
-  checkLezerEditor,
-  type LezerBlockEditor,
-  type LezerOptions,
+import {
+  createBlockEditor as create,
+  checkBlockEditor as check,
+  type EditorInternals,
 } from "./lezer-view";
+import type { BlockEditor, BlockEditorOptions } from "./api";
+export type { BlockEditor, BlockEditorOptions, NodeRef } from "./api";
+/** a block editor in `parent` (or, CodeMirror's way, from one configuration object) */
+export const createBlockEditor: {
+  (parent: HTMLElement, text: string, options: BlockEditorOptions): BlockEditor;
+  (config: BlockEditorOptions): BlockEditor;
+} = create;
+/** for a language's tests: what is wrong with the drawn blocks of an editor (empty when nothing is) */
+export const checkBlockEditor = (ed: BlockEditor): string[] =>
+  check(ed as EditorInternals);
+export type { ErrorReport } from "./error-report";
+export type { SoundName, SoundEvent, SoundPlayer } from "./sound";
 export { mountModeToggle, type ModeToggle } from "./mode";
 export type { Mode } from "./mode-state";
 export {

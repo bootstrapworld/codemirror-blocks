@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+import { createBlockEditor } from "../../cm6-blocks/src/lezer-view";
 import { redo, undo } from "@codemirror/commands";
 import { spanishEditor } from "@bootstrapworld/cm6-blocks";
 import {
@@ -8,7 +9,6 @@ import {
   weschemeEs,
 } from "../src";
 import {
-  createLezerBlockEditor,
   explainError,
   lezerLanguage,
   localized,
@@ -83,7 +83,7 @@ describe("WeScheme in Spanish", () => {
   test("an editor mounts, and says it in Spanish", () => {
     const parent = document.createElement("div");
     document.body.appendChild(parent);
-    const ed = createLezerBlockEditor(parent, "(define (f x) x)\n", {
+    const ed = createBlockEditor(parent, "(define (f x) x)\n", {
       parser: weschemeParser as never,
       table: weschemeTable,
       editorLocales: { es: spanishEditor },
@@ -102,7 +102,7 @@ describe("what the editor says, in Spanish", () => {
   const mount = (text: string) => {
     const parent = document.createElement("div");
     document.body.appendChild(parent);
-    return createLezerBlockEditor(parent, text, {
+    return createBlockEditor(parent, text, {
       parser: weschemeParser as never,
       table: weschemeTable,
       editorLocales: { es: spanishEditor },
@@ -172,7 +172,7 @@ describe("one table, two spoken languages", () => {
   const make = (locale?: string) => {
     const parent = document.createElement("div");
     document.body.appendChild(parent);
-    return createLezerBlockEditor(parent, "(define (f x y) x)\n(g 1)", {
+    return createBlockEditor(parent, "(define (f x y) x)\n(g 1)", {
       parser: weschemeParser as never,
       table: weschemeTable,
       editorLocales: { es: spanishEditor },

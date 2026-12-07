@@ -6,11 +6,11 @@ import { redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
 import { EditorView, lineNumbers, runScopeHandlers } from "@codemirror/view";
 import { walk } from "../src/doc";
 import {
-  checkLezerEditor,
+  checkBlockEditor,
   divergences,
-  createLezerBlockEditor,
-  LezerBlockEditor,
-  LezerOptions,
+  createBlockEditor,
+  EditorInternals,
+  InternalOptions,
   structureOf,
 } from "../src/lezer-view";
 import type { BNode, Slot } from "../src/types";
@@ -113,7 +113,7 @@ function keyInit(spec: string): KeyboardEventInit & { key: string } {
   return init;
 }
 
-const blocksOf = (ed: LezerBlockEditor): BNode[] => {
+const blocksOf = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) =>
     walk(r, (n) => {
@@ -122,7 +122,7 @@ const blocksOf = (ed: LezerBlockEditor): BNode[] => {
   );
   return o;
 };
-const treeShape = (ed: LezerBlockEditor): string =>
+const treeShape = (ed: EditorInternals): string =>
   blocksOf(ed)
     .map((n) => `${n.kind}:${n.from}-${n.to}:${n.value ?? ""}`)
     .join("|");
@@ -139,9 +139,9 @@ const firstDifference = (a: string, b: string): string => {
 
 /** the options of the editor under test: the language's, and the sequence's choice (a record from before the choice has the old ones) */
 export function editorOptions(
-  base: LezerOptions,
+  base: InternalOptions,
   choice: EditorChoice
-): LezerOptions {
+): InternalOptions {
   const extensions = [
     ...(choice.lineNumbers ? [lineNumbers()] : []),
     ...(choice.lineWrapping ? [EditorView.lineWrapping] : []),
@@ -169,7 +169,7 @@ export interface JsdomOptions {
   /** invariants not to check (a known finding that hides others) */
   skip?: string[];
   /** called after each step (for debugging a failure by hand: what the text is, which mode) */
-  onStep?: (i: number, step: Step, ed: LezerBlockEditor) => void;
+  onStep?: (i: number, step: Step, ed: EditorInternals) => void;
 }
 
 export function runJsdom(
@@ -207,7 +207,7 @@ export function runJsdom(
     };
   console.error = collect("error");
   console.warn = collect("warn");
-  let ed: LezerBlockEditor | null = null;
+  let ed: EditorInternals | null = null;
   let freshHost: HTMLElement | null = null;
   const done = (v: Violation | null): Violation | null => {
     console.error = realError;
@@ -223,7 +223,7 @@ export function runJsdom(
     return v;
   };
   try {
-    ed = createLezerBlockEditor(
+    ed = createBlockEditor(
       parent,
       seq.code,
       editorOptions(L.opts, seq.editor ?? defaultEditor("jsdom"))
@@ -1074,7 +1074,7 @@ export function runJsdom(
     }
     if (inBlocks()) {
       const d0 = divergences.count;
-      const problems = checkLezerEditor(ed!);
+      const problems = checkBlockEditor(ed!);
       // (the editor's own parse differs from a fresh one, in where Lezer puts a comment or after an error: then the blocks differ too)
       const diverged = divergences.count > d0;
       if (problems.length)
@@ -1086,13 +1086,13 @@ export function runJsdom(
       const host = document.createElement("div");
       document.body.appendChild(host);
       freshHost = host;
-      let fresh: LezerBlockEditor | null = null;
+      let fresh: EditorInternals | null = null;
       try {
-        fresh = createLezerBlockEditor(host, text(), L.opts);
+        fresh = createBlockEditor(host, text(), L.opts);
         const a = treeShape(ed!);
         const b = treeShape(fresh);
         // (a text with a parse error, which a document cut from a real file can have: Lezer's incremental parse is not guaranteed to
-        // recover from an error the way a fresh parse does, and the editor draws what its own tree gives: checkLezerEditor holds it to that)
+        // recover from an error the way a fresh parse does, and the editor draws what its own tree gives: checkBlockEditor holds it to that)
         const clean =
           ed!.modeProblem() === null && fresh.modeProblem() === null;
         if (a !== b && !diverged && clean)
@@ -1103,7 +1103,7 @@ export function runJsdom(
         // (forty-ninth round: with no error in either tree, a divergence can only be in where a comment sits, and the ranges of a statement
         // that takes the comment after it. Everything else, which block holds which, the kinds and the texts, is still a fresh parse's)
         if (a !== b && diverged && clean) {
-          const loose = (x: LezerBlockEditor): string =>
+          const loose = (x: EditorInternals): string =>
             JSON.stringify(
               x
                 .roots()

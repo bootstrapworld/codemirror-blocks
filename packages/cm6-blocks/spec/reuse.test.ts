@@ -15,10 +15,10 @@ import { javascriptTable } from "../src/lang-javascript";
 import { pythonTable } from "../src/lang-python";
 import { walk } from "../src/doc";
 import {
-  createLezerBlockEditor,
-  checkLezerEditor,
-  LezerBlockEditor,
-  LezerOptions,
+  createBlockEditor,
+  checkBlockEditor,
+  EditorInternals,
+  InternalOptions,
 } from "../src/lezer-view";
 import type { BNode } from "../src/types";
 
@@ -38,7 +38,7 @@ if (!Range.prototype.getClientRects)
 if (!Range.prototype.getBoundingClientRect)
   Range.prototype.getBoundingClientRect = () => zeroRect as DOMRect;
 
-const OPTS: Record<string, LezerOptions> = {
+const OPTS: Record<string, InternalOptions> = {
   scheme: { parser: sp as never, table: schemeTable },
   javascript: { parser: jp as never, table: javascriptTable },
   python: { parser: pp as never, table: pythonTable },
@@ -54,16 +54,16 @@ const ONE_ROOT: Record<string, string> = {
     "class C:\n    def a(self, x):\n        if x:\n            return f(x, 1)\n        return g(x, 2)\n    def b(self, y):\n        while y:\n            y = h(y)\n        return y\n    def c(self, z):\n        return [z, z + 1]\n",
 };
 
-const made: LezerBlockEditor[] = [];
+const made: EditorInternals[] = [];
 function make(
   name: string,
   text: string,
   reconcile = true,
   anchors = true
-): LezerBlockEditor {
+): EditorInternals {
   const parent = document.createElement("div");
   document.body.appendChild(parent);
-  const ed = createLezerBlockEditor(parent, text, {
+  const ed = createBlockEditor(parent, text, {
     ...OPTS[name],
     reconcile,
     anchors,
@@ -73,18 +73,18 @@ function make(
 }
 afterEach(() => {
   while (made.length) {
-    const ed = made.pop() as LezerBlockEditor;
+    const ed = made.pop() as EditorInternals;
     const parent = ed.view.dom.parentElement;
     ed.destroy();
     parent?.remove();
   }
 });
-const nodesOf = (ed: LezerBlockEditor): BNode[] => {
+const nodesOf = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o;
 };
-const idsOf = (ed: LezerBlockEditor) =>
+const idsOf = (ed: EditorInternals) =>
   new Map(nodesOf(ed).map((n) => [n.id, n]));
 
 describe.each(Object.keys(OPTS))("node-level reuse: %s", (name) => {
@@ -102,7 +102,7 @@ describe.each(Object.keys(OPTS))("node-level reuse: %s", (name) => {
     // type a new argument into the first call that has an argument list with a number in it
     const at = ed.view.state.doc.toString().indexOf("1");
     ed.view.dispatch({ changes: { from: at, to: at + 1, insert: "7" } });
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     const s = ed.stats();
     expect(s.rootsReconciled).toBeGreaterThan(0);
     expect(s.rootsRebuilt).toBe(0);
@@ -129,7 +129,7 @@ describe.each(Object.keys(OPTS))("node-level reuse: %s", (name) => {
     expect(document.activeElement).toBe(el);
     const at = ed.view.state.doc.toString().indexOf("1");
     ed.view.dispatch({ changes: { from: at, to: at + 1, insert: "7" } });
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     expect(ed.stats().focusRestores).toBe(0);
     expect(ed.renderer.element(focused)).toBe(el);
     expect(document.activeElement).toBe(el);
@@ -150,7 +150,7 @@ describe.each(Object.keys(OPTS))("node-level reuse: %s", (name) => {
     expect(lists.length).toBeGreaterThan(0);
     const victim = lists[0].nodes[1];
     ed.removeNode(victim);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     expect(ed.stats().rootsRebuilt).toBe(0);
     expect(ed.stats().nodesRebuilt).toBe(0);
     expect(nodesOf(ed).length).toBe(total - 1);
@@ -272,7 +272,7 @@ if (process.env.CMB6_PROFILE !== "1")
         walk(bigRoot, () => c++);
         return c;
       })();
-      row.oracle = checkLezerEditor(ed).length === 0;
+      row.oracle = checkBlockEditor(ed).length === 0;
       out[mode] = row;
     }
     (results[step] ??= {}) as Record<string, unknown>;

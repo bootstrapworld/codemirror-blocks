@@ -13,7 +13,7 @@
  *             history does this), with and without a look-up in each; the heap of the index alone
  */
 import { installDom } from "./parse-fuzz";
-import { createLezerBlockEditor } from "../src/lezer-view";
+import { createBlockEditor } from "../src/lezer-view";
 import { LANGS } from "../spec/steps";
 import { mulberry32 } from "../spec/soak-gen";
 import { walk } from "../src/doc";
@@ -66,9 +66,9 @@ const pct = (a: number[], p: number): number =>
     Math.min(a.length - 1, Math.floor(p * a.length))
   ];
 const text = program(lines);
-const open = (): ReturnType<typeof createLezerBlockEditor> => {
+const open = (): ReturnType<typeof createBlockEditor> => {
   const host = document.body.appendChild(document.createElement("div"));
-  return createLezerBlockEditor(host, text, {
+  return createBlockEditor(host, text, {
     ...LANGS.scheme.opts,
     freezeTrees: false,
     detectStale: false, // (the detector is for tests: the bench measures what a page pays)

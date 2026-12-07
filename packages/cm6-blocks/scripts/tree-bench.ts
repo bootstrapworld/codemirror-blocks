@@ -8,7 +8,7 @@
  * p95 / max per place, and the heap growth over the whole run (after gc). jsdom, no browser, so the DOM cost is jsdom's.
  */
 import { installDom } from "./parse-fuzz";
-import { createLezerBlockEditor } from "../src/lezer-view";
+import { createBlockEditor } from "../src/lezer-view";
 import { LANGS } from "../spec/steps";
 import { mulberry32 } from "../spec/soak-gen";
 import { walk } from "../src/doc";
@@ -63,7 +63,7 @@ function main(): void {
   const text = program(lines);
   const host = document.body.appendChild(document.createElement("div"));
   const t0 = performance.now();
-  const ed = createLezerBlockEditor(host, text, {
+  const ed = createBlockEditor(host, text, {
     ...LANGS.scheme.opts,
     freezeTrees: false, // (freezing is for tests: it costs a pass over the new nodes)
   });

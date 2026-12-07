@@ -1,8 +1,8 @@
 /** @jest-environment jsdom */
 // The words the editor says come from the table's `messages` (English when it has none), and a fixed sentence goes through its `phrases`.
+import { createBlockEditor } from "../src/lezer-view";
 import { redo, undo } from "@codemirror/commands";
 import {
-  createLezerBlockEditor,
   englishMessages,
   messagesOf,
   schemeParser,
@@ -11,7 +11,7 @@ import {
 } from "../src";
 import { describeKinds, summarizeProgram } from "../src/summary";
 import { walk } from "../src/doc";
-import type { LezerBlockEditor } from "../src/lezer-view";
+import type { EditorInternals } from "../src/lezer-view";
 import type { BNode } from "../src/types";
 
 /** a made-up language of words: every message is wrapped, so a test can tell which one was said */
@@ -51,13 +51,13 @@ const mount = (
 ) => {
   const parent = document.createElement("div");
   document.body.appendChild(parent);
-  return createLezerBlockEditor(parent, text, {
+  return createBlockEditor(parent, text, {
     parser: schemeParser as never,
     table: { ...schemeTable, messages },
     freezeTrees: true,
   });
 };
-const find = (ed: LezerBlockEditor, src: string): BNode => {
+const find = (ed: EditorInternals, src: string): BNode => {
   let f: BNode | null = null;
   ed.roots().forEach((r) =>
     walk(
@@ -80,7 +80,7 @@ const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
       ...mods,
     })
   );
-const typeInto = (ed: LezerBlockEditor, node: BNode, value: string) => {
+const typeInto = (ed: EditorInternals, node: BNode, value: string) => {
   ed.focusNode(node);
   key(ed.renderer.element(node), "Enter");
   const box = ed.view.dom.querySelector(
@@ -89,7 +89,7 @@ const typeInto = (ed: LezerBlockEditor, node: BNode, value: string) => {
   box.value = value;
   key(box, "Enter");
 };
-const last = (ed: LezerBlockEditor) => ed.said[ed.said.length - 1];
+const last = (ed: EditorInternals) => ed.said[ed.said.length - 1];
 
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());

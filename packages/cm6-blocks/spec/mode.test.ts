@@ -34,7 +34,7 @@ describe("the mode of the editor", () => {
     expect(ed.modeProblem()).toMatch(/Missing|Unexpected/);
     expect(ed.setMode("blocks")).toMatch(/Missing|Unexpected/);
     expect(ed.mode).toBe("text");
-    ed.setBlockMode(true); // (the old name: silent, and still refused)
+    ed.setMode(true); // (the old name: silent, and still refused)
     expect(ed.mode).toBe("text");
     ed.view.dispatch({ changes: { from: 0, to: 3, insert: "(f x)" } });
     expect(ed.modeProblem()).toBeNull();
@@ -232,7 +232,7 @@ describe("three modes (stage A of cm6-plain-mode.md)", () => {
       expect(ed.setMode(b)).toBeNull();
       expect(ed.mode).toBe(b);
       expect(seen).toEqual([b]);
-      expect(ed.isBlockMode()).toBe(b === "blocks");
+      expect(ed.mode === "blocks").toBe(b === "blocks");
       expect(ed.view.state.doc.toString()).toBe(doc);
       expect(undoDepth(ed.view.state)).toBe(depth);
       if (b !== "blocks") {
@@ -275,7 +275,7 @@ describe("three modes (stage A of cm6-plain-mode.md)", () => {
     ed.setMode(true);
     expect(ed.mode).toBe("blocks");
     ed.setMode("structured");
-    ed.setBlockMode(true);
+    ed.setMode(true);
     expect(ed.mode).toBe("blocks");
   });
 

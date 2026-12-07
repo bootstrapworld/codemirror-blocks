@@ -1,9 +1,9 @@
 /** @jest-environment jsdom */
 /* Eighth round, step 3: the activity log and replay. */
 import {
-  checkLezerEditor,
-  createLezerBlockEditor,
-  LezerBlockEditor,
+  checkBlockEditor,
+  createBlockEditor,
+  EditorInternals,
 } from "../src/lezer-view";
 import { replay, applyChanges } from "../src/activity";
 import { LANGS, mulberry32, randomStep } from "./steps";
@@ -21,20 +21,20 @@ const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
       ...mods,
     })
   );
-const all = (ed: LezerBlockEditor): BNode[] => {
+const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o.filter((n) => n.kind !== "error");
 };
-const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const lit = (ed: LezerBlockEditor, src: string): BNode =>
+const text = (ed: EditorInternals) => ed.view.state.doc.toString();
+const lit = (ed: EditorInternals, src: string): BNode =>
   all(ed).filter(
     (n) => n.kind === "literal" && text(ed).slice(n.from, n.to) === src
   )[0];
 const ser = (n: BNode): string =>
   `${n.kind}[${n.from},${n.to}]${n.value ?? ""}(${n.slots.map((s) => s.name + ":" + s.nodes.map(ser).join(",")).join(";")})`;
-const tree = (ed: LezerBlockEditor): string => ed.roots().map(ser).join("\n");
-const actions = (ed: LezerBlockEditor) => ed.activityLog().map((e) => e.action);
+const tree = (ed: EditorInternals): string => ed.roots().map(ser).join("\n");
+const actions = (ed: EditorInternals) => ed.activityLog().map((e) => e.action);
 const ptr = (
   el: Element | Document,
   type: string,
@@ -228,8 +228,8 @@ describe.each(NAMES)("activity log: %s", (l) => {
     d.dispatchEvent(new Event("input", { bubbles: true }));
     key(d, "Enter");
     key(ed.renderer.element(ed.focusedNode()!), "PageDown");
-    ed.setBlockMode(false);
-    ed.setBlockMode(true);
+    ed.setMode(false);
+    ed.setMode(true);
     ed.view.dispatch({ changes: { from: 0, to: 0, insert: " " } });
     const a = actions(ed);
     // (F3 and PageDown are commands of the key table, so they are named so; the dialog's own changes and its closing are search.*)
@@ -357,7 +357,7 @@ describe.each(NAMES)("replay of a random session: %s", (name) => {
         if (i % 9 === 3 && ed.focusedNode())
           key(ed.renderer.element(ed.focusedNode()!), "PageDown");
       }
-      expect(checkLezerEditor(ed)).toEqual([]);
+      expect(checkBlockEditor(ed)).toEqual([]);
       const log = ed.activityLog();
       expect(log.length).toBeGreaterThan(50);
       expect(log.some((e) => e.change)).toBe(true);
@@ -367,7 +367,7 @@ describe.each(NAMES)("replay of a random session: %s", (name) => {
       const copy = replay(log, start, (t) => make(name, t));
       expect(text(copy)).toBe(text(ed));
       expect(tree(copy)).toBe(tree(ed));
-      expect(checkLezerEditor(copy)).toEqual([]);
+      expect(checkBlockEditor(copy)).toEqual([]);
       const copy2 = replay(sent, undefined, (t) => make(name, t));
       expect(text(copy2)).toBe(text(ed));
       expect(tree(copy2)).toBe(tree(ed));
@@ -382,5 +382,5 @@ describe.each(NAMES)("replay of a random session: %s", (name) => {
 test("TEXT and OPTS are what these tests use", () => {
   expect(Object.keys(OPTS)).toEqual(NAMES);
   expect(Object.keys(TEXT)).toEqual(NAMES);
-  void createLezerBlockEditor;
+  void createBlockEditor;
 });

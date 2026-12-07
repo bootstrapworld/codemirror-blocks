@@ -157,7 +157,7 @@ export function createRecorder(initialText: string, limit: number): Recorder {
   };
 }
 
-/** minimal structure of an editor that `replay` needs (a `LezerBlockEditor`) */
+/** minimal structure of an editor that `replay` needs (a `EditorInternals`) */
 export interface ReplayTarget {
   view: {
     state: { doc: { length: number; toString(): string } };

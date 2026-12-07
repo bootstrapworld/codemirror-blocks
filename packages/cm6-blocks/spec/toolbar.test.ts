@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 /* Seventh round, step 3: a template dropped from the toolbar (the API behind the drag). */
-import { checkLezerEditor } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/lezer-view";
 import { make } from "./helpers";
 import { walk } from "../src/doc";
 import type { BNode } from "../src/types";
@@ -45,7 +45,7 @@ test("a template onto a blank replaces it; into a gap it goes there; its first h
   ).dispatchEvent(
     new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
   );
-  expect(checkLezerEditor(ed)).toEqual([]);
+  expect(checkBlockEditor(ed)).toEqual([]);
 });
 
 test("a template does not go where it cannot: onto a block of the wrong kind, into a one slot, a statement into an expression list", () => {

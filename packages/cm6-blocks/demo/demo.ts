@@ -3,9 +3,9 @@ import { redo, undo } from "@codemirror/commands";
 import { StateEffect, StateField } from "@codemirror/state";
 import { Decoration, EditorView, lineNumbers } from "@codemirror/view";
 import {
-  checkLezerEditor,
-  createLezerBlockEditor,
-  LezerBlockEditor,
+  checkBlockEditor,
+  createBlockEditor,
+  EditorInternals,
 } from "../src/lezer-view";
 import { keysProbe, keysNodes } from "../spec/keys-probe";
 import { mountModeToggle, ModeToggle } from "../src/mode";
@@ -160,7 +160,7 @@ type LangName = keyof typeof LANGS;
 
 const $ = <T extends HTMLElement>(id: string) =>
   document.getElementById(id) as T;
-let ed: LezerBlockEditor | null = null;
+let ed: EditorInternals | null = null;
 let toggle: ModeToggle | null = null;
 let lang: LangName = "scheme";
 /** the spoken language the editor is in (a code of the language's table, kept across a new document or language when the new one has it) */
@@ -244,7 +244,7 @@ function show(
   ed?.destroy();
   $("editor").textContent = "";
   const t0 = performance.now();
-  ed = createLezerBlockEditor($("editor"), text, {
+  ed = createBlockEditor($("editor"), text, {
     ...LANGS[lang].opts,
     // (the editor's own words in Spanish are a pack of their own, for every language; a language's blocks in Spanish are its table's locale)
     editorLocales: { es: spanishEditor },
@@ -291,7 +291,7 @@ function show(
     clearMarks: () => ed!.view.dispatch({ effects: addMark.of(null) }),
     undo: () => undo(ed!.view),
     redo: () => redo(ed!.view),
-    check: () => checkLezerEditor(ed!),
+    check: () => checkBlockEditor(ed!),
     /** what the soak's `keys` op reads (shared with the jsdom runner) */
     keysProbe: (structured: boolean) => keysProbe(ed!, structured),
     keysNodes: (structured: boolean) => keysNodes(ed!, structured),
@@ -328,7 +328,7 @@ function show(
     b.addEventListener("click", () =>
       ed!.insertTemplate(
         t.name,
-        (ed!.isBlockMode() ? ed!.focusedNode() : null) ?? ed!.lastFocused()
+        (ed!.mode === "blocks" ? ed!.focusedNode() : null) ?? ed!.lastFocused()
       )
     );
     bar.appendChild(b);

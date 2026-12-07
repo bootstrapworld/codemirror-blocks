@@ -1,12 +1,12 @@
 /** @jest-environment jsdom */
 // A block that goes with a line comment AFTER it on its line, put where the comment would swallow what follows (inside an argument
 // list), takes the comment to a line of its own directly above it, in every language (doc/experiments/cm6-api-map.md, Decisions).
-import { checkLezerEditor, LezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
 import type { BNode } from "../src/types";
 import { make } from "./helpers";
 
-const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const all = (ed: LezerBlockEditor): BNode[] => {
+const text = (ed: EditorInternals) => ed.view.state.doc.toString();
+const all = (ed: EditorInternals): BNode[] => {
   const out: BNode[] = [];
   const walk = (n: BNode) => {
     out.push(n);
@@ -15,17 +15,17 @@ const all = (ed: LezerBlockEditor): BNode[] => {
   ed.roots().forEach(walk);
   return out;
 };
-const src = (ed: LezerBlockEditor, n: BNode) =>
+const src = (ed: EditorInternals, n: BNode) =>
   ed.view.state.doc.sliceString(n.from, n.to);
-const find = (ed: LezerBlockEditor, s: string): BNode =>
+const find = (ed: EditorInternals, s: string): BNode =>
   all(ed).filter((n) => n.kind !== "comment" && src(ed, n) === s)[0];
 /** the list of the last call, which has the two arguments the block goes between */
-const target = (ed: LezerBlockEditor) =>
+const target = (ed: EditorInternals) =>
   all(ed)
     .filter((n) => /^\(?g[( ]/.test(src(ed, n)))
     .pop()!
     .slots.find((s) => s.nodes.length >= 2)!;
-const done = (ed: LezerBlockEditor, comment: string) => {
+const done = (ed: EditorInternals, comment: string) => {
   const a = find(ed, "a");
   const c = ed.commentOf(a);
   // (the comment goes with the moved block, directly above it, and is no block of its own: no root comment, no drawn comment)
@@ -39,7 +39,7 @@ const done = (ed: LezerBlockEditor, comment: string) => {
     ed.renderer.element(a).querySelector(":scope > span.blocks-comment")
       ?.textContent
   ).toContain(comment.replace(/^(;|#|\/\/) /, ""));
-  expect(checkLezerEditor(ed)).toEqual([]);
+  expect(checkBlockEditor(ed)).toEqual([]);
 };
 
 describe("a line comment of a moved block goes on its own line above it when it would swallow the rest of the line", () => {
@@ -71,7 +71,7 @@ describe("a line comment of a moved block goes on its own line above it when it 
     const ed = make("python", "x = 1  # the x\ny = 2\n");
     ed.moveNode(find(ed, "x = 1"), { slot: ed.doc.program.slots[0], index: 2 });
     expect(text(ed)).toContain("x = 1 # the x");
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     const js = make("javascript", "f(\n  a, /* the a */\n  b\n);\ng(1, 2);\n");
     js.moveNode(find(js, "a"), { slot: target(js), index: 1 });
     expect(text(js)).toContain("g(1, a /* the a */, 2)");

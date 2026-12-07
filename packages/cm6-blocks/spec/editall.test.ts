@@ -1,19 +1,19 @@
 /** @jest-environment jsdom */
 /* Fifth round, step 1b: Cmd-Enter (Mac) / Ctrl-Enter (elsewhere) edits a whole block as text. */
-import { checkLezerEditor, LezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
 import { walk } from "../src/doc";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
-const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const ok = (ed: LezerBlockEditor) => expect(checkLezerEditor(ed)).toEqual([]);
-const all = (ed: LezerBlockEditor): BNode[] => {
+const text = (ed: EditorInternals) => ed.view.state.doc.toString();
+const ok = (ed: EditorInternals) => expect(checkBlockEditor(ed)).toEqual([]);
+const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o;
 };
-const withText = (ed: LezerBlockEditor, re: RegExp, kind?: string): BNode =>
+const withText = (ed: EditorInternals, re: RegExp, kind?: string): BNode =>
   all(ed).filter(
     (n) =>
       re.test(text(ed).slice(n.from, n.to)) &&
@@ -29,7 +29,7 @@ const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
       ...mods,
     })
   );
-const box = (ed: LezerBlockEditor) =>
+const box = (ed: EditorInternals) =>
   ed.view.dom.querySelector(
     "textarea.blocks-edit"
   ) as HTMLTextAreaElement | null;

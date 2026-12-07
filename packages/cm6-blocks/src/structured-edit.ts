@@ -18,7 +18,7 @@
 import { Prec, type EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { refuseWhenDamaged, runGuarded } from "./edit-guard";
-import type { LezerBlockEditor } from "./lezer-view";
+import type { EditorInternals } from "./lezer-view";
 import { wholeNodes, type MotionHost } from "./structured-motion";
 import { DEFAULT_KEYS, chordMatches } from "./keys";
 import {
@@ -33,7 +33,7 @@ import type { BNode } from "./types";
 
 export interface EditHost extends MotionHost {
   ready(): boolean;
-  editor(): LezerBlockEditor;
+  editor(): EditorInternals;
   /** how many parse errors the state has (O(1)) */
   errorCount(state: EditorState): number;
 }

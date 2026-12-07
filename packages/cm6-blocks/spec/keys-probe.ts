@@ -1,7 +1,7 @@
 // What the `keys` soak op reads from an editor, shared by the jsdom runner (spec/soak-jsdom.ts) and the browser runner (e2e/soak-run.ts, through the
 // demo page's `demo.keysProbe`) so both judge a move by the same rule: the top-level blocks, the leaves, the parse damage and the move's allowed changes.
 import { walk } from "../src/doc";
-import { LezerBlockEditor, structureOf } from "../src/lezer-view";
+import { EditorInternals, structureOf } from "../src/lezer-view";
 import type { BNode } from "../src/types";
 export { sameAtoms } from "./keys-atoms";
 
@@ -20,10 +20,7 @@ export type KeysProbe = {
 };
 
 /** the probe of an editor in structured mode (`structured`) or block mode */
-export function keysProbe(
-  ed: LezerBlockEditor,
-  structured: boolean
-): KeysProbe {
+export function keysProbe(ed: EditorInternals, structured: boolean): KeysProbe {
   const view = ed.view;
   const st = structureOf(ed);
   const host = st.host;
@@ -74,7 +71,7 @@ export function keysProbe(
 
 /** the ranges of every node but the program (structured mode: the structure host's, block mode: the blocks'), for "does a selection cover whole nodes" */
 export function keysNodes(
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   structured: boolean
 ): { from: number; to: number; leaf: boolean; error: boolean }[] {
   const view = ed.view;

@@ -6,7 +6,7 @@
  * The documents are fixtures (spec/fixtures/escaped-js-incremental.json: name, before, edit; the edited text is derived).
  */
 import { TreeFragment } from "@lezer/common";
-import { checkLezerEditor, createLezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, createBlockEditor } from "../src/lezer-view";
 import { javascriptParser } from "../src/lang-javascript";
 import { LANGS, shape } from "./steps";
 import fixtures from "./fixtures/escaped-js-incremental.json";
@@ -39,11 +39,11 @@ describe.each(fixtures)("fuzz escape $name", ({ before, edit }) => {
   });
 
   it("the editor given the edit has the blocks of a fresh editor", () => {
-    const ed = createLezerBlockEditor(host(), before, opts);
+    const ed = createBlockEditor(host(), before, opts);
     ed.view.dispatch({ changes: edit });
     expect(ed.view.state.doc.toString()).toBe(after);
-    expect(checkLezerEditor(ed)).toEqual([]);
-    const ref = createLezerBlockEditor(host(), after, opts);
+    expect(checkBlockEditor(ed)).toEqual([]);
+    const ref = createBlockEditor(host(), after, opts);
     expect(ed.roots().length).toBe(ref.roots().length);
     expect(ed.roots().map((r) => shape(r, new Set()))).toEqual(
       ref.roots().map((r) => shape(r, new Set()))

@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import { walk } from "../src/doc";
-import { checkLezerEditor, LezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
 import { hasError } from "../src/lezer";
 import { make, OPTS } from "./helpers";
 import type { BNode } from "../src/types";
@@ -25,12 +25,12 @@ const CONTEXTS: Record<
     iff: ["if x:\n    y()\n", "y()"],
   },
 };
-const all = (ed: LezerBlockEditor): BNode[] => {
+const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o;
 };
-const textOf = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
+const textOf = (ed: EditorInternals) => ed.view.state.doc.toString();
 
 describe.each(Object.keys(CONTEXTS))("templates: %s", (l) => {
   const names = Object.keys(OPTS[l].table.templates ?? {});
@@ -71,7 +71,7 @@ describe.each(Object.keys(CONTEXTS))("templates: %s", (l) => {
           cancelable: true,
         })
       );
-      expect(checkLezerEditor(ed)).toEqual([]);
+      expect(checkBlockEditor(ed)).toEqual([]);
       if (t.text.includes("${")) {
         // typing into the hole replaces it
         ed.focusNode(hole!);
@@ -96,7 +96,7 @@ describe.each(Object.keys(CONTEXTS))("templates: %s", (l) => {
           })
         );
         expect(textOf(ed)).toContain("zz");
-        expect(checkLezerEditor(ed)).toEqual([]);
+        expect(checkBlockEditor(ed)).toEqual([]);
       }
     });
   });
@@ -118,5 +118,5 @@ test("a template inserted outside the viewport leaves no edit box behind", () =>
   expect(found).not.toBeNull();
   expect(ed.renderer.element(found).querySelector("input")).toBeNull();
   expect(ed.view.dom.querySelector("input.blocks-edit")).toBeNull();
-  expect(checkLezerEditor(ed)).toEqual([]);
+  expect(checkBlockEditor(ed)).toEqual([]);
 });

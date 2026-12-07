@@ -6,7 +6,7 @@ import { BEEP_URL, WRAP_URL } from "../src/sounds";
 import { browserPlayer, SoundEvent, SoundName } from "../src/sound";
 import { make, TEXT } from "./helpers";
 import { walk } from "../src/doc";
-import type { LezerBlockEditor } from "../src/lezer-view";
+import type { EditorInternals } from "../src/lezer-view";
 import type { BNode } from "../src/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python", "pyret"];
@@ -19,13 +19,13 @@ const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
       ...mods,
     })
   );
-const all = (ed: LezerBlockEditor): BNode[] => {
+const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o.filter((n) => n.kind !== "error");
 };
-const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const lit = (ed: LezerBlockEditor, src: string): BNode =>
+const text = (ed: EditorInternals) => ed.view.state.doc.toString();
+const lit = (ed: EditorInternals, src: string): BNode =>
   all(ed).filter(
     (n) => n.kind === "literal" && text(ed).slice(n.from, n.to) === src
   )[0];
@@ -39,7 +39,7 @@ function rig(l: string, src?: string, extra: object = {}) {
   return { ed, heard };
 }
 const press = (
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   n: BNode,
   k: string,
   mods: Partial<KeyboardEventInit> = {}
@@ -123,7 +123,7 @@ test("the default player is quiet where there is no audio (jsdom), and before th
 });
 
 describe.each(LANGS)("sounds: %s", (l) => {
-  const top = (ed: LezerBlockEditor) =>
+  const top = (ed: EditorInternals) =>
     ed.roots().filter((r) => r.kind !== "error");
 
   test("nothing is asked for by plain editing, and sounds can be turned off", () => {

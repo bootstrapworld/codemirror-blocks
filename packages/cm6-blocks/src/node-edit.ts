@@ -4,13 +4,13 @@
  * `copyTexts`, `replaceWithTexts`, `pasteTexts` and `pasteText`; these functions are the few lines around them that both modes call. What
  * stays mode-specific is what happens afterwards (block mode focuses a block, structured mode selects a node or puts the caret there).
  */
-import type { LezerBlockEditor } from "./lezer-view";
+import type { EditorInternals } from "./lezer-view";
 import type { BNode, Slot, TextChange } from "./types";
 import { asiChanges } from "./lezer";
 import { outermost, siblingsAcross, type EyeHost } from "./eye-siblings";
 
 /** Delete: say what goes, clear the block selection, remove the nodes (comments that go with them stay, as in the old editor) */
-export function deleteNodes(ed: LezerBlockEditor, nodes: BNode[]): void {
+export function deleteNodes(ed: EditorInternals, nodes: BNode[]): void {
   ed.say(
     ed.msg.deleted(nodes.map((x) => ed.language.describe(x)).join(ed.msg.and))
   );
@@ -20,7 +20,7 @@ export function deleteNodes(ed: LezerBlockEditor, nodes: BNode[]): void {
 
 /** Copy (or the copy half of a cut): the clipboard items, one per node (with its comment), and what is said */
 export function copyNodes(
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   nodes: BNode[],
   cut: boolean
 ): string[] {
@@ -35,7 +35,7 @@ export function copyNodes(
  * several items go in as separate elements of one list. Throws when there is nowhere for them to go.
  */
 export function placeTexts(
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   anchor: BNode,
   items: string[],
   before: boolean,
@@ -407,7 +407,7 @@ export function swapWithAsi(
  * the caller's.
  */
 export function moveNodesBy(
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   info: MoveInfo,
   nodes: BNode[],
   dir: 1 | -1

@@ -6,7 +6,8 @@
  *   const toggle = mountModeToggle(ed, element);   // element: what holds the editor, and (optionally) a `.toolbar-pane` child
  *   toggle.destroy();
  */
-import { inAnyMode, type LezerBlockEditor } from "./lezer-view";
+import { inAnyMode, type EditorInternals } from "./lezer-view";
+import type { BlockEditor } from "./api";
 import {
   endMorph,
   morphing,
@@ -90,10 +91,12 @@ const classOf = (n: BNode): string =>
   `blocks-node blocks-${n.kind} ${n.slots.length ? "blocks-compound" : "blocks-value"}`;
 
 function outlineSource(
-  ed: LezerBlockEditor,
+  ed: BlockEditor,
   looks: Map<string, Look>
 ): OutlineSource {
-  const { view, renderer } = ed;
+  // (the toggle is a part of the editor: it reads what a page cannot)
+  const inner = ed as EditorInternals;
+  const { view, renderer } = inner;
   const walk = (
     keep: (n: BNode) => boolean,
     box: (n: BNode, depth: number, leaf: boolean) => OutlineBox | null
@@ -110,7 +113,7 @@ function outlineSource(
       }
       for (const c of kids) visit(c, depth);
     };
-    for (const r of inAnyMode(ed).roots()) visit(r, 0);
+    for (const r of inAnyMode(inner).roots()) visit(r, 0);
     return out;
   };
   return {
@@ -205,7 +208,7 @@ function outlineSource(
  * is followed by the button and the classes, without the animation.
  */
 export function mountModeToggle(
-  ed: LezerBlockEditor,
+  ed: BlockEditor,
   root: HTMLElement,
   options: ModeToggleOptions = {}
 ): ModeToggle {

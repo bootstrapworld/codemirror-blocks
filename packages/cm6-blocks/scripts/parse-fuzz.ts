@@ -14,7 +14,7 @@
  * nodes (type, from, to) and the whole tree. A raw divergence is CLASSIFIED: language / edit kind / top-level or nested only / errors or
  * not / where the first difference is (before, at or after the change) / what it is (lost text, node count, extent, type, nested, or only
  * where a comment sits) / a long comment in the document.
- * LEVEL 2 (guarded): the same edit through the editor's own update path (`createLezerBlockEditor` with `freshParseBelow: 0`, a transaction),
+ * LEVEL 2 (guarded): the same edit through the editor's own update path (`createBlockEditor` with `freshParseBelow: 0`, a transaction),
  * the blocks compared with a fresh editor on the new text, with the soak's own rule (spec/soak-jsdom.ts `reparse`: a difference is a bug
  * unless the editor itself counted a divergence, and then only a difference beyond where a comment sits). ESCAPED = level 2 differs.
  * `--window K`: after the incremental parse, the K top-level nodes before and after the change are parsed again alone and compared with the
@@ -34,10 +34,10 @@ import { javascriptParser } from "../src/lang-javascript";
 import { pythonParser } from "../src/lang-python";
 import { LANGS } from "../spec/steps";
 import {
-  checkLezerEditor,
-  createLezerBlockEditor,
+  checkBlockEditor,
+  createBlockEditor,
   divergences,
-  type LezerBlockEditor,
+  type EditorInternals,
 } from "../src/lezer-view";
 import { walk } from "../src/doc";
 import {
@@ -140,7 +140,7 @@ export const hasError = (tree: Tree): boolean => {
   return bad;
 };
 
-/** the names of the nodes with the comments taken out (the editor's own `plain` of checkLezerEditor): a difference only in where a comment sits is equal here */
+/** the names of the nodes with the comments taken out (the editor's own `plain` of checkBlockEditor): a difference only in where a comment sits is equal here */
 export function plain(tree: Tree): string {
   let out = "";
   const c = tree.cursor();
@@ -413,7 +413,7 @@ export function closeDom(): void {
   (dom.w as unknown as { close?: () => void } | null)?.close?.();
 }
 
-const shapeOf = (ed: LezerBlockEditor, loose: boolean): string => {
+const shapeOf = (ed: EditorInternals, loose: boolean): string => {
   const o: string[] = [];
   ed.roots().forEach((r) =>
     walk(r, (n) => {
@@ -439,13 +439,13 @@ export function runLevel2(lang: Lang, before: string, edits: Edit[]): L2Result {
   const L = LANGS[lang];
   const host = document.body.appendChild(document.createElement("div"));
   const host2 = document.body.appendChild(document.createElement("div"));
-  let ed: LezerBlockEditor | null = null;
-  let fresh: LezerBlockEditor | null = null;
+  let ed: EditorInternals | null = null;
+  let fresh: EditorInternals | null = null;
   const realError = console.error;
   const realWarn = console.warn;
   console.error = console.warn = () => {};
   try {
-    ed = createLezerBlockEditor(host, before, {
+    ed = createBlockEditor(host, before, {
       ...L.opts,
       freshParseBelow: 0,
     });
@@ -456,11 +456,11 @@ export function runLevel2(lang: Lang, before: string, edits: Edit[]): L2Result {
         changes: { from: e.from, to: e.to, insert: e.insert },
       });
     });
-    // (checkLezerEditor counts the editor's divergences from its own tree: the soak calls it before the comparison)
-    const problems = checkLezerEditor(ed);
+    // (checkBlockEditor counts the editor's divergences from its own tree: the soak calls it before the comparison)
+    const problems = checkBlockEditor(ed);
     const diverged = divergences.count > d0;
     const text = ed.view.state.doc.toString();
-    fresh = createLezerBlockEditor(host2, text, L.opts);
+    fresh = createBlockEditor(host2, text, L.opts);
     const a = shapeOf(ed, false);
     const b = shapeOf(fresh, false);
     const clean = ed.modeProblem() === null && fresh.modeProblem() === null;

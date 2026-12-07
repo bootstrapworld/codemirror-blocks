@@ -2,10 +2,10 @@
 import { redo, undo } from "@codemirror/commands";
 import { walk } from "../src/doc";
 import {
-  checkLezerEditor,
+  checkBlockEditor,
   divergences,
-  type LezerBlockEditor,
-  type LezerOptions,
+  type EditorInternals,
+  type InternalOptions,
 } from "../src/lezer-view";
 import { schemeParser, schemeTable } from "../src/lang-scheme";
 import { javascriptParser, javascriptTable } from "../src/lang-javascript";
@@ -15,7 +15,7 @@ import { pyretParser, pyretTable } from "@bootstrapworld/cm6-pyret";
 import type { BNode } from "../src/types";
 
 export type Lang = {
-  opts: LezerOptions;
+  opts: InternalOptions;
   start: string[];
   snippets: string[];
   words: string[];
@@ -202,7 +202,7 @@ export function shape(
     ]),
   ];
 }
-const clean = (ed: LezerBlockEditor): boolean => {
+const clean = (ed: EditorInternals): boolean => {
   // (a text the parser had to recover from is read as the recovery guesses: removing a block can make it guess otherwise)
   let bad = ed.modeProblem() !== null;
   for (const r of ed.roots())
@@ -220,7 +220,7 @@ const clean = (ed: LezerBlockEditor): boolean => {
 // (lists of arguments, parameters, elements, statements: not the operands and operators of an expression, which are not a list of things)
 const REMOVABLE = ["args", "params", "elements", "properties"];
 export function removeOracle(
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   gone: BNode[],
   log: string[],
   shapes: boolean,
@@ -252,7 +252,7 @@ export function removeOracle(
   // gives the other reading: then it is the parse, and not the removal, that changed the roots, and there is nothing to compare)
   const diverges = (): boolean => {
     const d0 = divergences.count;
-    checkLezerEditor(ed);
+    checkBlockEditor(ed);
     return divergences.count > d0;
   };
   const key = (n: BNode): string => `${n.kind}:${n.from}-${n.to}`;
@@ -351,7 +351,7 @@ export function removeOracle(
 
 /** one random step on `ed` (a text edit, an insert, a remove, a selection, a removal of the selection, undo, redo); `log` gets a line saying which */
 export function randomStep(
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   L: Lang,
   rnd: () => number,
   log: string[]

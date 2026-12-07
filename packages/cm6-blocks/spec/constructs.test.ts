@@ -5,9 +5,9 @@ import { parser as pp } from "@lezer/python";
 import { javascriptTable } from "../src/lang-javascript";
 import { pythonTable } from "../src/lang-python";
 import {
-  createLezerBlockEditor,
-  checkLezerEditor,
-  LezerBlockEditor,
+  createBlockEditor,
+  checkBlockEditor,
+  EditorInternals,
 } from "../src/lezer-view";
 
 const zeroRect = {
@@ -30,16 +30,16 @@ const OPTS = {
   javascript: { parser: jp as never, table: javascriptTable },
   python: { parser: pp as never, table: pythonTable },
 };
-const made: LezerBlockEditor[] = [];
+const made: EditorInternals[] = [];
 function drawn(
   lang: keyof typeof OPTS,
   text: string
-): { ed: LezerBlockEditor; words: string } {
+): { ed: EditorInternals; words: string } {
   const parent = document.createElement("div");
   document.body.appendChild(parent);
-  const ed = createLezerBlockEditor(parent, text, OPTS[lang]);
+  const ed = createBlockEditor(parent, text, OPTS[lang]);
   made.push(ed);
-  expect(checkLezerEditor(ed)).toEqual([]);
+  expect(checkBlockEditor(ed)).toEqual([]);
   const words = ed
     .roots()
     .filter((r) => r.kind !== "error")
@@ -90,7 +90,7 @@ test.each(cases)("%s %j draws its words", (lang, text, words) => {
 });
 
 describe("paired clauses and entries (Python)", () => {
-  const kinds = (ed: LezerBlockEditor): string[] => {
+  const kinds = (ed: EditorInternals): string[] => {
     const out: string[] = [];
     const w = (n: import("../src/types").BNode): void => {
       out.push(n.kind + (n.keyword ? ":" + n.keyword : ""));
@@ -135,12 +135,12 @@ describe("paired clauses and entries (Python)", () => {
     const rest = ed.roots()[0].slots.find((s) => s.name === "rest")!;
     ed.removeNode(rest.nodes[0]);
     expect(ed.view.state.doc.toString()).toBe("if x:\n    a\nelse:\n    c\n");
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     ed.insertText(
       ed.roots()[0].slots.find((s) => s.name === "rest")!,
       1,
       "elif z:\n    d"
     );
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 /*
  * Nineteenth round, step 4: the behaviours the old tests of the CodeMirror 5 API object check (api, api-edit-focus,
- * api-selection, entry-point, markText, new-blocks), against this editor's own interface (`createLezerBlockEditor`'s
+ * api-selection, entry-point, markText, new-blocks), against this editor's own interface (`createBlockEditor`'s
  * object and its CodeMirror 6 view). One test per behaviour, named after the old test it replaces. The old tests are
  * not ported as API (class N): they point here.
  */
@@ -24,19 +24,19 @@ import {
   WidgetType,
 } from "@codemirror/view";
 import {
-  checkLezerEditor,
-  createLezerBlockEditor,
-  LezerBlockEditor,
+  checkBlockEditor,
+  createBlockEditor,
+  EditorInternals,
 } from "../src/lezer-view";
 import { VIEW_MEMBERS } from "../src/view-surface";
 import { make, OPTS } from "./helpers";
 import { walk } from "../src/doc";
 import type { BNode } from "../src/types";
 
-const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const src = (ed: LezerBlockEditor, n: BNode) =>
+const text = (ed: EditorInternals) => ed.view.state.doc.toString();
+const src = (ed: EditorInternals, n: BNode) =>
   ed.view.state.doc.sliceString(n.from, n.to);
-const setValue = (ed: LezerBlockEditor, v: string) =>
+const setValue = (ed: EditorInternals, v: string) =>
   ed.view.dispatch({
     changes: { from: 0, to: ed.view.state.doc.length, insert: v },
   });
@@ -51,7 +51,7 @@ describe("a change from code, while a block has keyboard focus (api-edit-focus-t
     ed.view.dispatch({ changes: { from: 0, to: 5, insert: "(a 1 1 1)" } });
     const f = ed.focusedNode();
     expect(f && src(ed, f)).toBe("(c 3)");
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 
   // "setValue that keeps the block leaves focus on it"
@@ -71,7 +71,7 @@ describe("a change from code, while a block has keyboard focus (api-edit-focus-t
     setValue(ed, "(x 9)\n");
     const f = ed.focusedNode();
     expect(f === null || src(ed, f) === "(x 9)").toBe(true);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 
   // "with no block focused, focus goes to the first root, as before"
@@ -140,7 +140,7 @@ describe("changing the selection or the text from code (api-test, api-selection-
     const [n] = ed.replaceWithTexts(ed.roots()[1], ["(z 0)"]) ? [1] : [0];
     expect(n).toBe(1);
     expect(text(ed)).toBe("(a 1)\n(z 0)\n(c 3)\n");
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 
   // "refuses new text that is not whole blocks"
@@ -159,7 +159,7 @@ describe("changing the selection or the text from code (api-test, api-selection-
       "(bb 2)",
       "(c 3)",
     ]);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 });
 
@@ -171,10 +171,10 @@ describe("undo and redo from code (undo-redo-test, api-test)", () => {
     expect(undo(ed.view)).toBe(true);
     expect(text(ed)).toBe(SRC);
     expect(ed.roots().length).toBe(3);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     expect(redo(ed.view)).toBe(true);
     expect(ed.roots().length).toBe(2);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 });
 
@@ -183,18 +183,18 @@ describe("block mode on and off (new-blocks-test, entry-point-test)", () => {
   // edited: starts in block mode here
   test("the editor starts in block mode, and setBlockMode(false) and (true) switch it", () => {
     const ed = make("scheme", SRC);
-    expect(ed.isBlockMode()).toBe(true);
-    ed.setBlockMode(false);
-    expect(ed.isBlockMode()).toBe(false);
-    ed.setBlockMode(true);
-    expect(ed.isBlockMode()).toBe(true);
+    expect(ed.mode === "blocks").toBe(true);
+    ed.setMode(false);
+    expect(ed.mode === "blocks").toBe(false);
+    ed.setMode(true);
+    expect(ed.mode === "blocks").toBe(true);
   });
 
   // "the API ... answers for the mode that shows": in text mode the keys are the text's, not the blocks'
   // edited: Delete in text mode takes one character; in block mode it takes the selected block
   test("in text mode Delete takes a character, in block mode the selected block", () => {
     const ed = make("scheme", SRC);
-    ed.setBlockMode(false);
+    ed.setMode(false);
     const el = ed.view.dom.querySelector(".cm-content") as HTMLElement;
     el.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Delete", bubbles: true })
@@ -254,7 +254,7 @@ describe("the editor object is an EditorView for the CodeMirror 6 calls (entry-p
     expect(ed.state.doc.toString()).toBe(SRC);
     expect(redo(ed)).toBe(true);
     expect(ed.roots().length).toBe(4);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 
   test("state methods: selection, sliceDoc, toText, changeByRange, facets, fields", () => {
@@ -299,7 +299,7 @@ describe("CodeMirror 6's own configuration: {parent, doc, extensions} (entry-poi
   const cfg = (extra: object) => {
     const parent = document.createElement("div");
     document.body.appendChild(parent);
-    const ed = createLezerBlockEditor({
+    const ed = createBlockEditor({
       ...OPTS.scheme,
       parent,
       ...extra,
@@ -315,12 +315,9 @@ describe("CodeMirror 6's own configuration: {parent, doc, extensions} (entry-poi
     ed.destroy();
   });
 
-  test("value is an alias of doc, and no doc is an empty program", () => {
-    const a = cfg({ value: SRC }).ed;
-    expect(a.state.doc.toString()).toBe(SRC);
+  test("no doc is an empty program", () => {
     const b = cfg({}).ed;
     expect(b.state.doc.toString()).toBe("");
-    a.destroy();
     b.destroy();
   });
 
@@ -383,7 +380,7 @@ describe("CodeMirror 6's own configuration: {parent, doc, extensions} (entry-poi
   test("the old arguments (host, text, options) still work, with extensions too", () => {
     const parent = document.createElement("div");
     document.body.appendChild(parent);
-    const ed = createLezerBlockEditor(parent, SRC, {
+    const ed = createBlockEditor(parent, SRC, {
       ...OPTS.scheme,
       extensions: lineNumbers(),
     });
@@ -547,7 +544,7 @@ describe("lines and positions are CodeMirror 6's (getLineHandle, getLine, lineCo
     const head = ed.state.selection.main.head;
     const line = ed.state.doc.lineAt(head);
     expect([line.number - 1, head - line.from]).toEqual([1, 3]);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 });
 
@@ -568,7 +565,7 @@ describe("the selection is offsets: extending, replacing and reading it (extendS
     ed.dispatch({ selection: EditorSelection.range(anchor, 8) });
     expect(ed.state.selection.main.anchor).toBe(6);
     expect(ed.state.selection.main.head).toBe(8);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 
   test("replaceSelection is state.replaceSelection, and the blocks follow", () => {
@@ -581,14 +578,14 @@ describe("the selection is offsets: extending, replacing and reading it (extendS
       "(z 0)",
       "(c 3)",
     ]);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 
   test("replaceRange is a change; one that cuts a block in half is the text's, and the blocks stay consistent with the text", () => {
     const ed = make("scheme", SRC);
     ed.dispatch({ changes: { from: 8, to: 11, insert: "" } });
     expect(text(ed)).toBe("(a 1)\n(b\n(c 3)\n");
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     expect(undo(ed)).toBe(true);
     expect(text(ed)).toBe(SRC);
   });

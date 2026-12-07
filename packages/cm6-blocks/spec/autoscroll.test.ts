@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 /* Ninth round, step 1: auto-scroll during a drag. The logic (zone, speed, stop conditions) with a fake scroller and fake frames, then the wiring. */
 import { createAutoScroll, edgeDepth, ScrollerLike } from "../src/autoscroll";
-import { checkLezerEditor } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/lezer-view";
 import { make, TEXT } from "./helpers";
 
 function fake(over: Partial<ScrollerLike> = {}) {
@@ -230,7 +230,7 @@ describe.each(["scheme", "wescheme", "javascript", "python"])(
       expect(top()).toBe(t);
       ptr(document, "pointerup", 70, 395);
       expect(ed.view.state.doc.toString()).toBe(TEXT[l]);
-      expect(checkLezerEditor(ed)).toEqual([]);
+      expect(checkBlockEditor(ed)).toEqual([]);
     });
     test("letting go ends the scrolling", () => {
       const { ed, block, top } = setup();

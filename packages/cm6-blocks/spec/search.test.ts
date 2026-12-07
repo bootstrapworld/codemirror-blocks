@@ -2,7 +2,7 @@
 /* Eighth round, step 1: search, modelled on the old editor's spec/search-test.tsx and spec/searchers-test.tsx. */
 import { make } from "./helpers";
 import { walk } from "../src/doc";
-import { checkLezerEditor, LezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
 import { queryOf } from "../src/search";
 import type { SoundEvent, SoundName } from "../src/sound";
 import type { BNode } from "../src/types";
@@ -23,12 +23,12 @@ const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
       ...mods,
     })
   );
-const all = (ed: LezerBlockEditor): BNode[] => {
+const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o.filter((n) => n.kind !== "error");
 };
-const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
+const text = (ed: EditorInternals) => ed.view.state.doc.toString();
 
 function rig(l: string, src = SRC[l]) {
   const heard: [SoundName, SoundEvent][] = [];
@@ -99,7 +99,7 @@ test("queryOf: plain text is escaped, exact adds word boundaries, an unfinished 
 });
 
 describe.each(LANGS)("search: %s", (l) => {
-  const xs = (ed: LezerBlockEditor) =>
+  const xs = (ed: EditorInternals) =>
     [...text(ed).matchAll(/x/g)].map((m) => m.index!);
 
   describe("the dialog", () => {
@@ -183,7 +183,7 @@ describe.each(LANGS)("search: %s", (l) => {
 
     test("it is only opened where there is a block with the focus: a key in text mode does nothing", () => {
       const { ed, dlg } = rig(l);
-      ed.setBlockMode(false);
+      ed.setMode(false);
       key(ed.view.contentDOM, "F3");
       expect(dlg()).toBeNull();
     });
@@ -222,7 +222,7 @@ describe.each(LANGS)("search: %s", (l) => {
       expect(at()).toBe(p[2]);
       press("PageUp");
       expect(at()).toBe(p[1]);
-      expect(checkLezerEditor(ed)).toEqual([]);
+      expect(checkBlockEditor(ed)).toEqual([]);
     });
 
     test("goes on from the other end at the end, with the wrap sound; the same backwards", () => {

@@ -1,15 +1,15 @@
 /** @jest-environment jsdom */
 import { walk } from "../src/doc";
-import { checkLezerEditor, LezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";
 
-const all = (ed: LezerBlockEditor): BNode[] => {
+const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o;
 };
-const label = (ed: LezerBlockEditor, kind: string): string =>
+const label = (ed: EditorInternals, kind: string): string =>
   ed.renderer
     .element(
       all(ed).find(
@@ -61,7 +61,7 @@ describe.each(Object.keys(CASES))("describe: %s", (l) => {
         ed.view.state.doc.sliceString(n.from, n.to) === "1"
     )!;
     ed.removeNode(one);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     expect(label(ed, "call")).toBe(CASES[l].calls[1]);
     // an ancestor's label (the return, which names its value) follows the change too
     if (!/scheme$/.test(l)) expect(label(ed, "return")).toBe("return g(2, 3)");

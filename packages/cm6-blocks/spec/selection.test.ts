@@ -1,19 +1,19 @@
 /** @jest-environment jsdom */
 /* Fifth round, step 1a: Space selects blocks (the old editor's selection), and Delete, cut, copy and drag use the selection. */
-import { checkLezerEditor, LezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
 import { walk } from "../src/doc";
 import { make, TEXT } from "./helpers";
 import type { BNode } from "../src/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
-const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const ok = (ed: LezerBlockEditor) => expect(checkLezerEditor(ed)).toEqual([]);
-const all = (ed: LezerBlockEditor): BNode[] => {
+const text = (ed: EditorInternals) => ed.view.state.doc.toString();
+const ok = (ed: EditorInternals) => expect(checkBlockEditor(ed)).toEqual([]);
+const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o;
 };
-const lit = (ed: LezerBlockEditor, src: string, nth = 0): BNode =>
+const lit = (ed: EditorInternals, src: string, nth = 0): BNode =>
   all(ed).filter(
     (n) => n.kind === "literal" && text(ed).slice(n.from, n.to) === src
   )[nth];
@@ -26,16 +26,16 @@ const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
       ...mods,
     })
   );
-const space = (ed: LezerBlockEditor, n: BNode) => {
+const space = (ed: EditorInternals, n: BNode) => {
   ed.focusNode(n);
   key(ed.renderer.element(n), " ");
 };
-const sel = (ed: LezerBlockEditor, n: BNode) =>
+const sel = (ed: EditorInternals, n: BNode) =>
   ed.renderer.element(n).getAttribute("aria-selected");
 /** the first call (a block with an `args` list) */
-const firstCall = (ed: LezerBlockEditor): BNode =>
+const firstCall = (ed: EditorInternals): BNode =>
   all(ed).find((n) => n.slots.some((q) => q.name === "args"))!;
-const g = (ed: LezerBlockEditor): BNode =>
+const g = (ed: EditorInternals): BNode =>
   all(ed).filter(
     (n) =>
       n.slots.length > 0 && /^[(]?g[( ]2/.test(text(ed).slice(n.from, n.to))

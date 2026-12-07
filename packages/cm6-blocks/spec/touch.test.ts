@@ -1,18 +1,18 @@
 /** @jest-environment jsdom */
 /* Fifth round, step 6: a finger. A long press starts a drag (a quick swipe is the page's), a second tap on the focused block edits it. */
-import { checkLezerEditor, LezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
 import { walk } from "../src/doc";
 import { make, TEXT } from "./helpers";
 import type { BNode } from "../src/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
-const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const all = (ed: LezerBlockEditor): BNode[] => {
+const text = (ed: EditorInternals) => ed.view.state.doc.toString();
+const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o;
 };
-const lit = (ed: LezerBlockEditor, src: string): BNode =>
+const lit = (ed: EditorInternals, src: string): BNode =>
   all(ed).filter(
     (n) => n.kind === "literal" && text(ed).slice(n.from, n.to) === src
   )[0];
@@ -76,7 +76,7 @@ describe.each(LANGS)("touch: %s", (l) => {
     expect(gap.classList.contains("blocks-drop-target")).toBe(true);
     ptr(document.body, "pointerup", 100, "touch");
     expect(text(ed).split("\n")[0]).toMatch(/3[, ]+1/);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     // afterwards the page scrolls again
     const tm2 = new Event("touchmove", { bubbles: true, cancelable: true });
     document.body.dispatchEvent(tm2);
@@ -133,6 +133,6 @@ describe.each(LANGS)("touch: %s", (l) => {
     const e = new MouseEvent("click", { bubbles: true, cancelable: true });
     ed.renderer.element(call).dispatchEvent(e);
     expect(ed.view.dom.querySelector(".blocks-edit")).toBeNull();
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 });

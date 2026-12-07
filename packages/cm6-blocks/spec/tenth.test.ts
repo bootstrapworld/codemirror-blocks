@@ -1,12 +1,12 @@
 /** @jest-environment jsdom */
 // Tenth round: the differences from the old editor that the owner asked to match (1 to 3, 5, 6)
 import { undo } from "@codemirror/commands";
-import { checkLezerEditor } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/lezer-view";
 import { make } from "./helpers";
 
 const textOf = (ed: ReturnType<typeof make>) => ed.view.state.doc.toString();
 const ok = (ed: ReturnType<typeof make>) =>
-  expect(checkLezerEditor(ed)).toEqual([]);
+  expect(checkBlockEditor(ed)).toEqual([]);
 
 describe("1. active descendant and ids", () => {
   test("ids are block-node-<id> and unique across two editors on one page", () => {
@@ -190,7 +190,7 @@ describe("3. Down and Up from the text cursor with no block focused", () => {
     at(ed, 0);
     press(ed, "ArrowDown", { shiftKey: true }); // (CodeMirror's own: extends the selection)
     expect(ed.focusedNode()).toBeNull();
-    ed.setBlockMode(false);
+    ed.setMode(false);
     at(ed, 0);
     press(ed, "ArrowDown");
     expect(() => ed.focusedNode()).toThrow(/only available in block mode/);

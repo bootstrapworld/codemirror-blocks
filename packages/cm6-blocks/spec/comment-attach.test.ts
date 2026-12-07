@@ -3,7 +3,7 @@
 import { redo, undo } from "@codemirror/commands";
 import { schemeParser, schemeTable } from "../src/lang-scheme";
 import type { BlockTable } from "../src/lezer";
-import type { LezerBlockEditor } from "../src/lezer-view";
+import type { EditorInternals } from "../src/lezer-view";
 import { make } from "./helpers";
 
 const before: BlockTable = {
@@ -12,8 +12,8 @@ const before: BlockTable = {
 };
 const mk = (src: string, table: BlockTable = before) =>
   make("scheme", src, { parser: schemeParser as never, table });
-const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const calls = (ed: LezerBlockEditor) =>
+const text = (ed: EditorInternals) => ed.view.state.doc.toString();
+const calls = (ed: EditorInternals) =>
   ed.roots().filter((r) => r.kind !== "comment");
 const key = (el: Element, k: string, o: KeyboardEventInit = {}) =>
   el.dispatchEvent(

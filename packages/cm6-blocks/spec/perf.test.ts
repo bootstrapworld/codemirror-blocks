@@ -1,10 +1,10 @@
 /** @jest-environment jsdom */
 /* Seventh round, step 4: an edit is paid for by the roots near it; the fast paths (skipRoots, fastErrors) give the same tree as the slow ones. */
 import {
-  checkLezerEditor,
-  createLezerBlockEditor,
-  LezerBlockEditor,
-  LezerOptions,
+  checkBlockEditor,
+  createBlockEditor,
+  EditorInternals,
+  InternalOptions,
 } from "../src/lezer-view";
 import { OPTS } from "./helpers";
 
@@ -15,12 +15,12 @@ const LINE: Record<string, (i: number) => string> = {
   javascript: (i) => `function f${i}(x) { return x + ${i}; }`,
   python: (i) => `def f${i}(x):\n    return x + ${i}`,
 };
-const build = (l: string, flags: Partial<LezerOptions>): LezerBlockEditor => {
+const build = (l: string, flags: Partial<InternalOptions>): EditorInternals => {
   const parent = document.createElement("div");
   document.body.appendChild(parent);
   const text =
     Array.from({ length: 600 }, (_, i) => LINE[l](i)).join("\n") + "\n";
-  return createLezerBlockEditor(parent, text, { ...OPTS[l], ...flags });
+  return createBlockEditor(parent, text, { ...OPTS[l], ...flags });
 };
 
 describe.each(LANGS)("per-edit cost: %s", (l) => {
@@ -45,7 +45,7 @@ describe.each(LANGS)("per-edit cost: %s", (l) => {
           before.rootsRebuilt +
           (s.rootsReconciled - before.rootsReconciled)
       ).toBeLessThan(12);
-      expect(checkLezerEditor(ed)).toEqual([]);
+      expect(checkBlockEditor(ed)).toEqual([]);
       texts.push(ed.view.state.doc.toString());
       // an unclosed bracket makes errors: the slow path takes over, and the tree is still the fresh parse
       const p = ed.view.state.doc.toString().indexOf("f10") + 1;
@@ -57,12 +57,12 @@ describe.each(LANGS)("per-edit cost: %s", (l) => {
         },
         userEvent: "input.block",
       });
-      expect(checkLezerEditor(ed)).toEqual([]);
+      expect(checkBlockEditor(ed)).toEqual([]);
       ed.view.dispatch({
         changes: { from: p, to: p + 1, insert: "" },
         userEvent: "input.block",
       });
-      expect(checkLezerEditor(ed)).toEqual([]);
+      expect(checkBlockEditor(ed)).toEqual([]);
       ed.destroy();
     }
     expect(texts[0]).toBe(texts[1]);

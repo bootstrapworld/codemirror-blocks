@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 /* Seventh round, step 2: cut and copy take the comment that goes with a block; comments inside blocks with no list (a Scheme define). */
-import { checkLezerEditor, LezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";
 
@@ -11,9 +11,9 @@ const TEXTS: Record<string, string> = {
   javascript: "// about f\nf(1);\ng(2);\nh(3); // about h\n",
   python: "# about f\nf(1)\ng(2)\nh(3)  # about h\n",
 };
-const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const ok = (ed: LezerBlockEditor) => expect(checkLezerEditor(ed)).toEqual([]);
-const root = (ed: LezerBlockEditor, name: string): BNode =>
+const text = (ed: EditorInternals) => ed.view.state.doc.toString();
+const ok = (ed: EditorInternals) => expect(checkBlockEditor(ed)).toEqual([]);
+const root = (ed: EditorInternals, name: string): BNode =>
   ed
     .roots()
     .find(
@@ -110,7 +110,7 @@ describe.each(LANGS)("cut and copy take the comment: %s", (l) => {
 describe("comments inside a block that has no list (a Scheme define)", () => {
   const T =
     "(define x ; about x\n  5)\n(define (f a)\n  ; about the body\n  (* a a))\n";
-  const find = (ed: LezerBlockEditor, src: string): BNode => {
+  const find = (ed: EditorInternals, src: string): BNode => {
     let found: BNode | null = null;
     const go = (n: BNode) => {
       if (

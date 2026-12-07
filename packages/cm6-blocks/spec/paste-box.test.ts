@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 // A paste that parses is committed and drawn; one that does not opens a red box holding it, with the message visible.
 import { make } from "./helpers";
-import type { LezerBlockEditor } from "../src/lezer-view";
+import type { EditorInternals } from "../src/lezer-view";
 
 const START: Record<string, string> = {
   scheme: "(f 1)\n(g 2)",
@@ -21,15 +21,15 @@ const BAD: Record<string, string> = {
   javascript: "h(3;",
   python: "h(3",
 };
-const docText = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const boxOf = (ed: LezerBlockEditor) =>
+const docText = (ed: EditorInternals) => ed.view.state.doc.toString();
+const boxOf = (ed: EditorInternals) =>
   ed.view.dom.querySelector("input.blocks-edit, textarea.blocks-edit") as
     HTMLInputElement | HTMLTextAreaElement | null;
 const key = (el: Element, k: string) =>
   el.dispatchEvent(
     new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })
   );
-const undo = (ed: LezerBlockEditor) =>
+const undo = (ed: EditorInternals) =>
   jest.requireActual("@codemirror/commands").undo(ed.view);
 const pasteOn = (el: Element, text: string) => {
   const ev = new Event("paste", {
@@ -41,14 +41,14 @@ const pasteOn = (el: Element, text: string) => {
   ev.clipboardData = { getData: () => text, setData: () => undefined };
   el.dispatchEvent(ev);
 };
-const topPaste = async (ed: LezerBlockEditor, pos: number, text: string) => {
+const topPaste = async (ed: EditorInternals, pos: number, text: string) => {
   ed.view.dispatch({
     changes: { from: pos, insert: text },
     userEvent: "input.paste",
   });
   await Promise.resolve();
 };
-const red = (ed: LezerBlockEditor, b: HTMLElement) => {
+const red = (ed: EditorInternals, b: HTMLElement) => {
   expect(b.classList.contains("blocks-error")).toBe(true);
   expect(b.title).not.toBe("");
   expect(b.getAttribute("aria-invalid")).toBe("true");

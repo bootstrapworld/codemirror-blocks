@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 // Shift-Ctrl-] edits the comment of the focused block: its attached comment, or itself when it is a top-level comment block.
 import { make } from "./helpers";
-import type { LezerBlockEditor } from "../src/lezer-view";
+import type { EditorInternals } from "../src/lezer-view";
 
 const MARK: Record<string, string> = {
   scheme: ";",
@@ -25,8 +25,8 @@ const key = (el: Element, k: string, o: KeyboardEventInit = {}) =>
     })
   );
 const shortcut = (
-  ed: LezerBlockEditor,
-  n: Parameters<LezerBlockEditor["focusNode"]>[0]
+  ed: EditorInternals,
+  n: Parameters<EditorInternals["focusNode"]>[0]
 ) => {
   ed.focusNode(n);
   key(ed.renderer.element(n), "}", {
@@ -35,12 +35,12 @@ const shortcut = (
     code: "BracketRight",
   });
 };
-const boxOf = (ed: LezerBlockEditor) =>
+const boxOf = (ed: EditorInternals) =>
   ed.view.dom.querySelector(
     "input.blocks-edit, textarea.blocks-edit"
   ) as HTMLInputElement | null;
-const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const comments = (ed: LezerBlockEditor) =>
+const text = (ed: EditorInternals) => ed.view.state.doc.toString();
+const comments = (ed: EditorInternals) =>
   ed.roots().filter((r) => r.kind === "comment");
 
 describe.each(["scheme", "wescheme", "javascript", "python"])(

@@ -1,11 +1,11 @@
 /*
  * Ninth round, step 2c: the thinnest compatibility layer for TESTS ONLY. An object with the shape of the old editor's `API` (what `CodeMirrorBlocks()`
- * and `mountCMB` give) over a `LezerBlockEditor`, and AST nodes (`ASTNode`-shaped) over `BNode`s. Only what the old tests use, in the order of how
+ * and `mountCMB` give) over a `EditorInternals`, and AST nodes (`ASTNode`-shaped) over `BNode`s. Only what the old tests use, in the order of how
  * often they use it (counted in the notes). What is missing is missing on purpose: a test that needs it fails with "not in the compat layer".
  */
 import { redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
 import { EditorSelection } from "@codemirror/state";
-import { inAnyMode, LezerBlockEditor } from "../../src/lezer-view";
+import { inAnyMode, EditorInternals } from "../../src/lezer-view";
 import { contentHash } from "../../src/hash";
 import { hasError } from "../../src/lezer";
 import type { BNode } from "../../src/types";
@@ -13,13 +13,13 @@ import type { BNode } from "../../src/types";
 export type Pos = { line: number; ch: number };
 
 const defaultCoordsChar = () => ({ line: 0, ch: 0 });
-const posOf = (ed: LezerBlockEditor, offset: number): Pos => {
+const posOf = (ed: EditorInternals, offset: number): Pos => {
   const l = ed.view.state.doc.lineAt(
     Math.max(0, Math.min(offset, ed.view.state.doc.length))
   );
   return { line: l.number - 1, ch: offset - l.from };
 };
-const offsetOf = (ed: LezerBlockEditor, p: Pos): number => {
+const offsetOf = (ed: EditorInternals, p: Pos): number => {
   const d = ed.view.state.doc;
   const l = d.line(Math.max(1, Math.min(p.line + 1, d.lines)));
   return Math.min(l.from + p.ch, l.to);
@@ -131,7 +131,7 @@ export class AST {
 export class CompatAPI {
   private wrapped = new Map<number, ASTNode>();
   private historyBase = 0;
-  constructor(readonly ed: LezerBlockEditor) {
+  constructor(readonly ed: EditorInternals) {
     // jsdom has no layout, so the view cannot find a position under a point: a test that mocks the old `coordsChar` of `getCM()` (the drop on whitespace) says where the point is
     ed.view.posAtCoords = ((c: { x: number; y: number }) => {
       const cm = this.getCM();
@@ -190,10 +190,10 @@ export class CompatAPI {
   }
   // ---- modes
   setBlockMode(on: boolean): void {
-    this.ed.setBlockMode(on);
+    this.ed.setMode(on);
   }
   getBlockMode(): boolean {
-    return this.ed.isBlockMode();
+    return this.ed.mode === "blocks";
   }
   // ---- cursor and selection (the text's)
   setCursor(p: Pos): void {
@@ -450,7 +450,7 @@ const MISSING: Record<string, string> = {
   runMode: "CM5 runMode",
 };
 export function makeAPI(
-  ed: LezerBlockEditor
+  ed: EditorInternals
 ): CompatAPI & Record<string, never> {
   const api = new CompatAPI(ed);
   return new Proxy(api, {

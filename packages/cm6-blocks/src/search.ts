@@ -12,7 +12,7 @@
  * match that is in no block (between top-level blocks, in text that does not parse). The block that has the focus is never the match.
  * With an empty text, search steps through the blocks one by one. The type of a block is its label in the table ("call", "definition", "number").
  */
-import type { LezerBlockEditor } from "./lezer-view";
+import type { EditorInternals } from "./lezer-view";
 import { keyOfNode } from "./lezer";
 import { modalOpen } from "./modal";
 import type { BNode } from "./types";
@@ -88,7 +88,7 @@ export function queryOf(s: TextSetting): RegExp | null {
 }
 
 export function createSearch(
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   ui: { focus: (n: BNode) => void; host: () => HTMLElement }
 ): Search {
   const state: SearchSettings = {

@@ -1,11 +1,9 @@
 /** @jest-environment jsdom */
 import {
-  checkLezerEditor,
-  createLezerBlockEditor,
-  explainError,
-  refusal,
-  type BNode,
-} from "@bootstrapworld/cm6-blocks";
+  checkBlockEditor,
+  createBlockEditor,
+} from "../../cm6-blocks/src/lezer-view";
+import { explainError, refusal, type BNode } from "@bootstrapworld/cm6-blocks";
 import {
   pyret,
   pyretEs,
@@ -111,7 +109,7 @@ describe("the Pyret language in the editor", () => {
   const mount = (text: string) => {
     const parent = document.createElement("div");
     document.body.appendChild(parent);
-    return createLezerBlockEditor(parent, text, {
+    return createBlockEditor(parent, text, {
       parser: pyretParser as never,
       table: pyretTable,
     });
@@ -120,10 +118,10 @@ describe("the Pyret language in the editor", () => {
   test("a program becomes blocks, and an edit keeps the editor consistent", () => {
     const ed = mount("x = 1\nfun f(a): a + 1 end\n");
     expect(ed.roots().map((r) => r.kind)).toEqual(["assign", "function"]);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     ed.change({ from: 4, to: 5, insert: "42" });
     expect(ed.roots()[0].slots[1].nodes[0].value).toBe("42");
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     ed.destroy();
   });
 
@@ -132,7 +130,7 @@ describe("the Pyret language in the editor", () => {
     for (const t of ed.templates()) {
       const made = ed.insertTemplate(t.name);
       expect(made).not.toBeNull();
-      expect(checkLezerEditor(ed)).toEqual([]);
+      expect(checkBlockEditor(ed)).toEqual([]);
     }
     ed.destroy();
   });
@@ -155,7 +153,7 @@ describe("the Pyret language in the editor", () => {
     for (const t of ed.templates()) {
       const made = ed.insertTemplate(t.name)!;
       expect(made).not.toBeNull();
-      expect(checkLezerEditor(ed)).toEqual([]);
+      expect(checkBlockEditor(ed)).toEqual([]);
       expect(ed.view.state.doc.toString()).not.toMatch(/\$\{/);
       expect(typeof made.kind).toBe("string");
     }
@@ -173,11 +171,11 @@ describe("the Pyret language in the editor", () => {
     expect(rows.nodes.length).toBe(2);
     ed.moveNode(rows.nodes[1], { slot: rows, index: 0 });
     expect(text(ed)).toMatch(/row: 3, 4\s+row: 1, 2/);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     ed.removeNode(all(ed).find((n) => n.kind === "row")!);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     ed.removeNode(ed.roots()[0]);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     expect(ed.roots().map((r) => r.kind)).toEqual(["assign", "assign"]);
     ed.destroy();
   });
@@ -204,7 +202,7 @@ describe("the Pyret language in the editor", () => {
       )!;
       ed.insertText(slot, 0, "5");
       expect(ed.view.state.doc.toString()).toBe(want);
-      expect(checkLezerEditor(ed)).toEqual([]);
+      expect(checkBlockEditor(ed)).toEqual([]);
       ed.destroy();
     }
   });
@@ -234,14 +232,14 @@ describe("the Pyret language in the editor", () => {
     // into the body, ahead of `x`
     ed.moveNode(a, { slot: body, index: 0 });
     expect(text(ed)).toMatch(/fun f\(x\):\s+a = 1\s+x\s+end/);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     // out again: the last statement goes to the end of the program
     const inner = all(ed).find(
       (n) => n.kind === "assign" && n.from === text(ed).indexOf("a = 1")
     )!;
     ed.moveNodes([inner], { at: text(ed).length });
     expect(text(ed)).toMatch(/^\s*fun f\(x\):\s+x\s+end\s+b = 2\s+a = 1\s*$/);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     ed.destroy();
   });
 
@@ -254,7 +252,7 @@ describe("the Pyret language in the editor", () => {
     ed.moveNode(lit, {
       blank: slotOf(slotOf(iff, "else").nodes[0], "body").nodes[0],
     });
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     expect(text(ed)).toMatch(/else: 5 end|else:\s+5\s+end/);
     expect(sw.kind).toBe("switch");
     ed.destroy();
@@ -272,13 +270,13 @@ describe("the Pyret language in the editor", () => {
   test("deletes: a statement and a body's only statement", () => {
     const ed = mount("a = 1\nfun f(x):\n  x\nend\nb = 2\n");
     ed.removeNode(ed.roots()[0]);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     expect(ed.roots().map((r) => r.kind)).toEqual(["function", "assign"]);
     const only = all(ed).find(
       (n) => n.kind === "literal" && n.value === "x" && n.from > 10
     )!;
     ed.removeNode(only);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     expect(ed.roots().map((r) => r.kind)).toEqual(["function", "assign"]);
     ed.destroy();
   });
@@ -288,7 +286,7 @@ describe("the Pyret language in the editor", () => {
     ed.pasteText(ed.roots()[0], "b = 2");
     expect(text(ed)).toMatch(/^a = 1\s+b = 2\s*$/);
     expect(ed.roots().map((r) => r.kind)).toEqual(["assign", "assign"]);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     ed.destroy();
   });
 
@@ -302,7 +300,7 @@ describe("the Pyret language in the editor", () => {
     ed.change({ from: 0, to: 6, insert: "fun" });
     expect(ed.setMode("blocks")).toBeNull();
     expect(ed.roots().map((r) => r.kind)).toEqual(["function", "assign"]);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     ed.destroy();
   });
 
@@ -311,7 +309,7 @@ describe("the Pyret language in the editor", () => {
     ed.change({ from: 9, to: 9, insert: " (" });
     expect(all(ed).map((r) => r.kind)).toContain("error");
     expect(ed.roots()[ed.roots().length - 1].kind).toBe("assign");
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     ed.change({ from: 9, to: 11, insert: "" });
     expect(ed.roots().map((r) => r.kind)).toEqual(["function", "assign"]);
     ed.destroy();
@@ -321,10 +319,10 @@ describe("the Pyret language in the editor", () => {
     const ed = mount("# top\nx = 1 # after\nfun f(a):\n  # inside\n  a\nend\n");
     const kinds = all(ed).map((n) => n.kind);
     expect(kinds.filter((k) => k === "comment").length).toBe(3);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     const x = ed.roots().find((r) => r.kind === "assign")!;
     ed.removeNode(x);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     ed.destroy();
   });
 });

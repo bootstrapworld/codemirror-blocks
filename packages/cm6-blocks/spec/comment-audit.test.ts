@@ -2,7 +2,7 @@
 // Twenty-first round: comment blocks audited against the old editor (doc/experiments/cm6-direct-tree.md has the table).
 // Each test asserts what THIS editor does; the title says what the old editor (CodeMirror 5 + React) did, with its letter in the table.
 import { redo, undo } from "@codemirror/commands";
-import { checkLezerEditor, LezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";
 
@@ -58,12 +58,12 @@ const clip = (el: Element, type: "copy" | "cut") => {
   el.dispatchEvent(e);
   return out;
 };
-const D = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const T = (ed: LezerBlockEditor, n: BNode | null) =>
+const D = (ed: EditorInternals) => ed.view.state.doc.toString();
+const T = (ed: EditorInternals, n: BNode | null) =>
   n ? ed.view.state.doc.sliceString(n.from, n.to) : null;
-const boxOf = (ed: LezerBlockEditor) =>
+const boxOf = (ed: EditorInternals) =>
   ed.view.dom.querySelector("input.blocks-edit") as HTMLInputElement | null;
-const ok = (ed: LezerBlockEditor) => expect(checkLezerEditor(ed)).toEqual([]);
+const ok = (ed: EditorInternals) => expect(checkBlockEditor(ed)).toEqual([]);
 
 /** an editor on `call`, a blank line, the comment `form`, a blank line, `call2` */
 function rig(l: string, form = CFG[l].forms[0], src?: string) {
@@ -77,7 +77,7 @@ function rig(l: string, form = CFG[l].forms[0], src?: string) {
   const calls = () => ed.roots().filter((r) => r.kind !== "comment");
   return { ed, c, el, press, focus, calls, call, call2, form };
 }
-const flat = (ed: LezerBlockEditor) => {
+const flat = (ed: EditorInternals) => {
   const out: BNode[] = [];
   const w = (n: BNode) => {
     out.push(n);

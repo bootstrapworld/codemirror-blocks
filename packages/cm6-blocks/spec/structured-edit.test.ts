@@ -8,7 +8,7 @@ import { runScopeHandlers } from "@codemirror/view";
 import { undo, undoDepth, redoDepth } from "@codemirror/commands";
 import { make } from "./helpers";
 import { walk } from "../src/doc";
-import { structureOf, type LezerBlockEditor } from "../src/lezer-view";
+import { structureOf, type EditorInternals } from "../src/lezer-view";
 import { selectedNodes } from "../src/structured-edit";
 import type { BNode } from "../src/types";
 
@@ -84,7 +84,7 @@ const clipEvent = (type: string, data: { v: string }): Event => {
 
 /** one driver per mode: the same operations, in that mode's own gestures */
 interface Driver {
-  ed: LezerBlockEditor;
+  ed: EditorInternals;
   text(): string;
   /** select sibling nodes by their source (nth: which of equal sources) */
   select(srcs: string[], nth?: number): void;
@@ -103,14 +103,14 @@ interface Driver {
   /** the text from the start of the selection to its end (block mode: the outermost selected blocks) */
   selected(): string;
 }
-const all = (ed: LezerBlockEditor): BNode[] => {
+const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   structureOf(ed)
     .host.roots(ed.view.state)
     .forEach((r) => walk(r, (n) => o.push(n)));
   return o;
 };
-const find = (ed: LezerBlockEditor, src: string, nth = 0): BNode => {
+const find = (ed: EditorInternals, src: string, nth = 0): BNode => {
   const t = ed.view.state.doc.toString();
   const n = all(ed).filter(
     (m) =>
@@ -249,7 +249,7 @@ function structDriver(l: Lang, prog: string): Driver {
   };
   return d;
 }
-const altKey = (view: LezerBlockEditor["view"], k: string): void => {
+const altKey = (view: EditorInternals["view"], k: string): void => {
   view.contentDOM.dispatchEvent(
     new KeyboardEvent("keydown", {
       key: k,

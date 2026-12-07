@@ -23,7 +23,7 @@
 import { createAutoScroll } from "./autoscroll";
 import { redo, undo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
-import type { Held, LezerBlockEditor } from "./lezer-view";
+import type { Held, EditorInternals } from "./lezer-view";
 import { plainComment } from "./render";
 import { Command, commandOf } from "./keys";
 import { Help, openHelp } from "./help";
@@ -162,7 +162,7 @@ export function prevBlock(
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
-export function attachInteraction(ed: LezerBlockEditor): {
+export function attachInteraction(ed: EditorInternals): {
   detach(): void;
   edit(node: BNode, typed?: string): void;
   beginTemplateDrag(e: PointerEvent, name: string): void;
@@ -175,7 +175,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
   const hid = (n: BNode): boolean => ed.isAttachedComment(n);
 
   function focusSoon(n: BNode): void {
-    ed.focusNode(n);
+    ed.focusDrawn(n);
     // (moving the focus can close an edit box, whose text is written: the block is looked up again)
     const now = ed.doc.byId.get(n.id);
     if (!now || ed.mode !== "blocks" || ed.focusedNode()?.id === now.id) return;
@@ -372,7 +372,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
   function editLeaf(node: BNode, typed?: string): void {
     // (a box that is open in this block goes first: its input is the first child, which the new one would be put before)
     open?.cancel();
-    ed.focusNode(node);
+    ed.focusDrawn(node);
     node = ed.doc.byId.get(node.id) ?? node; // (the focus change can close another box, whose text is written)
     const el = renderer.element(node);
     // a node that is not drawn (outside the viewport) has no place for a box: it would sit in a detached element and show up later
@@ -416,7 +416,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
     node: BNode,
     pasted?: { text: string; message: string }
   ): void {
-    ed.focusNode(node);
+    ed.focusDrawn(node);
     node = ed.doc.byId.get(node.id) ?? node;
     const el = renderer.element(node);
     if (!el.isConnected) return;
@@ -546,7 +546,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
             now.nodes.length > had
               ? now.nodes[index + (now.nodes.length - had) - 1]
               : null;
-          if (made && made.kind !== "error") ed.focusNode(made);
+          if (made && made.kind !== "error") ed.focusDrawn(made);
           ed.say(ed.msg.inserted(t));
         } catch (e) {
           ed.lastError = (e as Error).message;
@@ -611,7 +611,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
   function focusLast(r: { from: number; to: number }): void {
     const made = ed.roots().filter((n) => n.from >= r.from && n.to <= r.to);
     const last = made[made.length - 1];
-    if (last && last.kind !== "error") ed.focusNode(last);
+    if (last && last.kind !== "error") ed.focusDrawn(last);
   }
 
   /**
@@ -656,7 +656,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
     void to;
   }
   ed.topLevelInput = (from, to, text, how) => {
-    if (!ed.isBlockMode()) return;
+    if (!(ed.mode === "blocks")) return;
     if (how === "paste" && text.trim() !== "") {
       // a paste that parses is committed at once (one undo step) and drawn; one that does not is shown in the box, red, with the message
       const message = ed.refuseAt(from, text);
@@ -1138,7 +1138,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
       // no block has the focus, the text does: Down and Up activate the block after / before the cursor, as in the old editor
       // (in block mode; it keeps the key from moving the text cursor, as there, and beeps when there is no such block)
       if (
-        ed.isBlockMode() &&
+        ed.mode === "blocks" &&
         view.contentDOM.contains(t) &&
         commandOf(e, isMac()) === "editAll"
       ) {
@@ -1151,7 +1151,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
       // the search keys work from the text too (the old handlers do not need a block: `goToMatch` goes "from the focused block, or else from
       // the cursor"; the rotor and the dialog need nothing)
       const textCmd =
-        ed.isBlockMode() && view.contentDOM.contains(t)
+        ed.mode === "blocks" && view.contentDOM.contains(t)
           ? commandOf(e, isMac())
           : null;
       if (
@@ -1196,7 +1196,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
         return;
       }
       if (
-        !ed.isBlockMode() ||
+        !(ed.mode === "blocks") ||
         !view.contentDOM.contains(t) ||
         (e.key !== "ArrowDown" && e.key !== "ArrowUp")
       )
@@ -2016,7 +2016,7 @@ export function attachInteraction(ed: LezerBlockEditor): {
     const touch = (e as PointerEvent).pointerType === "touch";
     const again = touch && pressedFocused;
     pressedFocused = false;
-    ed.focusNode(node);
+    ed.focusDrawn(node);
     node = ed.doc.byId.get(node.id) ?? node; // (the focus change can close an edit box, whose text is written)
     // a click (not a drag: that one is swallowed above; not a touch: that is the second-tap rule below; not the second click of a
     // double click) on a literal opens its edit box, focused or not, as in the old editor (`normallyEditable`); a compound block only gets focus

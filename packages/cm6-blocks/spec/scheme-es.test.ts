@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { createLezerBlockEditor } from "../src/lezer-view";
+import { createBlockEditor } from "../src/lezer-view";
 import { withLocales } from "../src/lezer";
 import { schemeParser, schemeTable } from "../src/lang-scheme";
 import { schemeEs } from "../src/locales/scheme-es";
@@ -8,7 +8,7 @@ import { spanishEditor } from "../src/locales/es";
 test("Scheme in Spanish: a function definition is said in Spanish", () => {
   const parent = document.createElement("div");
   document.body.appendChild(parent);
-  const ed = createLezerBlockEditor(parent, "(define (f x) (if x 1 2))", {
+  const ed = createBlockEditor(parent, "(define (f x) (if x 1 2))", {
     parser: schemeParser as never,
     table: withLocales(schemeTable, { es: schemeEs }),
     editorLocales: { es: spanishEditor },
@@ -58,7 +58,7 @@ test.each([
   (_n, parser, table, es, text, want) => {
     const parent = document.createElement("div");
     document.body.appendChild(parent);
-    const ed = createLezerBlockEditor(parent, text, {
+    const ed = createBlockEditor(parent, text, {
       parser: parser as never,
       table: withLocales(table, { es }),
       editorLocales: { es: spanishEditor },

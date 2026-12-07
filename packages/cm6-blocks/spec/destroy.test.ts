@@ -3,7 +3,7 @@
    can be reached) the editor and its view are collected. scripts/leak-check.ts measures the heap over many cycles. */
 import * as v8 from "node:v8";
 import * as vm from "node:vm";
-import { createLezerBlockEditor } from "../src/lezer-view";
+import { createBlockEditor } from "../src/lezer-view";
 import { OPTS, TEXT } from "./helpers";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
@@ -50,7 +50,7 @@ describe("destroy", () => {
           if (k) live.delete(k);
           return realRemove.apply(this, a);
         };
-        const ed = createLezerBlockEditor(parent, TEXT[l], OPTS[l]);
+        const ed = createBlockEditor(parent, TEXT[l], OPTS[l]);
         ed.destroy();
         ed.destroy();
       } finally {
@@ -81,7 +81,7 @@ describe("destroy", () => {
         // (a document of its own: jsdom's selector engine caches the last element it was asked about, on its document)
         const doc = document.implementation.createHTMLDocument("");
         const parent = doc.body.appendChild(doc.createElement("div"));
-        const ed = createLezerBlockEditor(parent, TEXT[l], OPTS[l]);
+        const ed = createBlockEditor(parent, TEXT[l], OPTS[l]);
         ed.roots();
         canaries.push(new WeakRef(ed), new WeakRef(ed.view));
         ed.destroy();

@@ -1,19 +1,19 @@
 /** @jest-environment jsdom */
 // Eleventh round: differences 4 (undo and redo focus), 7 (removing several arguments), 9 (dialogs hide the page)
 import { redo, undo } from "@codemirror/commands";
-import { checkLezerEditor, LezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
 import { make } from "./helpers";
 
-const textOf = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const ok = (ed: LezerBlockEditor) => expect(checkLezerEditor(ed)).toEqual([]);
-const label = (ed: LezerBlockEditor) => {
+const textOf = (ed: EditorInternals) => ed.view.state.doc.toString();
+const ok = (ed: EditorInternals) => expect(checkBlockEditor(ed)).toEqual([]);
+const label = (ed: EditorInternals) => {
   const n = ed.focusedNode();
   return n ? textOf(ed).slice(n.from, n.to) : null;
 };
 const kids = (n: { slots: { nodes: unknown[] }[] }) =>
-  n.slots.flatMap((s) => s.nodes) as ReturnType<LezerBlockEditor["roots"]>;
+  n.slots.flatMap((s) => s.nodes) as ReturnType<EditorInternals["roots"]>;
 /** what a key or a click does before anything else: the history learns where focus ended up */
-const nextEvent = (ed: LezerBlockEditor) =>
+const nextEvent = (ed: EditorInternals) =>
   ed.view.dom.dispatchEvent(
     new KeyboardEvent("keydown", { key: "Shift", bubbles: true })
   );
@@ -101,23 +101,23 @@ describe("4. undo and redo put focus where the old history does", () => {
   test.each([
     [
       "paste",
-      (ed: LezerBlockEditor) => ed.pasteText(kids(ed.roots()[0])[1], "zzz"),
+      (ed: EditorInternals) => ed.pasteText(kids(ed.roots()[0])[1], "zzz"),
     ],
     [
       "cut of several",
-      (ed: LezerBlockEditor) => ed.removeNodes(kids(ed.roots()[0]).slice(1, 3)),
+      (ed: EditorInternals) => ed.removeNodes(kids(ed.roots()[0]).slice(1, 3)),
     ],
     [
       "replace text",
-      (ed: LezerBlockEditor) => ed.replaceText(kids(ed.roots()[0])[2], "q"),
+      (ed: EditorInternals) => ed.replaceText(kids(ed.roots()[0])[2], "q"),
     ],
     [
       "insert text",
-      (ed: LezerBlockEditor) => ed.insertText(ed.roots()[0].slots[0], 1, "w"),
+      (ed: EditorInternals) => ed.insertText(ed.roots()[0].slots[0], 1, "w"),
     ],
     [
       "move",
-      (ed: LezerBlockEditor) =>
+      (ed: EditorInternals) =>
         ed.moveNode(kids(ed.roots()[0])[3], {
           slot: ed.roots()[0].slots[0],
           index: 1,
@@ -125,12 +125,12 @@ describe("4. undo and redo put focus where the old history does", () => {
     ],
     [
       "template",
-      (ed: LezerBlockEditor) =>
+      (ed: EditorInternals) =>
         ed.insertTemplate("number", kids(ed.roots()[0])[1]),
     ],
     [
       "a change of the text",
-      (ed: LezerBlockEditor) => ed.change({ from: 0, to: 0, insert: "k " }),
+      (ed: EditorInternals) => ed.change({ from: 0, to: 0, insert: "k " }),
     ],
   ])(
     "%s: undo goes back to the focused block, redo comes back",
@@ -228,12 +228,12 @@ describe("4. undo and redo put focus where the old history does", () => {
 
 describe("7. removing several arguments leaves tidy separators", () => {
   /** every block of the document with its source text, in document order */
-  const all = (ed: LezerBlockEditor) => {
+  const all = (ed: EditorInternals) => {
     const out: {
-      n: ReturnType<LezerBlockEditor["roots"]>[number];
+      n: ReturnType<EditorInternals["roots"]>[number];
       t: string;
     }[] = [];
-    const go = (n: ReturnType<LezerBlockEditor["roots"]>[number]) => {
+    const go = (n: ReturnType<EditorInternals["roots"]>[number]) => {
       out.push({ n, t: textOf(ed).slice(n.from, n.to) });
       n.slots.forEach((s) => s.nodes.forEach(go));
     };
@@ -377,12 +377,12 @@ describe("9. dialogs hide the rest of the page", () => {
   test.each([
     [
       "search",
-      (ed: LezerBlockEditor) =>
+      (ed: EditorInternals) =>
         key(ed.renderer.element(ed.focusedNode()!), "F3"),
     ],
     [
       "help",
-      (ed: LezerBlockEditor) =>
+      (ed: EditorInternals) =>
         key(ed.renderer.element(ed.focusedNode()!), "?", {
           ctrlKey: true,
           shiftKey: true,
@@ -471,10 +471,10 @@ describe("9. dialogs hide the rest of the page", () => {
     s.cleanup();
   });
   test.each([
-    ["search", (ed: LezerBlockEditor) => ed.search.open()],
+    ["search", (ed: EditorInternals) => ed.search.open()],
     [
       "help",
-      (ed: LezerBlockEditor) =>
+      (ed: EditorInternals) =>
         key(ed.renderer.element(ed.focusedNode()!), "?", {
           ctrlKey: true,
           shiftKey: true,

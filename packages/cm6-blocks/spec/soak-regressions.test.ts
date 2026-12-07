@@ -3,7 +3,7 @@
  * Regressions found by the soak runner (scripts/soak.js): each case is a shrunk sequence of steps, replayed with every invariant checked
  * after every step (spec/soak-jsdom.ts). `npm run soak -w @bootstrapworld/cm6-blocks -- --promote <seed>` prints a case.
  */
-import { createLezerBlockEditor } from "../src/lezer-view";
+import { createBlockEditor } from "../src/lezer-view";
 import { LANGS } from "./steps";
 import { runJsdom } from "./soak-jsdom";
 import type { Sequence } from "./soak-gen";
@@ -159,7 +159,7 @@ it("a multi-line string edited in its box keeps its line breaks when the box is 
   const code = '"""first line\n\nsecond line"""\n';
   const parent = document.createElement("div");
   document.body.appendChild(parent);
-  const ed = createLezerBlockEditor(parent, code, LANGS.python.opts);
+  const ed = createBlockEditor(parent, code, LANGS.python.opts);
   let leaf = ed.roots()[0];
   while (leaf.slots.length) leaf = leaf.slots[0].nodes[0];
   ed.edit(leaf);

@@ -10,17 +10,17 @@ import type { EditorState } from "@codemirror/state";
 import { make } from "./helpers";
 import { LANGS, mulberry32 } from "./steps";
 import {
-  checkLezerEditor,
+  checkBlockEditor,
   inState,
   treeOf,
-  type LezerBlockEditor,
+  type EditorInternals,
 } from "../src/lezer-view";
 import { walk } from "../src/doc";
 import { sourceOf as sourceOfNode } from "../src/lezer";
 import type { BNode } from "../src/types";
 
 /** every node of the roots with its place in the tree, one line each: no ids, so two parses of one text give the same lines */
-function shape(ed: LezerBlockEditor, st: EditorState): string[] {
+function shape(ed: EditorInternals, st: EditorState): string[] {
   return inState(ed, st, () => {
     const out: string[] = [];
     const go = (n: BNode, d: number): void => {
@@ -34,7 +34,7 @@ function shape(ed: LezerBlockEditor, st: EditorState): string[] {
   });
 }
 /** the text between a node's offsets is the source it was built from, for every node of the state */
-function sourcesAgree(ed: LezerBlockEditor, st: EditorState): string[] {
+function sourcesAgree(ed: EditorInternals, st: EditorState): string[] {
   const text = st.doc.toString();
   const bad: string[] = [];
   inState(ed, st, () => {
@@ -54,7 +54,7 @@ function sourcesAgree(ed: LezerBlockEditor, st: EditorState): string[] {
 const hasErrors = (lines: string[]): boolean =>
   lines.some((l) => / error /.test(l));
 /** the roots are in order and do not overlap, in the state's own offsets */
-function rootsInOrder(ed: LezerBlockEditor, st: EditorState): string[] {
+function rootsInOrder(ed: EditorInternals, st: EditorState): string[] {
   const bad: string[] = [];
   inState(ed, st, () => {
     let end = 0;
@@ -68,7 +68,7 @@ function rootsInOrder(ed: LezerBlockEditor, st: EditorState): string[] {
 }
 function agrees(
   name: string,
-  ed: LezerBlockEditor,
+  ed: EditorInternals,
   st: EditorState,
   fresh: Map<string, string[]>
 ): void {
@@ -111,7 +111,7 @@ describe.each(Object.keys(LANGS))("relative offsets (%s)", (name) => {
         agrees(name, ed, ed.view.state, fresh);
         if (i % 10 === 9) for (const s of seen) agrees(name, ed, s, fresh);
       }
-      expect(checkLezerEditor(ed)).toEqual([]);
+      expect(checkBlockEditor(ed)).toEqual([]);
     }
   );
 });
@@ -143,7 +143,7 @@ describe("relative offsets: the edits that change what the roots are", () => {
       agrees("scheme", ed, ed.view.state, fresh);
     }
     for (const s of seen) agrees("scheme", ed, s, fresh);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   };
   test("a root grows, shrinks, is inserted, deleted, in front and at the end", () => {
     run(SRC, [

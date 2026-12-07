@@ -4,16 +4,16 @@ import { undo } from "@codemirror/commands";
 import { contentHash } from "../src/hash";
 import { keyOfNode } from "../src/lezer";
 import { walk } from "../src/doc";
-import { checkLezerEditor } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/lezer-view";
 import { LANGS, mulberry32, randomStep } from "./steps";
 import { make, TEXT } from "./helpers";
 import { undoDepth } from "@codemirror/commands";
 import type { SoundEvent, SoundName } from "../src/sound";
-import type { LezerBlockEditor } from "../src/lezer-view";
+import type { EditorInternals } from "../src/lezer-view";
 import type { BNode } from "../src/types";
 
-const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const lits = (ed: LezerBlockEditor): BNode[] => {
+const text = (ed: EditorInternals) => ed.view.state.doc.toString();
+const lits = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o.filter((n) => n.kind === "literal");
@@ -63,7 +63,7 @@ describe("11. the content hash", () => {
       .find((n) => n.value === "1")!;
     const at = one.from; // (a block that the edit takes away: its place is read before)
     ed.view.dispatch({ changes: { from: at, to: one.to, insert: "7" } });
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     const after = [h(ed, ed.roots()[0]), h(ed, ed.roots()[1])];
     expect(after[0]).not.toBe(before[0]); // the root changed
     expect(after[1]).toBe(before[1]); // another root did not
@@ -83,7 +83,7 @@ describe("11. the content hash", () => {
         for (let i = 0; i < 20; i++) {
           for (const r of ed.roots()) walk(r, (n) => h(ed, n)); // fill the cache before the step, so a stale entry would show
           randomStep(ed, L, rnd, log);
-          const problems = checkLezerEditor(ed);
+          const problems = checkBlockEditor(ed);
           if (problems.length)
             throw new Error(
               `seed ${seed} step ${i}: ${problems.join("; ")}\n${log.join("\n")}`
@@ -120,7 +120,7 @@ describe("2. cut with nothing selected beeps (CHANGED from the old editor, which
       expect(text(ed)).toBe(before);
       expect(undoDepth(ed.view.state)).toBe(depth);
       expect(ed.focusedNode()).toBe(n);
-      expect(checkLezerEditor(ed)).toEqual([]);
+      expect(checkBlockEditor(ed)).toEqual([]);
     }
   );
 
@@ -143,7 +143,7 @@ describe("2. cut with nothing selected beeps (CHANGED from the old editor, which
 });
 
 describe("4. paste over a selection replaces the focused block (the old editor's ReplaceNodeTarget)", () => {
-  const find = (ed: LezerBlockEditor, src: string): BNode => {
+  const find = (ed: EditorInternals, src: string): BNode => {
     let o: BNode | undefined;
     ed.roots().forEach((r) =>
       walk(r, (n) => {
@@ -154,7 +154,7 @@ describe("4. paste over a selection replaces the focused block (the old editor's
     return o as BNode;
   };
   const pasteOn = (
-    ed: LezerBlockEditor,
+    ed: EditorInternals,
     n: BNode,
     clip: string,
     data = { v: clip }
@@ -162,7 +162,7 @@ describe("4. paste over a selection replaces the focused block (the old editor's
     ed.focusNode(n);
     ed.renderer.element(n).dispatchEvent(clipEvent("paste", data));
   };
-  const select = (ed: LezerBlockEditor, ...ns: BNode[]) =>
+  const select = (ed: EditorInternals, ...ns: BNode[]) =>
     ns.forEach((n) => ed.toggleSelect(n));
 
   test.each([
@@ -188,10 +188,10 @@ describe("4. paste over a selection replaces the focused block (the old editor's
       expect(heard).toEqual([]);
       const f = ed.focusedNode()!;
       expect(text(ed).slice(f.from, f.to).trim()).toBe(clip.trim());
-      expect(checkLezerEditor(ed)).toEqual([]);
+      expect(checkBlockEditor(ed)).toEqual([]);
       undo(ed.view);
       expect(text(ed)).toBe(src);
-      expect(checkLezerEditor(ed)).toEqual([]);
+      expect(checkBlockEditor(ed)).toEqual([]);
     }
   );
 
@@ -262,7 +262,7 @@ describe("4. paste over a selection replaces the focused block (the old editor's
 });
 
 describe("5. the Scheme define has the old editor's shapes: name / params / body, and name / value", () => {
-  const find = (ed: LezerBlockEditor, pred: (n: BNode) => boolean): BNode => {
+  const find = (ed: EditorInternals, pred: (n: BNode) => boolean): BNode => {
     let o: BNode | undefined;
     ed.roots().forEach((r) =>
       walk(r, (n) => {
@@ -273,7 +273,7 @@ describe("5. the Scheme define has the old editor's shapes: name / params / body
   };
   const slot = (n: BNode, name: string) =>
     n.slots.find((s) => s.name === name)!;
-  const ok = (ed: LezerBlockEditor) => expect(checkLezerEditor(ed)).toEqual([]);
+  const ok = (ed: EditorInternals) => expect(checkBlockEditor(ed)).toEqual([]);
 
   test("the tree: a function definition has name, params (a list block of the identifiers) and body; a value definition has name and value", () => {
     const ed = make(

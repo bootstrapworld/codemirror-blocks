@@ -1,16 +1,16 @@
 /** @jest-environment jsdom */
 // Twelfth round: difference 8 (paste beside a root, paste after the operator), difference 10 (native keys with no block focused)
 import { undo } from "@codemirror/commands";
-import { checkLezerEditor, LezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
 import { make } from "./helpers";
 
-const textOf = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const ok = (ed: LezerBlockEditor) => expect(checkLezerEditor(ed)).toEqual([]);
+const textOf = (ed: EditorInternals) => ed.view.state.doc.toString();
+const ok = (ed: EditorInternals) => expect(checkBlockEditor(ed)).toEqual([]);
 const kids = (n: { slots: { nodes: unknown[] }[] }) =>
-  n.slots.flatMap((s) => s.nodes) as ReturnType<LezerBlockEditor["roots"]>;
+  n.slots.flatMap((s) => s.nodes) as ReturnType<EditorInternals["roots"]>;
 const descend = (
-  n: ReturnType<LezerBlockEditor["roots"]>[number]
-): ReturnType<LezerBlockEditor["roots"]> => [n, ...kids(n).flatMap(descend)];
+  n: ReturnType<EditorInternals["roots"]>[number]
+): ReturnType<EditorInternals["roots"]> => [n, ...kids(n).flatMap(descend)];
 
 describe("8. paste beside a root: a line break where something else is on the line (the old OverwriteEdit)", () => {
   test.each([
@@ -115,7 +115,7 @@ describe("10. native keys with no block focused", () => {
     javascript: "f(x, y);\n\n99;",
     python: "f(x, y)\n\n99\n",
   } as const;
-  const key = (ed: LezerBlockEditor, k: string, mods: KeyboardEventInit) => {
+  const key = (ed: EditorInternals, k: string, mods: KeyboardEventInit) => {
     const ev = new KeyboardEvent("keydown", {
       key: k,
       bubbles: true,
@@ -159,7 +159,7 @@ describe("12. the search keys work from the text, with no block focused (the old
     python: "f(x)\ng(xy, x)\nx",
   } as const;
   const press = (
-    ed: LezerBlockEditor,
+    ed: EditorInternals,
     k: string,
     mods: KeyboardEventInit = {}
   ) => {
@@ -172,7 +172,7 @@ describe("12. the search keys work from the text, with no block focused (the old
     ed.view.contentDOM.dispatchEvent(ev);
     return ev;
   };
-  const label = (ed: LezerBlockEditor) => {
+  const label = (ed: EditorInternals) => {
     const n = ed.focusedNode();
     return n ? textOf(ed).slice(n.from, n.to) : null;
   };

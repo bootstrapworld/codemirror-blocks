@@ -1,22 +1,22 @@
 /** @jest-environment jsdom */
 /* Sixth round, step 2: collapse and expand, with the old editor's keys. */
-import { checkLezerEditor, LezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
 import { walk } from "../src/doc";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
-const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const ok = (ed: LezerBlockEditor) => expect(checkLezerEditor(ed)).toEqual([]);
-const all = (ed: LezerBlockEditor): BNode[] => {
+const text = (ed: EditorInternals) => ed.view.state.doc.toString();
+const ok = (ed: EditorInternals) => expect(checkBlockEditor(ed)).toEqual([]);
+const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o;
 };
-const src = (ed: LezerBlockEditor, n: BNode) => text(ed).slice(n.from, n.to);
-const lit = (ed: LezerBlockEditor, s: string): BNode =>
+const src = (ed: EditorInternals, n: BNode) => text(ed).slice(n.from, n.to);
+const lit = (ed: EditorInternals, s: string): BNode =>
   all(ed).filter((n) => n.kind === "literal" && src(ed, n) === s)[0];
-const g = (ed: LezerBlockEditor): BNode =>
+const g = (ed: EditorInternals): BNode =>
   all(ed).filter(
     (n) => n.slots.length > 0 && /^[(]?g[( ]2/.test(src(ed, n))
   )[0];
@@ -34,11 +34,11 @@ const del = (el: Element, k = "Delete") => {
   key(el, " ");
   key(el, k);
 };
-const focusOn = (ed: LezerBlockEditor, n: BNode) => {
+const focusOn = (ed: EditorInternals, n: BNode) => {
   ed.focusNode(n);
   return ed.renderer.element(n);
 };
-const expanded = (ed: LezerBlockEditor, n: BNode) =>
+const expanded = (ed: EditorInternals, n: BNode) =>
   ed.renderer.element(n).getAttribute("aria-expanded");
 
 describe.each(LANGS)("collapse and expand: %s", (l) => {

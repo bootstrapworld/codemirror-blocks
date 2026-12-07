@@ -33,7 +33,7 @@
  * multi-line pastes, broken text typed in text mode and back to blocks, undo/redo runs, collapse bursts, multi-select with cut / copy / paste
  * and Delete by key, and comments next to comments (see the header of spec/soak-gen.ts).
  * INVARIANTS, checked after EVERY step; the first one that breaks ends the sequence and is reported with the seed and the shrunk steps:
- *   consistency   the blocks and the text agree (checkLezerEditor: the DOM against a fresh drawing, the tree against the text)
+ *   consistency   the blocks and the text agree (checkBlockEditor: the DOM against a fresh drawing, the tree against the text)
  *   reparse       (jsdom) the text read again by a fresh editor gives the same blocks as the ones shown
  *   focus         after the first focus, keyboard focus is never on the page body, on a detached element or outside the editor
  *   undo-all      undoing every step returns to the starting text; redo-all: redoing as many restores the end

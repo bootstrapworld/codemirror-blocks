@@ -5,16 +5,16 @@
  * editor's own interface; the name says which old test it stands for. The old tests with no counterpart are listed in the
  * notes (nineteenth round).
  */
-import { checkLezerEditor, LezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
 import { make, TEXT } from "./helpers";
 import { walk } from "../src/doc";
 import type { BNode } from "../src/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
-const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const blocks = (ed: LezerBlockEditor) =>
+const text = (ed: EditorInternals) => ed.view.state.doc.toString();
+const blocks = (ed: EditorInternals) =>
   ed.view.dom.querySelectorAll(".blocks-node").length;
-const all = (ed: LezerBlockEditor): BNode[] => {
+const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o;
@@ -35,11 +35,11 @@ describe.each(LANGS)("%s: switching between text and block mode", (l) => {
   test("keeps the program in both directions", () => {
     const ed = make(l);
     const before = text(ed);
-    ed.setBlockMode(false);
+    ed.setMode(false);
     expect(text(ed)).toBe(before);
-    ed.setBlockMode(true);
+    ed.setMode(true);
     expect(text(ed)).toBe(before);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 
   // lifecycle-test: "only shows blocks, the toolbar and the trash can in block mode"
@@ -47,26 +47,26 @@ describe.each(LANGS)("%s: switching between text and block mode", (l) => {
   test("only shows blocks in block mode", () => {
     const ed = make(l);
     expect(blocks(ed)).toBeGreaterThan(0);
-    expect(ed.isBlockMode()).toBe(true);
-    ed.setBlockMode(false);
+    expect(ed.mode === "blocks").toBe(true);
+    ed.setMode(false);
     expect(blocks(ed)).toBe(0);
-    expect(ed.isBlockMode()).toBe(false);
-    ed.setBlockMode(true);
+    expect(ed.mode === "blocks").toBe(false);
+    ed.setMode(true);
     expect(blocks(ed)).toBeGreaterThan(0);
   });
 
   // lifecycle-test: "lets text-mode edits through, and shows them as blocks afterwards"
   test("lets text-mode edits through, and shows them as blocks afterwards", () => {
     const ed = make(l);
-    ed.setBlockMode(false);
+    ed.setMode(false);
     const end = ed.view.state.doc.length;
     ed.view.dispatch({
       changes: { from: end, insert: /scheme$/.test(l) ? "\n(z 9)" : "\nz(9)" },
     });
-    ed.setBlockMode(true);
+    ed.setMode(true);
     expect(ed.roots().length).toBe(4);
     expect(text(ed).endsWith(/scheme$/.test(l) ? "(z 9)" : "z(9)")).toBe(true);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 
   // lifecycle-test: "can be switched back and forth many times without drifting"
@@ -75,21 +75,21 @@ describe.each(LANGS)("%s: switching between text and block mode", (l) => {
     const before = text(ed);
     const n = all(ed).length;
     for (let i = 0; i < 20; i++) {
-      ed.setBlockMode(false);
-      ed.setBlockMode(true);
+      ed.setMode(false);
+      ed.setMode(true);
     }
     expect(text(ed)).toBe(before);
     expect(all(ed).length).toBe(n);
     expect(blocks(ed)).toBeGreaterThan(0);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 
   // lifecycle-test: "keeps working after a round trip: edit, undo and delete"
   // edited: the round trip forgets the undo history here (setBlockMode clears it), so the undo is of an edit made after it
   test("keeps working after a round trip: edit, undo and delete", () => {
     const ed = make(l);
-    ed.setBlockMode(false);
-    ed.setBlockMode(true);
+    ed.setMode(false);
+    ed.setMode(true);
     const before = text(ed);
     const first = ed.roots()[0];
     ed.removeNode(first);
@@ -97,7 +97,7 @@ describe.each(LANGS)("%s: switching between text and block mode", (l) => {
     expect(ed.roots().length).toBe(2);
     press(ed.renderer.element(ed.roots()[0]), "z", { ctrlKey: true });
     expect(text(ed)).toBe(before);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 });
 
@@ -127,11 +127,11 @@ describe.each(LANGS)("%s: two editors on the same page", (l) => {
     expect(text(b)).toBe(before);
     expect(b.roots().length).toBe(3);
     expect(a.roots().length).toBe(2);
-    b.setBlockMode(false);
-    expect(a.isBlockMode()).toBe(true);
+    b.setMode(false);
+    expect(a.mode === "blocks").toBe(true);
     expect(blocks(a)).toBeGreaterThan(0);
-    expect(checkLezerEditor(a)).toEqual([]);
-    expect(checkLezerEditor(b)).toEqual([]);
+    expect(checkBlockEditor(a)).toEqual([]);
+    expect(checkBlockEditor(b)).toEqual([]);
   });
 });
 
@@ -150,11 +150,11 @@ test("destroying an editor removes it from the page", () => {
 // edited: the button is the page's; the state it shows is isBlockMode()
 test("the mode switch changes the state the page shows", () => {
   const ed = make("scheme");
-  expect(ed.isBlockMode()).toBe(true);
-  ed.setBlockMode(false);
-  expect(ed.isBlockMode()).toBe(false);
-  ed.setBlockMode(true);
-  expect(ed.isBlockMode()).toBe(true);
+  expect(ed.mode === "blocks").toBe(true);
+  ed.setMode(false);
+  expect(ed.mode === "blocks").toBe(false);
+  ed.setMode(true);
+  expect(ed.mode === "blocks").toBe(true);
 });
 
 // Toolbar-test: "should render the primitives that are given" / PrimitiveList-test: the list of primitives
@@ -182,7 +182,7 @@ describe.each(LANGS)("%s: the toolbar's templates", (l) => {
       // (the first hole is open in its edit box: close it)
       const box = ed.view.dom.querySelector("input.blocks-edit");
       if (box) press(box, "Escape");
-      expect(checkLezerEditor(ed)).toEqual([]);
+      expect(checkBlockEditor(ed)).toEqual([]);
     }
   });
 });

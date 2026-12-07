@@ -1,22 +1,22 @@
 /** @jest-environment jsdom */
 /* Sixth round, step 1: focus and selection follow the block that an edit rebuilds ("the node now at this place"). */
-import { checkLezerEditor, LezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
 import { walk } from "../src/doc";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
-const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const ok = (ed: LezerBlockEditor) => expect(checkLezerEditor(ed)).toEqual([]);
-const all = (ed: LezerBlockEditor): BNode[] => {
+const text = (ed: EditorInternals) => ed.view.state.doc.toString();
+const ok = (ed: EditorInternals) => expect(checkBlockEditor(ed)).toEqual([]);
+const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o;
 };
-const src = (ed: LezerBlockEditor, n: BNode) => text(ed).slice(n.from, n.to);
-const lit = (ed: LezerBlockEditor, s: string): BNode =>
+const src = (ed: EditorInternals, n: BNode) => text(ed).slice(n.from, n.to);
+const lit = (ed: EditorInternals, s: string): BNode =>
   all(ed).filter((n) => n.kind === "literal" && src(ed, n) === s)[0];
-const g = (ed: LezerBlockEditor): BNode =>
+const g = (ed: EditorInternals): BNode =>
   all(ed).filter(
     (n) => n.slots.length > 0 && /^[(]?g[( ]2/.test(src(ed, n))
   )[0];
@@ -34,13 +34,13 @@ const del = (el: Element, k = "Delete") => {
   key(el, " ");
   key(el, k);
 };
-const focusOn = (ed: LezerBlockEditor, n: BNode) => {
+const focusOn = (ed: EditorInternals, n: BNode) => {
   ed.focusNode(n);
   return ed.renderer.element(n);
 };
-const space = (ed: LezerBlockEditor, n: BNode) => key(focusOn(ed, n), " ");
-const selected = (ed: LezerBlockEditor, n: BNode) => ed.renderer.isSelected(n);
-const editLeaf = (ed: LezerBlockEditor, n: BNode, v: string) => {
+const space = (ed: EditorInternals, n: BNode) => key(focusOn(ed, n), " ");
+const selected = (ed: EditorInternals, n: BNode) => ed.renderer.isSelected(n);
+const editLeaf = (ed: EditorInternals, n: BNode, v: string) => {
   key(focusOn(ed, n), "Enter");
   const input = ed.view.dom.querySelector(
     "input.blocks-edit"
@@ -48,7 +48,7 @@ const editLeaf = (ed: LezerBlockEditor, n: BNode, v: string) => {
   input.value = v;
   key(input, "Enter");
 };
-const editAsText = (ed: LezerBlockEditor, n: BNode, v: string) => {
+const editAsText = (ed: EditorInternals, n: BNode, v: string) => {
   key(focusOn(ed, n), "Enter", { ctrlKey: true });
   const b = ed.view.dom.querySelector(
     "textarea.blocks-edit"

@@ -1,16 +1,16 @@
 /** @jest-environment jsdom */
 import { walk } from "../src/doc";
-import { checkLezerEditor, LezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
 import { make, OPTS } from "./helpers";
 import type { BNode } from "../src/types";
 
-const textOf = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const all = (ed: LezerBlockEditor): BNode[] => {
+const textOf = (ed: EditorInternals) => ed.view.state.doc.toString();
+const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o;
 };
-const ok = (ed: LezerBlockEditor) => expect(checkLezerEditor(ed)).toEqual([]);
+const ok = (ed: EditorInternals) => expect(checkBlockEditor(ed)).toEqual([]);
 
 describe.each(Object.keys(OPTS))("A1: stale nodes are refused: %s", (l) => {
   test("removeNode, replaceText, insertText throw and change nothing", () => {
@@ -66,11 +66,11 @@ describe.each(Object.keys(OPTS))("A3: focus after Delete: %s", (l) => {
     key(el, " ");
     key(el, k);
   };
-  const focusedText = (ed: LezerBlockEditor) => {
+  const focusedText = (ed: EditorInternals) => {
     const n = ed.focusedNode();
     return n ? ed.view.state.doc.sliceString(n.from, n.to) : null;
   };
-  const withText = (ed: LezerBlockEditor, t: string) =>
+  const withText = (ed: EditorInternals, t: string) =>
     all(ed).find(
       (n) =>
         ed.view.state.doc.sliceString(n.from, n.to) === t &&

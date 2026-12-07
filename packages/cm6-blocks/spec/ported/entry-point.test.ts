@@ -20,7 +20,7 @@ const container = () => {
 };
 
 describe("CodeMirrorBlocks()", () => {
-  // SKIPPED (D): by decision (user, 2026-11-23): the CM5 API is not supported; the CM6 equivalent is `createLezerBlockEditor({parent, doc, parser, table})`: a language is its parser and table, there is no registry by id (test: CodeMirror 6's own configuration: parent and doc replace the host and the text, spec/cm6-api.test.ts)
+  // SKIPPED (D): by decision (user, 2026-11-23): the CM5 API is not supported; the CM6 equivalent is `createBlockEditor({parent, doc, parser, table})`: a language is its parser and table, there is no registry by id (test: CodeMirror 6's own configuration: parent and doc replace the host and the text, spec/cm6-api.test.ts)
   // first error (sweep): Error: not in the compat layer: CodeMirrorBlocks (the entry point and its constructor options)
   it.skip("opens an editor for a language said by its id", () => {
     let editor: ReturnType<typeof CodeMirrorBlocks>;
@@ -30,7 +30,7 @@ describe("CodeMirrorBlocks()", () => {
     expect(editor!.getValue()).toBe("(+ 1 2)");
   });
 
-  // SKIPPED (D): by decision (user, 2026-11-23): the CM5 API is not supported; the CM6 equivalent is `createLezerBlockEditor({parent, doc, parser, table})`: a language is its parser and table, there is no registry by id (test: CodeMirror 6's own configuration: parent and doc replace the host and the text, spec/cm6-api.test.ts)
+  // SKIPPED (D): by decision (user, 2026-11-23): the CM5 API is not supported; the CM6 equivalent is `createBlockEditor({parent, doc, parser, table})`: a language is its parser and table, there is no registry by id (test: CodeMirror 6's own configuration: parent and doc replace the host and the text, spec/cm6-api.test.ts)
 
   // first error (sweep): Error: expect(received).toThrow(expected)
   it.skip("says which languages there are when the id is not one of them", () => {
@@ -39,7 +39,7 @@ describe("CodeMirrorBlocks()", () => {
     );
   });
 
-  // SKIPPED (D): by decision (user, 2026-11-23): the CM5 API is not supported; the CM6 equivalent is `createLezerBlockEditor({parent, doc, parser, table})`: a language is its parser and table, there is no registry by id (test: CodeMirror 6's own configuration: parent and doc replace the host and the text, spec/cm6-api.test.ts)
+  // SKIPPED (D): by decision (user, 2026-11-23): the CM5 API is not supported; the CM6 equivalent is `createBlockEditor({parent, doc, parser, table})`: a language is its parser and table, there is no registry by id (test: CodeMirror 6's own configuration: parent and doc replace the host and the text, spec/cm6-api.test.ts)
 
   // first error (sweep): Error: Hooks cannot be defined inside tests. Hook of type "afterEach" is nested within "says that none have been added, when none have".
   it.skip("says that none have been added, when none have", () => {
@@ -51,7 +51,7 @@ describe("CodeMirrorBlocks()", () => {
     });
   });
 
-  // SKIPPED (D): by decision (user, 2026-11-23): the CM5 API is not supported; the CM6 equivalent is a new `createLezerBlockEditor({parent, ...})` per editor: there is no per-container singleton (test: CodeMirror 6's own configuration: parent and doc replace the host and the text, spec/cm6-api.test.ts)
+  // SKIPPED (D): by decision (user, 2026-11-23): the CM5 API is not supported; the CM6 equivalent is a new `createBlockEditor({parent, ...})` per editor: there is no per-container singleton (test: CodeMirror 6's own configuration: parent and doc replace the host and the text, spec/cm6-api.test.ts)
 
   // first error (sweep): Error: not in the compat layer: CodeMirrorBlocks (the entry point and its constructor options)
   it.skip("returns the editor that a container has when it is called again, and does not make a second", () => {

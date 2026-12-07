@@ -1,10 +1,10 @@
 // shared by the jsdom specs of the Lezer editor
 import {
   allowStale,
-  createLezerBlockEditor,
+  createBlockEditor,
   inState,
-  LezerBlockEditor,
-  LezerOptions,
+  EditorInternals,
+  InternalOptions,
   treeOf,
 } from "../src/lezer-view";
 import type { EditorState } from "@codemirror/state";
@@ -31,7 +31,7 @@ if (!Range.prototype.getClientRects)
 if (!Range.prototype.getBoundingClientRect)
   Range.prototype.getBoundingClientRect = () => zeroRect as DOMRect;
 
-export const OPTS: Record<string, LezerOptions> = {
+export const OPTS: Record<string, InternalOptions> = {
   scheme: { parser: schemeParser as never, table: schemeTable },
   wescheme: { parser: weschemeParser as never, table: weschemeTable },
   javascript: { parser: javascriptParser as never, table: javascriptTable },
@@ -49,7 +49,7 @@ export const TEXT: Record<string, string> = {
  * A structural snapshot of a tree, for the test that a state's tree is never written to: every node's id, kind, offsets, the id of its
  * parent, the name of its slot, and the ids of its children, one line each.
  */
-export function snapshotIn(ed: LezerBlockEditor, state: EditorState): string[] {
+export function snapshotIn(ed: EditorInternals, state: EditorState): string[] {
   return inState(ed, state, () => snapshot(treeOf(ed, state)));
 }
 export function snapshot(roots: readonly BNode[]): string[] {
@@ -72,16 +72,16 @@ function snapshotOf(roots: readonly BNode[]): string[] {
   roots.forEach((r, i) => go(r, `r${i}`));
   return out;
 }
-const made: LezerBlockEditor[] = [];
+const made: EditorInternals[] = [];
 export function make(
   l: string,
   text?: string,
-  extra: Partial<LezerOptions> = {}
-): LezerBlockEditor {
+  extra: Partial<InternalOptions> = {}
+): EditorInternals {
   const parent = document.createElement("div");
   document.body.appendChild(parent);
   // (every node of every state is frozen: a write to a published tree throws where it is made)
-  const ed = createLezerBlockEditor(parent, text ?? TEXT[l], {
+  const ed = createBlockEditor(parent, text ?? TEXT[l], {
     ...OPTS[l],
     freezeTrees: true,
     detectStale: true,
@@ -92,7 +92,7 @@ export function make(
 }
 afterEach(() => {
   while (made.length) {
-    const ed = made.pop() as LezerBlockEditor;
+    const ed = made.pop() as EditorInternals;
     const parent = ed.view.dom.parentElement;
     ed.destroy();
     parent?.remove();

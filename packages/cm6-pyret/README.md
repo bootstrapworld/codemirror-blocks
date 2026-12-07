@@ -4,10 +4,10 @@ Pyret for [`@bootstrapworld/cm6-blocks`](../cm6-blocks/): a language mode in a p
 `cm6-wescheme`, that imports only the editor's public API.
 
 ```ts
-import { createLezerBlockEditor } from "@bootstrapworld/cm6-blocks";
+import { createBlockEditor } from "@bootstrapworld/cm6-blocks";
 import { pyretParser, pyretTable } from "@bootstrapworld/cm6-pyret";
 
-createLezerBlockEditor(parent, "fun f(x): x + 1 end\n", {
+createBlockEditor(parent, "fun f(x): x + 1 end\n", {
   parser: pyretParser as never,
   table: pyretTable,
 });

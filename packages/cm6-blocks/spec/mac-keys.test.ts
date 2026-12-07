@@ -6,15 +6,15 @@
  * Playwright's `Alt+Equal` gives key "=", which is why the browser tests never saw it.
  */
 import { walk } from "../src/doc";
-import type { LezerBlockEditor } from "../src/lezer-view";
+import type { EditorInternals } from "../src/lezer-view";
 import { chordMatches, DEFAULT_KEYS, KEYS } from "../src/keys";
 import type { SoundEvent } from "../src/sound";
 import type { BNode } from "../src/types";
 import { make, TEXT } from "./helpers";
 
-const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const at = (ed: LezerBlockEditor, s: string): number => text(ed).indexOf(s);
-const selected = (ed: LezerBlockEditor): string => {
+const text = (ed: EditorInternals) => ed.view.state.doc.toString();
+const at = (ed: EditorInternals, s: string): number => text(ed).indexOf(s);
+const selected = (ed: EditorInternals): string => {
   const r = ed.view.state.selection.main;
   return text(ed).slice(r.from, r.to);
 };
@@ -100,7 +100,7 @@ describe.each(["scheme", "wescheme", "javascript", "python"])(
       ed.setMode("structured");
       return { ed, heard };
     };
-    const fire = (ed: LezerBlockEditor, init: KeyboardEventInit): boolean =>
+    const fire = (ed: EditorInternals, init: KeyboardEventInit): boolean =>
       !ed.view.contentDOM.dispatchEvent(
         new KeyboardEvent("keydown", {
           bubbles: true,
@@ -108,7 +108,7 @@ describe.each(["scheme", "wescheme", "javascript", "python"])(
           ...init,
         })
       );
-    const caret = (ed: LezerBlockEditor, s: string, off = 0) =>
+    const caret = (ed: EditorInternals, s: string, off = 0) =>
       ed.view.dispatch({ selection: { anchor: at(ed, s) + off } });
 
     test("Alt-Space, Alt-=, Alt--, Alt-s, from a plain caret", () => {
@@ -195,12 +195,12 @@ describe.each(["scheme", "wescheme", "javascript", "python"])(
 describe.each(["scheme", "wescheme", "javascript", "python"])(
   "block mode, the shared defaults: %s",
   (l) => {
-    const all = (ed: LezerBlockEditor): BNode[] => {
+    const all = (ed: EditorInternals): BNode[] => {
       const o: BNode[] = [];
       ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
       return o;
     };
-    const press = (ed: LezerBlockEditor, init: KeyboardEventInit) =>
+    const press = (ed: EditorInternals, init: KeyboardEventInit) =>
       ed.renderer.element(ed.focusedNode()!).dispatchEvent(
         new KeyboardEvent("keydown", {
           bubbles: true,
@@ -208,11 +208,11 @@ describe.each(["scheme", "wescheme", "javascript", "python"])(
           ...init,
         })
       );
-    const lit = (ed: LezerBlockEditor, s: string): BNode =>
+    const lit = (ed: EditorInternals, s: string): BNode =>
       all(ed).find(
         (n) => n.kind === "literal" && text(ed).slice(n.from, n.to) === s
       )!;
-    const picked = (ed: LezerBlockEditor) =>
+    const picked = (ed: EditorInternals) =>
       ed.selectedBlocks().map((n) => text(ed).slice(n.from, n.to));
 
     test("Mac key values select, grow, shrink, select siblings", () => {

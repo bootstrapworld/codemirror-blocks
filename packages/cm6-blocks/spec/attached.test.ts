@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 /* Sixth round, step 4: a comment directly above a block (or after it on its line) goes with that block; Shift-Ctrl-] edits it.
    Thirty-seventh round: such a comment is not drawn as a block (no treeitem, not counted); the block shows it as a popup. */
-import { checkLezerEditor, LezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";
 
@@ -18,9 +18,9 @@ const PRE: Record<string, string> = {
   javascript: "//",
   python: "#",
 };
-const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const ok = (ed: LezerBlockEditor) => expect(checkLezerEditor(ed)).toEqual([]);
-const root = (ed: LezerBlockEditor, name: string): BNode =>
+const text = (ed: EditorInternals) => ed.view.state.doc.toString();
+const ok = (ed: EditorInternals) => expect(checkBlockEditor(ed)).toEqual([]);
+const root = (ed: EditorInternals, name: string): BNode =>
   ed
     .roots()
     .find(
@@ -37,7 +37,7 @@ const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
       ...mods,
     })
   );
-const editKey = (ed: LezerBlockEditor, n: BNode) => {
+const editKey = (ed: EditorInternals, n: BNode) => {
   ed.focusNode(n);
   key(ed.renderer.element(n), "]", {
     ctrlKey: true,

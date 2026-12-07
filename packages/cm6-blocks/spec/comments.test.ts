@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { checkLezerEditor } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/lezer-view";
 import { make } from "./helpers";
 
 const CASES: Record<string, { text: string; comment: string; inside: string }> =
@@ -29,7 +29,7 @@ describe.each(Object.keys(CASES))("comments: %s", (l) => {
     expect(
       ed.view.state.doc.sliceString(ed.roots()[0].from, ed.roots()[0].to)
     ).toBe(CASES[l].comment);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
   test("it can be edited, removed and written around like any root", () => {
     const ed = make(l, CASES[l].text);
@@ -39,7 +39,7 @@ describe.each(Object.keys(CASES))("comments: %s", (l) => {
     expect(ed.roots()[0].kind).toBe("comment");
     ed.removeNode(ed.roots()[0]);
     expect(ed.roots()[0].kind).not.toBe("comment");
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
   test("a comment inside a block is a block of its own, in the list it sits in (fourth round)", () => {
     const ed = make(l, CASES[l].inside);
@@ -51,7 +51,7 @@ describe.each(Object.keys(CASES))("comments: %s", (l) => {
     ed.roots().forEach(walk);
     expect(found).toBe(1);
     expect(ed.view.state.doc.toString()).toContain("inside");
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
   test("writing at the end of a list that ends in a line comment does not put text inside the comment", () => {
     const ed = make(l, CASES[l].inside);
@@ -70,7 +70,7 @@ describe.each(Object.keys(CASES))("comments: %s", (l) => {
     ed.roots().forEach(find);
     expect(slot).not.toBeNull();
     ed.insertText(slot, slot.nodes.length, "x");
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     let comments = 0;
     const count = (n: any) => {
       if (n.kind === "comment") comments++;

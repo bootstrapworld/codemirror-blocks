@@ -9,7 +9,7 @@
 import { make, snapshot, snapshotIn } from "./helpers";
 import { LANGS, mulberry32 } from "./steps";
 import {
-  checkLezerEditor,
+  checkBlockEditor,
   inState,
   nodeInState,
   treeOf,
@@ -39,11 +39,11 @@ describe("a state that is computed and never applied", () => {
     expect(snapshot(ed.doc.program.slots[0].nodes)).toEqual(before);
     expect(snapshotIn(ed, live)).toEqual(before);
     expect(ed.doc.byId.size).toBeGreaterThan(0);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     // and the editor goes on from the live state: an edit after the dropped one reads the live tree
     ed.view.dispatch({ changes: { from: 9, to: 10, insert: "8" } });
     expect(ed.view.state.doc.toString()).toBe("(a 1)\n(b 8)\n(c 3)\n");
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 
   test("the page is not patched for it either", () => {
@@ -52,7 +52,7 @@ describe("a state that is computed and never applied", () => {
     ed.view.state.update({ changes: { from: 8, to: 9, insert: "(x y)" } });
     ed.view.state.update({ changes: { from: 0, to: 6 } });
     expect(ed.view.dom.innerHTML).toBe(html);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 
   test("an applied transaction leaves the state before it as it was", () => {
@@ -76,7 +76,7 @@ describe("a state that is computed and never applied", () => {
     });
     expect(ed.roots()[0]).toBe(prev[0]);
     expect(ed.roots().length).toBe(prev.length + 1);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 
   test("a frozen tree: no write to a published node gets through", () => {
@@ -126,9 +126,9 @@ describe.each(Object.keys(LANGS))("random edits (%s)", (name) => {
       if (rnd() < 0.15 && ed.view.state.doc.length)
         ed.view.dispatch({ changes: { from: 0, to: 1 } });
       for (const s of seen) expect(snapshotIn(ed, s.state)).toEqual(s.snap);
-      if (i % 8 === 7) expect(checkLezerEditor(ed)).toEqual([]);
+      if (i % 8 === 7) expect(checkBlockEditor(ed)).toEqual([]);
     }
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 });
 
@@ -174,7 +174,7 @@ describe.each(Object.keys(LANGS))("id index of every state (%s)", (name) => {
     for (const s of seen) agree(s);
     // (the rank of a root always says where it is: the map of a state's roots, the fallback, was never needed)
     expect(ed.stats().indexStatesBuilt).toBe(0);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 });
 

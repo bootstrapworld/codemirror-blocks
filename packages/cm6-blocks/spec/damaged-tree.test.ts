@@ -5,7 +5,7 @@
  */
 import { undoDepth, redoDepth } from "@codemirror/commands";
 import { make } from "./helpers";
-import { structureOf, type LezerBlockEditor } from "../src/lezer-view";
+import { structureOf, type EditorInternals } from "../src/lezer-view";
 import { FIX_ERRORS } from "../src/edit-guard";
 import { walk } from "../src/doc";
 import type { BNode } from "../src/types";
@@ -39,7 +39,7 @@ const clip = (type: string, data: { v: string }): Event => {
   });
   return e;
 };
-const find = (ed: LezerBlockEditor, src: string): BNode => {
+const find = (ed: EditorInternals, src: string): BNode => {
   const t = ed.view.state.doc.toString();
   let out: BNode | null = null;
   structureOf(ed)
@@ -84,7 +84,7 @@ function setup(l: Lang, src: string) {
   expect(structureOf(ed).errorCount(view.state)).toBeGreaterThan(0);
   return { ed, view, sel };
 }
-function snap(ed: LezerBlockEditor) {
+function snap(ed: EditorInternals) {
   const v = ed.view;
   const m = v.state.selection.main;
   return {
@@ -95,7 +95,7 @@ function snap(ed: LezerBlockEditor) {
     r: redoDepth(v.state),
   };
 }
-const fix = (ed: LezerBlockEditor, l: Lang): void => {
+const fix = (ed: EditorInternals, l: Lang): void => {
   ed.view.dispatch({
     changes: {
       from: ed.view.state.doc.length - P[l].junk.length,

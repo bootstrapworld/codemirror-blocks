@@ -1,22 +1,22 @@
 /** @jest-environment jsdom */
 /* Sixth round, step 3: a click on a literal opens its edit box (the old editor's `normallyEditable`); a compound block only gets focus. */
-import { checkLezerEditor, LezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
 import { walk } from "../src/doc";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
-const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const all = (ed: LezerBlockEditor): BNode[] => {
+const text = (ed: EditorInternals) => ed.view.state.doc.toString();
+const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o;
 };
-const lit = (ed: LezerBlockEditor, s: string): BNode =>
+const lit = (ed: EditorInternals, s: string): BNode =>
   all(ed).filter(
     (n) => n.kind === "literal" && text(ed).slice(n.from, n.to) === s
   )[0];
-const g = (ed: LezerBlockEditor): BNode =>
+const g = (ed: EditorInternals): BNode =>
   all(ed).filter(
     (n) =>
       n.slots.length > 0 && /^[(]?g[( ]2/.test(text(ed).slice(n.from, n.to))
@@ -35,7 +35,7 @@ const fire = (el: Element, type: string, x: number) =>
       clientY: 10,
     })
   );
-const input = (ed: LezerBlockEditor) =>
+const input = (ed: EditorInternals) =>
   ed.view.dom.querySelector("input.blocks-edit") as HTMLInputElement | null;
 
 describe.each(LANGS)("click edits a literal: %s", (l) => {
@@ -52,7 +52,7 @@ describe.each(LANGS)("click edits a literal: %s", (l) => {
       })
     );
     expect(text(ed)).toContain("29");
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
   test("a click on an already focused literal opens the box too", () => {
     const ed = make(l);

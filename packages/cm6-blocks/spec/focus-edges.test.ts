@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 // Focus follows a replaced block (user decision 2026-11-23): the edges. See spec/focus-api.test.ts for the rule itself.
 import { make } from "./helpers";
-import type { LezerBlockEditor } from "../src/lezer-view";
+import type { EditorInternals } from "../src/lezer-view";
 import type { BNode } from "../src/types";
 import { walk } from "../src/doc";
 
@@ -17,14 +17,14 @@ const TWO: Record<string, string> = {
   javascript: "a(1);\nb(2);",
   python: "a(1)\nb(2)",
 };
-const roots = (ed: LezerBlockEditor): BNode[] =>
+const roots = (ed: EditorInternals): BNode[] =>
   ed.roots().filter((r) => r.kind !== "error");
-const all = (ed: LezerBlockEditor): BNode[] => {
+const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o.filter((n) => n.kind !== "error");
 };
-const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
+const text = (ed: EditorInternals) => ed.view.state.doc.toString();
 const active = () => document.activeElement as HTMLElement;
 
 describe.each(["scheme", "wescheme", "javascript", "python"])(

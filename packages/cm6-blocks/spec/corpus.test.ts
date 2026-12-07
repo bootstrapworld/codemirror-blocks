@@ -12,7 +12,7 @@ import { parser as pp } from "@lezer/python";
 import { schemeTable } from "../src/lang-scheme";
 import { javascriptTable } from "../src/lang-javascript";
 import { pythonTable } from "../src/lang-python";
-import { createLezerBlockEditor, checkLezerEditor } from "../src/lezer-view";
+import { createBlockEditor, checkBlockEditor } from "../src/lezer-view";
 import {
   corpora,
   emptyCoverage,
@@ -121,9 +121,9 @@ const WORDS: Record<string, string[]> = {
         document.body.appendChild(parent);
         const log: string[] = [];
         try {
-          const ed = createLezerBlockEditor(parent, f.text, { parser, table });
+          const ed = createBlockEditor(parent, f.text, { parser, table });
           const check = (what: string) => {
-            const p = checkLezerEditor(ed);
+            const p = checkBlockEditor(ed);
             if (p.length) {
               failures++;
               if (detail.length < 6)
@@ -206,7 +206,7 @@ const WORDS: Record<string, string[]> = {
       if (big) {
         const parent = document.createElement("div");
         document.body.appendChild(parent);
-        const ed = createLezerBlockEditor(parent, big.text, { parser, table });
+        const ed = createBlockEditor(parent, big.text, { parser, table });
         const times: number[] = [];
         for (let i = 0; i < 9; i++) {
           const at = Math.floor(ed.view.state.doc.length / 2);

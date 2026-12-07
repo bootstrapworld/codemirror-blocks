@@ -1,11 +1,11 @@
 /** @jest-environment jsdom */
-import { createLezerBlockEditor } from "../src/lezer-view";
+import { createBlockEditor } from "../src/lezer-view";
 import { OPTS } from "./helpers";
 
 test("block mode: Left from a block with nothing to collapse says the parent", () => {
   const parent = document.createElement("div");
   document.body.appendChild(parent);
-  const ed = createLezerBlockEditor(parent, "(f (g 1) 2)", OPTS.scheme);
+  const ed = createBlockEditor(parent, "(f (g 1) 2)", OPTS.scheme);
   const all: ReturnType<typeof ed.roots> = [];
   const walk = (n: (typeof all)[number]): void => {
     all.push(n);

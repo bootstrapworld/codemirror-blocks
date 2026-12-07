@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 /* Selection and collapse as CodeMirror state: two immutable id sets (src/id-state.ts), read by the renderer, changed by effects. */
-import { checkLezerEditor, LezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
 import { walk } from "../src/doc";
 import {
   changeCollapsed,
@@ -14,14 +14,14 @@ import { setSoundsOn, soundField } from "../src/sound-state";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";
 
-const all = (ed: LezerBlockEditor): BNode[] => {
+const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o;
 };
-const calls = (ed: LezerBlockEditor): BNode[] =>
+const calls = (ed: EditorInternals): BNode[] =>
   all(ed).filter((n) => n.slots.some((q) => q.name === "args"));
-const picked = (ed: LezerBlockEditor): ReadonlySet<number> =>
+const picked = (ed: EditorInternals): ReadonlySet<number> =>
   ed.view.state.field(selectionField);
 
 describe("selection field", () => {
@@ -36,7 +36,7 @@ describe("selection field", () => {
     ed.view.dispatch({ effects: setSelection.of(new Set()) });
     expect(picked(ed).size).toBe(0);
     expect(ed.renderer.element(n).getAttribute("aria-selected")).toBe("false");
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 
   it("is copy on write: the old set is never changed", () => {
@@ -60,7 +60,7 @@ describe("selection field", () => {
     expect(picked(ed).has(last.id)).toBe(false);
     for (const n of ed.renderer.selected())
       expect(ed.doc.byId.get(n.id)).toBe(n);
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 
   it("is independent in two editors", () => {
@@ -84,7 +84,7 @@ describe("selection field", () => {
 });
 
 describe("collapsed field", () => {
-  const folded = (ed: LezerBlockEditor): ReadonlySet<number> =>
+  const folded = (ed: EditorInternals): ReadonlySet<number> =>
     ed.view.state.field(collapsedField);
 
   it("is readable from the view state, and an effect changes it and paints", () => {
@@ -99,7 +99,7 @@ describe("collapsed field", () => {
     expect(el.classList.contains("blocks-collapsed")).toBe(true);
     ed.view.dispatch({ effects: setCollapsed.of(new Set()) });
     expect(el.getAttribute("aria-expanded")).toBe("true");
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 
   it("is copy on write, and collapseAll is one new set", () => {

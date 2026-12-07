@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 /* CodeMirror's fold keys are aliases in block mode: fold / unfold the focused block, fold all / unfold all. */
-import { LezerBlockEditor } from "../src/lezer-view";
+import { EditorInternals } from "../src/lezer-view";
 import { commandOf } from "../src/keys";
 import { walk } from "../src/doc";
 import { make } from "./helpers";
@@ -10,12 +10,12 @@ const key = (el: Element, init: KeyboardEventInit) =>
   el.dispatchEvent(
     new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init })
   );
-const all = (ed: LezerBlockEditor): BNode[] => {
+const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o;
 };
-const closed = (ed: LezerBlockEditor) =>
+const closed = (ed: EditorInternals) =>
   all(ed).filter(
     (n) =>
       n.slots.length > 0 &&

@@ -16,7 +16,7 @@ describe("the mode field", () => {
     const s = ed.view.state.field(modeField);
     expect(s.mode).toBe("text");
     expect(s.entryDoc?.eq(ed.view.state.doc)).toBe(true);
-    expect(ed.isBlockMode()).toBe(false);
+    expect(ed.mode === "blocks").toBe(false);
     ed.setMode("blocks");
     expect(ed.view.state.field(modeField)).toEqual({
       mode: "blocks",

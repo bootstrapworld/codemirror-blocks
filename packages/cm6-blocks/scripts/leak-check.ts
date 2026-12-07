@@ -9,7 +9,7 @@
  * (spec/destroy.test.ts is the cheap regression test of the same: listeners balanced, WeakRef canaries.)
  */
 import { installDom, closeDom } from "./parse-fuzz";
-import { checkLezerEditor, createLezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, createBlockEditor } from "../src/lezer-view";
 import { LANGS } from "../spec/steps";
 import { longProgram, mulberry32, type Lang } from "../spec/soak-gen";
 
@@ -49,7 +49,7 @@ async function main(): Promise<void> {
   for (let c = 1; c <= cycles; c++) {
     if (fresh && c > 1) installDom();
     const host = document.body.appendChild(document.createElement("div"));
-    const ed = createLezerBlockEditor(host, text, L.opts);
+    const ed = createBlockEditor(host, text, L.opts);
     const rs = ed.roots();
     if (work) {
       // a workout: edits, a focus, a selection, collapse, a mode switch, the check, a second editor
@@ -59,14 +59,14 @@ async function main(): Promise<void> {
       if (r[1]) ed.focusNode(r[1]);
       if (r[2]) ed.toggleSelect(r[2]);
       if (r[0]) ed.collapse(r[0], true);
-      ed.setBlockMode(false);
-      ed.setBlockMode(true);
+      ed.setMode(false);
+      ed.setMode(true);
       ed.remeasureHeights();
       ed.summarizeProgram();
-      checkLezerEditor(ed);
+      checkBlockEditor(ed);
       void rs;
       const h2 = document.body.appendChild(document.createElement("div"));
-      const e2 = createLezerBlockEditor(h2, text, L.opts);
+      const e2 = createBlockEditor(h2, text, L.opts);
       canaries.push(new WeakRef(e2));
       e2.destroy();
       h2.remove();

@@ -4,7 +4,7 @@
  * down to what is needed: the fault depends on how much text there is around the edit.
  */
 import { TreeFragment } from "@lezer/common";
-import { checkLezerEditor, createLezerBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor, createBlockEditor } from "../src/lezer-view";
 import { javascriptParser } from "../src/lang-javascript";
 import { LANGS, shape } from "./steps";
 
@@ -35,13 +35,13 @@ it("soak seed 4525669: an edit inside a comment that makes Lezer hold a name ins
     javascriptParser.parse(doc).toString()
   );
 
-  const ed = createLezerBlockEditor(host(), old, {
+  const ed = createBlockEditor(host(), old, {
     ...LANGS.javascript.opts,
     freshParseBelow: 0,
   });
   ed.view.dispatch({ changes: { from: at, insert: INSERT } });
-  expect(checkLezerEditor(ed)).toEqual([]);
-  const ref = createLezerBlockEditor(host(), doc, {
+  expect(checkBlockEditor(ed)).toEqual([]);
+  const ref = createBlockEditor(host(), doc, {
     ...LANGS.javascript.opts,
     freshParseBelow: 0,
   });

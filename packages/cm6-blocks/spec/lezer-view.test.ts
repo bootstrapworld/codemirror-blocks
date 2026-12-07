@@ -2,11 +2,11 @@
 import { redo, undo } from "@codemirror/commands";
 import { walk } from "../src/doc";
 import {
-  createLezerBlockEditor,
-  checkLezerEditor,
+  createBlockEditor,
+  checkBlockEditor,
   divergences,
-  LezerBlockEditor,
-  LezerOptions,
+  EditorInternals,
+  InternalOptions,
 } from "../src/lezer-view";
 import type { BNode } from "../src/types";
 import { BIG } from "../demo/samples";
@@ -28,11 +28,11 @@ if (!Range.prototype.getClientRects)
 if (!Range.prototype.getBoundingClientRect)
   Range.prototype.getBoundingClientRect = () => zeroRect as DOMRect;
 
-const made: LezerBlockEditor[] = [];
-function make(opts: LezerOptions, text: string): LezerBlockEditor {
+const made: EditorInternals[] = [];
+function make(opts: InternalOptions, text: string): EditorInternals {
   const parent = document.createElement("div");
   document.body.appendChild(parent);
-  const ed = createLezerBlockEditor(
+  const ed = createBlockEditor(
     parent,
     text,
     process.env.CMB_NORECONCILE ? { ...opts, reconcile: false } : opts
@@ -42,15 +42,15 @@ function make(opts: LezerOptions, text: string): LezerBlockEditor {
 }
 afterEach(() => {
   while (made.length) {
-    const ed = made.pop() as LezerBlockEditor;
+    const ed = made.pop() as EditorInternals;
     const parent = ed.view.dom.parentElement;
     ed.destroy();
     parent?.remove();
   }
 });
-const textOf = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const ok = (ed: LezerBlockEditor) => expect(checkLezerEditor(ed)).toEqual([]);
-const els = (ed: LezerBlockEditor) =>
+const textOf = (ed: EditorInternals) => ed.view.state.doc.toString();
+const ok = (ed: EditorInternals) => expect(checkBlockEditor(ed)).toEqual([]);
+const els = (ed: EditorInternals) =>
   ed
     .roots()
     .filter((r) => r.kind !== "error")
@@ -181,10 +181,10 @@ describe.each(Object.keys(LANGS))("lezer editor: %s", (name) => {
 
   test("block mode off and on", () => {
     const ed = make(L.opts, START);
-    ed.setBlockMode(false);
+    ed.setMode(false);
     expect(ed.view.dom.querySelectorAll(".blocks-node").length).toBe(0);
     ed.view.dispatch({ changes: { from: 0, insert: L.snippets[0] + "\n" } });
-    ed.setBlockMode(true);
+    ed.setMode(true);
     ok(ed);
     expect(ed.view.dom.querySelectorAll(".blocks-node").length).toBeGreaterThan(
       0
@@ -248,7 +248,7 @@ function fuzz(
             { cause: e }
           );
         }
-        const problems = checkLezerEditor(ed);
+        const problems = checkBlockEditor(ed);
         if (problems.length) {
           throw new Error(
             `seed ${seed} step ${i}: ${problems.join("; ")}\ntext: ${JSON.stringify(ed.view.state.doc.toString())}\nlog:\n  ${log.join("\n  ")}`

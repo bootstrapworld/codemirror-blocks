@@ -5,22 +5,22 @@
  * previous sibling) and Alt-S (select all siblings) are commands of block mode too, working on the block selection.
  */
 import { walk } from "../src/doc";
-import type { LezerBlockEditor } from "../src/lezer-view";
+import type { EditorInternals } from "../src/lezer-view";
 import { make, TEXT } from "./helpers";
 import type { BNode } from "../src/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
-const text = (ed: LezerBlockEditor) => ed.view.state.doc.toString();
-const all = (ed: LezerBlockEditor): BNode[] => {
+const text = (ed: EditorInternals) => ed.view.state.doc.toString();
+const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o;
 };
-const lit = (ed: LezerBlockEditor, src: string): BNode =>
+const lit = (ed: EditorInternals, src: string): BNode =>
   all(ed).find(
     (n) => n.kind === "literal" && text(ed).slice(n.from, n.to) === src
   )!;
-const press = (ed: LezerBlockEditor, init: KeyboardEventInit) => {
+const press = (ed: EditorInternals, init: KeyboardEventInit) => {
   const n = ed.focusedNode()!;
   ed.renderer
     .element(n)
@@ -29,22 +29,22 @@ const press = (ed: LezerBlockEditor, init: KeyboardEventInit) => {
     );
 };
 const ALT = { altKey: true };
-const grow = (ed: LezerBlockEditor) =>
+const grow = (ed: EditorInternals) =>
   press(ed, { key: "=", code: "Equal", ...ALT });
-const shrink = (ed: LezerBlockEditor) =>
+const shrink = (ed: EditorInternals) =>
   press(ed, { key: "-", code: "Minus", ...ALT });
-const extend = (ed: LezerBlockEditor, dir: "Down" | "Up") =>
+const extend = (ed: EditorInternals, dir: "Down" | "Up") =>
   press(ed, {
     key: `Arrow${dir}`,
     ctrlKey: true,
     shiftKey: true,
     ...ALT,
   });
-const siblings = (ed: LezerBlockEditor) =>
+const siblings = (ed: EditorInternals) =>
   press(ed, { key: "s", code: "KeyS", ...ALT });
-const picked = (ed: LezerBlockEditor) =>
+const picked = (ed: EditorInternals) =>
   ed.selectedBlocks().map((n) => text(ed).slice(n.from, n.to));
-const ids = (ed: LezerBlockEditor) => ed.selectedBlocks().map((n) => n.id);
+const ids = (ed: EditorInternals) => ed.selectedBlocks().map((n) => n.id);
 
 describe.each(LANGS)("block mode keys from structured mode: %s", (l) => {
   test("Alt-Space is Space; Ctrl-Alt-Right / Left are Right / Left", () => {
@@ -154,7 +154,7 @@ describe.each(LANGS)("block mode keys from structured mode: %s", (l) => {
 });
 
 describe("refusals say why (block mode)", () => {
-  const beeps = (ed: LezerBlockEditor): string[] => {
+  const beeps = (ed: EditorInternals): string[] => {
     const b: string[] = [];
     ed.options.playSound = (s: string, e: string) => {
       if (s === "beep") b.push(e);
@@ -162,7 +162,7 @@ describe("refusals say why (block mode)", () => {
     ed.setSounds(true);
     return b;
   };
-  const last = (ed: LezerBlockEditor) => ed.said[ed.said.length - 1];
+  const last = (ed: EditorInternals) => ed.said[ed.said.length - 1];
   const mac = { code: "Equal", key: "≠" };
   test("grow: a top-level block selects itself, then all the top-level blocks, then refuses", () => {
     const ed = make("scheme", "(f 1)\n(g 2)\n");

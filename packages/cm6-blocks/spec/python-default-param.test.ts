@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 /* Fortieth round: a Python default parameter `final=False` (also `a: int = 1`, `lambda x=1: x`) is ONE block with a name and a value. */
-import { checkLezerEditor } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/lezer-view";
 import { walk } from "../src/doc";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";
@@ -32,7 +32,7 @@ describe("python default parameters", () => {
     expect(slot(d, "name").nodes[0].value).toBe("final");
     expect(slot(d, "value").nodes[0].value).toBe("False");
     expect(slot(ps[2], "annotation").nodes[0].value).toBe("int");
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
     const el = ed.view.dom.querySelector('[aria-label="final equals False"]');
     expect(el).not.toBeNull();
     expect(el!.getAttribute("aria-posinset")).toBe("2");
@@ -48,7 +48,7 @@ describe("python default parameters", () => {
       const ed = make("python", src);
       ed.removeNode(find(ed, "assign")[0]);
       expect(ed.view.state.doc.toString()).toBe(want);
-      expect(checkLezerEditor(ed)).toEqual([]);
+      expect(checkBlockEditor(ed)).toEqual([]);
     }
   });
 
@@ -66,7 +66,7 @@ describe("python default parameters", () => {
       const d = find(ed, "assign").find((n) => n.slots.length === 3)!;
       ed.removeNode(slot(d, "value").nodes[0]);
       expect(ed.view.state.doc.toString()).toBe(want);
-      expect(checkLezerEditor(ed)).toEqual([]);
+      expect(checkBlockEditor(ed)).toEqual([]);
     }
   });
 
@@ -83,7 +83,7 @@ describe("python default parameters", () => {
     expect(ed.view.state.doc.toString()).toBe(
       "def f(a = 1):\n    pass\ng = lambda x=1, y=2: x\n"
     );
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 
   test("moveNode of a default parameter moves the pair; the text round-trips", () => {
@@ -93,7 +93,7 @@ describe("python default parameters", () => {
     expect(ed.view.state.doc.toString()).toBe(
       "def f(a, b, final=False):\n    pass\n"
     );
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 
   test("a value can be replaced, text edits keep the oracle clean", () => {
@@ -104,6 +104,6 @@ describe("python default parameters", () => {
       "def f(a, final=True):\n    pass\n"
     );
     ed.view.dispatch({ changes: { from: 6, to: 7, insert: "bb" } });
-    expect(checkLezerEditor(ed)).toEqual([]);
+    expect(checkBlockEditor(ed)).toEqual([]);
   });
 });
