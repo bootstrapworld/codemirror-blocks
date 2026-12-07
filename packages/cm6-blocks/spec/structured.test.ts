@@ -244,3 +244,24 @@ describe("structured mode: the view", () => {
     expect(marks(ed, "cmb-struct-error")).toBeGreaterThan(0);
   });
 });
+
+test("a move out to a parent of the same kind is announced", () => {
+  expect(shouldAnnounce("call", { key: "call" }, false, true)).toBe(true);
+  expect(shouldAnnounce("call", { key: "call" }, false, false)).toBe(false);
+  expect(shouldAnnounce("call", { key: "call" }, true, true)).toBe(false);
+});
+
+test("moving to a parent of the same kind reads the parent, not its last child", () => {
+  const text = "(f (g 1) (g 2))";
+  const ed = make("scheme", text);
+  const q = structureOf(ed);
+  // the inner call `(g 2)` selected, then its parent `(f ...)`... : the whole program's call
+  const inner = text.indexOf("(g 2)");
+  const sel = { anchor: inner, head: inner + 5 };
+  const a = q.announcement(ed.view.state, sel.anchor, sel.head);
+  expect(a?.text).toMatch(/2 of 2/);
+  const outer = q.announcement(ed.view.state, 0, text.length);
+  expect(outer?.node.from).toBe(0);
+  expect(outer?.node.to).toBe(text.length);
+  expect(outer?.text).toMatch(/at level 1/);
+});

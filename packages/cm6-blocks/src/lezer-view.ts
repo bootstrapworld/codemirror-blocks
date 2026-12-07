@@ -5402,6 +5402,17 @@ export function createLezerBlockEditor(
   listen(view.scrollDOM, "scroll", checkDrawnLater);
   listen(view.dom, "focusin", ((e: FocusEvent) => {
     const n = renderer.nodeOf(e.target as Element);
+    // focus came to a block that holds the one that had it (Left, Up, a click on the parent): its reader may not read an ancestor's label, so it is said
+    const from = e.relatedTarget as Element | null;
+    const was =
+      from && view.contentDOM.contains(from) ? renderer.nodeOf(from) : null;
+    if (n && was && n !== was && n.kind !== "program") {
+      for (let p = parentOfN(was); p; p = parentOfN(p))
+        if (p.id === n.id) {
+          say(ed.summarizeBlock(n));
+          break;
+        }
+    }
     if (n) lastId = n.id;
     const block = (e.target as Element).closest?.(".blocks-node[data-id]");
     setActive(n && block && view.contentDOM.contains(block) ? block.id : null);
@@ -5982,8 +5993,8 @@ export function structureOf(ed: LezerBlockEditor) {
       structured.highlightRange(h, s, pos),
     bracketPairs: (s: EditorState, pos: number) =>
       structured.bracketPairs(h, s, pos),
-    announcement: (s: EditorState, pos: number) =>
-      structured.announcement(h, s, pos),
+    announcement: (s: EditorState, pos: number, to?: number) =>
+      structured.announcement(h, s, pos, to),
     foldAtLine: (s: EditorState, lineStart: number) =>
       structured.foldAtLine(h, s, lineStart),
     errors: (s: EditorState, from = 0, to = s.doc.length) =>

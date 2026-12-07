@@ -157,9 +157,40 @@ const levelOf = (h: Host, state: EditorState, n: BNode): number => {
 export function announcement(
   h: Host,
   state: EditorState,
-  pos: number
-): { key: string; text: string } | null {
-  const n = caretNode(h, state, pos);
+  pos: number,
+  to: number = pos
+): { key: string; text: string; node: BNode } | null {
+  // a selected range reads as the node it is (a move to a parent selects the parent: the caret at its end is in its last child)
+  let n = caretNode(h, state, pos);
+  if (to !== pos) {
+    const [a, b] = [Math.min(pos, to), Math.max(pos, to)];
+    let c = h.nodeAt(state, a);
+    let found: BNode | null = null;
+    for (let hops = 0; c && c.kind !== "program" && hops < 200; hops++) {
+      const r = h.rangeOf(state, c);
+      if (r && r.from <= a && b <= r.to) {
+        found = c;
+        if (r.from === a && r.to === b) {
+          // (the outermost of the nodes with exactly this range)
+          let o = c;
+          for (
+            let q = h.parentOf(state, c);
+            q && q.kind !== "program";
+            q = h.parentOf(state, q)
+          ) {
+            const qr = h.rangeOf(state, q);
+            if (qr && qr.from === a && qr.to === b) o = q;
+            else break;
+          }
+          found = o;
+          break;
+        }
+        if (r.from < a || r.to > b) break;
+      }
+      c = h.parentOf(state, c);
+    }
+    if (found) n = found;
+  }
   if (!n || n.kind === "program") return null;
   const sl = h.slotOf(state, n);
   const where =
@@ -169,19 +200,22 @@ export function announcement(
   return {
     key: kindKey(n),
     text: `${h.describe(n)}${where}, at level ${levelOf(h, state, n)}`,
+    node: n,
   };
 }
 
 /**
  * The quiet rule: nothing is said while the text changes (typing), nor for a move to a node of the same kind as the last one announced;
- * a move to a node of another kind says it. `last` is the key of the last announced (or silently entered) node.
+ * a move to a node of another kind says it. `last` is the key of the last announced (or silently entered) node. A move OUT to the
+ * parent (`out`) is always said, whatever its kind: a call inside a call is another call, and the reader needs to hear that.
  */
 export function shouldAnnounce(
   last: string | null,
   now: { key: string } | null,
-  docChanged: boolean
+  docChanged: boolean,
+  out = false
 ): boolean {
-  return !docChanged && now !== null && now.key !== last;
+  return !docChanged && now !== null && (out || now.key !== last);
 }
 
 /* ---- folds */
@@ -475,7 +509,13 @@ export function structuredView(h: Host): Extension {
     };
     showPath(view.state);
     let last: string | null =
-      announcement(h, view.state, view.state.selection.main.head)?.key ?? null;
+      announcement(
+        h,
+        view.state,
+        view.state.selection.main.anchor,
+        view.state.selection.main.head
+      )?.key ?? null;
+    let lastNode: BNode | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     return {
       dom,
@@ -487,7 +527,14 @@ export function structuredView(h: Host): Extension {
           // typing is quiet: no announcement, and the node the caret ends in is the new "last"
           if (timer) clearTimeout(timer);
           timer = undefined;
-          last = announcement(h, u.state, pos)?.key ?? null;
+          const a = announcement(
+            h,
+            u.state,
+            u.state.selection.main.anchor,
+            pos
+          );
+          last = a?.key ?? null;
+          lastNode = a?.node ?? null;
           return;
         }
         if (timer) clearTimeout(timer);
@@ -496,13 +543,24 @@ export function structuredView(h: Host): Extension {
           const now = announcement(
             h,
             view.state,
+            view.state.selection.main.anchor,
             view.state.selection.main.head
           );
-          if (shouldAnnounce(last, now, false) && now) {
+          // (the node the caret came from is inside the one it is in now: a move out, to a parent)
+          let out = false;
+          if (now && lastNode && now.node !== lastNode)
+            for (
+              let p: BNode | null = h.parentOf(view.state, lastNode);
+              p && !out;
+              p = h.parentOf(view.state, p)
+            )
+              out = p === now.node;
+          if (shouldAnnounce(last, now, false, out) && now) {
             live.textContent = "";
             live.textContent = now.text;
           }
           last = now?.key ?? last;
+          lastNode = now?.node ?? lastNode;
         }, ANNOUNCE_DELAY);
       },
       destroy() {
