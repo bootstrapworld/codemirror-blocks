@@ -24,8 +24,8 @@ export interface ModeToggleOptions {
   /** the button cycles text -> structured -> blocks -> text (stage A of cm6-plain-mode.md); without it, the old pair: text <-> blocks (structured goes to blocks) */
   cycle?: boolean;
   /**
-   * Spike: the structures are drawn as boxes too, which grow from their extent in the text to the rectangle of their block, taking its look
-   * (and back) while the words float. A function: asked at each switch (a page can turn it on and off). Default off.
+   * The structures are drawn as boxes too, which grow from their extent in the text to the rectangle of their block, taking its look
+   * (and back) while the words float. A function: asked at each switch (a page can turn it on and off). Default on; `false` is the morph of the words alone.
    */
   outlines?: boolean | (() => boolean);
 }
@@ -210,6 +210,10 @@ export function mountModeToggle(
   options: ModeToggleOptions = {}
 ): ModeToggle {
   const cycle = !!options.cycle;
+  const outlinesOn = (): boolean =>
+    typeof options.outlines === "function"
+      ? options.outlines()
+      : (options.outlines ?? true);
   /** the look of the blocks of each kind, as last seen (for the outlines of the text) */
   const looks = new Map<string, Look>();
   const doc = root.ownerDocument;
@@ -287,13 +291,7 @@ export function mountModeToggle(
           return () => view.lineBlockAt(pos).top + pad - off;
         },
       },
-      ...((
-        typeof options.outlines === "function"
-          ? options.outlines()
-          : options.outlines
-      )
-        ? { outlines: outlineSource(ed, looks) }
-        : {}),
+      ...(outlinesOn() ? { outlines: outlineSource(ed, looks) } : {}),
     });
   };
   const onClick = (): void => {
