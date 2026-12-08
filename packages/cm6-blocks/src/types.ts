@@ -10,7 +10,40 @@
  * nothing compares an old tree with a new one.
  */
 
-/** A node of the tree. It is mutable, and its `id` never changes. */
+/**
+ * A block, as a page or a language sees it. Read only, and good until the next change: hold its `id`, which never changes.
+ */
+export interface ReadonlyNode {
+  readonly id: number;
+  /** what it is: "literal", "blank", "call", "define", ..., "program" (the root), "error" (text that does not parse) */
+  readonly kind: string;
+  /** offsets in the document */
+  readonly from: number;
+  readonly to: number;
+  readonly parent: ReadonlyNode | null;
+  /** the slot of `parent` this node is in (null for the program) */
+  readonly slot: ReadonlySlot | null;
+  /** the children, in the order they are written in the text */
+  readonly slots: readonly ReadonlySlot[];
+  /** for a literal or a blank: its text as written */
+  readonly value?: string;
+  /** for a literal: "number" | "string" | "symbol" | "boolean" | "char" | "other" */
+  readonly dataType?: string;
+  /** the word drawn at the head of a compound node (`define`, `if`); none for a call */
+  readonly keyword?: string;
+  /** the brackets it is written in (compound nodes only) */
+  readonly brackets?: "()" | "[]";
+}
+
+/** a named place for children, as a page or a language sees it */
+export interface ReadonlySlot {
+  readonly name: string;
+  readonly kind: "one" | "list";
+  readonly owner: ReadonlyNode;
+  readonly nodes: readonly ReadonlyNode[];
+}
+
+/** the editor's own view of a node (it changes nodes in place). Not exported by the package. */
 export interface BNode {
   readonly id: number;
   /**

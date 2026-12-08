@@ -21,39 +21,42 @@ export type { ErrorReport } from "./error-report";
 export type { SoundName, SoundEvent, SoundPlayer } from "./sound";
 export { mountModeToggle, type ModeToggle } from "./mode";
 export type { Mode } from "./mode-state";
+import {
+  lezerLanguage as makeLanguage,
+  type BlockTable as Table,
+} from "./lezer";
+import type { LezerLanguage } from "./api";
+import type { Parser } from "@lezer/common";
+export type { LezerLanguage, LezerLanguage as Language } from "./api";
+export const lezerLanguage: (parser: Parser, table: Table) => LezerLanguage =
+  makeLanguage;
 export {
-  lezerLanguage,
   lineSeparator,
   localesOf,
   localized,
   withLocales,
   type BlockRow,
   type BlockTable,
-  type LezerLanguage,
   type Locale,
 } from "./lezer";
-export {
-  englishMessages,
-  mergeMessages,
-  messagesOf,
-  type EditorLocale,
-  type Messages,
-} from "./messages";
-export type { BNode, Slot, Language, TextChange } from "./types";
+export { englishMessages, type EditorLocale, type Messages } from "./messages";
+export type {
+  ReadonlyNode as BNode,
+  ReadonlySlot as Slot,
+  TextChange,
+  TextSource,
+} from "./types";
 export { explainError, refusal } from "./explain";
 // the languages that come with the editor, and the look of Scheme (a Scheme-like language draws itself with the same sheet)
-export {
-  scheme,
-  schemeParser,
-  schemeTable,
-  explainBrackets,
-} from "./lang-scheme";
-export {
-  javascript,
-  javascriptParser,
-  javascriptTable,
-} from "./lang-javascript";
-export { python, pythonParser, pythonTable } from "./lang-python";
+import { scheme as schemeLanguage } from "./lang-scheme";
+export const scheme: LezerLanguage = schemeLanguage;
+export { schemeParser, schemeTable, explainBrackets } from "./lang-scheme";
+import { javascript as javascriptLanguage } from "./lang-javascript";
+export const javascript: LezerLanguage = javascriptLanguage;
+export { javascriptParser, javascriptTable } from "./lang-javascript";
+import { python as pythonLanguage } from "./lang-python";
+export const python: LezerLanguage = pythonLanguage;
+export { pythonParser, pythonTable } from "./lang-python";
 export { default as schemeCss } from "./css/scheme.css";
 export { default as statementsCss } from "./css/statements.css";
 

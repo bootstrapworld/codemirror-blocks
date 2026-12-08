@@ -77,6 +77,6 @@ describe("messages", () => {
   });
   test("an error that was there before is not blamed on the edit", () => {
     expect(msg(scheme, "(a\n", 3, "1")).toBeNull();
-    expect(schemeTable.rules?.some((r) => r.name === "explain")).toBe(true);
+    expect(schemeTable.explain).toBeDefined();
   });
 });

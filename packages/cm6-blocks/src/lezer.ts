@@ -9,7 +9,15 @@
 import { messagesOf, type Messages } from "./messages";
 import type { Parser, SyntaxNode, Tree } from "@lezer/common";
 import { BlockNode, makeNode } from "./node";
-import type { BNode, Language, Slot, TextChange, TextSource } from "./types";
+import type {
+  BNode,
+  Language,
+  ReadonlyNode,
+  ReadonlySlot,
+  Slot,
+  TextChange,
+  TextSource,
+} from "./types";
 
 export interface BlockRow {
   kind: string; // BNode.kind
@@ -37,7 +45,7 @@ export interface BlockRow {
   /** bare tokens of the Lezer node that are drawn as modifier words before the keyword (`async`, `static`, `get`) */
   modifiers?: string[];
   brackets?: boolean; // read "()" or "[]" from its first character
-  /**
+  /** EXPERIMENTAL (may change after 1.0).
    * Some of the node's blocks make groups, that go into list slot `slot` as nodes of table row `row`:
    *  - `tokens`: each bare token (`elif`, `else`, `except`) starts a group (its keyword is the token) of the
    *    blocks after it, up to the next token;
@@ -51,20 +59,20 @@ export interface BlockRow {
     sep?: string;
     /** chunks that follow one of these tokens (`from`) stay with the node's own slots */ own?: string[];
   };
-  /**
+  /** EXPERIMENTAL (may change after 1.0).
    * The node is a flat run of tokens whose parts Lezer gives no node (Python's `import a.b as c, d`): its children are cut at the
    * `delims` tokens, and what lies between two delimiters (comments aside) is ONE leaf block of table row `row`, with its source text as
    * its value. A slot can take a chunk by the delimiter that precedes it (`@prev:as`, `@prev:from`; the start of the node is no delimiter).
    */
   chunks?: { delims: string[]; row: string };
-  /**
+  /** EXPERIMENTAL (may change after 1.0).
    * The node is NOT a block: it is spread into its parent's candidates (thirteenth round, the head of a Scheme `define`: `(f a b)`).
    * Its first child (comments aside) goes to the parent as itself, marked "SplitHead"; the children after it are wrapped in ONE block of
    * table row `rest` (marked "SplitRest"), whose range is from the first of them to the end of the last (zero width at the end of the first
    * child when there are none), and which is not written with brackets of its own.
    */
   split?: { rest: string };
-  /**
+  /** EXPERIMENTAL (may change after 1.0).
    * The list of this block has no brackets of its own (the `rest` of a `split`): an empty one is written right after the block's (zero
    * width) place, after a space.
    */
@@ -116,13 +124,13 @@ export interface BlockTable {
    * "default" for the generic rule. Association is derived from the tree and the text, so drawing, editing, move, cut, copy and paste follow it.
    */
   attach?: (ctx: {
-    comment: BNode;
-    before: BNode | null;
-    after: BNode | null;
-    siblings: readonly BNode[];
+    comment: ReadonlyNode;
+    before: ReadonlyNode | null;
+    after: ReadonlyNode | null;
+    siblings: readonly ReadonlyNode[];
     text: TextSource;
-  }) => BNode | null | "default";
-  /**
+  }) => ReadonlyNode | null | "default";
+  /** EXPERIMENTAL (may change after 1.0).
    * Lezer nodes that are not blocks themselves but hold a comma list of items some of which are written `name [: type] OP value`
    * with no node of their own (Python's `ParamList`: `final=False`, `a: int = 1`). Keyed by the Lezer node name: such an item is ONE
    * block of table row `row` (its parts tagged "PairName", "PairType" (what came from a `TypeDef`), "PairValue" for the slots to take).
@@ -130,14 +138,12 @@ export interface BlockTable {
   pairs?: Record<string, { op: string; row: string }>;
   /** how elements of a list are separated, by list-slot name or node kind */
   separators?: Record<string, string>;
-  /**
-   * The handful of rules. Names the adapter knows:
-   *   "kind":      apply(node: SyntaxNode, text: string) => table key | undefined
-   *   "separator": apply(slot: Slot, text: string) => string | undefined
-   *   "explain":   apply(text: string, from: number, to: number) => string | undefined
-   *                (a sentence for the error node at from..to of text; see explain.ts)
-   */
-  rules?: { name: string; apply: (...args: any[]) => any }[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+  /** OPTIONAL: the row (a key of `nodes`) of a Lezer node whose name alone does not say it; undefined: the node's name */
+  kindOf?(node: SyntaxNode, text: string): string | undefined;
+  /** OPTIONAL: what is written between the items of a list slot; undefined: `separators`, else a space (see `lineSeparator`) */
+  separatorFor?(slot: ReadonlySlot, text: string): string | undefined;
+  /** OPTIONAL: a sentence for the parse error at `from`..`to` of `text`; undefined: the editor's own */
+  explain?(text: string, from: number, to: number): string | undefined;
   /**
    * OPTIONAL: other spoken languages the editor can say this language in, by code ("es"): the table's own words are the base language
    * (`baseLocale`, English by default). A host picks one with the editor's `locale` option or `ed.setLocale`; see `Locale`, `localized`.
@@ -160,8 +166,8 @@ export interface Locale {
   nodes?: Record<string, { label?: string; describe?: string }>;
   words?: BlockTable["words"];
   messages?: Partial<Messages>;
-  /** the explain rule (see `BlockTable.rules`): replaces the table's */
-  explain?: (...args: any[]) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
+  /** replaces the table's `explain` */
+  explain?(text: string, from: number, to: number): string | undefined;
 }
 
 /** a table with more locales (the table itself is not changed): a translation pack is added to a language this way */
@@ -218,12 +224,7 @@ export function localized(table: BlockTable, code?: string): BlockTable {
     nodes,
     words: loc.words ?? table.words,
     messages: loc.messages ?? table.messages,
-    rules: loc.explain
-      ? [
-          ...(table.rules ?? []).filter((r) => r.name !== "explain"),
-          { name: "explain", apply: loc.explain },
-        ]
-      : table.rules,
+    explain: loc.explain ?? table.explain,
   };
 }
 
@@ -245,7 +246,7 @@ export type LezerLanguage = Language & {
     enter?: (from: number, to: number, key: string) => void,
     inner?: (c: InnerCand) => BNode | null,
     /**
-     * Called for each top-level child of the tree BEFORE its table row is looked for (the "kind" rules cost): an old node it hands
+     * Called for each top-level child of the tree BEFORE its table row is looked for (`kindOf` costs): an old node it hands
      * back is used as it is, and the child is not read at all. What `keep` does, without the check of the row.
      */
     skip?: (from: number, to: number) => BNode | null
@@ -357,15 +358,8 @@ export function lezerLanguage(
         level: level + 1,
       })) ||
     build(cd, text, offset);
-  const rule = (name: string) =>
-    table.rules?.filter((r) => r.name === name) ?? [];
-  const keyOf = (n: SyntaxNode, text: string): string => {
-    for (const r of rule("kind")) {
-      const k = r.apply(n, text);
-      if (k) return k;
-    }
-    return n.name;
-  };
+  const keyOf = (n: SyntaxNode, text: string): string =>
+    table.kindOf?.(n, text) || n.name;
 
   function collect(
     n: SyntaxNode,
@@ -987,11 +981,8 @@ export function separatorFor(
   text: string,
   slot: Slot
 ): string {
-  for (const r of table.rules ?? []) {
-    if (r.name !== "separator") continue;
-    const s = r.apply(slot, text);
-    if (s !== undefined) return s;
-  }
+  const own = table.separatorFor?.(slot, text);
+  if (own !== undefined) return own;
   return (
     table.separators?.[slot.name] ?? table.separators?.[slot.owner.kind] ?? " "
   );
@@ -1312,20 +1303,19 @@ export function insertEmptyChange(
 }
 
 /**
- * The generic separator rule for statement lists: a newline and the indentation of the first
+ * A `separatorFor` for statement lists: a newline and the indentation of the first
  * statement; or `inline` when that statement is not first on its line (`{ a(); b(); }`), if given.
  */
-export const lineSeparator = (inline?: string) => ({
-  name: "separator",
-  apply(slot: Slot, text: string): string | undefined {
+export const lineSeparator =
+  (inline?: string) =>
+  (slot: ReadonlySlot, text: string): string | undefined => {
     if (slot.name !== "body" || !slot.nodes.length) return undefined;
     const at = slot.nodes[0].from;
     const before = text.slice(text.lastIndexOf("\n", at - 1) + 1, at);
     return inline !== undefined && /\S/.test(before)
       ? inline
       : "\n" + before.replace(/\S.*$/, "");
-  },
-});
+  };
 
 /** the source of template `name`: holes become the table's blank; also the offset of the first hole (-1: none) */
 export function fillTemplate(

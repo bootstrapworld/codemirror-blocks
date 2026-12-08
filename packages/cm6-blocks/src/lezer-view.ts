@@ -270,6 +270,13 @@ export interface EditorInternals extends BlockEditor {
   /** the message of the last edit the keyboard or mouse could not make (e.g. insert into an empty list) */
   lastError: string | null;
 
+  roots(): BNode[];
+  selection(): BNode[];
+  selectedBlocks(): BNode[];
+  commentOf(node: BNode): BNode | null;
+  focusedNode(): BNode | null;
+  lastFocused(): BNode | null;
+  insertText(slot: Slot, index: number, snippet: string): void;
   parentOfNode(n: BNode): BNode | null;
   slotOfNode(n: BNode): Slot | null;
 
@@ -1427,7 +1434,9 @@ export function createBlockEditor(
         },
       });
       if (r === null) return null;
-      if (r !== "default") return ok(r) && sibs.includes(r) ? r : null;
+      // (the language is given the nodes read only: what it hands back is one of them)
+      const own = r as BNode | "default";
+      if (own !== "default") return ok(own) && sibs.includes(own) ? own : null;
     }
     if (ok(prev) && trailing(prev, c)) return prev;
     if (
@@ -4040,7 +4049,7 @@ export function createBlockEditor(
       table.nodes = fresh.nodes;
       table.words = fresh.words;
       table.messages = fresh.messages;
-      table.rules = fresh.rules;
+      table.explain = fresh.explain;
       for (const k of Object.keys(msg)) delete (msg as never)[k];
       Object.assign(msg, messagesOf(table.messages));
       // (what a screen reader says of each drawn block is the language's words: said again)

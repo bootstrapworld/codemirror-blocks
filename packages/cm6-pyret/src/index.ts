@@ -492,7 +492,8 @@ export const pyretTable: BlockTable = {
     roots: "\n",
   },
   statementSlots: ["body", "roots"],
-  rules: [{ name: "explain", apply: explainPyret }, lineSeparator()],
+  explain: explainPyret,
+  separatorFor: lineSeparator(),
   templates: {
     variable: { text: "${name|x} = ${value}", kind: "assign", stmt: true },
     function: {
@@ -544,4 +545,4 @@ export const pyretTable: BlockTable = {
   },
 };
 
-export const pyret = lezerLanguage(pyretParser as never, pyretTable);
+export const pyret = lezerLanguage(pyretParser, pyretTable);

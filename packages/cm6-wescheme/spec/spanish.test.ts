@@ -13,7 +13,7 @@ import {
   lezerLanguage,
   localized,
   withLocales,
-  type BNode,
+  type BNode as ReadonlyNode,
 } from "@bootstrapworld/cm6-blocks";
 
 // (Spanish is a locale of its own: the host adds it)
@@ -24,7 +24,7 @@ const weschemeSpanish6 = lezerLanguage(
 );
 const say = (text: string): string[] =>
   weschemeSpanish6.parse(text).map((n) => weschemeSpanish6.describe(n));
-const shape = (n: BNode): string =>
+const shape = (n: ReadonlyNode): string =>
   n.kind +
   (n.value !== undefined ? `:${n.value}` : "") +
   (n.slots.length

@@ -4,15 +4,19 @@
  * with error nodes. So: an edit "does not parse" when the text with the edit
  * applied has MORE error nodes than the text before it, counting only the
  * top-level forms that touch the edited range. The message comes from the
- * table's optional "explain" rule (`apply(text, from, to) => string | undefined`),
+ * table's optional `explain`,
  * else a generic sentence.
  */
-import type { BNode, Language, TextChange } from "./types";
+import type { ReadonlyNode, TextChange } from "./types";
 import type { BlockTable } from "./lezer";
 
-export const errorsIn = (roots: BNode[], a: number, b: number): BNode[] => {
-  const out: BNode[] = [];
-  const go = (n: BNode) => {
+export const errorsIn = (
+  roots: readonly ReadonlyNode[],
+  a: number,
+  b: number
+): ReadonlyNode[] => {
+  const out: ReadonlyNode[] = [];
+  const go = (n: ReadonlyNode) => {
     if (n.kind === "error") out.push(n);
     for (const s of n.slots) for (const k of s.nodes) go(k);
   };
@@ -34,13 +38,10 @@ export const END_MESSAGE =
 export function explainError(
   table: BlockTable | undefined,
   text: string,
-  e: BNode
+  e: ReadonlyNode
 ): string {
-  for (const r of table?.rules ?? []) {
-    if (r.name !== "explain") continue;
-    const m = r.apply(text, e.from, e.to);
-    if (m) return m;
-  }
+  const own = table?.explain?.(text, e.from, e.to);
+  if (own) return own;
   if (e.to === e.from || e.from >= text.trimEnd().length) return END_MESSAGE;
   const token = text.slice(e.from, e.to).split(/\s/)[0];
   return `Unexpected "${token}" at ${place(text, e.from)}`;
@@ -48,19 +49,22 @@ export function explainError(
 
 /** the message that refuses `change` of `text`, or null if the edit parses */
 export function refusal(
-  language: Language & { table?: BlockTable },
+  language: {
+    parse(text: string): readonly ReadonlyNode[];
+    table?: BlockTable;
+  },
   text: string,
   change: TextChange
 ): string | null {
   const next =
     text.slice(0, change.from) + change.insert + text.slice(change.to);
-  let now: BNode[];
+  let now: readonly ReadonlyNode[];
   try {
     now = language.parse(next);
   } catch {
     return END_MESSAGE;
   }
-  let before: BNode[] = [];
+  let before: readonly ReadonlyNode[] = [];
   try {
     before = language.parse(text);
   } catch {

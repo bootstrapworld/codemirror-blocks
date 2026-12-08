@@ -490,7 +490,10 @@ describe("WeScheme in the soak", () => {
         },
       });
       expect(bad ? code : "").toBe("");
-      const walk = (n: { kind: string; slots: { nodes: unknown[] }[] }) => {
+      const walk = (n: {
+        kind: string;
+        slots: readonly { nodes: readonly unknown[] }[];
+      }) => {
         kinds.add(n.kind);
         for (const s of n.slots) for (const k of s.nodes) walk(k as never);
       };

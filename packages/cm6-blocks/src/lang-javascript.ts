@@ -438,35 +438,28 @@ export const javascriptTable: BlockTable = {
     roots: "\n",
     parts: "; ",
   },
-  rules: [
-    {
-      name: "kind",
-      apply: (n: SyntaxNode) =>
-        n.name === "ForStatement" && n.getChild("ForOfSpec")
-          ? "ForOf"
-          : n.name === "ForStatement" && n.getChild("ForInSpec")
-            ? "ForIn"
-            : n.name === "AssignmentExpression" && n.getChild("UpdateOp")
-              ? "UpdateAssign"
-              : n.name === "MemberExpression" && n.getChild("[")
-                ? "Index"
-                : n.name === "ExportDeclaration" && n.getChild("from")
-                  ? "ExportFrom"
-                  : n.name === "ExportDeclaration" && n.getChild("default")
-                    ? "ExportDefault"
-                    : n.name === "ImportDeclaration" && !n.getChild("from")
-                      ? "ImportBare"
-                      : n.name === "Property" && n.getChild("ParamList")
-                        ? "MethodDeclaration"
-                        : /^(typeof|void|delete|instanceof|in)$/.test(n.name) &&
-                            /^(Unary|Binary)Expression$/.test(
-                              n.parent?.name ?? ""
-                            )
-                          ? "KwOp"
-                          : undefined,
-    },
-    lineSeparator(" "),
-  ],
+  kindOf: (n: SyntaxNode) =>
+    n.name === "ForStatement" && n.getChild("ForOfSpec")
+      ? "ForOf"
+      : n.name === "ForStatement" && n.getChild("ForInSpec")
+        ? "ForIn"
+        : n.name === "AssignmentExpression" && n.getChild("UpdateOp")
+          ? "UpdateAssign"
+          : n.name === "MemberExpression" && n.getChild("[")
+            ? "Index"
+            : n.name === "ExportDeclaration" && n.getChild("from")
+              ? "ExportFrom"
+              : n.name === "ExportDeclaration" && n.getChild("default")
+                ? "ExportDefault"
+                : n.name === "ImportDeclaration" && !n.getChild("from")
+                  ? "ImportBare"
+                  : n.name === "Property" && n.getChild("ParamList")
+                    ? "MethodDeclaration"
+                    : /^(typeof|void|delete|instanceof|in)$/.test(n.name) &&
+                        /^(Unary|Binary)Expression$/.test(n.parent?.name ?? "")
+                      ? "KwOp"
+                      : undefined,
+  separatorFor: lineSeparator(" "),
   statementSlots: ["body", "roots"],
   statementSuffix: ";",
   templates: {

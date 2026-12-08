@@ -102,7 +102,7 @@ So, while blocks are shown:
   hands the focus to the editor.
 - **Focus.** `ed.focus()` and `ed.hasFocus` count the blocks too.
 
-A node (`BNode`, `src/types.ts`) has an `id` that stays the same across edits,
+A node (`BNode`) is read only. It has an `id` that stays the same across edits,
 a `kind`, `from`/`to`, `value` (for leaves) and `slots`. An edit gives the
 blocks it moves new copies, so keep an id (`ed.hold(node)`) or call
 `ed.latest(node)` rather than holding a node across edits, or pass the id.
@@ -134,6 +134,11 @@ field documented):
   text with `${name}` holes: they fill the toolbar and the "insert" keys.
 - `lineComment`, `blank`, `statementSlots` and `statementSuffix`, `opaque` (types
   drawn as their own text) and `attach` (which block a comment goes with).
+- `kindOf` (the row of a Lezer node whose name does not say it),
+  `separatorFor` (what is written between the items of a list; `lineSeparator()`
+  is one) and `explain` (a sentence for a parse error).
+- Experimental, may change after 1.0: `split`, `openList`, `groups`, `chunks`
+  and `pairs`.
 - `messages` and `words`: what the editor says that is not in a row, in the
   language's own words (English when absent). `messages` is a `Partial<Messages>`
   (`src/messages.ts`): functions for what has words of the program in it ("changed

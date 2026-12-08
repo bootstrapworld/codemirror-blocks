@@ -881,7 +881,7 @@ export const weschemeTable: BlockTable = {
     char: { text: "#\\a", kind: "literal" },
     symbol: { text: "x", kind: "literal" },
   },
-  rules: [{ name: "explain", apply: explainWescheme }],
+  explain: explainWescheme,
 };
 
 /**
@@ -898,4 +898,4 @@ export const weschemeEs: Locale = {
 
 export { weschemePlt, weschemeClassroom } from "./registers";
 
-export const wescheme6 = lezerLanguage(weschemeParser as never, weschemeTable);
+export const wescheme6 = lezerLanguage(weschemeParser, weschemeTable);

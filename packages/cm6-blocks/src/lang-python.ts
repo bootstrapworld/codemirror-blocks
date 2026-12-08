@@ -1,7 +1,6 @@
 // EXPERIMENT: Python blocks from @lezer/python. Raw trees: spec/lezer.test.ts "raw trees".
 import { parser } from "@lezer/python";
 import type { SyntaxNode } from "@lezer/common";
-import type { Slot } from "./types";
 import statementsCss from "./css/statements.css";
 import { lezerLanguage, BlockRow, BlockTable, lineSeparator } from "./lezer";
 
@@ -323,38 +322,32 @@ export const pythonTable: BlockTable = {
     roots: "\n",
   },
   opaque: ["AwaitExpression"],
-  rules: [
-    {
-      name: "kind",
-      apply: (n: SyntaxNode) =>
-        /^(and|or|in|is|not)$/.test(n.name) &&
-        /^(Binary|Unary)Expression$/.test(n.parent?.name ?? "")
-          ? "KwOp"
-          : /^(else|elif|except|finally|as)$/.test(n.name) ||
-              (n.name === "if" && n.parent?.name === "ConditionalExpression")
-            ? "Kw"
-            : n.name === "ImportStatement" && n.firstChild?.name === "from"
-              ? "FromImport"
-              : n.name === "MemberExpression" && n.getChild("[")
-                ? "Index"
-                : undefined,
-    },
-    lineSeparator(),
-    {
-      // the branches of an if / try each start a line, at the indentation of the first
-      name: "separator",
-      apply: (slot: Slot, text: string) =>
-        slot.name === "rest" && slot.nodes.length
-          ? "\n" +
-            text
-              .slice(
-                text.lastIndexOf("\n", slot.nodes[0].from - 1) + 1,
-                slot.nodes[0].from
-              )
-              .replace(/\S.*$/, "")
-          : undefined,
-    },
-  ],
+  kindOf: (n: SyntaxNode) =>
+    /^(and|or|in|is|not)$/.test(n.name) &&
+    /^(Binary|Unary)Expression$/.test(n.parent?.name ?? "")
+      ? "KwOp"
+      : /^(else|elif|except|finally|as)$/.test(n.name) ||
+          (n.name === "if" && n.parent?.name === "ConditionalExpression")
+        ? "Kw"
+        : n.name === "ImportStatement" && n.firstChild?.name === "from"
+          ? "FromImport"
+          : n.name === "MemberExpression" && n.getChild("[")
+            ? "Index"
+            : undefined,
+  separatorFor: (slot, text) => {
+    const line = lineSeparator()(slot, text);
+    if (line !== undefined) return line;
+    // the branches of an if / try each start a line, at the indentation of the first
+    return slot.name === "rest" && slot.nodes.length
+      ? "\n" +
+          text
+            .slice(
+              text.lastIndexOf("\n", slot.nodes[0].from - 1) + 1,
+              slot.nodes[0].from
+            )
+            .replace(/\S.*$/, "")
+      : undefined;
+  },
   statementSlots: ["body", "roots"],
   templates: {
     variable: { text: "${name|x} = ${value}", kind: "assign", stmt: true },

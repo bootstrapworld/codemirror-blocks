@@ -13,11 +13,11 @@ import {
   explainError,
   refusal,
   scheme,
-  type BNode,
+  type BNode as ReadonlyNode,
 } from "@bootstrapworld/cm6-blocks";
 
 /** kind and value of each block, with its slots, on one line */
-const shape = (n: BNode): string =>
+const shape = (n: ReadonlyNode): string =>
   n.kind +
   (n.value !== undefined ? `:${n.value}` : "") +
   (n.slots.length
@@ -240,7 +240,7 @@ describe("what the standard Scheme grammar gets wrong (3d-point and the lines th
 describe("each language words its own errors", () => {
   test("the Scheme mode keeps its wording; only WeScheme says what the old lexer said", () => {
     const say = (table: typeof weschemeTable): string | undefined =>
-      table.rules?.find((r) => r.name === "explain")?.apply("(f 1", 0, 4);
+      table.explain?.("(f 1", 0, 4);
     expect(say(weschemeTable)).toBe("read: expected a ) to close (");
     expect(say(scheme.table)).toBe(
       'Missing ")" to close the "(" at line 1, column 1'

@@ -442,7 +442,7 @@ export function measure(
   }
 }
 
-/** lines of a table file: its length, the rows of `nodes`, the lines of `rules` */
+/** lines of a table file: its length, the rows of `nodes`, the lines of its code (`kindOf`, `separatorFor`, `explain`) */
 export function tableLines(language: string): {
   file: number;
   nodes: number;
@@ -462,6 +462,13 @@ export function tableLines(language: string): {
   return {
     file: lines.length,
     nodes: between(/^ {2}nodes: \{$/, /^ {2}\},$/),
-    rules: between(/^ {2}rules: \[/, /^ {2}\],?$|^ {2}rules: \[.*\],$/),
+    // (each runs to the next key of the table)
+    rules: ["kindOf", "separatorFor", "explain"].reduce((n, key) => {
+      const i = lines.findIndex((l) => new RegExp(`^ {2}${key}\\b`).test(l));
+      if (i < 0) return n;
+      let j = i + 1;
+      while (j < lines.length && !/^ {2}\w|^\}/.test(lines[j])) j++;
+      return n + (j - i);
+    }, 0),
   };
 }

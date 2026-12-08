@@ -3,7 +3,8 @@ import {
   checkBlockEditor,
   createBlockEditor,
 } from "../../cm6-blocks/src/lezer-view";
-import { explainError, refusal, type BNode } from "@bootstrapworld/cm6-blocks";
+import { explainError, refusal } from "@bootstrapworld/cm6-blocks";
+import type { BNode } from "../../cm6-blocks/src/types";
 import {
   pyret,
   pyretEs,
@@ -13,7 +14,7 @@ import {
 } from "../src";
 
 /** kind and value of each block, with its slots, on one line */
-const shape = (n: BNode): string =>
+const shape = (n: import("@bootstrapworld/cm6-blocks").BNode): string =>
   n.kind +
   (n.value !== undefined ? `:${n.value}` : "") +
   (n.slots.length
@@ -391,10 +392,10 @@ describe("Pyret parse errors in Spanish", () => {
 
   test("the Spanish locale explains an error in Spanish", () => {
     const text = "fun f(x): x";
-    expect(pyretEs.explain!(text)).toBe(
+    expect(pyretEs.explain!(text, 0, text.length)).toBe(
       "se esperaba end, pero el programa termina"
     );
-    expect(pyretEs.explain!("x = 1")).toBeUndefined();
+    expect(pyretEs.explain!("x = 1", 0, 5)).toBeUndefined();
     expect(translateError("expected end, found 'x'")).toBe(
       "se esperaba end, pero se encontró 'x'"
     );
@@ -408,7 +409,7 @@ test("a keyword that is left out is not looked for outside its block (soak seed 
   const variant = first.slots
     .flatMap((s) => s.nodes)
     .find((n) => n.kind === "variant")!;
-  expect(variant.keywordTo).toBe(variant.from);
+  expect((variant as BNode).keywordTo).toBe(variant.from);
 });
 
 describe("a body with no brackets is not swapped with its neighbour (soak seed 51363)", () => {

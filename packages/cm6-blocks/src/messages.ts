@@ -8,7 +8,10 @@
  * is not in it is said as it is, so a translation can be done a few sentences at a time.
  */
 export interface Messages {
-  /** fixed sentences, English -> the language's: anything not listed is said in English */
+  /**
+   * fixed sentences, English -> the language's: anything not listed is said in English. The English sentence is the key, so rewording one
+   * in the editor breaks its translations: that is a breaking change
+   */
   phrases: Record<string, string>;
   /** "a and b": two things said together (more than two are joined with commas first) */
   and: string;

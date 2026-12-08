@@ -11,7 +11,19 @@ import type { ErrorReport } from "./error-report";
 import type { SoundPlayer } from "./sound";
 import type { Mode } from "./mode-state";
 import type { ViewSurface } from "./view-surface";
-import type { BNode, Slot } from "./types";
+import type { ReadonlyNode as BNode, ReadonlySlot as Slot } from "./types";
+
+/** a language: a parser and its table, as `lezerLanguage` makes it */
+export interface LezerLanguage {
+  readonly table: BlockTable;
+  /** the top-level blocks of `text`; throws if it does not parse */
+  parse(text: string, offset?: number): BNode[];
+  /** the text of a node that is not in a document yet */
+  print(node: BNode): string;
+  blank(): BNode;
+  /** what a screen reader says of the node */
+  describe(node: BNode): string;
+}
 
 /** a block, or its `id` (which stays the same across edits, where a node held from before an edit has its old offsets) */
 export type NodeRef = BNode | number;

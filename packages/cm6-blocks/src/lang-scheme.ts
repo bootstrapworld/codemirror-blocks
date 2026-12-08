@@ -238,82 +238,71 @@ export const schemeTable: BlockTable = {
     char: { text: "#\\a", kind: "literal" },
     symbol: { text: "x", kind: "literal" },
   },
-  rules: [
-    {
-      name: "explain",
-      // unbalanced brackets and quotes, by name (the first problem in the text)
-      apply: explainBrackets,
-    },
-    {
-      name: "kind",
-      // "a list whose first element is the symbol define is a definition", checked for the arity wescheme demands
-      apply(n: import("@lezer/common").SyntaxNode, text: string) {
-        if (n.name === "Symbol" && text.slice(n.from, n.to) === "...")
-          return "Blank"; // the placeholder of the exercises: a blank
-        if (n.name !== "ParenList" && n.name !== "BracketList")
-          return undefined;
-        const items = (l: import("@lezer/common").SyntaxNode) => {
-          const c = l.getChild("ListContent");
-          return c ? c.getChildren("Datum") : [];
-        };
-        // the head first (one child), the rest only when it is define/lambda/if/cond
-        const first = n.getChild("ListContent")?.getChild("Datum");
-        const head =
-          first && !first.getChild("List")
-            ? text.slice(first.from, first.to)
-            : "";
-        const h = HEADS[head];
-        const ds = h ? items(n) : [];
-        // define: `(define x 5)` is a value definition, `(define (f a b) body)` a function definition (the header holds only symbols, and at
-        // least the name); any other shape, and the wrong arity, is a call to `define`, as the old editor's parser refuses them
-        if (head === "define" && ds.length === 3)
-          return isSym(ds[1])
-            ? "DefineForm"
-            : headerOf(ds[1])
-              ? "DefineFunctionForm"
-              : "ParenList";
-        // the header of a function definition: not a block, split into the name and the parameters
+  // unbalanced brackets and quotes, by name (the first problem in the text)
+  explain: explainBrackets,
+  // "a list whose first element is the symbol define is a definition", checked for the arity wescheme demands
+  kindOf(n: import("@lezer/common").SyntaxNode, text: string) {
+    if (n.name === "Symbol" && text.slice(n.from, n.to) === "...")
+      return "Blank"; // the placeholder of the exercises: a blank
+    if (n.name !== "ParenList" && n.name !== "BracketList") return undefined;
+    const items = (l: import("@lezer/common").SyntaxNode) => {
+      const c = l.getChild("ListContent");
+      return c ? c.getChildren("Datum") : [];
+    };
+    // the head first (one child), the rest only when it is define/lambda/if/cond
+    const first = n.getChild("ListContent")?.getChild("Datum");
+    const head =
+      first && !first.getChild("List") ? text.slice(first.from, first.to) : "";
+    const h = HEADS[head];
+    const ds = h ? items(n) : [];
+    // define: `(define x 5)` is a value definition, `(define (f a b) body)` a function definition (the header holds only symbols, and at
+    // least the name); any other shape, and the wrong arity, is a call to `define`, as the old editor's parser refuses them
+    if (head === "define" && ds.length === 3)
+      return isSym(ds[1])
+        ? "DefineForm"
+        : headerOf(ds[1])
+          ? "DefineFunctionForm"
+          : "ParenList";
+    // the header of a function definition: not a block, split into the name and the parameters
+    if (
+      n.parent?.name === "List" &&
+      n.parent.parent?.name === "Datum" &&
+      n.parent.parent.parent?.name === "ListContent"
+    ) {
+      const outer = n.parent.parent.parent.parent;
+      if (
+        outer &&
+        (outer.name === "ParenList" || outer.name === "BracketList")
+      ) {
+        const os = items(outer);
         if (
-          n.parent?.name === "List" &&
-          n.parent.parent?.name === "Datum" &&
-          n.parent.parent.parent?.name === "ListContent"
-        ) {
-          const outer = n.parent.parent.parent.parent;
-          if (
-            outer &&
-            (outer.name === "ParenList" || outer.name === "BracketList")
-          ) {
-            const os = items(outer);
-            if (
-              os.length === 3 &&
-              text.slice(os[0].from, os[0].to) === "define" &&
-              os[1].from === n.parent.parent.from &&
-              headerOf(os[1])
-            )
-              return "DefineHeader";
-          }
-        }
-        if (h && (h[0] === 0 || h[0] === ds.length)) return h[1];
-        // a clause: a bracketed or parenthesised list directly inside a cond
-        const up = n.parent?.parent?.parent?.parent; // List > Datum > ListContent > ParenList
-        if (
-          up &&
-          (up.name === "ParenList" || up.name === "BracketList") &&
-          n.parent?.name === "List" &&
-          n.parent.parent?.name === "Datum"
-        ) {
-          const outer = items(up);
-          if (
-            outer[0] &&
-            text.slice(outer[0].from, outer[0].to) === "cond" &&
-            outer.slice(1).every((d) => d.getChild("List"))
-          )
-            return first ? "ClauseForm" : undefined;
-        }
-        return head && h ? "ParenList" : undefined;
-      },
-    },
-  ],
+          os.length === 3 &&
+          text.slice(os[0].from, os[0].to) === "define" &&
+          os[1].from === n.parent.parent.from &&
+          headerOf(os[1])
+        )
+          return "DefineHeader";
+      }
+    }
+    if (h && (h[0] === 0 || h[0] === ds.length)) return h[1];
+    // a clause: a bracketed or parenthesised list directly inside a cond
+    const up = n.parent?.parent?.parent?.parent; // List > Datum > ListContent > ParenList
+    if (
+      up &&
+      (up.name === "ParenList" || up.name === "BracketList") &&
+      n.parent?.name === "List" &&
+      n.parent.parent?.name === "Datum"
+    ) {
+      const outer = items(up);
+      if (
+        outer[0] &&
+        text.slice(outer[0].from, outer[0].to) === "cond" &&
+        outer.slice(1).every((d) => d.getChild("List"))
+      )
+        return first ? "ClauseForm" : undefined;
+    }
+    return head && h ? "ParenList" : undefined;
+  },
 };
 export { parser as schemeParser };
-export const scheme = lezerLanguage(parser as never, schemeTable);
+export const scheme = lezerLanguage(parser, schemeTable);

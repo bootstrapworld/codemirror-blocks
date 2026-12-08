@@ -4,12 +4,12 @@ import { createBlockEditor } from "../src/lezer-view";
 import { redo, undo } from "@codemirror/commands";
 import {
   englishMessages,
-  messagesOf,
   schemeParser,
   schemeTable,
   type Messages,
 } from "../src";
 import { describeKinds, summarizeProgram } from "../src/summary";
+import { messagesOf } from "../src/messages";
 import { walk } from "../src/doc";
 import type { EditorInternals } from "../src/lezer-view";
 import type { BNode } from "../src/types";
