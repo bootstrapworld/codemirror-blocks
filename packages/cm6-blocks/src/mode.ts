@@ -291,7 +291,11 @@ export function mountModeToggle(
           const b = view.lineBlockAtHeight(top - pad);
           const off = b.top + pad - top;
           const pos = b.from;
-          return () => view.lineBlockAt(pos).top + pad - off;
+          // (the program may be replaced by a shorter one while the switch runs: Pyret seed 28269)
+          return () =>
+            view.lineBlockAt(Math.min(pos, view.state.doc.length)).top +
+            pad -
+            off;
         },
       },
       ...(outlinesOn() ? { outlines: outlineSource(ed, looks) } : {}),

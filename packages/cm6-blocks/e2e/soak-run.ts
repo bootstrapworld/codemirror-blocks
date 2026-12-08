@@ -442,8 +442,10 @@ export async function runChromium(
 
   const exec = async (s: Step): Promise<void> => {
     // (the keys step sets the mode by the API: a switch that a rushed toggle left in the middle of its morph would apply itself on top of it
-    // and turn the mode back under the presses (soak seed 10900604); the morph is let finish first)
-    if (s.op === "keys") await settle();
+    // and turn the mode back under the presses (soak seed 10900604); the morph is let finish first. A composition too: the emulated input
+    // method goes on into whatever takes the focus when the switch lands, and the editor's text then never sees it end, so that no key does
+    // anything after (Pyret seeds 49964 and 52526). A real input method ends it on its own element)
+    if (s.op === "keys" || s.op === "ime") await settle();
     const m = await mode();
     const blocks = m === "blocks";
     // (focus that is already on a toolbar button, or the mode button, stays there until a step moves it; one that is in a dialog (the
