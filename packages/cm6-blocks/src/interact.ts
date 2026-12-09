@@ -441,7 +441,7 @@ export function attachInteraction(ed: EditorInternals): {
           .sliceString(n.from, n.to)
           .match(/\s*$/) as RegExpMatchArray
       )[0];
-      return { v, snippet: v.replace(/\n/g, "\n" + indent) + tail, node: n };
+      return { v, snippet: ed.reindentText(v, indent) + tail, node: n };
     };
     box(
       { action: "editAll", target: h },

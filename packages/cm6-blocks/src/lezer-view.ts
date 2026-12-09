@@ -401,6 +401,8 @@ export interface EditorInternals extends BlockEditor {
   replaceText(node: BNode, snippet: string): void;
 
   copyText(node: BNode, withComment?: boolean): string;
+  /** `text` with `indent` added to its lines after the first, except the lines inside a string that runs over lines (those are the string's text) */
+  reindentText(text: string, indent: string): string;
 
   pasteText(anchor: BNode | null, text: string, before?: boolean): BNode | null;
   /** Move a block to a gap (`slot`, `index`) or onto a blank: ONE text change (cut and paste), one undo step. Throws if the target is inside the block. */
@@ -3199,15 +3201,63 @@ export function createBlockEditor(
         .match(/^[ \t]*/) as RegExpMatchArray
     )[0];
   };
-  const dedent = (s: string, indent: string): string =>
+  /**
+   * The lines of `text` (after its first) that start inside a string that runs over several lines. They are the string's own text:
+   * moving, copying or pasting the block must neither indent nor dedent them (soak seeds 68858, 267164, 510560).
+   */
+  const literalLines = (text: string): Set<number> => {
+    const skip = new Set<number>();
+    if (!text.includes("\n")) return skip;
+    const lineOf = (pos: number): number => {
+      let n = 0;
+      for (
+        let i = text.indexOf("\n");
+        i >= 0 && i < pos;
+        i = text.indexOf("\n", i + 1)
+      )
+        n++;
+      return n;
+    };
+    try {
+      for (const root of language.parse(text))
+        walk(root, (n) => {
+          if (n.kind === "comment") return;
+          if (n.slots.length > 0 && n.kind !== "template") return;
+          // (a Python statement's range ends with its line break: that one is not inside it)
+          const body = text.slice(n.from, n.to).replace(/\s+$/, "");
+          const first = lineOf(n.from);
+          for (let l = first + 1; l <= first + body.split("\n").length - 1; l++)
+            skip.add(l);
+        });
+    } catch {
+      // (text that does not read: all its lines are indented)
+    }
+    return skip;
+  };
+  const dedent = (s: string, indent: string, skip?: Set<number>): string =>
     indent
       ? s
           .split("\n")
           .map((l, i) =>
-            i > 0 && l.startsWith(indent) ? l.slice(indent.length) : l
+            i > 0 && !skip?.has(i) && l.startsWith(indent)
+              ? l.slice(indent.length)
+              : l
           )
           .join("\n")
       : s;
+  /** `text` with `indent` added to each of its lines after the first that has text, except the lines inside a string (`literalLines`) */
+  const reindent = (
+    text: string,
+    indent: string,
+    skip?: Set<number>
+  ): string => {
+    if (!indent || !text.includes("\n")) return text;
+    const lines = skip ?? literalLines(text);
+    return text
+      .split("\n")
+      .map((l, i) => (i > 0 && l !== "" && !lines.has(i) ? indent + l : l))
+      .join("\n");
+  };
   /** the change that writes `snippet` in place of a node (a missing one, zero-width, also gets its connector and spaces) */
   function replaceChange(node: BNode, snippet: string): TextChange {
     if (node.from !== node.to)
@@ -4225,7 +4275,7 @@ export function createBlockEditor(
       const where = pasteSpot(anchor, before);
       if (!where) throw new Error("no place for it beside this block");
       const joined = texts
-        .map((x) => x.replace(/\n(?=[^\n])/g, "\n" + where.indent))
+        .map((x) => reindent(x, where.indent))
         .join(separatorFor(table, currentText(), where.slot));
       const change =
         anchor && isTop(anchor)
@@ -4257,7 +4307,7 @@ export function createBlockEditor(
       );
       const ind = indentAt(node.from);
       const snippet = texts
-        .map((x) => x.replace(/\n(?=[^\n])/g, "\n" + ind))
+        .map((x) => reindent(x, ind))
         .join(separatorFor(table, currentText(), slot));
       let change: TextChange;
       if (isBlank(node) && !c && !through)
@@ -4293,12 +4343,14 @@ export function createBlockEditor(
       dispatch(replaceChange(node, snippet));
     },
     isBlank,
+    reindentText: (text, indent) => reindent(text, indent),
     copyText(node, withComment = false) {
       live(node);
-      const own = dedent(
-        view.state.doc.sliceString(node.from, node.to),
-        indentAt(node.from)
-      ).replace(/\s+$/, "");
+      const raw = view.state.doc.sliceString(node.from, node.to);
+      const own = dedent(raw, indentAt(node.from), literalLines(raw)).replace(
+        /\s+$/,
+        ""
+      );
       if (!withComment) return own;
       // (the comments go first, trailing ones too, as the old editor copies them)
       return [...commentsOf(node), node]
@@ -4315,10 +4367,7 @@ export function createBlockEditor(
     pasteText(anchor, text, before) {
       if (anchor) live(anchor);
       if (anchor && isBlank(anchor)) {
-        const c = replaceChange(
-          anchor,
-          text.replace(/\n(?=[^\n])/g, "\n" + indentAt(anchor.from))
-        );
+        const c = replaceChange(anchor, reindent(text, indentAt(anchor.from)));
         dispatch(c);
         const at = c.from + c.insert.indexOf(text.split("\n")[0]);
         const found =
@@ -4328,7 +4377,7 @@ export function createBlockEditor(
       }
       const where = pasteSpot(anchor, before);
       if (!where) throw new Error("no place for it beside this block");
-      const snippet = text.replace(/\n(?=[^\n])/g, "\n" + where.indent);
+      const snippet = reindent(text, where.indent);
       const change =
         anchor && isTop(anchor)
           ? rootPasteChange(anchor, !!before, snippet)
@@ -4394,10 +4443,16 @@ export function createBlockEditor(
         }
       moved.sort((x, y) => x.from - y.from || x.to - y.to);
       // (a comment is moved as it is written: the lines inside a block comment are its text, and are not dedented or indented again. Seed 17602141)
-      const snippets = moved.map((n) =>
+      // (and neither are the lines inside a string that runs over lines: they are the string's text)
+      const inside = moved.map((n) =>
+        n.kind === "comment"
+          ? new Set<number>()
+          : literalLines(t.slice(n.from, n.to))
+      );
+      const snippets = moved.map((n, i) =>
         (n.kind === "comment"
           ? t.slice(n.from, n.to)
-          : dedent(t.slice(n.from, n.to), indentAt(n.from))
+          : dedent(t.slice(n.from, n.to), indentAt(n.from), inside[i])
         ).replace(/\s+$/, "")
       );
       const inList = (n: BNode): boolean =>
@@ -4447,10 +4502,7 @@ export function createBlockEditor(
       else if ("blank" in target)
         put = replaceChange(
           target.blank,
-          snippets[0].replace(
-            /\n(?=[^\n])/g,
-            "\n" + indentAt(target.blank.from)
-          )
+          reindent(snippets[0], indentAt(target.blank.from), inside[0])
         );
       else {
         const sl = target.slot;
@@ -4473,7 +4525,7 @@ export function createBlockEditor(
             const x =
               moved[i].kind === "comment"
                 ? snippets[i]
-                : snippets[i].replace(/\n(?=[^\n])/g, "\n" + ind);
+                : reindent(snippets[i], ind, inside[i]);
             if (above.has(i)) {
               // (the comment, a line break, the indentation, the block it came after)
               const k = parts.length - 1;
