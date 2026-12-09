@@ -19,3 +19,9 @@ The soak now writes every sequence whose `context.close()` did not return in 10 
 - **Not the dispatched-selection change** (9fbdeb71): the same hangs with that extension off.
 
 Not settled: what the sequences share beyond a resize followed by a selection that grows; why the rate was 0.05% before (a newer macOS or WebKit build is the likely difference). The bounded close in the soak is still the right handling. If someone wants to report it to Playwright, `hang-seed-1681.json` is the smallest case, but it needs our demo page.
+
+## 2026-12-09, later: a standalone repro (`minimal.mjs`), and what it needs
+
+`minimal.mjs` hangs 5 of 5 (build the demo first). Playwright 1.65.2 (webkit-2388) and 1.66.0-alpha (webkit-2405, WebKit 27.2) both hang, so upgrading does not help. In the protocol log every command is answered up to `Playwright.deleteContext`.
+
+Needed, each found by removing it: a CodeMirror selection set before and after a viewport resize, a key press before the resize (Shift is enough), then a DOM selection across lines (`collapse` + `extend`), CodeMirror's dispatch for it, and about 300 ms of busy main thread before the close (idle `waitForTimeout` is not enough). With `Selection`'s methods stubbed, or `view.dispatch` stubbed at the end, the close returns. Not enough: no focus, scrolling, aria-live, animations or CSS; a bare `contenteditable`; a static copy of the editor's DOM and CSS with the same selection. The cause is inside WebKit and not visible from here.
