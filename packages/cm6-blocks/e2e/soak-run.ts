@@ -2,6 +2,8 @@
  * The soak runner's Chromium engine (scripts/soak.js, e2e/soak.e2e.ts): one sequence of steps (spec/soak-gen.ts) with REAL input (keys, the mouse,
  * the clipboard) in the demo page, the invariants checked after every step. `runChromium` returns the first violation, or null.
  */
+import * as fs from "fs";
+import * as path from "path";
 import type { Browser, CDPSession, Page } from "@playwright/test";
 import { a11yProblems, focusProblem } from "../spec/soak-dom";
 import {
@@ -131,8 +133,53 @@ export async function runChromium(
       await Promise.race([page.mouse.up().catch(() => undefined), wait(3000)]);
       await wait(300);
     }
-    await Promise.race([context.close().catch(() => undefined), wait(10000)]);
+    const closed = await Promise.race([
+      context.close().then(
+        () => true,
+        () => true
+      ),
+      wait(Number(process.env.CMB6_SOAK_CLOSE_MS) || 10000).then(() => false),
+    ]);
+    // (a close that did not return is written down with the whole sequence, so that THAT sequence can be replayed: `--replay <file>` on
+    // a line of hangs.jsonl, with CMB6_SOAK_BROWSER=webkit, and `--steps` cuts it)
+    if (!closed) noteHang(v);
     return v;
+  };
+  /** where the run was when the page was closed: the step, the mouse (a drag that ends in a press with no release is the suspect) */
+  const where: { step: number; op: string; mouse: string } = {
+    step: -1,
+    op: "",
+    mouse: "",
+  };
+  const noteHang = (v: Violation | null): void => {
+    try {
+      const job = process.env.CMB6_SOAK_JOB;
+      const file = path.join(
+        job ? path.dirname(job) : process.cwd(),
+        "hangs.jsonl"
+      );
+      fs.appendFileSync(
+        file,
+        JSON.stringify({
+          at: new Date().toISOString(),
+          kind: "hang",
+          browser: browser.browserType().name(),
+          version: browser.version(),
+          seed: seq.seed,
+          language: seq.language,
+          code: seq.code,
+          editor: seq.editor,
+          motion: seq.motion,
+          steps: seq.steps,
+          lastStep: where.step,
+          lastOp: where.op,
+          mouse: where.mouse,
+          violation: v ? { invariant: v.invariant, step: v.step } : null,
+        }) + "\n"
+      );
+    } catch {
+      // (the note is a help; the run goes on without it)
+    }
   };
   const evaluate = <T, A = undefined>(fn: (a: A) => T, arg?: A): Promise<T> =>
     page.evaluate(fn as any, arg) as Promise<T>;
@@ -302,9 +349,11 @@ export async function runChromium(
     to: { x: number; y: number }
   ) => {
     await page.mouse.move(from.x, from.y);
+    where.mouse = `down at ${Math.round(from.x)},${Math.round(from.y)}`;
     await page.mouse.down();
     await page.mouse.move(from.x + 6, from.y + 6, { steps: 3 });
     await page.mouse.move(to.x, to.y, { steps: 8 });
+    where.mouse = `released at ${Math.round(to.x)},${Math.round(to.y)}`;
     await page.mouse.up();
   };
   const LONG_PRESS_WAIT = 480; // (the editor's long press is 350 ms)
@@ -1834,6 +1883,8 @@ export async function runChromium(
     if (first) return close(first);
     for (let i = 0; i < seq.steps.length; i++) {
       const s = seq.steps[i];
+      where.step = i;
+      where.op = s.op;
       // (the return to blocks may come after the step (a switch in the middle of the morph): the mode is read after each step, rushed or
       // not, and at the end)
       await probe();
