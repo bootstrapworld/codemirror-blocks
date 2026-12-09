@@ -738,9 +738,9 @@ class Reader {
         this.eat(kids);
         if (this.at("from")) {
           this.eat(kids);
-          this.moduleRef(kids);
+          kids.push(this.moduleRef(kids));
           this.expect(kids, ":");
-          this.skipTo(kids, "end");
+          this.specs(kids);
           return this.node("IncludeFrom", from, kids);
         }
         kids.push(this.importSource(kids));
@@ -769,21 +769,24 @@ class Reader {
         kids.push(this.leaf(kids, "Name", "NAME"));
         return this.node("Import", from, kids);
       }
-      case "provide:":
-        this.eat([]);
-        return this.skipForm("ProvideBlock", from);
+      case "provide:": {
+        const kids: N[] = [];
+        this.eat(kids);
+        this.specs(kids);
+        return this.node("ProvideBlock", from, kids);
+      }
       case "provide": {
         const kids: N[] = [];
         this.eat(kids);
         if (this.at("from")) {
           this.eat(kids);
-          this.moduleRef(kids);
+          kids.push(this.moduleRef(kids));
           this.expect(kids, ":");
-          this.skipTo(kids, "end");
+          this.specs(kids);
           return this.node("ProvideBlock", from, kids);
         }
         if (this.at("*") || this.at("STAR")) {
-          this.eat(kids);
+          kids.push(this.leaf(kids, "Star", this.tok.t));
           return this.node("Provide", from, kids);
         }
         kids.push(this.stmt(kids));
@@ -793,21 +796,32 @@ class Reader {
       case "provide-types": {
         const kids: N[] = [];
         this.eat(kids);
-        if (this.at("*") || this.at("STAR")) this.eat(kids);
+        if (this.at("*") || this.at("STAR"))
+          kids.push(this.leaf(kids, "Star", this.tok.t));
         else kids.push(this.ann(kids));
         return this.node("ProvideTypes", from, kids);
       }
       case "spy": {
         const kids: N[] = [];
         this.eat(kids);
-        if (!this.at(":")) kids.push(this.binop(kids));
+        if (!this.at(":")) {
+          this.flush(kids);
+          const f = this.tok.from;
+          const k: N[] = [];
+          k.push(this.binop(k));
+          kids.push(this.node("SpyMessage", f, k));
+        }
         this.expect(kids, ":");
         while (!this.at("end")) {
           if (this.at("NAME") && this.peekT(1) === ":") {
-            this.eat(kids);
-            this.eat(kids);
-          }
-          kids.push(this.binop(kids));
+            this.flush(kids);
+            const f = this.tok.from;
+            const k: N[] = [];
+            k.push(this.leaf(k, "Prop", "NAME"));
+            this.eat(k);
+            k.push(this.binop(k));
+            kids.push(this.node("SpyField", f, k));
+          } else kids.push(this.binop(kids));
           if (this.at(",")) this.eat(kids);
           else break;
         }
@@ -945,33 +959,86 @@ class Reader {
   }
 
   /** tokens up to and with the first `t` (for forms with no `end` inside) */
-  skipTo(kids: N[], t: string): void {
-    while (!this.at(t)) {
-      if (this.at("EOF"))
-        this.fail(`expected ${t}, found the end of the program`);
-      this.eat(kids);
-    }
-    this.eat(kids);
-  }
-  skipForm(type: string, from: number): N {
+  /** a module's name, with its dots (`a.b`) */
+  moduleRef(into: N[]): N {
+    this.flush(into);
+    const from = this.tok.from;
     const kids: N[] = [];
-    this.skipTo(kids, "end");
-    return this.node(type, from, kids);
-  }
-
-  moduleRef(kids: N[]): void {
     this.expect(kids, "NAME", "a name");
     while (this.at(".")) {
       this.eat(kids);
       this.expect(kids, "NAME", "a name");
     }
+    return this.node("Module", from, kids);
   }
+
+  /**
+   * the names that `provide:`, `provide from M:` and `include from M:` list, up to their `end`: each is `*` or a name (with dots), after
+   * `type`, `data` or `module` or not, then `as NAME` or `hiding (names)`
+   */
+  specs(into: N[]): void {
+    while (!this.at("end")) {
+      this.flush(into);
+      const from = this.tok.from;
+      const kids: N[] = [];
+      const word = this.text.slice(this.tok.from, this.tok.to);
+      const next = this.peekT(1);
+      if (
+        /^(type|data|module)$/.test(word) &&
+        (next === "NAME" || next === "*" || next === "STAR")
+      )
+        kids.push(this.leaf(kids, "SpecKind", this.tok.t));
+      this.flush(kids);
+      const start = this.tok.from;
+      const name: N[] = [];
+      for (;;) {
+        if (this.at("*") || this.at("STAR")) {
+          this.eat(name);
+          break;
+        }
+        this.expect(name, "NAME", "a name");
+        if (!this.at(".")) break;
+        this.eat(name);
+      }
+      kids.push(this.node("SpecName", start, name));
+      if (this.at("as")) {
+        this.eat(kids);
+        kids.push(this.leaf(kids, "Name", "NAME"));
+      }
+      if (this.text.slice(this.tok.from, this.tok.to) === "hiding") {
+        this.eat(kids);
+        kids.push(this.hiding(kids));
+      }
+      into.push(this.node("Spec", from, kids));
+      if (this.at(",")) this.eat(into);
+      else break;
+    }
+    this.expect(into, "end");
+  }
+
+  /** the `(a, b)` after `hiding` */
+  hiding(into: N[]): N {
+    this.flush(into);
+    const from = this.tok.from;
+    const kids: N[] = [];
+    if (this.text[from] !== "(") this.fail("expected ( after hiding");
+    this.eat(kids);
+    while (this.at("NAME")) {
+      kids.push(this.leaf(kids, "Name", "NAME"));
+      if (this.at(",")) this.eat(kids);
+      else break;
+    }
+    this.expect(kids, ")");
+    return this.node("Hiding", from, kids);
+  }
+
   importSource(into: N[]): N {
     this.flush(into);
     const from = this.tok.from;
     const kids: N[] = [];
     kids.push(this.leaf(kids, "Name", "NAME"));
     if (this.at("PARENNOSPACE")) {
+      kids[0] = { ...kids[0], type: "Module" };
       this.eat(kids);
       kids.push(this.leaf(kids, "String", "STRING"));
       while (this.at(",")) {
@@ -1643,11 +1710,12 @@ class Reader {
     for (;;) {
       const f = this.tok.from;
       const k: N[] = [];
-      if (this.at("var")) this.eat(k);
+      const isVar = this.at("var");
+      if (isVar) this.eat(k);
       k.push(this.binding(k));
       this.expect(k, "=");
       k.push(this.binop(k));
-      kids.push(this.node("Let", f, k));
+      kids.push(this.node(isVar ? "Var" : "Let", f, k));
       if (this.at(",")) this.eat(kids);
       else break;
     }
@@ -1662,16 +1730,21 @@ class Reader {
     const kids: N[] = [];
     this.eat(kids);
     for (;;) {
+      this.flush(kids);
+      const f = this.tok.from;
+      const k: N[] = [];
       if (this.at("newtype")) {
-        this.eat(kids);
-        kids.push(this.leaf(kids, "Name", "NAME"));
-        this.expect(kids, "as");
-        kids.push(this.leaf(kids, "Name", "NAME"));
+        this.eat(k);
+        k.push(this.leaf(k, "Name", "NAME"));
+        this.expect(k, "as");
+        k.push(this.leaf(k, "Name", "NAME"));
+        kids.push(this.node("NewType", f, k));
       } else {
-        kids.push(this.leaf(kids, "Name", "NAME"));
-        this.tyParams(kids);
-        this.expect(kids, "=");
-        kids.push(this.ann(kids));
+        k.push(this.leaf(k, "Name", "NAME"));
+        this.tyParams(k);
+        this.expect(k, "=");
+        k.push(this.ann(k));
+        kids.push(this.node("TypeBind", f, k));
       }
       if (this.at(",")) this.eat(kids);
       else break;
@@ -1726,18 +1799,18 @@ class Reader {
     this.expect(kids, ":");
     this.tableHeaders(kids, new Set());
     while (this.at("source:") || this.at("sanitize")) {
+      this.flush(kids);
       const f = this.tok.from;
       const k: N[] = [];
-      if (this.at("source:")) {
-        this.eat(k);
-        k.push(this.expr(k));
-      } else {
-        this.eat(k);
-        k.push(this.leaf(k, "Name", "NAME"));
+      const source = this.at("source:");
+      this.eat(k);
+      if (source) k.push(this.expr(k));
+      else {
+        k.push(this.leaf(k, "ColumnName", "NAME"));
         this.expect(k, "using");
         k.push(this.expr(k));
       }
-      kids.push(this.node("LoadSpec", f, k));
+      kids.push(this.node(source ? "LoadSource" : "Sanitize", f, k));
     }
     this.expect(kids, "end");
     return this.node("LoadTable", from, kids);
@@ -1758,10 +1831,10 @@ class Reader {
       }
     };
     const names = (): void => {
-      kids.push(this.leaf(kids, "Name", "NAME"));
+      kids.push(this.leaf(kids, "ColumnName", "NAME"));
       while (this.at(",")) {
         this.eat(kids);
-        kids.push(this.leaf(kids, "Name", "NAME"));
+        kids.push(this.leaf(kids, "ColumnName", "NAME"));
       }
     };
     switch (word) {
@@ -1787,8 +1860,9 @@ class Reader {
         for (;;) {
           const f = this.tok.from;
           const k: N[] = [];
-          k.push(this.leaf(k, "Name", "NAME"));
-          if (this.at("ascending") || this.at("descending")) this.eat(k);
+          k.push(this.leaf(k, "ColumnName", "NAME"));
+          if (this.at("ascending") || this.at("descending"))
+            k.push(this.leaf(k, "Direction", this.tok.t));
           else this.fail("expected ascending or descending");
           kids.push(this.node("ColumnOrder", f, k));
           if (this.at(",")) this.eat(kids);
@@ -1818,7 +1892,7 @@ class Reader {
           k.push(this.binop(k));
           if (this.at("of")) {
             this.eat(k);
-            k.push(this.leaf(k, "Name", "NAME"));
+            k.push(this.leaf(k, "ColumnName", "NAME"));
           }
           kids.push(this.node("ExtendField", f, k));
           if (this.at(",")) this.eat(kids);

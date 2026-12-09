@@ -68,7 +68,7 @@ describe("Pyret blocks", () => {
     expect(kinds("check: 1 is 1 end")).toEqual(["check"]);
   });
 
-  test("imports and tables are blocks; the other module forms are text", () => {
+  test("imports, tables and the other module forms are blocks", () => {
     expect(
       kinds(
         'include file("a.arr")\nimport x as y\nimport a, b from m\nt = table: a row: 1 end'
@@ -84,7 +84,7 @@ describe("Pyret blocks", () => {
     );
     expect(
       kinds("provide *\nprovide: x end\nuse context x\ninclude from m: * end")
-    ).toEqual(["unknown", "unknown", "unknown", "unknown"]);
+    ).toEqual(["import", "import", "import", "import"]);
   });
 
   test("comments", () => {
@@ -485,4 +485,89 @@ describe("a body with no brackets is not swapped with its neighbour (soak seed 5
     expect(ed.said[ed.said.length - 1]).toBe(said);
     ed.destroy();
   });
+});
+
+describe("blocks for the forms that used to be text", () => {
+  const forms: [string, string][] = [
+    ["use", 'use context url-file("a", "b.arr")'],
+    [
+      "include from",
+      "include from G: *, type T, data D hiding (is-x), a as b end",
+    ],
+    ["provide", "provide *"],
+    ["provide statement", "provide { a: a } end"],
+    ["provide block", "provide: a, b as c, module M, * hiding (d) end"],
+    ["provide from", "provide from M.n: a, data * end"],
+    ["provide types", "provide-types *"],
+    ["provide record of types", "provide-types { T :: T }"],
+    ["let", "let x = 1, var y = 2: x + y end"],
+    ["letrec", "letrec f = lam(): f() end: f end"],
+    ["type-let", "type-let T = Number, newtype A as B: 1 end"],
+    ["spy", 'spy "here": a, b: 1 + 2 end'],
+    ["spy without a message", "spy: a end"],
+    ["select", "select a, b from t end"],
+    ["extract", "extract a from t end"],
+    ["sieve", "sieve t using a, b: a > b end"],
+    ["order", "order t: a ascending, b descending end"],
+    ["transform", "transform t using a: a: a + 1 end"],
+    ["extend", "extend t using a: d :: Number: a * 2, s: running-sum of a end"],
+    [
+      "load-table",
+      'load-table: a, b :: Number source: csv-table("u") sanitize b using num end',
+    ],
+    ["reactor", "reactor: init: 0, on-tick: lam(x): x end end"],
+  ];
+
+  /** every word the block shows: its keyword, the words between its slots, and its values */
+  const drawn = (n: BNode): string[] => [
+    ...(n.modifier ? [n.modifier] : []),
+    ...(n.keyword ? [n.keyword] : []),
+    ...(n.value !== undefined ? [n.value] : []),
+    ...n.slots.flatMap((s) => [
+      ...(s.glue && (s.kind === "one" || s.nodes.length) ? [s.glue] : []),
+      ...s.nodes.flatMap(drawn),
+    ]),
+  ];
+  const words = (t: string) => t.match(/[A-Za-z0-9][A-Za-z0-9_-]*/g) ?? [];
+  const all = (n: BNode): BNode[] => [
+    n,
+    ...n.slots.flatMap((s) => s.nodes.flatMap(all)),
+  ];
+
+  test.each(forms)("%s", (_name, text) => {
+    const roots = pyret.parse(text) as unknown as BNode[];
+    expect(
+      roots.flatMap(all).filter((n) => /error|unknown/.test(n.kind))
+    ).toEqual([]);
+    expect(roots.flatMap(all).filter((n) => n.kind === "blank")).toEqual([]);
+    const shown = words(roots.flatMap(drawn).join(" "));
+    // (`end` closes a form and `type`/`data`/`module` are blocks of their own: only `end` has no block)
+    for (const w of words(text).filter((w) => w !== "end"))
+      expect(shown).toContain(w);
+
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const ed = createBlockEditor(el, text, {
+      parser: pyretParser as never,
+      table: pyretTable,
+    });
+    expect(checkBlockEditor(ed as never)).toEqual([]);
+    ed.destroy();
+    el.remove();
+  });
+});
+
+describe("what a screen reader says", () => {
+  // (without a phrase of its own a block is read as its label and the NAMES of its slots, which are English in every language)
+  const blocks = Object.entries(pyretTable.nodes).filter(
+    ([, row]) => !row.leaf && row.slots?.length
+  );
+
+  test.each(blocks)(
+    "%s has a phrase in English and in Spanish",
+    (name, row) => {
+      expect(row.describe).toBeTruthy();
+      expect(pyretEs.nodes?.[name]?.describe).toBeTruthy();
+    }
+  );
 });

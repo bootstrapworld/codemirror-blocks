@@ -742,6 +742,28 @@ const gen = {
           "end",
         ];
       if (r < 0.52) return [`${expr(2)} is ${atom()}`];
+      if (d > 0 && r < 0.6) {
+        const n = (): string => pick(rnd, NAMES);
+        return pick(rnd, [
+          [`include from G: *, type ${n()}, data D hiding (${n()}) end`],
+          [`provide: ${n()}, ${n()} as ${n()} end`],
+          ["provide-types *"],
+          [`let ${n()} = ${atom()}, var ${n()} = ${expr(1)}: ${expr(1)} end`],
+          [`spy "s": ${n()}, ${n()}: ${expr(1)} end`],
+          [`select ${n()}, ${n()} from t end`],
+          [`sieve t using ${n()}: ${expr(2)} end`],
+          [`order t: ${n()} ascending, ${n()} descending end`],
+          [`transform t using ${n()}: ${n()}: ${expr(1)} end`],
+          [`extend t using ${n()}: ${n()} :: Number: ${expr(1)} end`],
+          [
+            "load-table: a, b",
+            `  source: csv-table(${atom()})`,
+            `  sanitize b using ${n()}`,
+            "end",
+          ],
+          ["reactor:", `  init: ${atom()},`, `  on-tick: ${n()}`, "end"],
+        ]);
+      }
       if (r < 0.7) return [`${pick(rnd, NAMES)} = ${expr(3)}`];
       return [expr(3)];
     };

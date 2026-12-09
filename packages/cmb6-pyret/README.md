@@ -26,8 +26,8 @@ of the language's own test suite and trove without an error.
 type), `data` with its variants and `sharing:`, `if`/`else if`/`else`, `ask`, `cases`, `when`, `for`,
 `block:`, `check:`/`examples:` with their tests (`is`, `raises`, `satisfies`, ...), definitions
 (`x = ...`, `var`, `rec`, `:=`, `type`, `newtype`, contracts) and annotations, as blocks of their own.
-Modules (`use`, `include`, `import`, `provide`), tables (`table:`, `select`, `sieve`, ...),
-`reactor:`, `load-table:`, `spy:` and `let`/`letrec`/`type-let` are read, but drawn as text.
+Modules (`use`, `include`, `import`, `provide`), `let`/`letrec`/`type-let`, `spy:`, tables (`table:`,
+`load-table:`, `select`, `sieve`, `order`, `extract`, `transform`, `extend`) and `reactor:` are blocks too.
 
 **Errors.** An error is a node of its own, from where the statement started to the token that Pyret
 could not read, so the rest of the program stays blocks; the table's `explain` rule gives the

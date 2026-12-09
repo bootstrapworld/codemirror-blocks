@@ -36,6 +36,7 @@ export function translateError(m: string): string {
     "expected > to close the type parameters":
       "se esperaba > para cerrar los parámetros de tipo",
     "expected ascending or descending": "se esperaba ascending o descending",
+    "expected ( after hiding": "se esperaba ( después de hiding",
   };
   if (exact[m]) return exact[m];
   if ((r = m.match(/^expected a : here, found (.+)$/)))
@@ -104,14 +105,17 @@ export const pyretEs: Locale = {
     Object: L("objeto", "objeto con ${fields.length|campo|campos}"),
     Field: L("campo", "${key}: ${value}"),
     RefField: L("campo ref", "${key}: ${value}"),
-    MethodField: L("método"),
+    MethodField: L(
+      "método",
+      "método ${name} con ${params.length|parámetro|parámetros}"
+    ),
     Construct: L(
       "construcción",
       "${constructor} de ${items.length|elemento|elementos}"
     ),
-    Inst: L("argumentos de tipo"),
+    Inst: L("argumentos de tipo", "${func} con argumentos de tipo ${types}"),
     Lambda: L("lambda", "lambda con ${params.length|parámetro|parámetros}"),
-    Method: L("método"),
+    Method: L("método", "método con ${params.length|parámetro|parámetros}"),
     Fun: L(
       "función",
       "función ${name} con ${params.length|parámetro|parámetros}"
@@ -120,22 +124,25 @@ export const pyretEs: Locale = {
     Block: L("cuerpo", "${body.length|instrucción|instrucciones}"),
     Where: L("where", "bloque where"),
     Doc: L("documentación", "documentación: ${text.bare}"),
-    ReturnAnn: L("tipo de retorno"),
+    ReturnAnn: L("tipo de retorno", "devuelve ${ann}"),
     Binding: L("enlace", "${name}[?ann:, de tipo ${ann}]"),
-    TupleBinding: L("enlace de tupla"),
+    TupleBinding: L("enlace de tupla", "enlace de tupla de ${parts}"),
     Let: L("definición", "definir ${binding} como ${value}"),
     Var: L("variable", "variable ${binding}"),
-    Rec: L("definición recursiva"),
+    Rec: L(
+      "definición recursiva",
+      "definir ${binding} recursivamente como ${value}"
+    ),
     Assign: L("asignación", "asignar ${value} a ${target}"),
     Contract: L("contrato", "${name} tiene el tipo ${ann}"),
-    TypeDef: L("definición de tipo"),
-    NewType: L("tipo nuevo"),
-    TyParams: L("parámetros de tipo"),
+    TypeDef: L("definición de tipo", "tipo ${name} definido como ${value}"),
+    NewType: L("tipo nuevo", "tipo nuevo ${name} como ${as}"),
+    TyParams: L("parámetros de tipo", "parámetros de tipo ${names}"),
     If: L("si", "si ${test}"),
     ElseIf: L("si no, si", "si no, si ${test}"),
     Else: L("si no", "rama si no"),
     When: L("cuando", "cuando ${test}"),
-    Ask: L("ask"),
+    Ask: L("ask", "ask con ${branches.length|rama|ramas}"),
     AskBranch: L("rama", "${test}"),
     Otherwise: L("otherwise", "rama otherwise"),
     Cases: L("cases", "cases sobre ${value}"),
@@ -145,8 +152,8 @@ export const pyretEs: Locale = {
     ForBind: L("enlace de bucle", "${binding} desde ${source}"),
     Data: L("definición de datos", "datos ${name}"),
     Variant: L("variante", "variante ${name}"),
-    With: L("with"),
-    Sharing: L("sharing"),
+    With: L("with", "with con ${fields.length|miembro|miembros}"),
+    Sharing: L("sharing", "sharing con ${fields.length|miembro|miembros}"),
     Include: L("include", "incluir ${source}"),
     Import: L("importación", "importar ${source} como ${name}"),
     ImportFrom: L(
@@ -158,18 +165,68 @@ export const pyretEs: Locale = {
       "tabla con ${columns.length|columna|columnas} y ${rows.length|fila|filas}"
     ),
     TableHeader: L("columna", "${name}[?ann:, de tipo ${ann}]"),
-    TableRow: L("fila"),
+    TableRow: L("fila", "fila"),
     Check: L("bloque de pruebas", "bloque de pruebas"),
     Examples: L("bloque de ejemplos", "bloque de ejemplos"),
     Test: L("prueba", "probar que ${left} ${op} ${rest}"),
-    Refine: L("dentro de"),
-    Because: L("porque"),
+    Refine: L("dentro de", "dentro de ${by}"),
+    Because: L("porque", "porque ${why}"),
+    SpecName: L("nombre provisto"),
+    SpecKind: L("clase de nombre"),
+    Star: L("todo"),
+    ColumnName: L("nombre de columna"),
+    Direction: L("dirección"),
+    Use: L("use", "use ${name} ${source}"),
+    ImportSpecial: L(
+      "origen del módulo",
+      "${source} de ${args.length|nombre de archivo|nombres de archivo}"
+    ),
+    IncludeFrom: L(
+      "incluir de",
+      "incluir ${specs.length|nombre|nombres} de ${source}"
+    ),
+    Provide: L("provide", "proveer ${what}"),
+    ProvideBlock: L("bloque provide", "proveer ${specs.length|nombre|nombres}"),
+    ProvideTypes: L("provide de tipos", "proveer los tipos ${what}"),
+    Spec: L("nombre provisto", "${what} ${name}"),
+    Hiding: L("nombres ocultos", "ocultando ${names.length|nombre|nombres}"),
+    MultiLet: L("let", "let con ${binds.length|definición|definiciones}"),
+    Letrec: L(
+      "let recursivo",
+      "let recursivo con ${binds.length|definición|definiciones}"
+    ),
+    TypeLet: L("let de tipos", "let de tipos con ${binds.length|tipo|tipos}"),
+    TypeBind: L("tipo local", "tipo ${name}"),
+    Spy: L("spy", "espiar ${fields.length|valor|valores}"),
+    SpyMessage: L("mensaje", "mensaje ${text}"),
+    SpyField: L("valor espiado", "${key}: ${value}"),
+    TableSelect: L(
+      "selección",
+      "seleccionar ${columns.length|columna|columnas} de ${source}"
+    ),
+    TableExtract: L("extracción", "extraer ${columns} de ${source}"),
+    TableSieve: L("filtro", "filtrar ${source}"),
+    TableOrder: L("orden", "ordenar ${source}"),
+    ColumnOrder: L("orden de columna", "${name} ${direction}"),
+    TableTransform: L("transformación", "transformar ${source}"),
+    TableExtend: L("extensión de tabla", "extender ${source}"),
+    ExtendField: L("columna nueva", "${key}: ${value}"),
+    LoadTable: L(
+      "cargar tabla",
+      "cargar una tabla con ${columns.length|columna|columnas}"
+    ),
+    LoadSource: L("origen", "origen ${value}"),
+    Sanitize: L("limpieza", "limpiar ${name}"),
+    Reactor: L("reactor", "reactor con ${fields.length|parte|partes}"),
     AnnApp: L("aplicación de tipo", "${base} de ${args}"),
-    AnnArrow: L("tipo de función"),
-    AnnRecord: L("tipo registro"),
-    AnnField: L("tipo de campo"),
-    AnnTuple: L("tipo tupla"),
-    AnnPred: L("tipo con refinamiento"),
+    AnnArrow: L("tipo de función", "tipo de función de ${types}"),
+    AnnRecord: L(
+      "tipo registro",
+      "tipo registro con ${fields.length|campo|campos}"
+    ),
+    AnnField: L("tipo de campo", "campo ${key} de tipo ${ann}"),
+    AnnTuple: L("tipo tupla", "tipo tupla de ${types}"),
+    AnnPred: L("tipo con refinamiento", "${base} refinado por ${pred}"),
   },
   words: spanishTableWords,
 };

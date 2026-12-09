@@ -32,6 +32,13 @@ const one = (name: string, take: string[]) => ({
   take,
 });
 
+/** one block: whichever no other slot took */
+const rest = (name: string) => ({
+  name,
+  kind: "one" as const,
+  take: "*" as const,
+});
+
 /** the annotation nodes, for the slots that hold one */
 const ANN = [
   "AnnName",
@@ -92,6 +99,11 @@ export const pyretTable: BlockTable = {
     Name: leaf("literal", "name", "symbol"),
     Prop: leaf("literal", "property"),
     Module: leaf("literal", "module"),
+    SpecName: leaf("literal", "provided name"),
+    SpecKind: leaf("keyword", "kind of name"),
+    Star: leaf("literal", "everything"),
+    ColumnName: leaf("literal", "column name"),
+    Direction: leaf("keyword", "direction"),
     Number: leaf("literal", "number", "number"),
     String: leaf("literal", "string", "string"),
     Boolean: leaf("literal", "boolean", "boolean"),
@@ -189,7 +201,13 @@ export const pyretTable: BlockTable = {
         { ...one("value", ["#1"]), before: ": " },
       ],
     },
-    MethodField: keyed("method", "method", "method", undefined, funSlots(true)),
+    MethodField: keyed(
+      "method",
+      "method",
+      "method",
+      "method ${name} with ${params.length|parameter|parameters}",
+      funSlots(true)
+    ),
     Construct: {
       kind: "array",
       label: "construction",
@@ -199,6 +217,7 @@ export const pyretTable: BlockTable = {
     Inst: {
       kind: "instantiate",
       label: "type arguments",
+      describe: "${func} with type arguments ${types}",
       slots: [one("func", ["#0"]), list("types", "*")],
     },
     Lambda: keyed(
@@ -208,7 +227,13 @@ export const pyretTable: BlockTable = {
       "lambda with ${params.length|parameter|parameters}",
       funSlots(false)
     ),
-    Method: keyed("method", "method", "method", undefined, funSlots(false)),
+    Method: keyed(
+      "method",
+      "method",
+      "method",
+      "method with ${params.length|parameter|parameters}",
+      funSlots(false)
+    ),
     Fun: keyed(
       "function",
       "function",
@@ -224,7 +249,7 @@ export const pyretTable: BlockTable = {
     Doc: keyed("doc", "documentation", "doc", "documentation: ${text.bare}", [
       one("text", ["String"]),
     ]),
-    ReturnAnn: keyed("annotation", "return type", "->", undefined, [
+    ReturnAnn: keyed("annotation", "return type", "->", "returns ${ann}", [
       one("ann", ANN),
     ]),
 
@@ -241,6 +266,7 @@ export const pyretTable: BlockTable = {
     TupleBinding: {
       kind: "binding",
       label: "tuple binding",
+      describe: "tuple binding of ${parts}",
       slots: [list("parts", "*")],
     },
     Let: {
@@ -256,10 +282,13 @@ export const pyretTable: BlockTable = {
       one("binding", ["Binding"]),
       { ...one("value", ["#1"]), before: " = " },
     ]),
-    Rec: keyed("declare", "recursive definition", "rec", undefined, [
-      one("binding", ["Binding"]),
-      { ...one("value", ["#1"]), before: " = " },
-    ]),
+    Rec: keyed(
+      "declare",
+      "recursive definition",
+      "rec",
+      "define ${binding} recursively as ${value}",
+      [one("binding", ["Binding"]), { ...one("value", ["#1"]), before: " = " }]
+    ),
     Assign: {
       kind: "assign",
       label: "assignment",
@@ -279,18 +308,25 @@ export const pyretTable: BlockTable = {
         { ...one("ann", ANN), before: " :: " },
       ],
     },
-    TypeDef: keyed("type", "type definition", "type", undefined, [
-      one("name", ["Name"]),
-      list("typeParams", ["TyParams"]),
-      { ...one("value", ANN), before: " = " },
-    ]),
-    NewType: keyed("type", "new type", "newtype", undefined, [
+    TypeDef: keyed(
+      "type",
+      "type definition",
+      "type",
+      "type ${name} defined as ${value}",
+      [
+        one("name", ["Name"]),
+        list("typeParams", ["TyParams"]),
+        { ...one("value", ANN), before: " = " },
+      ]
+    ),
+    NewType: keyed("type", "new type", "newtype", "new type ${name} as ${as}", [
       one("name", ["#0"]),
       { ...one("as", ["#1"]), before: " as " },
     ]),
     TyParams: {
       kind: "typeparams",
       label: "type parameters",
+      describe: "type parameters ${names}",
       slots: [list("names", "*")],
     },
 
@@ -309,9 +345,13 @@ export const pyretTable: BlockTable = {
       one("test", ["#0"]),
       one("body", BLOCK),
     ]),
-    Ask: keyed("if", "ask", "ask", undefined, [
-      list("branches", ["AskBranch", "Otherwise"]),
-    ]),
+    Ask: keyed(
+      "if",
+      "ask",
+      "ask",
+      "ask with ${branches.length|branch|branches}",
+      [list("branches", ["AskBranch", "Otherwise"])]
+    ),
     AskBranch: keyed("if", "branch", "|", "${test}", [
       one("test", ["#0"]),
       one("body", BLOCK),
@@ -365,10 +405,20 @@ export const pyretTable: BlockTable = {
         list("with", ["With"]),
       ],
     },
-    With: keyed("with", "with", "with", undefined, [list("fields", "*")]),
-    Sharing: keyed("with", "sharing", "sharing", undefined, [
-      list("fields", "*"),
-    ]),
+    With: keyed(
+      "with",
+      "with",
+      "with",
+      "with ${fields.length|member|members}",
+      [list("fields", "*")]
+    ),
+    Sharing: keyed(
+      "with",
+      "sharing",
+      "sharing",
+      "sharing ${fields.length|member|members}",
+      [list("fields", "*")]
+    ),
     Include: keyed("import", "include", "include", "include ${source}", [
       one("source", ["Module", "ImportSpecial"]),
     ]),
@@ -417,12 +467,201 @@ export const pyretTable: BlockTable = {
     Refine: {
       kind: "refine",
       label: "within",
+      describe: "within ${by}",
       keyword: "%",
       slots: [one("by", ["#0"])],
     },
-    Because: keyed("because", "because", "because", undefined, [
+    Because: keyed("because", "because", "because", "because ${why}", [
       one("why", ["#0"]),
     ]),
+
+    // ---- modules ----
+    Use: keyed("import", "use", "use", "use ${name} ${source}", [
+      one("name", ["Name"]),
+      one("source", ["Module", "ImportSpecial"]),
+    ]),
+    ImportSpecial: {
+      kind: "import",
+      label: "module source",
+      describe: "${source} of ${args.length|file name|file names}",
+      slots: [one("source", ["Module"]), list("args", ["String"])],
+    },
+    IncludeFrom: keyed(
+      "import",
+      "include from",
+      "include",
+      "include ${specs.length|name|names} from ${source}",
+      [
+        { ...one("source", ["Module"]), before: " from " },
+        list("specs", ["Spec"]),
+      ]
+    ),
+    Provide: keyed("import", "provide", "provide", "provide ${what}", [
+      rest("what"),
+    ]),
+    ProvideBlock: keyed(
+      "import",
+      "provide block",
+      "provide",
+      "provide ${specs.length|name|names}",
+      [
+        { ...list("source", ["Module"]), before: " from " },
+        list("specs", ["Spec"]),
+      ]
+    ),
+    ProvideTypes: keyed(
+      "import",
+      "provide types",
+      "provide-types",
+      "provide types ${what}",
+      [rest("what")]
+    ),
+    Spec: {
+      kind: "spec",
+      label: "provided name",
+      describe: "${what} ${name}",
+      slots: [
+        list("what", ["SpecKind"]),
+        one("name", ["SpecName"]),
+        { ...list("as", ["Name"]), before: " as " },
+        { ...list("hidden", ["Hiding"]), before: " hiding " },
+      ],
+    },
+    Hiding: {
+      kind: "spec",
+      label: "hidden names",
+      describe: "hiding ${names.length|name|names}",
+      brackets: true,
+      slots: [list("names", ["Name"])],
+    },
+
+    // ---- bindings of their own scope, and spy ----
+    MultiLet: keyed(
+      "block",
+      "let",
+      "let",
+      "let with ${binds.length|definition|definitions}",
+      [list("binds", ["Let", "Var"]), one("body", BLOCK)]
+    ),
+    Letrec: keyed(
+      "block",
+      "recursive let",
+      "letrec",
+      "recursive let with ${binds.length|definition|definitions}",
+      [list("binds", ["Let", "Var"]), one("body", BLOCK)]
+    ),
+    TypeLet: keyed(
+      "block",
+      "type let",
+      "type-let",
+      "type let with ${binds.length|type|types}",
+      [list("binds", ["TypeBind", "NewType"]), one("body", BLOCK)]
+    ),
+    TypeBind: {
+      kind: "type",
+      label: "local type",
+      describe: "type ${name}",
+      slots: [
+        one("name", ["Name"]),
+        list("typeParams", ["TyParams"]),
+        { ...one("value", ANN), before: " = " },
+      ],
+    },
+    Spy: keyed("spy", "spy", "spy", "spy on ${fields.length|value|values}", [
+      list("message", ["SpyMessage"]),
+      { ...list("fields", "*"), before: ": " },
+    ]),
+    SpyMessage: {
+      kind: "message",
+      label: "message",
+      describe: "message ${text}",
+      slots: [one("text", ["#0"])],
+    },
+    SpyField: {
+      kind: "field",
+      label: "spied value",
+      describe: "${key}: ${value}",
+      slots: [one("key", ["Prop"]), { ...one("value", ["#1"]), before: ": " }],
+    },
+
+    // ---- tables and reactors ----
+    TableSelect: keyed(
+      "table",
+      "select",
+      "select",
+      "select ${columns.length|column|columns} from ${source}",
+      [list("columns", ["ColumnName"]), { ...rest("source"), before: " from " }]
+    ),
+    TableExtract: keyed(
+      "table",
+      "extract",
+      "extract",
+      "extract ${columns} from ${source}",
+      [list("columns", ["ColumnName"]), { ...rest("source"), before: " from " }]
+    ),
+    TableSieve: keyed("table", "sieve", "sieve", "sieve ${source}", [
+      one("source", ["#0"]),
+      { ...list("using", ["Binding", "TupleBinding"]), before: " using " },
+      { ...rest("test"), before: ": " },
+    ]),
+    TableOrder: keyed("table", "order", "order", "order ${source}", [
+      rest("source"),
+      { ...list("orders", ["ColumnOrder"]), before: ": " },
+    ]),
+    ColumnOrder: {
+      kind: "order",
+      label: "column order",
+      describe: "${name} ${direction}",
+      slots: [one("name", ["ColumnName"]), one("direction", ["Direction"])],
+    },
+    TableTransform: keyed(
+      "table",
+      "transform",
+      "transform",
+      "transform ${source}",
+      [
+        one("source", ["#0"]),
+        { ...list("using", ["Binding", "TupleBinding"]), before: " using " },
+        { ...list("fields", "*"), before: ": " },
+      ]
+    ),
+    TableExtend: keyed("table", "extend", "extend", "extend ${source}", [
+      one("source", ["#0"]),
+      { ...list("using", ["Binding", "TupleBinding"]), before: " using " },
+      { ...list("fields", ["ExtendField"]), before: ": " },
+    ]),
+    ExtendField: {
+      kind: "field",
+      label: "new column",
+      describe: "${key}: ${value}",
+      slots: [
+        one("key", ["Prop"]),
+        ann("ann", " :: "),
+        { ...rest("value"), before: ": " },
+        { ...list("of", ["ColumnName"]), before: " of " },
+      ],
+    },
+    LoadTable: keyed(
+      "table",
+      "load table",
+      "load-table",
+      "load a table with ${columns.length|column|columns}",
+      [list("columns", ["TableHeader"]), list("specs", "*")]
+    ),
+    LoadSource: keyed("row", "source", "source:", "source ${value}", [
+      one("value", ["#0"]),
+    ]),
+    Sanitize: keyed("row", "sanitize", "sanitize", "sanitize ${name}", [
+      one("name", ["ColumnName"]),
+      { ...rest("using"), before: " using " },
+    ]),
+    Reactor: keyed(
+      "reactor",
+      "reactor",
+      "reactor",
+      "reactor with ${fields.length|part|parts}",
+      [list("fields", "*")]
+    ),
 
     AnnApp: {
       kind: "annotation",
@@ -433,50 +672,34 @@ export const pyretTable: BlockTable = {
     AnnArrow: {
       kind: "annotation",
       label: "function type",
+      describe: "function type of ${types}",
       slots: [list("types", "*")],
     },
     AnnRecord: {
       kind: "annotation",
       label: "record type",
+      describe: "record type with ${fields.length|field|fields}",
       slots: [list("fields", "*")],
     },
     AnnField: {
       kind: "annotation",
       label: "field type",
+      describe: "field ${key} of type ${ann}",
       slots: [one("key", ["Prop"]), { ...one("ann", ANN), before: " :: " }],
     },
     AnnTuple: {
       kind: "annotation",
       label: "tuple type",
+      describe: "tuple type of ${types}",
       slots: [list("types", "*")],
     },
     AnnPred: {
       kind: "annotation",
       label: "refinement type",
+      describe: "${base} refined by ${pred}",
       slots: [one("base", ["#0"]), { ...one("pred", ["Name"]), before: "%" }],
     },
   },
-  // the forms that are text here: modules, tables, reactors and the rest of the language's corners
-  opaque: [
-    "Use",
-    "IncludeFrom",
-    "ImportSpecial",
-    "Provide",
-    "ProvideBlock",
-    "ProvideTypes",
-    "Spy",
-    "MultiLet",
-    "Letrec",
-    "TypeLet",
-    "TableSelect",
-    "TableSieve",
-    "TableOrder",
-    "TableExtract",
-    "TableTransform",
-    "TableExtend",
-    "LoadTable",
-    "Reactor",
-  ],
   blank: "...",
   lineComment: "#",
   separators: {
@@ -488,6 +711,10 @@ export const pyretTable: BlockTable = {
     columns: ", ",
     cells: ", ",
     rows: "\n",
+    specs: ", ",
+    binds: ", ",
+    using: ", ",
+    orders: ", ",
     types: ", ",
     roots: "\n",
   },
