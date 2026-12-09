@@ -387,6 +387,22 @@ class PErr {
 
 /** tokens that end a run of statements */
 /** the tokens that open a form closed by `end` (for error recovery; a guess, never a parse) */
+/** tokens that start an expression and cannot go on the one before them: where a method's body starts when its colon is missing */
+const BODY_START = new Set([
+  "NAME",
+  "NUMBER",
+  "STRING",
+  "true",
+  "false",
+  "if",
+  "cases",
+  "ask",
+  "for",
+  "when",
+  "lam",
+  "method",
+  "block:",
+]);
 const OPENERS = new Set([
   "fun",
   "lam",
@@ -515,6 +531,8 @@ class Reader {
   }
 
   /** a statement, or an error node for what could not be read */
+  /** the token of the last method shorthand read without its colon (-1: none), for the recovery in `safe` */
+  noColonAt = -1;
   safe(into: N[], top: boolean): void {
     this.flush(into);
     const startI = this.i;
@@ -538,6 +556,19 @@ class Reader {
       while (depth > 0 && !this.at("EOF")) {
         depth += this.depthAt(this.i);
         this.i++;
+      }
+      // a method that lost its colon inside braces: its `end` is not the end of the object, the `}` after it is (one error, the rest reads)
+      if (this.noColonAt >= startI && this.noColonAt < this.i) {
+        let braces = 0;
+        for (let k = startI; k < this.i; k++) {
+          if (this.toks[k].t === "{") braces++;
+          else if (this.toks[k].t === "}") braces--;
+        }
+        while (braces > 0 && !this.at("EOF") && !this.at("end")) {
+          if (this.at("{")) braces++;
+          else if (this.at("}")) braces--;
+          this.i++;
+        }
       }
       const from = this.toks[startI].from;
       const to = Math.max(
@@ -563,6 +594,22 @@ class Reader {
   }
 
   /**
+   * is the token at `k` a method shorthand that has lost its colon: `m(self) 1 end` in an object. A name, its parenthesis, and after the
+   * matching one a token that starts an expression and cannot go on one (two expressions side by side are no tuple or call), where the
+   * colon or the arrow would be
+   */
+  isShorthandNoColon(k: number): boolean {
+    if (this.toks[k].t !== "NAME" || this.toks[k + 1]?.t !== "PARENNOSPACE")
+      return false;
+    let j = k + 2;
+    for (let d = 1; d > 0 && this.toks[j].t !== "EOF"; j++) {
+      if (this.toks[j].t.startsWith("PAREN")) d++;
+      else if (this.toks[j].t === ")") d--;
+    }
+    return BODY_START.has(this.toks[j]?.t);
+  }
+
+  /**
    * +1 for the token at `k` if it opens a form closed by `end`, -1 for `end`. A method shorthand
    * (`m(self): ... end` after `sharing:`, `with:`, a comma or `{`) has no keyword: it is a name,
    * its parenthesis, and a colon or arrow after the matching one
@@ -571,7 +618,7 @@ class Reader {
     const t = this.toks[k].t;
     if (t === "end") return -1;
     if (OPENERS.has(t)) return 1;
-    if (this.isShorthand(k)) {
+    if (this.isShorthand(k) || this.isShorthandNoColon(k)) {
       const prev = this.toks[k - 1]?.t;
       if (
         prev === "sharing:" ||
@@ -1097,8 +1144,11 @@ class Reader {
       kids.push(this.binop(kids));
       return this.node("RefField", from, kids);
     }
+    if (this.isShorthand(this.i) || this.isShorthandNoColon(this.i))
+      this.noColonAt = this.i;
     const short =
       this.isShorthand(this.i) ||
+      this.isShorthandNoColon(this.i) ||
       (inData && this.toks[this.i + 1]?.t === "PARENNOSPACE");
     kids.push(this.leaf(kids, "Prop", "NAME"));
     // the shorthand `m(self): ... end`, a method without the keyword
@@ -1454,6 +1504,7 @@ class Reader {
       this.at("ref") ||
       this.at("method") ||
       this.isShorthand(this.i) ||
+      this.isShorthandNoColon(this.i) ||
       (this.at("NAME") && this.peekT(1) === ":")
     ) {
       this.fields(kids, "}");

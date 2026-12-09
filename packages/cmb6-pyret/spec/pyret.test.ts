@@ -342,6 +342,31 @@ describe("a method without its colon", () => {
   });
 });
 
+describe("a method without its colon in an object", () => {
+  // (`{f(1)}` is a tuple and reads; `m(self) 1 end` is a method that lost its colon: two expressions side by side are neither tuple nor call)
+  test.each([
+    "x = {m(self) 1 end}\ny = 1",
+    "x = {a: 1, m(self) 1 end}\ny = 1",
+    "x = {m(self) 1 end, n: 2}\ny = 1",
+    "x = {a: 1, m(self) 1 end, b: 2}\ny = 1",
+    "x = {m(self)\n  1\nend}\ny = 1",
+    "x = {m(self) -> Number 1 end}\ny = 1",
+  ])("is one error and the rest reads: %j", (t) => {
+    const k = pyret.parse(t).map((n) => n.kind);
+    expect(k.filter((x) => x === "error").length).toBe(1);
+    expect(k).toEqual(["error", "assign"]);
+  });
+  test("a method with its colon, and a tuple of calls, still read", () => {
+    for (const t of [
+      "x = {m(self): 1 end}\ny = 1",
+      "x = {f(1)}\ny = 1",
+      "x = {f(1); g(2)}\ny = 1",
+      "x = {f(1) + 2}\ny = 1",
+    ])
+      expect(pyret.parse(t).map((n) => n.kind)).toEqual(["assign", "assign"]);
+  });
+});
+
 describe("Pyret parse errors in Spanish", () => {
   const { readFileSync } = require("fs") as typeof import("fs");
   /** the sentences of the reader, from its source: each literal inside a `fail(...)` call or given to the tokenizer's BAD tokens, `${...}` replaced by a sample */
