@@ -93,9 +93,13 @@ So, while blocks are shown:
   `coordsForChar` is null inside one, and `visibleRanges` leaves out what is
   drawn as blocks. The editor object warns once in the console for each;
   `ed.view` does not warn.
-- **Selection.** `dispatch({ selection })` moves CodeMirror's text selection only:
-  it selects no block and does not move the block focus. Use `focusNode` and
-  `toggleSelect`.
+- **Selection.** A `dispatch({ selection })` that is exactly whole blocks also
+  selects them: one block, a run of siblings, or several ranges that are each
+  one of those (CodeMirror itself keeps only the main range unless the page
+  allows several). Any other selection, such as a cursor, moves CodeMirror's text
+  selection only and leaves the selected blocks alone (`clearSelection` clears
+  them). A transaction that changes the text, or that has a `userEvent`, selects
+  no block. The block focus does not move: use `focusNode`.
 - **Scrolling** works as usual (`scrollIntoView: true`,
   `EditorView.scrollIntoView`), to the top-level block that holds the position.
   `focusNode` scrolls to its block. A focused block that is scrolled far away

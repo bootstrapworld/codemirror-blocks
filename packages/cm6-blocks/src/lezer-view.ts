@@ -51,7 +51,8 @@ import { Tree, TreeFragment } from "@lezer/common";
 import type { Parser, SyntaxNode } from "@lezer/common";
 import { walk } from "./doc";
 import { IdMap } from "./persistent-index";
-import { aliveIds, idStateFields } from "./id-state";
+import { aliveIds, idStateFields, setSelection } from "./id-state";
+import { wholeNodes } from "./structured-motion";
 import { modeField, setMode, type Mode } from "./mode-state";
 import { setSoundsOn, soundField, soundsInitially } from "./sound-state";
 import { userMarks } from "./user-marks";
@@ -4821,6 +4822,7 @@ export function createBlockEditor(
       return (id) => id === programId || v.ids.has(id);
     }),
     keepRangesOrdered,
+    selectWholeBlocks(structureHost(() => structuredHost.whole)),
     compartment.of(blockExtension),
     // (the heights are checked in text mode too: the gutter's numbers go stale there the same way)
     EditorView.updateListener.of((u) => {
@@ -4855,6 +4857,7 @@ export function createBlockEditor(
             ),
             v.state.selection.mainIndex
           ),
+          userEvent: "select.undo",
         });
       // (a line next to a changed range that CodeMirror estimates again, and whose block did not change size, is not told about by the
       // observer of the roots: its height is read again once the page is laid out)
@@ -5919,6 +5922,50 @@ export function checkBlockEditor(ed: EditorInternals): string[] {
 }
 
 /** the queries of the structured mode's presentation, for the editor `get()` returns (read at call time) */
+/**
+ * Block mode: a selection a page dispatches (one with no `userEvent`: not CodeMirror's own, from the mouse, the keys or undo) that is
+ * exactly whole blocks selects them, as `toggleSelect` does, each with what is inside it. Every range must be a block or a run of
+ * siblings; any other selection moves CodeMirror's selection only, and the selected blocks stay as they are.
+ */
+function selectWholeBlocks(host: Host): Extension {
+  return EditorState.transactionExtender.of((tr) => {
+    const s = tr.startState;
+    if (
+      !tr.selection ||
+      tr.docChanged ||
+      tr.annotation(Transaction.userEvent) !== undefined ||
+      s.field(modeField).mode !== "blocks" ||
+      tr.effects.some((e) => e.is(setMode)) ||
+      !host.ready()
+    )
+      return null;
+    const ids = new Set<number>();
+    for (const r of tr.selection.ranges) {
+      const nodes = r.empty ? null : blocksCovering(host, s, r.from, r.to);
+      if (!nodes) return null;
+      for (const n of nodes)
+        walk(n, (m) => {
+          if (m.kind !== "error") ids.add(m.id);
+        });
+    }
+    return { effects: setSelection.of(ids) };
+  });
+}
+/** the blocks whose text is exactly [from, to): one (the outermost of that range) or a run of siblings, with or without their comments */
+function blocksCovering(
+  host: Host,
+  s: EditorState,
+  from: number,
+  to: number
+): BNode[] | null {
+  let one: BNode | null = null;
+  for (let n = host.nodeAt(s, from); n; n = host.parentOf(s, n))
+    if (n.from === from && n.to === to && n.kind !== "program") one = n;
+  const nodes = one ? [one] : wholeNodes(host, s, from, to);
+  return nodes?.every((n) => n.kind !== "error" && !host.attached(n))
+    ? nodes
+    : null;
+}
 function structureHost(get0: () => EditorInternals | undefined): Host {
   const get = (): EditorInternals => get0() as EditorInternals;
   const host: Host = {

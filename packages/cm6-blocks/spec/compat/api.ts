@@ -286,7 +286,8 @@ export class CompatAPI {
     const sel = text.length
       ? EditorSelection.create(text.map((r) => EditorSelection.range(r.a, r.h)))
       : this.ed.view.state.selection;
-    this.ed.view.dispatch({ selection: sel });
+    // (this API has just chosen the blocks itself: with a userEvent the editor selects none for the text range)
+    this.ed.view.dispatch({ selection: sel, userEvent: "select" });
   }
   setSelection(anchor: Pos, head: Pos = anchor, opts?: unknown): void {
     this.setSelections([{ anchor, head }], undefined, opts);
