@@ -765,10 +765,10 @@ const gen = {
  */
 const PARSERS: Record<Lang, string> = {
   scheme: "cm6-lezer-scheme-common-lang",
-  wescheme: "@bootstrapworld/cm6-wescheme",
+  wescheme: "@bootstrapworld/cmb6-wescheme",
   javascript: "@lezer/javascript",
   python: "@lezer/python",
-  pyret: "@bootstrapworld/cm6-pyret",
+  pyret: "@bootstrapworld/cmb6-pyret",
 };
 function parsesClean(lang: Lang, text: string): boolean {
   try {

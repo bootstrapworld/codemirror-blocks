@@ -1,9 +1,9 @@
 {
-  "name": "@bootstrapworld/cm6-wescheme",
+  "name": "@bootstrapworld/cmb6-pyret",
   "version": "0.0.0",
   "private": true,
   "sideEffects": false,
-  "description": "WeScheme for @bootstrapworld/cm6-blocks: a second Scheme mode, read by a parser of our own",
+  "description": "Pyret for @bootstrapworld/cm6-blocks: a mode read by a parser of our own, from Pyret's published grammar",
   "main": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc -p . --noEmit"

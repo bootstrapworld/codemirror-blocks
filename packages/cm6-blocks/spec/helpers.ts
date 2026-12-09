@@ -12,8 +12,8 @@ import type { BNode } from "../src/types";
 import { schemeParser, schemeTable } from "../src/lang-scheme";
 import { javascriptParser, javascriptTable } from "../src/lang-javascript";
 import { pythonParser, pythonTable } from "../src/lang-python";
-import { weschemeParser, weschemeTable } from "@bootstrapworld/cm6-wescheme";
-import { pyretParser, pyretTable } from "@bootstrapworld/cm6-pyret";
+import { weschemeParser, weschemeTable } from "@bootstrapworld/cmb6-wescheme";
+import { pyretParser, pyretTable } from "@bootstrapworld/cmb6-pyret";
 
 const zeroRect = {
   x: 0,

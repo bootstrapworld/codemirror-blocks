@@ -23,7 +23,7 @@ import {
   touchShare,
   ZOOM_LEVELS,
 } from "./soak-gen";
-import { wescheme6, weschemeParser } from "@bootstrapworld/cm6-wescheme";
+import { wescheme6, weschemeParser } from "@bootstrapworld/cmb6-wescheme";
 
 describe("soak generator", () => {
   test("a seed gives the same sequence, an engine another", () => {

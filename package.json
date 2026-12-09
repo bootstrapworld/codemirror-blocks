@@ -8,8 +8,8 @@
   },
   "workspaces": [
     "packages/cm6-blocks",
-    "packages/cm6-wescheme",
-    "packages/cm6-pyret"
+    "packages/cmb6-wescheme",
+    "packages/cmb6-pyret"
   ],
   "scripts": {
     "test": "jest",
@@ -20,7 +20,8 @@
     "prepare": "husky",
     "soak": "npm run soak --workspace=@bootstrapworld/cm6-blocks --",
     "test:e2e": "npm run test:e2e --workspace=@bootstrapworld/cm6-blocks",
-    "build": "npm run build --workspace=@bootstrapworld/cm6-blocks"
+    "build": "npm run build --workspace=@bootstrapworld/cm6-blocks",
+    "build:lib": "node scripts/build-lib.mjs"
   },
   "devDependencies": {
     "@babel/core": "^7.29.13",

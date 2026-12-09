@@ -8,8 +8,11 @@ const sharedConfig = {
   setupFilesAfterEnv: [
     "<rootDir>/packages/cm6-blocks/spec/compat/global-setup.ts",
   ],
-  // (a worktree of the repository has the same package names: not another copy)
-  modulePathIgnorePatterns: ["<rootDir>/.claude/"],
+  // (a worktree of the repository has the same package names: not another copy; nor has the publishable copy of a package that `npm run build:lib` makes in its dist/)
+  modulePathIgnorePatterns: [
+    "<rootDir>/.claude/",
+    "<rootDir>/packages/[^/]+/dist/",
+  ],
   // A shared CI runner, with coverage instrumentation, is several times slower than a laptop: a test that takes 1 s here took more than 5 s there
   // (spec/destroy.test.ts, 2026-12-04, with nothing wrong). A test that hangs is found at 30 s as well as at 5.
   testTimeout: process.env.CI ? 30000 : 5000,
@@ -149,8 +152,8 @@ export default {
       displayName: "cm6",
       testMatch: [
         "<rootDir>/packages/cm6-blocks/**/?(*.)+(spec|test).[tj]s?(x)",
-        "<rootDir>/packages/cm6-wescheme/**/?(*.)+(spec|test).[tj]s?(x)",
-        "<rootDir>/packages/cm6-pyret/**/?(*.)+(spec|test).[tj]s?(x)",
+        "<rootDir>/packages/cmb6-wescheme/**/?(*.)+(spec|test).[tj]s?(x)",
+        "<rootDir>/packages/cmb6-pyret/**/?(*.)+(spec|test).[tj]s?(x)",
       ],
       testPathIgnorePatterns: ["/node_modules/"],
     },

@@ -1,11 +1,11 @@
-# @bootstrapworld/cm6-pyret
+# @bootstrapworld/cmb6-pyret
 
 Pyret for [`@bootstrapworld/cm6-blocks`](../cm6-blocks/): a language mode in a package of its own, like
-`cm6-wescheme`, that imports only the editor's public API.
+`cmb6-wescheme`, that imports only the editor's public API.
 
 ```ts
 import { createBlockEditor } from "@bootstrapworld/cm6-blocks";
-import { pyretParser, pyretTable } from "@bootstrapworld/cm6-pyret";
+import { pyretParser, pyretTable } from "@bootstrapworld/cmb6-pyret";
 
 createBlockEditor(parent, "fun f(x): x + 1 end\n", {
   parser: pyretParser as never,

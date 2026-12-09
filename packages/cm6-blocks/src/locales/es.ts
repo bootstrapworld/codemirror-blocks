@@ -1,6 +1,6 @@
 /**
  * The editor's own words in Spanish, for any programming language: what it announces to a screen reader ("se cambió a 9", "DESHECHO: ...",
- * "Movido hacia arriba"), the program summary, and the refusals. A named export of its own, so a bundle that does not import it does not carry it: `editorLocales: { es: spanishEditor }`. A language's blocks and error wording are its own locale (`cm6-wescheme`'s `es`, ...).
+ * "Movido hacia arriba"), the program summary, and the refusals. A named export of its own, so a bundle that does not import it does not carry it: `editorLocales: { es: spanishEditor }`. A language's blocks and error wording are its own locale (`cmb6-wescheme`'s `es`, ...).
  */
 import type { EditorLocale, Messages } from "../messages";
 

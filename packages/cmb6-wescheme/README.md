@@ -1,4 +1,4 @@
-# @bootstrapworld/cm6-wescheme
+# @bootstrapworld/cmb6-wescheme
 
 WeScheme for [`@bootstrapworld/cm6-blocks`](../cm6-blocks/): a second Scheme
 mode, next to the Scheme that comes with the editor. Like CodeMirror's own
@@ -6,7 +6,7 @@ languages, it is a package of its own and imports only the editor's public API.
 
 ```ts
 import { createBlockEditor } from "@bootstrapworld/cm6-blocks";
-import { weschemeParser, weschemeTable } from "@bootstrapworld/cm6-wescheme";
+import { weschemeParser, weschemeTable } from "@bootstrapworld/cmb6-wescheme";
 
 createBlockEditor(parent, "(define-struct point (x y))\n", {
   parser: weschemeParser as never,

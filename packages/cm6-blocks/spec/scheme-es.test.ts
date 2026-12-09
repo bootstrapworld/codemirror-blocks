@@ -26,7 +26,7 @@ import { javascriptParser, javascriptTable } from "../src/lang-javascript";
 import { pythonParser, pythonTable } from "../src/lang-python";
 import { javascriptEs } from "../src/locales/javascript-es";
 import { pythonEs } from "../src/locales/python-es";
-import { pyretEs, pyretParser, pyretTable } from "@bootstrapworld/cm6-pyret";
+import { pyretEs, pyretParser, pyretTable } from "@bootstrapworld/cmb6-pyret";
 
 test.each([
   [

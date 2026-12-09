@@ -116,7 +116,7 @@ blocks it moves new copies, so keep an id (`ed.hold(node)`) or call
 `src/lang-scheme.ts`, `lang-javascript.ts` and `lang-python.ts` each export a
 Lezer parser and a `BlockTable`, and come with the editor. Other languages are
 packages of their own, as CodeMirror's are (`@codemirror/lang-*`): see
-[`packages/cm6-wescheme`](../cm6-wescheme/), a second Scheme mode.
+[`packages/cmb6-wescheme`](../cmb6-wescheme/), a second Scheme mode.
 
 What a language package may import is `src/index.ts` (the package root):
 `createBlockEditor`, `mountModeToggle`, `lezerLanguage`, the `BlockTable`
@@ -124,7 +124,7 @@ and `BlockRow` types, `explainError`, and the three languages above.
 
 ### Adding a language
 
-Make it a package of its own (copy `packages/cm6-wescheme`), with a peer
+Make it a package of its own (copy `packages/cmb6-wescheme`), with a peer
 dependency on this one. You need a Lezer parser (an existing `@lezer/*` package, or one you generate
 with `@lezer/generator`) and a table (`BlockTable` in `src/lezer.ts`, with every
 field documented):
@@ -158,7 +158,7 @@ field documented):
   (`editorLocales: { es: spanishEditor }`, `src/locales/es.ts`), good for every
   language, picked by the same code. Every locale is a named export of its own and the
   package is `sideEffects: false`, so a bundle carries only the ones it imports
-  (`withLocales(table, { es })` adds a language's). `packages/cm6-wescheme` exports
+  (`withLocales(table, { es })` adds a language's). `packages/cmb6-wescheme` exports
   `weschemeEs` (`src/spanish.ts`) and is the example.
 - `css`: the language's own stylesheet, injected with the core one
   (`src/css/core.css`), under the class `blocks-lang-<lang>` that the editor
@@ -167,6 +167,23 @@ field documented):
 The Scheme, JavaScript and Python tables are complete examples; a quick way in
 is to copy the smallest and run the spec helpers over a few programs
 (`spec/soak-gen.ts` has a generator per language).
+
+## Publishing
+
+The workspace packages (`cm6-blocks`, `cmb6-wescheme`, `cmb6-pyret`) stay `private`
+and resolve each other by name to their source, so tests and the demo need no
+build. From the repository root:
+
+```
+npm run build:lib              # packages/<name>/dist/: index.js (one ES module), types/, package.json, README.md
+```
+
+Publish, or `npm pack`, from a package's `dist/`; nothing in the build publishes.
+The `dist/package.json` has an `exports` map (types first), and lists as
+`dependencies` only what the bundle imports (the build fails on an import the
+source `package.json` does not declare). The stylesheets are inlined as text, so
+an installed package needs no CSS loader. A language package is checked against
+the editor's built declarations, so `cm6-blocks` is built first.
 
 ## Tests
 

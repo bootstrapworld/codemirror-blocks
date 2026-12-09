@@ -26,9 +26,9 @@ import {
   weschemeEs,
   weschemePlt,
   weschemeClassroom,
-} from "@bootstrapworld/cm6-wescheme";
+} from "@bootstrapworld/cmb6-wescheme";
 
-import { pyretEs, pyretParser, pyretTable } from "@bootstrapworld/cm6-pyret";
+import { pyretEs, pyretParser, pyretTable } from "@bootstrapworld/cmb6-pyret";
 
 const LANGS = {
   scheme: {

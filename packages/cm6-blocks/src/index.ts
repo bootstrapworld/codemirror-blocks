@@ -1,5 +1,5 @@
 /**
- * The public API of the package: what an editor page and a language package (such as `@bootstrapworld/cm6-wescheme`) import. Everything
+ * The public API of the package: what an editor page and a language package (such as `@bootstrapworld/cmb6-wescheme`) import. Everything
  * else under `src/` is internal and may change.
  */
 import {
@@ -57,8 +57,11 @@ export { javascriptParser, javascriptTable } from "./lang-javascript";
 import { python as pythonLanguage } from "./lang-python";
 export const python: LezerLanguage = pythonLanguage;
 export { pythonParser, pythonTable } from "./lang-python";
-export { default as schemeCss } from "./css/scheme.css";
-export { default as statementsCss } from "./css/statements.css";
+import schemeCssText from "./css/scheme.css";
+import statementsCssText from "./css/statements.css";
+/** the look of Scheme, and the look of the statement languages (JavaScript, Python, Pyret), as CSS text */
+export const schemeCss: string = schemeCssText;
+export const statementsCss: string = statementsCssText;
 
 export { spanishEditor, spanishMessages } from "./locales/es";
 export { schemeEs } from "./locales/scheme-es";
