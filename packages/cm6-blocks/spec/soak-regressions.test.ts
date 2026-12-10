@@ -3202,3 +3202,50 @@ it("seed 12415: a Rust `if x {}` that a broken text before it made a struct valu
     })
   ).toBeNull();
 }, 120_000);
+it('soak seed 12673: keys after keys: structured mode on "…", moveUp Alt-PageUp (plain values): the move changed the nodes\' texts, from character #:', () => {
+  expect(
+    runJsdom({
+      engine: "jsdom",
+      seed: 12673,
+      language: "xml",
+      code: '<name class="x y" n=\'3\'>a b c</name>\n<name id="a"><list/></name>\n<x></x>\n<x v="t &lt; u" n=\'3\'></x>\n',
+      steps: [
+        {
+          op: "replaceDoc",
+          text: "word\n<x>1</x>\nword\n<x>1</x>\n",
+        },
+        {
+          op: "structuredEdit",
+          a: 0.6972699933685362,
+          b: 0.6137285933364183,
+          n: 3,
+          what: "wrap",
+        },
+        {
+          op: "keys",
+          a: 0.4367537316866219,
+          mode: "structured",
+          presses: [
+            {
+              c: "moveUp",
+              o: false,
+              p: false,
+            },
+          ],
+        },
+      ],
+      motion: "full",
+      editor: {
+        lineNumbers: false,
+        lineWrapping: false,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: false,
+        activityLimit: null,
+        freshParseBelow: 0,
+      },
+    })
+  ).toBeNull();
+}, 120_000);

@@ -22,6 +22,8 @@ const tag = {
   name: "name",
   kind: "one" as const,
   take: ["TagName"],
+  // (`...` is no tag name; a custom element's name is one, and means nothing)
+  blank: "x-tag",
 };
 const attributes = {
   name: "attributes",
@@ -107,7 +109,8 @@ export const htmlTable: BlockTable = {
       label: "empty element",
       describe:
         "empty ${name} element[?attributes:, ${attributes.length|attribute|attributes}]",
-      slots: [tag, attributes],
+      // (an element that cannot hold anything keeps a name that is closed by nature)
+      slots: [{ ...tag, blank: "wbr" }, attributes],
     },
     TagName: leaf("literal", "tag name", "symbol"),
     Attribute: {
@@ -115,7 +118,12 @@ export const htmlTable: BlockTable = {
       label: "attribute",
       describe: "attribute ${name}[?value:, ${value}]",
       slots: [
-        { name: "name", kind: "one", take: ["AttributeName"] },
+        {
+          name: "name",
+          kind: "one",
+          take: ["AttributeName"],
+          blank: "data-name",
+        },
         {
           name: "value",
           kind: "list",

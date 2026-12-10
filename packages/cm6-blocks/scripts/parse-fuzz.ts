@@ -573,7 +573,8 @@ function longComment(lang: Lang, base: string, r: Rnd): string {
   while (body.length < target)
     body += (lines.length ? pick(r, lines) : "x y z") + "\n";
   const c = COMMENTS[lang];
-  if (lang === "html") return `<!--\n${body.replace(/-->/g, "")}-->\n`;
+  if (lang === "html" || lang === "xml")
+    return `<!--\n${body.replace(/-->/g, "")}-->\n`;
   if (lang === "python")
     return r() < 0.5
       ? `# ${body.replace(/\n/g, " ")}\n`

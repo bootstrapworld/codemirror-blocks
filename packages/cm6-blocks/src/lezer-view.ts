@@ -3223,10 +3223,19 @@ export function createBlockEditor(
       );
   };
 
-  /** a hole: a block that is not there (zero width) or is the table's blank text */
+  /** the text that stands for a missing part of `slot`: the slot's own (`blank` in its table row), else the table's */
+  const blankOf = (slot: Slot | null): string =>
+    (slot &&
+      table.nodes[slot.owner.rowKey ?? ""]?.slots?.find(
+        (q) => q.name === slot.name
+      )?.blank) ??
+    table.blank ??
+    "...";
+
+  /** a hole: a block that is not there (zero width) or is the blank text of where it is */
   const isBlank = (n: BNode): boolean =>
     n.kind === "blank" ||
-    (n.slots.length === 0 && n.value === (table.blank ?? "..."));
+    (n.slots.length === 0 && n.value === blankOf(slotOfN(n)));
   const indentAt = (pos: number): string => {
     const t = currentText();
     return (
@@ -3414,7 +3423,7 @@ export function createBlockEditor(
       changes.push({
         from: items[0].from,
         to: items[items.length - 1].to,
-        insert: table.blank ?? "...",
+        insert: blankOf(slot),
       });
     }
     return { changes, blanked };
@@ -4083,7 +4092,7 @@ export function createBlockEditor(
           .map((n): TextChange =>
             !slotOfN(n)
               ? strayRemoval(n)
-              : { from: n.from, to: n.to, insert: table.blank ?? "..." }
+              : { from: n.from, to: n.to, insert: blankOf(slotOfN(n)) }
           ),
         ...removeChanges(
           sorted.filter((n) => inList(n) && !emptied.blanked.has(n)),
@@ -4556,7 +4565,7 @@ export function createBlockEditor(
           .map((n): TextChange => ({
             from: n.from,
             to: n.to,
-            insert: table.blank ?? "...",
+            insert: blankOf(slotOfN(n)),
           })),
         ...emptied.changes,
         ...removeChanges(
