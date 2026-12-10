@@ -9,6 +9,7 @@ export const spanishMessages: Partial<Messages> = {
   and: " y ",
   editing: (what) =>
     `editando ${what}.  Use Enter para guardar, y Alt-Q para cancelar`,
+  noComments: "este lenguaje no tiene comentarios",
   editingComment: (words) =>
     `editando el comentario: ${words}.  Use Enter para guardar, y Alt-Q para cancelar`,
   inserted: (what) => `se insertó ${what}`,

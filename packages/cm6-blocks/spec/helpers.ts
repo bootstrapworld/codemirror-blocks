@@ -19,6 +19,7 @@ import { pythonParser, pythonTable } from "@bootstrapworld/cmb6-python";
 import { weschemeParser, weschemeTable } from "@bootstrapworld/cmb6-wescheme";
 import { pyretParser, pyretTable } from "@bootstrapworld/cmb6-pyret";
 import { htmlParser, htmlTable } from "@bootstrapworld/cmb6-html";
+import { jsonParser, jsonTable } from "@bootstrapworld/cmb6-json";
 
 const zeroRect = {
   x: 0,
@@ -46,9 +47,10 @@ export const OPTS: Record<string, InternalOptions> = {
   pyret: { parser: pyretParser as never, table: pyretTable },
   html: { parser: htmlParser as never, table: htmlTable },
 };
-/** languages that `make` knows but whose programs have no calls, so the tests written around `OPTS` and `TEXT` do not iterate them */
+/** languages that `make` knows but whose programs have no calls (and JSON is one value), so the tests written around `OPTS` and `TEXT` do not iterate them */
 const MORE_OPTS: Record<string, InternalOptions> = {
   css: { parser: cssParser as never, table: cssTable },
+  json: { parser: jsonParser as never, table: jsonTable },
 };
 export const TEXT: Record<string, string> = {
   scheme: "(f 1 (g 2) 3)\n(h 4)\n(k 5)",

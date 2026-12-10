@@ -46,11 +46,19 @@ import { soak as javascript } from "../../cmb6-javascript/spec/soak";
 import { soak as python } from "../../cmb6-python/spec/soak";
 import { soak as pyret } from "../../cmb6-pyret/spec/soak";
 import { soak as html } from "../../cmb6-html/spec/soak";
+import { soak as json } from "../../cmb6-json/spec/soak";
 import { soak as css } from "../../cmb6-css/spec/soak";
 export { pick, type Rnd };
 
 export type Lang =
-  "scheme" | "wescheme" | "javascript" | "python" | "pyret" | "css" | "html";
+  | "scheme"
+  | "wescheme"
+  | "javascript"
+  | "python"
+  | "pyret"
+  | "css"
+  | "html"
+  | "json";
 export const LANG_NAMES: Lang[] = [
   "scheme",
   "wescheme",
@@ -59,8 +67,9 @@ export const LANG_NAMES: Lang[] = [
   "pyret",
   "css",
   "html",
+  "json",
 ];
-/** the languages a sequence's language is drawn from when none is asked for: the three there were before WeScheme, so that the seeds of earlier soaks keep their language (a Scheme draw becomes WeScheme for half the seeds, one seed in six is CSS, one in five of the rest Pyret and one in six of those left HTML, each by a draw of its own: see `makeSequence`) */
+/** the languages a sequence's language is drawn from when none is asked for: the three there were before WeScheme, so that the seeds of earlier soaks keep their language (a Scheme draw becomes WeScheme for half the seeds, one seed in six is CSS, one in five of the rest Pyret, one in six of those left HTML and one in eight of the rest JSON, each by a draw of its own: see `makeSequence`) */
 const DRAWN: Lang[] = ["scheme", "javascript", "python"];
 export type Step = { op: string } & Record<string, unknown>;
 export type Engine = "jsdom" | "chromium";
@@ -158,6 +167,7 @@ export const SNIPPETS: Record<Lang, string[]> = {
   pyret: pyret.snippets,
   css: css.snippets,
   html: html.snippets,
+  json: json.snippets,
 };
 /** words for text edits: some make a program that does not parse (the editor must live with that) */
 export const WORDS: Record<Lang, string[]> = {
@@ -168,6 +178,7 @@ export const WORDS: Record<Lang, string[]> = {
   pyret: pyret.words,
   css: css.words,
   html: html.words,
+  json: json.words,
 };
 /** text for an edit box: the first four parse as a block in every language, the others are refused */
 export const BOX_TEXTS: string[] = [
@@ -202,6 +213,7 @@ export const BROKEN: Record<Lang, string[]> = {
   pyret: pyret.broken,
   css: css.broken,
   html: html.broken,
+  json: json.broken,
 };
 export const COMMENT_WORDS = ["note", "a b c", "", "TODO: fix", "x; y"];
 export const SEARCH_WORDS = ["x", "f", "1", "define", "zzz", "("];
@@ -214,6 +226,7 @@ const START: Record<Lang, string[]> = {
   pyret: pyret.start,
   css: css.start,
   html: html.start,
+  json: json.start,
 };
 
 // ---- random programs, per language: valid, with some nesting, comments and blank lines ----
@@ -226,6 +239,7 @@ const gen = {
   pyret: pyret.program,
   css: css.program,
   html: html.program,
+  json: json.program,
 };
 
 // ---- chunks of real files (the corpora of scripts/corpus-lib.ts), cached in a file so that parallel workers do not each scan the repository ----
@@ -244,6 +258,7 @@ const PARSERS: Record<Lang, string> = {
   pyret: "@bootstrapworld/cmb6-pyret",
   css: "@lezer/css",
   html: "@lezer/html",
+  json: "@lezer/json",
 };
 function parsesClean(lang: Lang, text: string): boolean {
   try {
@@ -369,10 +384,14 @@ const COMMENT_LINE: Record<Lang, string> = {
   pyret: pyret.comment,
   css: css.comment,
   html: html.comment,
+  json: json.comment,
 };
 const COMMENT_END: Partial<Record<Lang, string>> = {
   css: ` ${css.commentEnd}`,
   html: ` ${html.commentEnd}`,
+};
+export const WRAP: Partial<Record<Lang, (forms: string[]) => string>> = {
+  json: json.wrap,
 };
 /** the number of top-level forms (lines that start at column 0 with something that is not a closer or a comment) */
 export function topLevelForms(code: string): number {
@@ -403,12 +422,14 @@ export function longProgram(lang: Lang, rnd: Rnd): string {
     forms += topLevelForms(piece);
     chars += piece.length;
     if (rnd() < 0.2) out.push("\n");
-    if (rnd() < 0.1)
-      out.push(
-        `${COMMENT_LINE[lang]} ${pick(rnd, ["note", "TODO", "a b c"])}${COMMENT_END[lang] ?? ""}\n`
-      );
+    if (rnd() < 0.1) {
+      const words = pick(rnd, ["note", "TODO", "a b c"]);
+      if (COMMENT_LINE[lang])
+        out.push(`${COMMENT_LINE[lang]} ${words}${COMMENT_END[lang] ?? ""}\n`);
+    }
   }
-  return out.join("");
+  const wrap = WRAP[lang];
+  return wrap ? wrap(out.filter((p) => p.trim() !== "")) : out.join("");
 }
 
 /** a program for `lang`: mostly a small one (a hand-written one, a generated one or a piece of a real file), sometimes a long document */
@@ -529,6 +550,7 @@ export const TYPED: Record<Lang, string[]> = {
   pyret: pyret.typed,
   css: css.typed,
   html: html.typed,
+  json: json.typed,
 };
 /** wider operations (forty-sixth round) that both engines run */
 const WIDE: Table = [
@@ -1144,9 +1166,11 @@ export function makeSequence(
         ? "pyret"
         : mulberry32(seed * 61 + 29)() < 1 / 6
           ? "html"
-          : drawn === "scheme" && mulberry32(seed * 31 + 17)() < 0.5
-            ? "wescheme"
-            : drawn);
+          : mulberry32(seed * 71 + 13)() < 1 / 8
+            ? "json"
+            : drawn === "scheme" && mulberry32(seed * 31 + 17)() < 0.5
+              ? "wescheme"
+              : drawn);
   const code = randomProgram(language, rnd, engine);
   const motion = rnd() < (opts.motion ? 0.8 : 0.35) ? "full" : "reduced";
   const long = topLevelForms(code) > 60;

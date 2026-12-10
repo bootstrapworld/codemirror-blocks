@@ -12,6 +12,7 @@
     "packages/cmb6-javascript",
     "packages/cmb6-python",
     "packages/cmb6-html",
+    "packages/cmb6-json",
     "packages/cmb6-wescheme",
     "packages/cmb6-pyret",
     "packages/cmb6-css"

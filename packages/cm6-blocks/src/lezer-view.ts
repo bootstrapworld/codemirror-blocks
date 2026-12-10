@@ -4245,6 +4245,7 @@ export function createBlockEditor(
     },
     setComment(node, words) {
       live(node);
+      if (table.noComments) return ed.say(ed.msg.noComments);
       // (a comment block is its own comment: the shortcut edits it, and emptying the box removes it)
       const host = node.kind === "comment" ? node : ed.commentHost(node);
       const c = node.kind === "comment" ? node : commentOf(host);

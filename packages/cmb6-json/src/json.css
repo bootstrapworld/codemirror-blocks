@@ -1,0 +1,37 @@
+/* ---- JSON: an object's properties are a column, and so are the items of an array that holds objects or arrays; plain values stay in a line ---- */
+.blocks-lang-json .blocks-object > .blocks-args[data-slot="body"],
+.blocks-lang-json
+  .blocks-array:has(
+    > .blocks-args > .blocks-object,
+    > .blocks-args > .blocks-array
+  )
+  > .blocks-args[data-slot="body"] {
+  display: block;
+  margin: 2px 0 2px 1.4em;
+}
+.blocks-lang-json
+  .blocks-object
+  > .blocks-args[data-slot="body"]
+  > .blocks-node,
+.blocks-lang-json
+  .blocks-array:has(
+    > .blocks-args > .blocks-object,
+    > .blocks-args > .blocks-array
+  )
+  > .blocks-args[data-slot="body"]
+  > .blocks-node {
+  display: block;
+  width: fit-content;
+}
+.blocks-lang-json .blocks-object > .blocks-args[data-slot="body"] > .blocks-gap,
+.blocks-lang-json
+  .blocks-array:has(
+    > .blocks-args > .blocks-object,
+    > .blocks-args > .blocks-array
+  )
+  > .blocks-args[data-slot="body"]
+  > .blocks-gap {
+  display: block;
+  width: auto;
+  height: 3px;
+}

@@ -16,6 +16,7 @@ import { pythonParser, pythonTable } from "@bootstrapworld/cmb6-python";
 import { weschemeParser, weschemeTable } from "@bootstrapworld/cmb6-wescheme";
 import { pyretParser, pyretTable } from "@bootstrapworld/cmb6-pyret";
 import { htmlParser, htmlTable } from "@bootstrapworld/cmb6-html";
+import { jsonParser, jsonTable } from "@bootstrapworld/cmb6-json";
 import { cssParser, cssTable } from "@bootstrapworld/cmb6-css";
 import type { BNode } from "../src/types";
 
@@ -203,6 +204,21 @@ export const LANGS: Record<string, Lang> = {
       '"',
       "# c\n",
     ],
+  },
+  json: {
+    opts: {
+      parser: jsonParser as never,
+      table: jsonTable,
+      freezeTrees: true,
+      detectStale: true,
+    },
+    start: [
+      '{"name": "x", "tags": [1, 2], "on": true}',
+      '{\n  "a": {\n    "b": null\n  },\n  "c": []\n}\n',
+      '[\n  1,\n  "two",\n  {}\n]',
+    ],
+    snippets: ["1", '"s"', "[]", '{"a": 1}', "null"],
+    words: ["{", "}", "[", "]", ",", ":", '"', " ", "\n", "x", "1"],
   },
   html: {
     opts: {
