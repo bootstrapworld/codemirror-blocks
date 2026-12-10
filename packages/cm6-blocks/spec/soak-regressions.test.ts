@@ -3158,3 +3158,47 @@ it('soak seed 10612526: keys after keys: structured mode on "…", moveUp Alt-Pa
     })
   ).toBeNull();
 }, 120_000);
+
+it("seed 12415: a Rust `if x {}` that a broken text before it made a struct value is read again when the text is mended", () => {
+  expect(
+    runJsdom({
+      engine: "jsdom",
+      seed: 12415,
+      language: "rust",
+      code: 'fn g() {\n    loop {\n        break;\n    }\n}\n\nfn step(a: (i32, bool), b: u8) {\n    while x < 3 {\n        for a in 0..4 {\n            // note\n            // note\n            println!("{}", Vec::new());\n        }\n        match a {\n            0 => \'c\' as i64,\n            _ => 40,\n        }\n        "s0"\n    }\n    step(vec![b, 2]);\n    x += Vec::new();\n}\n// TODO\nstruct P {\n    x: i32,\n    y: i32,\n}\n',
+      steps: [
+        {
+          op: "insertTemplate",
+          t: 0.2871934699360281,
+          a: 0.11702319723553956,
+        },
+        {
+          op: "brokenText",
+          a: 0.6228325827978551,
+          w: "struct { x }",
+          nl: true,
+          back: true,
+        },
+        {
+          op: "undo",
+        },
+        {
+          op: "toggleMode",
+          a: 0.620539320865646,
+        },
+      ],
+      motion: "full",
+      editor: {
+        lineNumbers: false,
+        lineWrapping: false,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: false,
+        activityLimit: null,
+        freshParseBelow: 0,
+      },
+    })
+  ).toBeNull();
+}, 120_000);

@@ -22,6 +22,81 @@ export const BIG: Record<string, string> = {
   </body>
 </html>
 `,
+  rust: `//! a tour of the forms
+use std::collections::{HashMap, HashSet as Set};
+
+const LIMIT: usize = 8;
+static mut COUNT: u32 = 0;
+type Table<T> = HashMap<String, T>;
+
+#[derive(Debug, Clone)]
+pub struct Point<T> {
+    pub x: T,
+    y: T,
+}
+
+struct Pair(i32, pub String);
+
+enum Shape {
+    Empty,
+    Circle(f64),
+    Rect { w: f64, h: f64 },
+}
+
+trait Area: Clone {
+    fn area(&self) -> f64;
+    fn describe(&self) -> String {
+        format!("area {}", self.area())
+    }
+}
+
+impl Area for Shape {
+    fn area(&self) -> f64 {
+        match *self {
+            Shape::Empty => 0.0,
+            Shape::Circle(r) if r > 0.0 => 3.14 * r * r,
+            Shape::Circle(_) => 0.0,
+            Shape::Rect { w, h } => w * h,
+        }
+    }
+}
+
+mod util {
+    use super::*;
+
+    pub(crate) fn longest<'a>(a: &'a str, b: &'a str) -> &'a str {
+        if a.len() >= b.len() { a } else { b }
+    }
+}
+
+async fn fetch(url: &str) -> Result<String, Error> {
+    let body = get(url).await?.text().await?;
+    Ok(body)
+}
+
+fn main() {
+    let mut seen = Set::new();
+    let squares: Vec<_> = (0..LIMIT).map(|n| n * n).collect();
+    'outer: for (i, s) in squares.iter().enumerate() {
+        while *s > 100 {
+            break 'outer;
+        }
+        seen.insert(i);
+    }
+    let Some(first) = squares.first() else { return; };
+    if let Some(last) = squares.last() {
+        println!("{} {}", first, last);
+    } else if seen.is_empty() {
+        println!("nothing");
+    }
+    let origin = Point { x: 0, y: -1 };
+    let moved = Point { x: 5, ..origin };
+    let grid = [[0u8; 4]; 2];
+    unsafe {
+        COUNT += grid.len() as u32;
+    }
+}
+`,
   css: `/* a small style sheet with comments */
 @import url("fonts.css") screen;
 :root {

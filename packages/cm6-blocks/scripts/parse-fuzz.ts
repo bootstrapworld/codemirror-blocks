@@ -34,6 +34,7 @@ import { javascriptParser } from "@bootstrapworld/cmb6-javascript";
 import { pythonParser } from "@bootstrapworld/cmb6-python";
 import { htmlParser } from "@bootstrapworld/cmb6-html";
 import { cssParser } from "@bootstrapworld/cmb6-css";
+import { rustParser } from "@bootstrapworld/cmb6-rust";
 import { LANGS } from "../spec/steps";
 import {
   checkBlockEditor,
@@ -60,6 +61,7 @@ export const PARSERS: Record<Lang, Parser> = {
   pyret: pyretParser as unknown as Parser,
   html: htmlParser as unknown as Parser,
   css: cssParser as unknown as Parser,
+  rust: rustParser as unknown as Parser,
 };
 
 export interface Change {
@@ -579,6 +581,7 @@ const COMMENTS: Record<Lang, { line: string; open: string; close: string }> = {
   pyret: { line: "#", open: "#|", close: "|#" },
   html: { line: "<!--", open: "<!--", close: "-->" },
   css: { line: "/*", open: "/*", close: "*/" },
+  rust: { line: "//", open: "/*", close: "*/" },
 };
 const OPENERS: Record<Lang, string[]> = {
   scheme: ["#|", '"', "(", "[", "(define (f x"],
@@ -588,6 +591,7 @@ const OPENERS: Record<Lang, string[]> = {
   pyret: ["#|", '"', "(", "[", "{", "fun f(x):\n  if x:"],
   html: ["<!--", '<a href="', "<div>", "<ul><li>", "<script>", "<"],
   css: ["/*", '"', "(", "{", "@media screen {", "a { b: "],
+  rust: ["/*", '"', 'r#"', "(", "{", "fn f(x: u8) {\n    if x > 0 {"],
 };
 const TOKENS: Record<Lang, string[]> = {
   scheme: [
@@ -717,6 +721,38 @@ const TOKENS: Record<Lang, string[]> = {
     "&amp;",
     "<script>",
     "</script>",
+  ],
+  rust: [
+    "(",
+    ")",
+    "[",
+    "]",
+    "{",
+    "}",
+    "<",
+    ">",
+    '"',
+    "'",
+    "'a",
+    'r#"',
+    "/*",
+    "*/",
+    "//",
+    ";",
+    ",",
+    "::",
+    "=>",
+    "|",
+    "#[",
+    "!",
+    "?",
+    "\n",
+    "\n    ",
+    " ",
+    "let ",
+    "else ",
+    "fn f() ",
+    "x",
   ],
   css: [
     "(",

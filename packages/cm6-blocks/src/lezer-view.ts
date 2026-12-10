@@ -2024,6 +2024,12 @@ export function createBlockEditor(
           sameErrors && sameInside && !nearError
             ? -1
             : errs.reduce((m, e) => Math.max(m, e[1]), -1);
+        // (the text is mended: a broken text can make the parser read a statement anywhere in it another way with no error inside it, a Rust
+        // `if x {}` as the struct value `x {}`, so no old root is kept without being read again)
+        if (v.errs.length && !errs.length) {
+          firstChange = 0;
+          lastError = s.length;
+        }
       }
       // an error of the new tree in an old root before the first change: the old node cannot be kept, it is not what the tree gives
       const errBefore = (from: number, to: number): boolean => {

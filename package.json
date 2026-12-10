@@ -14,7 +14,8 @@
     "packages/cmb6-html",
     "packages/cmb6-wescheme",
     "packages/cmb6-pyret",
-    "packages/cmb6-css"
+    "packages/cmb6-css",
+    "packages/cmb6-rust"
   ],
   "scripts": {
     "test": "jest",

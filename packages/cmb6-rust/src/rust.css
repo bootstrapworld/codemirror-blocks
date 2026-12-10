@@ -1,0 +1,98 @@
+/* ---- Rust: bodies, arms and fields in a column; the signs the blocks do not hold are drawn ----
+   (the words a slot has in front of it, `=`, `:`, `->`, `as`, `in`, `else`, are drawn by the editor: the table's `before`) */
+.blocks-lang-rust
+  :is(
+    .blocks-function,
+    .blocks-closure,
+    .blocks-impl,
+    .blocks-trait,
+    .blocks-module
+  ) {
+  border-color: #b8860b;
+  background: #fdf6e3;
+}
+.blocks-lang-rust
+  :is(
+    .blocks-let,
+    .blocks-const,
+    .blocks-assign,
+    .blocks-field,
+    .blocks-field-value,
+    .blocks-parameter
+  ) {
+  border-color: #8a7fbf;
+  background: #f3f0fb;
+}
+.blocks-lang-rust
+  :is(
+    .blocks-if,
+    .blocks-match,
+    .blocks-arm,
+    .blocks-while,
+    .blocks-loop,
+    .blocks-for,
+    .blocks-block-expression
+  ) {
+  border-color: #4a9a5c;
+  background: #edf8f0;
+}
+.blocks-lang-rust
+  :is(
+    .blocks-call,
+    .blocks-macro,
+    .blocks-binary,
+    .blocks-unary,
+    .blocks-paren,
+    .blocks-cast
+  ) {
+  border-color: #5b7fbf;
+  background: #eef3fb;
+}
+.blocks-lang-rust :is(.blocks-block, .blocks-item-list) > .blocks-args {
+  display: block;
+  margin-left: 0.6em;
+}
+.blocks-lang-rust
+  :is(.blocks-block, .blocks-item-list)
+  > .blocks-args
+  > .blocks-node {
+  display: block;
+  width: fit-content;
+  margin-block: 2px;
+}
+.blocks-lang-rust
+  :is(.blocks-block, .blocks-item-list)
+  > .blocks-args
+  > .blocks-gap {
+  display: block;
+  width: auto;
+  height: 3px;
+}
+.blocks-lang-rust .blocks-try::after {
+  content: "?";
+}
+.blocks-lang-rust .blocks-await::after {
+  content: ".await";
+}
+.blocks-lang-rust .blocks-macro > [data-slot="name"]::after {
+  content: "!";
+}
+.blocks-lang-rust .blocks-call > [data-slot="args"]::before {
+  content: "(";
+}
+.blocks-lang-rust .blocks-call > [data-slot="args"]::after {
+  content: ")";
+}
+.blocks-lang-rust .blocks-closure > [data-slot="params"]::before,
+.blocks-lang-rust .blocks-closure > [data-slot="params"]::after {
+  content: "|";
+}
+.blocks-lang-rust
+  :is([data-slot="args"], [data-slot="params"], [data-slot="elements"])
+  > .blocks-node:not(:nth-last-child(2))::after,
+.blocks-lang-rust
+  .blocks-tuple
+  > [data-slot="items"]
+  > .blocks-node:not(:nth-last-child(2))::after {
+  content: ",";
+}

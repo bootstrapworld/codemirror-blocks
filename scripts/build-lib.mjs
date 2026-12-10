@@ -31,6 +31,7 @@ const packages = [
   "cmb6-wescheme",
   "cmb6-pyret",
   "cmb6-css",
+  "cmb6-rust",
 ].filter((p) => only.length === 0 || only.includes(p));
 
 const packageName = (spec) =>
