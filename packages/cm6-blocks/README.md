@@ -16,11 +16,12 @@ From the repository root:
 ```
 npm install
 npm run serve -w @bootstrapworld/cm6-blocks   # demo page on http://localhost:8177
+                                              # (add ?showSpeech to list what a screen reader is given)
 npm run build -w @bootstrapworld/cm6-blocks   # minified bundles in demo/
 ```
 
-The demo (`demo/demo.ts`, `demo/index.html`) has a language picker (Scheme,
-JavaScript, Python), the mode button (text, structured, blocks), a toolbar of
+The demo (`demo/demo.ts`, `demo/index.html`) has a language picker (every
+language of `spec/languages.ts`), the mode button (text, structured, blocks), a toolbar of
 templates to drag into the program, and a help dialog (Shift-Ctrl-/).
 `demo/scheme-only.ts`, `javascript-only.ts` and `python-only.ts` are entries
 for one language, to measure what a single-language build weighs.
@@ -169,8 +170,13 @@ field documented):
   gets from `lang`.
 
 The Scheme, JavaScript and Python packages are complete examples; a quick way in
-is to copy the smallest and run the spec helpers over a few programs
-(`spec/soak-gen.ts` has a generator per language).
+is to copy the smallest and run the spec helpers over a few programs.
+
+The demo page and the fuzzers learn of a language in one place. Its package
+describes it in `spec/language.ts` (a `LanguageEntry`, `spec/language-entry.ts`:
+the demo's programs and spoken languages, and what the fuzzers type; its
+generator is `spec/soak.ts`), and `cm6-blocks/spec/languages.ts` lists it: one
+import and one name. The workspace and `build:lib` find the package by its folder.
 
 ## Publishing
 

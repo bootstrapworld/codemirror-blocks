@@ -1,4 +1,5 @@
 // EXPERIMENT: a page that runs the Lezer block editor in a browser.
+import { LANGUAGES, perLanguage } from "../spec/languages";
 import { redo, undo } from "@codemirror/commands";
 import { StateEffect, StateField } from "@codemirror/state";
 import { Decoration, EditorView, lineNumbers } from "@codemirror/view";
@@ -11,264 +12,20 @@ import { keysProbe, keysNodes } from "../spec/keys-probe";
 import { mountModeToggle, ModeToggle } from "../src/mode";
 import { outlineStats } from "../src/morph";
 import { mountKeyProbe } from "./key-probe";
-import { BIG } from "./samples";
+import { mountSpeechPanel } from "./speech-panel";
 import { spanishEditor } from "../src/locales/es";
-import { schemeEs } from "@bootstrapworld/cmb6-scheme";
-import { javascriptEs } from "@bootstrapworld/cmb6-javascript";
-import { pythonEs } from "@bootstrapworld/cmb6-python";
 import { withLocales } from "../src/lezer";
-import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
-import {
-  javascriptParser,
-  javascriptTable,
-} from "@bootstrapworld/cmb6-javascript";
-import { pythonParser, pythonTable } from "@bootstrapworld/cmb6-python";
-import {
-  weschemeParser,
-  weschemeTable,
-  weschemeEs,
-  weschemePlt,
-  weschemeClassroom,
-} from "@bootstrapworld/cmb6-wescheme";
 
-import { pyretEs, pyretParser, pyretTable } from "@bootstrapworld/cmb6-pyret";
-import { htmlEs, htmlParser, htmlTable } from "@bootstrapworld/cmb6-html";
-import { jsonEs, jsonParser, jsonTable } from "@bootstrapworld/cmb6-json";
-import { cssEs, cssParser, cssTable } from "@bootstrapworld/cmb6-css";
-import { rustEs, rustParser, rustTable } from "@bootstrapworld/cmb6-rust";
-
-const LANGS = {
-  rust: {
-    opts: {
-      parser: rustParser as never,
-      table: withLocales(rustTable, { es: rustEs }),
-    },
-    sample: `// a point on a plane
-use std::fmt;
-
-#[derive(Debug, Clone)]
-struct Point {
-    x: i32,
-    y: i32,
-}
-
-fn distance(a: &Point, b: &Point) -> i32 {
-    let dx = a.x - b.x;
-    let dy = a.y - b.y;
-    dx * dx + dy * dy
-}
-
-fn main() {
-    let mut total = 0;
-    for i in 0..10 {
-        total += i;
-    }
-    match total {
-        0 => println!("none"),
-        n if n > 5 => println!("big: {}", n),
-        _ => (),
-    }
-}
-`,
+const LANGS = perLanguage((l) => ({
+  opts: {
+    parser: l.parser as never,
+    table: withLocales(l.table, l.spoken),
   },
-  css: {
-    opts: {
-      parser: cssParser as never,
-      table: withLocales(cssTable, { es: cssEs }),
-    },
-    sample: `/* the page's theme */
-@import "fonts.css";
-:root {
-  --accent: #3366cc;
-  --gap: 8px;
-}
-body {
-  margin: 0 auto;
-  max-width: 40em;
-  font-family: Helvetica, sans-serif;
-}
-nav > a:hover, .card h2 {
-  color: var(--accent) !important;
-  width: calc(100% - var(--gap));
-  transition: color 0.2s ease, width 1s;
-}
-@media screen and (max-width: 600px) {
-  body {
-    font-size: 14px;
-  }
-}
-@keyframes fade {
-  from { opacity: 0; }
-  50% { opacity: 0.5; }
-  to { opacity: 1; }
-}
-`,
-  },
-  scheme: {
-    opts: {
-      parser: schemeParser as never,
-      table: withLocales(schemeTable, { es: schemeEs }),
-    },
-    sample: `(define (square x) (* x x))
-(define (fact n)
-  (if (<= n 1)
-      1
-      (* n (fact (- n 1)))))
-(define (grade score)
-  (cond [(>= score 90) "A"]
-        [(>= score 80) "B"]
-        [else "C"]))
-(fact 5)
-(square (fact 3))
-`,
-  },
-  wescheme: {
-    opts: {
-      parser: weschemeParser as never,
-      table: withLocales(weschemeTable, {
-        es: weschemeEs,
-        "en-x-plt": weschemePlt,
-        "en-x-class": weschemeClassroom,
-      }),
-    },
-    sample: `(define-struct point (x y))
-(define (distance a b)
-  (sqrt (+ (sqr (- (point-x a) (point-x b)))
-           (sqr (- (point-y a) (point-y b))))))
-(define (grade score)
-  (cond [(>= score 90) "A"]
-        [(>= score 80) "B"]
-        [else "C"]))
-(let ([p (make-point 3 4)]
-      [q (make-point 0 0)])
-  (distance p q))
-(case (grade 85)
-  [("A" "B") 'good]
-  [else 'ok])
-`,
-  },
-  pyret: {
-    opts: {
-      parser: pyretParser as never,
-      table: withLocales(pyretTable, { es: pyretEs }),
-    },
-    sample: `include gdrive-sheets
-fun fact(n :: Number) -> Number:
-  doc: "the factorial of n"
-  if n <= 1:
-    1
-  else:
-    n * fact(n - 1)
-  end
-where:
-  fact(0) is 1
-  fact(5) is 120
-end
-
-data Shape:
-  | circle(radius :: Number)
-  | rect(w :: Number, h :: Number)
-end
-
-fun area(s :: Shape) -> Number:
-  cases (Shape) s:
-    | circle(r) => 3 * r * r
-    | rect(w, h) => w * h
-  end
-end
-
-total = for fold(acc from 0, x from [list: 1, 2, 3]):
-  acc + fact(x)
-end
-
-check:
-  area(rect(2, 3)) is 6
-  total is 9
-end
-`,
-  },
-  json: {
-    opts: {
-      parser: jsonParser as never,
-      table: withLocales(jsonTable, { es: jsonEs }),
-    },
-    sample: `{
-  "name": "fruit-stand",
-  "open": true,
-  "owner": null,
-  "fruit": [
-    { "kind": "apple", "price": 0.5 },
-    { "kind": "pear", "price": 0.75 }
-  ],
-  "hours": { "from": 9, "to": 17 }
-}
-`,
-  },
-  html: {
-    opts: {
-      parser: htmlParser as never,
-      table: withLocales(htmlTable, { es: htmlEs }),
-    },
-    sample: `<!DOCTYPE html>
-<html>
-  <head>
-    <title>Fruit</title>
-  </head>
-  <body>
-    <!-- the list -->
-    <h1 id="top">Fruit &amp; nuts</h1>
-    <ul class="food">
-      <li>apples</li>
-      <li><a href="#pears">pears</a></li>
-    </ul>
-    <p>Ripe <b>in autumn</b>.</p>
-    <img src="fruit.png" alt="a basket">
-  </body>
-</html>
-`,
-  },
-  javascript: {
-    opts: {
-      parser: javascriptParser as never,
-      table: withLocales(javascriptTable, { es: javascriptEs }),
-    },
-    sample: `function fact(n) {
-  if (n <= 1) {
-    return 1;
-  } else {
-    return n * fact(n - 1);
-  }
-}
-let total = 0;
-for (const x of [1, 2, 3]) {
-  total = total + fact(x);
-}
-while (total > 10) {
-  total = total - 10;
-}
-console.log(total, "done");
-`,
-  },
-  python: {
-    opts: {
-      parser: pythonParser as never,
-      table: withLocales(pythonTable, { es: pythonEs }),
-    },
-    sample: `def fact(n):
-    if n <= 1:
-        return 1
-    else:
-        return n * fact(n - 1)
-
-total = 0
-for x in [1, 2, 3]:
-    total = total + fact(x)
-while total > 10:
-    total = total - 10
-print(total, "done")
-`,
-  },
-};
+  sample: l.sample,
+  constructs: l.constructs,
+}));
+for (const l of LANGUAGES)
+  document.getElementById("lang")!.append(new Option(l.name, l.id));
 type LangName = keyof typeof LANGS;
 
 const $ = <T extends HTMLElement>(id: string) =>
@@ -501,16 +258,17 @@ $<HTMLSelectElement>("locale").addEventListener("change", (e) =>
   setLocale((e.target as HTMLSelectElement).value)
 );
 $("big").addEventListener("click", loadBig);
-$("constructs").addEventListener("click", () => show(BIG[lang]));
+$("constructs").addEventListener("click", () => show(LANGS[lang].constructs));
 $("small").addEventListener("click", loadSample);
 setInterval(stats, 1000);
 const q = new URLSearchParams(location.search);
 if (q.has("probe")) mountKeyProbe(); // (?probe: a panel that lists the keys the page receives)
+if (q.has("showSpeech")) mountSpeechPanel(); // (?showSpeech: a panel that lists what a screen reader is given)
 if (q.get("lang") && q.get("lang")! in LANGS) {
   lang = q.get("lang") as LangName;
   $<HTMLSelectElement>("lang").value = lang;
 }
 if (q.get("locale")) locale = q.get("locale")!;
 if (q.get("big")) loadBig();
-else if (q.get("constructs")) show(BIG[lang]);
+else if (q.get("constructs")) show(LANGS[lang].constructs);
 else loadSample();

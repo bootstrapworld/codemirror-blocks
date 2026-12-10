@@ -180,8 +180,9 @@ if (process.env.CMB6_PROFILE !== "1")
   const rep = (s: string, lines: number) =>
     s.repeat(Math.ceil(lines / s.split("\n").length));
   // the demo's big documents: the sample repeated to about 3000 lines
-  const BIG = (require("../demo/samples") as typeof import("../demo/samples"))
-    .BIG;
+  const BIG = (
+    require("./languages") as typeof import("./languages")
+  ).perLanguage((l) => l.constructs);
 
   const cases: [string, string, string][] = [
     [
