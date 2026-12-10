@@ -36,3 +36,7 @@ read as blocks, though a strict XML reader would reject them.
 
 A child written among siblings that stand on lines of their own gets a line of its own; one written into a line stays in that line, so
 no line break appears in the document. Two texts that an edit would bring together are kept apart by one space.
+
+## Deleting a part
+
+A name cannot be missing, so deleting a tag or attribute name leaves `_` to type over; deleting an attribute's value leaves `"..."`.

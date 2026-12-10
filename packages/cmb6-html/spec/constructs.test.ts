@@ -73,6 +73,23 @@ describe("errors", () => {
 });
 
 describe("edits", () => {
+  test("a deleted name leaves a name that parses, and the closing tag follows", () => {
+    for (const [text, attribute, expected] of [
+      ["<a>x</a>", false, "<x-tag>x</x-tag>"],
+      ["<br>", false, "<wbr>"],
+      ['<a id="1"></a>', true, '<a data-name="1"></a>'],
+    ] as const) {
+      const ed = edit(text);
+      const part = (): BNode =>
+        name(attribute ? attrs(ed.roots()[0])[0] : ed.roots()[0]);
+      ed.removeNode(part());
+      expect(textOf(ed)).toBe(expected);
+      expect(ed.modeProblem()).toBeNull();
+      expect(ed.isBlank(part())).toBe(true);
+      ok(ed);
+    }
+  });
+
   test("an empty document is no error: the only block can be removed", () => {
     expect(edit("").modeProblem()).toBeNull();
     const ed = edit("<br>");

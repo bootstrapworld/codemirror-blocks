@@ -22,6 +22,8 @@ const tag = {
   name: "name",
   kind: "one" as const,
   take: ["TagName"],
+  // (the table's `"..."` is for a value: no name has quotes)
+  blank: "_",
 };
 const attributes = {
   name: "attributes",
@@ -92,7 +94,7 @@ export const xmlTable: BlockTable = {
       label: "attribute",
       describe: "attribute ${name}, ${value}",
       slots: [
-        { name: "name", kind: "one", take: ["AttributeName"] },
+        { name: "name", kind: "one", take: ["AttributeName"], blank: "_" },
         { name: "value", kind: "one", take: ["AttributeValue"] },
       ],
     },

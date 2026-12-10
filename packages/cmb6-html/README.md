@@ -30,3 +30,8 @@ A closing tag that closes nothing, and a `<` that starts no tag (write `&lt;`), 
 
 A child written among siblings that stand on lines of their own gets a line of its own; one written into a line stays in that line, so
 no line break appears in the page. Two texts that an edit would bring together are kept apart by one space.
+
+## Deleting a name
+
+A name cannot be missing, so deleting one leaves a placeholder to type over: `x-tag` for a tag name (`wbr` for an empty element)
+and `data-name` for an attribute name.

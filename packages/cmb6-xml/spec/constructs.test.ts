@@ -76,6 +76,26 @@ describe("errors", () => {
 });
 
 describe("edits", () => {
+  test("a deleted name leaves a name that parses, and the closing tag follows", () => {
+    for (const [text, part, expected] of [
+      ["<a>x</a>", "tag", "<_>x</_>"],
+      ["<a/>", "tag", "<_/>"],
+      ['<a n="1"/>', "name", '<a _="1"/>'],
+      ['<a n="1"/>', "value", '<a n="..."/>'],
+    ] as const) {
+      const ed = edit(text);
+      const gone = (): BNode =>
+        part === "tag"
+          ? name(ed.roots()[0])
+          : slot(attrs(ed.roots()[0])[0], part).nodes[0];
+      ed.removeNode(gone());
+      expect(textOf(ed)).toBe(expected);
+      expect(ed.modeProblem()).toBeNull();
+      expect(ed.isBlank(gone())).toBe(true);
+      ok(ed);
+    }
+  });
+
   test("renaming a tag renames its closing tag, in its case only", () => {
     const ed = edit("<a><a/></a>");
     ed.replaceText(name(ed.roots()[0]), "list");

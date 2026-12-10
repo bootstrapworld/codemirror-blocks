@@ -38,6 +38,7 @@ export interface BlockRow {
     /** text put before a node written into this slot when it was missing (`" = "`) */ before?: string;
     /** no comment can be written between this list's items (the attributes of a tag), so none is filed here */ noComments?: boolean;
     /** a list that cannot be empty (a CSS rule's selectors): deleting all of it leaves the blank */ required?: boolean;
+    /** the text left here when what has to be there is deleted, where the table's `blank` is not valid (an XML tag name) */ blank?: string;
   }[];
   leaf?: boolean; // a value: its source text is its value
   /** only a block when it is a direct child of the tree's top (comments: not inside other blocks) */

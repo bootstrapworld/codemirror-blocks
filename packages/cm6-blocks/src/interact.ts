@@ -1126,8 +1126,7 @@ export function attachInteraction(ed: EditorInternals): {
       else ed.collapse(n, !renderer.isCollapsed(n)); // (the old editor: Enter on a compound block collapses or expands it)
     },
     typeIntoHole: (n, e, handled) => {
-      if (n.slots.length !== 0 || n.value !== (ed.options.table.blank ?? "..."))
-        return;
+      if (n.slots.length !== 0 || !ed.isBlank(n)) return;
       handled();
       editLeaf(n, e.key);
     },
