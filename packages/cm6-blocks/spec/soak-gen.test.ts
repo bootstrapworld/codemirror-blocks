@@ -548,7 +548,7 @@ describe("WeScheme in the soak", () => {
     }
   });
 
-  test("the seeds of the other languages did not change (but one in five is Pyret, and one in six of the rest HTML); a Scheme draw is Scheme or WeScheme", () => {
+  test("the seeds of the other languages did not change (but one in six is CSS, one in five Pyret and one in six of the rest HTML); a Scheme draw is Scheme or WeScheme", () => {
     const first = (seed: number): string => {
       const rnd = mulberry32(seed * 7919 + 1);
       return ["scheme", "javascript", "python"][Math.floor(rnd() * 3)];
@@ -560,6 +560,7 @@ describe("WeScheme in the soak", () => {
     for (let seed = 1; seed <= 300; seed++) {
       const language = makeSequence("jsdom", seed, 1).language;
       const drawn = first(seed);
+      if (language === "css") continue;
       if (language === "pyret") py++;
       else if (language === "html") html++;
       else if (drawn === "scheme") {

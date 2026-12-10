@@ -206,7 +206,7 @@ export function balanceOf(
   table: Written
 ): { free: number[]; open: string[] } {
   const { syntax = {} } = table;
-  // (no line comment given: `//`, unless the language has only block comments)
+  // (a language with block comments only, CSS or HTML, names no line comment: `//` is then ordinary text)
   const lineComment = table.lineComment ?? (syntax.blockComment ? "" : "//");
   const { brackets } = pairsOf(syntax);
   const {

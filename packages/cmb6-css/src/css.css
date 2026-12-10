@@ -1,0 +1,54 @@
+/* ---- CSS: rules and at-rules with their contents in a column; the signs the blocks do not hold are drawn ---- */
+.blocks-lang-css .blocks-rule,
+.blocks-lang-css .blocks-frame {
+  border-color: #4a9a5c;
+  background: #edf8f0;
+}
+.blocks-lang-css .blocks-at-rule {
+  border-color: #b8860b;
+  background: #fdf6e3;
+}
+.blocks-lang-css .blocks-declaration,
+.blocks-lang-css .blocks-comma-declaration {
+  border-color: #8a7fbf;
+  background: #f3f0fb;
+}
+.blocks-lang-css .blocks-call,
+.blocks-lang-css .blocks-comma-call,
+.blocks-lang-css .blocks-binary,
+.blocks-lang-css .blocks-paren {
+  border-color: #5b7fbf;
+  background: #eef3fb;
+}
+.blocks-lang-css .blocks-group {
+  border-style: dashed;
+}
+.blocks-lang-css .blocks-args[data-slot="body"] {
+  display: block;
+  margin-left: 1.4em;
+}
+.blocks-lang-css .blocks-args[data-slot="body"] > .blocks-node {
+  display: block;
+  width: fit-content;
+  margin-block: 2px;
+}
+.blocks-lang-css .blocks-args[data-slot="body"] > .blocks-gap {
+  display: block;
+  width: auto;
+  height: 3px;
+}
+.blocks-lang-css
+  :is(.blocks-declaration, .blocks-comma-declaration)
+  > [data-slot="property"]::after {
+  content: ":";
+  margin-right: 4px;
+}
+.blocks-lang-css
+  :is([data-slot="selectors"], [data-slot="query"])
+  > .blocks-node:not(:nth-last-child(2))::after,
+.blocks-lang-css
+  :is(.blocks-comma-declaration, .blocks-comma-call)
+  > .blocks-args
+  > .blocks-node:not(:nth-last-child(2))::after {
+  content: ",";
+}

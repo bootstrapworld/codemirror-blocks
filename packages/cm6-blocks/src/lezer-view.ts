@@ -3389,6 +3389,31 @@ export function createBlockEditor(
     return best;
   }
 
+  /**
+   * The lists that cannot be empty (`required`) and that all go with `going`: the blank is written where each was, and its blocks (`blanked`)
+   * need no other removal
+   */
+  function emptiedLists(going: BNode[]): {
+    changes: TextChange[];
+    blanked: Set<BNode>;
+  } {
+    const changes: TextChange[] = [];
+    const blanked = new Set<BNode>();
+    for (const slot of new Set(going.map((n) => slotOfN(n)!))) {
+      const row = table.nodes[slot.owner.rowKey ?? ""];
+      if (!row?.slots?.find((q) => q.name === slot.name)?.required) continue;
+      const items = slot.nodes.filter((k) => k.kind !== "comment");
+      if (!items.every((k) => going.includes(k))) continue;
+      for (const n of items) blanked.add(n);
+      changes.push({
+        from: items[0].from,
+        to: items[items.length - 1].to,
+        insert: table.blank ?? "...",
+      });
+    }
+    return { changes, blanked };
+  }
+
   function dispatchAll(cs: TextChange[]): void {
     stats.edits++;
     view.dispatch({
@@ -4044,7 +4069,9 @@ export function createBlockEditor(
       const t = currentText();
       const inList = (n: BNode): boolean =>
         !!slotOfN(n) && slotOfN(n)!.kind !== "one" && !slotOfN(n)!.pieces;
+      const emptied = emptiedLists(sorted.filter(inList));
       const cs: TextChange[] = [
+        ...emptied.changes,
         ...sorted
           .filter((n) => !inList(n))
           .map((n): TextChange =>
@@ -4052,13 +4079,19 @@ export function createBlockEditor(
               ? strayRemoval(n)
               : { from: n.from, to: n.to, insert: table.blank ?? "..." }
           ),
-        ...removeChanges(sorted.filter(inList), t),
+        ...removeChanges(
+          sorted.filter((n) => inList(n) && !emptied.blanked.has(n)),
+          t
+        ),
       ];
       holdFocus = inside;
       // (the old editor beeps when a delete leaves a hole where a block has to be)
-      const leaves = sorted.some(
-        (n) => slotOfN(n) && (slotOfN(n)!.kind === "one" || slotOfN(n)!.pieces)
-      );
+      const leaves =
+        emptied.blanked.size > 0 ||
+        sorted.some(
+          (n) =>
+            slotOfN(n) && (slotOfN(n)!.kind === "one" || slotOfN(n)!.pieces)
+        );
       try {
         dispatchAll(mergeChanges(cs));
         if (leaves) ed.sound("beep", "left-blank");
@@ -4215,14 +4248,14 @@ export function createBlockEditor(
       // (a comment block is its own comment: the shortcut edits it, and emptying the box removes it)
       const host = node.kind === "comment" ? node : ed.commentHost(node);
       const c = node.kind === "comment" ? node : commentOf(host);
-      const t = words.replace(/\s+/g, " ").trim();
-      // (a language with no line comment, HTML, writes its block comment)
-      const around = table.syntax?.blockComment;
-      const prefix = table.lineComment ?? (around ? undefined : "#");
-      const written = (): string =>
-        prefix === undefined
-          ? `${around![0]} ${t} ${around![1]}`
-          : `${prefix} ${t}`;
+      let t = words.replace(/\s+/g, " ").trim();
+      // (a language with block comments only writes them around the words)
+      const around = table.lineComment ? undefined : table.syntax?.blockComment;
+      const prefix = table.lineComment ?? around?.[0] ?? "#";
+      const written = (w: string): string =>
+        around ? `${around[0]} ${w} ${around[1]}` : `${prefix} ${w}`;
+      // (and words may not close the comment early)
+      if (around) while (t.includes(around[1])) t = t.replace(around[1], "");
       if (c) {
         if (!t) {
           if (slotOfN(c)) ed.removeNode(c);
@@ -4231,12 +4264,12 @@ export function createBlockEditor(
         }
         const raw = curText().slice(c.from, c.to);
         const block =
-          prefix !== undefined && raw.startsWith(prefix)
+          !around && raw.startsWith(prefix)
             ? null
             : around && raw.startsWith(around[0])
               ? around
               : [raw.slice(0, 2), raw.slice(-2)];
-        const next = block ? `${block[0]} ${t} ${block[1]}` : written();
+        const next = block ? `${block[0]} ${t} ${block[1]}` : written(t);
         if (next !== raw) dispatch({ from: c.from, to: c.to, insert: next });
         return;
       }
@@ -4250,7 +4283,7 @@ export function createBlockEditor(
       dispatch({
         from: host.from,
         to: host.from,
-        insert: `${written()}\n${indent}`,
+        insert: `${written(t)}\n${indent}`,
       });
     },
     collapse(node, on) {
@@ -4509,6 +4542,7 @@ export function createBlockEditor(
         !t.slice(moved[i].from, moved[i].to).endsWith("\n")
           ? " "
           : null;
+      const emptied = emptiedLists(moved.filter(inList));
       const gone0 = mergeChanges([
         ...moved
           .filter((n) => !inList(n))
@@ -4517,7 +4551,11 @@ export function createBlockEditor(
             to: n.to,
             insert: table.blank ?? "...",
           })),
-        ...removeChanges(moved.filter(inList), t),
+        ...emptied.changes,
+        ...removeChanges(
+          moved.filter((n) => inList(n) && !emptied.blanked.has(n)),
+          t
+        ),
       ]);
       // (a move is not a delete: a block that was alone on its line takes the line with it, and no blank line is left where it was. A
       // delete keeps the line, as the old editor does. A last line with no break after it takes the break before it)

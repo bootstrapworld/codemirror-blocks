@@ -33,6 +33,7 @@ import { schemeParser } from "@bootstrapworld/cmb6-scheme";
 import { javascriptParser } from "@bootstrapworld/cmb6-javascript";
 import { pythonParser } from "@bootstrapworld/cmb6-python";
 import { htmlParser } from "@bootstrapworld/cmb6-html";
+import { cssParser } from "@bootstrapworld/cmb6-css";
 import { LANGS } from "../spec/steps";
 import {
   checkBlockEditor,
@@ -58,6 +59,7 @@ export const PARSERS: Record<Lang, Parser> = {
   python: pythonParser as unknown as Parser,
   pyret: pyretParser as unknown as Parser,
   html: htmlParser as unknown as Parser,
+  css: cssParser as unknown as Parser,
 };
 
 export interface Change {
@@ -576,6 +578,7 @@ const COMMENTS: Record<Lang, { line: string; open: string; close: string }> = {
   python: { line: "#", open: '"""', close: '"""' },
   pyret: { line: "#", open: "#|", close: "|#" },
   html: { line: "<!--", open: "<!--", close: "-->" },
+  css: { line: "/*", open: "/*", close: "*/" },
 };
 const OPENERS: Record<Lang, string[]> = {
   scheme: ["#|", '"', "(", "[", "(define (f x"],
@@ -584,6 +587,7 @@ const OPENERS: Record<Lang, string[]> = {
   python: ['"""', '"', "(", "[", "{", "def f(x):\n    if x:"],
   pyret: ["#|", '"', "(", "[", "{", "fun f(x):\n  if x:"],
   html: ["<!--", '<a href="', "<div>", "<ul><li>", "<script>", "<"],
+  css: ["/*", '"', "(", "{", "@media screen {", "a { b: "],
 };
 const TOKENS: Record<Lang, string[]> = {
   scheme: [
@@ -714,6 +718,30 @@ const TOKENS: Record<Lang, string[]> = {
     "<script>",
     "</script>",
   ],
+  css: [
+    "(",
+    ")",
+    "{",
+    "}",
+    '"',
+    "'",
+    "/*",
+    "*/",
+    "//",
+    ":",
+    ";",
+    ",",
+    "@media ",
+    "!important",
+    "url(",
+    ".c",
+    "&",
+    "\n",
+    "\n  ",
+    " ",
+    "x",
+    "a { b: c }",
+  ],
 };
 
 /** a long comment (10k to 14k chars) of the language, made of the document's own lines (commented-out code, as in the repros) */
@@ -732,7 +760,8 @@ function longComment(lang: Lang, base: string, r: Rnd): string {
           .split("\n")
           .map((l) => `# ${l}`)
           .join("\n") + "\n";
-  if (r() < 0.25) return `${c.line} ${body.replace(/\n/g, " ")}\n`;
+  if (lang !== "css" && r() < 0.25)
+    return `${c.line} ${body.replace(/\n/g, " ")}\n`;
   return `${c.open}\n${lang === "scheme" ? body.replace(/\|#/g, "") : body.replace(/\*\//g, "")}${c.close}\n`;
 }
 

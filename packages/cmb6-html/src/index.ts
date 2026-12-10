@@ -80,7 +80,7 @@ export const htmlTable: BlockTable = {
   adjustChanges,
   damaged,
   explain,
-  runs: {
+  textRuns: {
     names: [
       "Text",
       "EntityReference",

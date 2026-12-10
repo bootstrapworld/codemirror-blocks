@@ -12,7 +12,7 @@ export interface SoakLanguage {
   start: string[];
   /** what starts a line comment (a language with block comments only: what opens one) */
   comment: string;
-  /** what closes it, when a comment has to be closed */
+  /** and what ends it, for a language with block comments only */
   commentEnd?: string;
   /** what structured mode's typing step types or pastes */
   typed: string[];
