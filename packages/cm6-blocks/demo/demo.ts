@@ -263,7 +263,7 @@ $("small").addEventListener("click", loadSample);
 setInterval(stats, 1000);
 const q = new URLSearchParams(location.search);
 if (q.has("probe")) mountKeyProbe(); // (?probe: a panel that lists the keys the page receives)
-if (q.has("showSpeech")) mountSpeechPanel(); // (?showSpeech: a panel that lists what a screen reader is given)
+if (q.has("showSpeech")) mountSpeechPanel(); // (?showSpeech: a panel with the latest thing a screen reader is given)
 if (q.get("lang") && q.get("lang")! in LANGS) {
   lang = q.get("lang") as LangName;
   $<HTMLSelectElement>("lang").value = lang;
