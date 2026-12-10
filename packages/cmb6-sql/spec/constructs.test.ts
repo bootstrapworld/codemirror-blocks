@@ -64,6 +64,10 @@ describe("what is a block", () => {
     ],
     ["DELETE FROM t;", "delete(t)"],
     [
+      "SELECT a BETWEEN NULL AND true",
+      "query(clause(between(a BETWEEN NULL true)))",
+    ],
+    [
       "CREATE TABLE p (id INTEGER PRIMARY KEY, n VARCHAR(9) NOT NULL);",
       "create-table(p column(id INTEGER PRIMARY KEY) column(n VARCHAR(9) NOT NULL))",
     ],
