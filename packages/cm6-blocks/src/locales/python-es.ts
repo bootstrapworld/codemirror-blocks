@@ -40,6 +40,8 @@ export const pythonEs: Locale = {
     ),
     MemberExpression: L("miembro", "${property} de ${object}"),
     Index: L("índice", "${object} en la posición ${index}"),
+    Slice: L("corte", "${object} en ${index.colons| dos puntos |}"),
+    SliceColon: L("dos puntos"),
     ReturnStatement: L("retorno", "devolver ${value}"),
     FunctionDefinition: L(
       "función",

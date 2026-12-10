@@ -104,6 +104,10 @@ test.each([
     "función generadora h con 0 parámetros",
   ],
   ["javascript", "yield* x", "yield all of x", "producir todo de x"],
+  ["python", "a[1:2]", "a at 1 colon 2", "a en 1 dos puntos 2"],
+  ["python", "a[::2]", "a at colon colon 2", "a en dos puntos dos puntos 2"],
+  ["python", "a[1:2, 3]", "a at 1 colon 2, 3", "a en 1 dos puntos 2, 3"],
+  ["python", "a[i]", "a at i", "a en la posición i"],
 ])("%s: %j", (lang, code, en, es) => {
   const [parser, table, locale] = {
     javascript: [jsParser, javascriptTable, javascriptEs] as const,
