@@ -32,6 +32,13 @@ const stmts = (kind: string, label: string): BlockRow => ({
   slots: [list("body", "*")],
 });
 
+const generators: Record<string, string> = {
+  FunctionDeclaration: "GeneratorDeclaration",
+  FunctionExpression: "GeneratorExpression",
+  MethodDeclaration: "GeneratorMethod",
+  YieldExpression: "YieldStar",
+};
+
 export const javascriptTable: BlockTable = {
   lang: "javascript",
   syntax: {
@@ -57,7 +64,7 @@ export const javascriptTable: BlockTable = {
     BinaryExpression: {
       kind: "binary",
       label: "operation",
-      describe: "${left} ${rest}",
+      describe: "${left} ${rest.spaced}",
       slots: [one("left", ["#0"]), list("rest", "*")],
     },
     UnaryExpression: {
@@ -150,7 +157,7 @@ export const javascriptTable: BlockTable = {
     ForStatement: {
       kind: "for",
       label: "for loop",
-      describe: "for loop over ${parts}: ${body.describe}",
+      describe: "for loop[?parts: over ${parts.header}]: ${body.describe}",
       keyword: "for",
       slots: [
         list("parts", ["ForSpec"]),
@@ -372,6 +379,52 @@ export const javascriptTable: BlockTable = {
       keyword: "yield",
       slots: [list("value", "*")],
     },
+    YieldStar: {
+      kind: "yield",
+      label: "yield all",
+      describe: "yield all of ${value}",
+      keyword: "yield*",
+      slots: [{ ...list("value", ["#1"]) }],
+    },
+    // (a generator's `*` is part of its keyword, not its name)
+    GeneratorDeclaration: {
+      kind: "function",
+      label: "generator function",
+      describe:
+        "generator function ${name} with ${params.length|parameter|parameters}",
+      keyword: "function*",
+      modifiers: ["async"],
+      slots: [
+        one("name", ["VariableDefinition"]),
+        list("params", ["ParamList"]),
+        one("body", ["Block"]),
+      ],
+    },
+    GeneratorExpression: {
+      kind: "function",
+      label: "generator expression",
+      describe:
+        "generator expression[?name: ${name}] with ${params.length|parameter|parameters}",
+      keyword: "function*",
+      modifiers: ["async"],
+      slots: [
+        list("name", ["VariableDefinition"]),
+        list("params", ["ParamList"]),
+        one("body", ["Block"]),
+      ],
+    },
+    GeneratorMethod: {
+      kind: "method",
+      label: "generator method",
+      describe:
+        "generator method ${name} with ${params.length|parameter|parameters}",
+      modifiers: ["async", "static", "Star"],
+      slots: [
+        one("name", ["#1"]),
+        list("params", ["ParamList"]),
+        one("body", ["Block"]),
+      ],
+    },
     PostfixExpression: {
       kind: "postfix",
       label: "postfix operation",
@@ -423,7 +476,7 @@ export const javascriptTable: BlockTable = {
       slots: [list("source", ["String"])],
     },
     ImportGroup: { ...leaf("literal", "imported names"), dataType: "other" },
-    ExportGroup: { ...leaf("literal", "exported names"), dataType: "other" },
+    ExportGroup: { ...leaf("literal", "export list"), dataType: "other" },
     Star: { ...leaf("literal", "star"), dataType: "symbol" },
     Block: {
       ...stmts("block", "block"),
@@ -511,11 +564,15 @@ export const javascriptTable: BlockTable = {
                 : n.name === "ImportDeclaration" && !n.getChild("from")
                   ? "ImportBare"
                   : n.name === "Property" && n.getChild("ParamList")
-                    ? "MethodDeclaration"
+                    ? n.getChild("Star")
+                      ? "GeneratorMethod"
+                      : "MethodDeclaration"
                     : /^(typeof|void|delete|instanceof|in)$/.test(n.name) &&
                         /^(Unary|Binary)Expression$/.test(n.parent?.name ?? "")
                       ? "KwOp"
-                      : undefined,
+                      : n.getChild("Star")
+                        ? generators[n.name]
+                        : undefined,
   separatorFor: lineSeparator(" "),
   statementSlots: ["body", "roots"],
   statementSuffix: ";",

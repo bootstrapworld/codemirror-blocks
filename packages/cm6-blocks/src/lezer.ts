@@ -934,7 +934,7 @@ export function lezerLanguage(
               : ""
           )
           .replace(
-            /\$\{(\w+)(\.length|\.describe|\.and|\.bare)?(?:\|([^|}]*)\|([^}]*))?\}/g,
+            /\$\{(\w+)(\.length|\.describe|\.and|\.bare|\.spaced|\.aliased|\.header|\.joined)?(?:\|([^|}]*)\|([^}]*))?\}/g,
             (_m, name: string, len?: string, one?: string, many?: string) => {
               const sl = node.slots.find((q) => q.name === name);
               if (!sl)
@@ -959,6 +959,24 @@ export function lezerLanguage(
                   .join(", ");
               if (len === ".describe")
                 return nodes.map((q) => lang.describe(q)).join(", ");
+              // `.spaced`: parts that follow one another as words, "i < 3" (a refinement, `is%(f)`, says what it is)
+              if (len === ".spaced")
+                return nodes
+                  .map((q) =>
+                    q.kind === "refine" ? lang.describe(q) : short(q)
+                  )
+                  .join(" ");
+              // `.aliased`: a list with the word "as" among its blocks, "a as b, c as d"
+              if (len === ".aliased")
+                return nodes
+                  .map(short)
+                  .join(", ")
+                  .replace(/, as, /g, " as ");
+              // `.header`: the clauses of a `for (...;...;...)`, each without the semicolon that ends it
+              if (len === ".header")
+                return nodes.map((q) => short(q).replace(/;$/, "")).join(", ");
+              // `.joined|word|`: with the word between that the blocks leave out, "E from x"
+              if (len === ".joined") return nodes.map(short).join(one ?? " ");
               if (len === ".and")
                 return nodes.length < 2
                   ? nodes.map(short).join("")
@@ -970,7 +988,7 @@ export function lezerLanguage(
           )
           .replace(/:\s*$/, "");
         // (a block whose parts are all empty, as in a half-typed program, still says what it is)
-        return said.trim() ? said : label;
+        return said.trim() || label;
       }
       // a value reads as the value first and then what it is: "1, a number"
       if (node.slots.length === 0)

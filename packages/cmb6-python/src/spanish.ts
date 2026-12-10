@@ -6,6 +6,9 @@ import { spanishTableWords, type Locale } from "@bootstrapworld/cm6-blocks";
 
 const L = (label: string, describe?: string) => ({ label, describe });
 
+const comprehension = (label: string) =>
+  L(label, `${label} con \${parts.length|parte|partes}`);
+
 export const pythonEs: Locale = {
   name: "Español",
   nodes: {
@@ -20,7 +23,7 @@ export const pythonEs: Locale = {
     CompareOp: L("operador"),
     UpdateOp: L("operador"),
     KwOp: L("operador"),
-    BinaryExpression: L("operación", "${left} ${rest}"),
+    BinaryExpression: L("operación", "${left} ${rest.spaced}"),
     UnaryExpression: L("operación unaria", "${op} ${value}"),
     AssignStatement: L("asignación", "asignar ${value} a ${target}"),
     UpdateStatement: L("actualización", "${target} ${op} ${value}"),
@@ -42,7 +45,7 @@ export const pythonEs: Locale = {
       "función ${name} con ${params.length|parámetro|parámetros}"
     ),
     IfStatement: L("si", "si ${test}"),
-    Branch: L("rama", "${keyword} ${head}"),
+    Branch: L("rama", "${keyword} ${head.spaced}"),
     Entry: L("entrada", "${key} para ${value}"),
     WhileStatement: L("mientras", "mientras ${test}"),
     ForStatement: L(
@@ -53,8 +56,8 @@ export const pythonEs: Locale = {
       "try",
       "intentar: ${body.describe}[?rest:, ${rest.length|cláusula|cláusulas}]"
     ),
-    RaiseStatement: L("raise", "lanzar[?value: ${value}]"),
-    WithStatement: L("with", "con ${items}: ${body.describe}"),
+    RaiseStatement: L("raise", "lanzar[?value: ${value.joined| from |}]"),
+    WithStatement: L("with", "con ${items.aliased}: ${body.describe}"),
     DecoratedStatement: L(
       "definición decorada",
       "${definition.describe}, con ${decorators.length|decorador|decoradores}"
@@ -70,18 +73,27 @@ export const pythonEs: Locale = {
       "diccionario con ${items.length|entrada|entradas}"
     ),
     TupleExpression: L("tupla", "tupla de ${items.length|elemento|elementos}"),
-    ArrayComprehensionExpression: L(
-      "lista por comprensión",
-      "lista por comprensión con ${parts.length|parte|partes}"
+    ArrayComprehensionExpression: comprehension("lista por comprensión"),
+    SetExpression: L(
+      "conjunto",
+      "conjunto de ${elements.length|elemento|elementos}"
     ),
-    ConditionalExpression: L("condicional", "condicional: ${parts}"),
+    SetComprehensionExpression: comprehension("conjunto por comprensión"),
+    DictionaryComprehensionExpression: comprehension(
+      "diccionario por comprensión"
+    ),
+    ComprehensionExpression: comprehension("expresión generadora"),
+    NamedExpression: L("expresión de asignación", "asignar ${value} a ${name}"),
+    AwaitExpression: L("await", "esperar ${value}"),
+    YieldFrom: L("yield from", "producir desde ${value}"),
+    ConditionalExpression: L("condicional", "condicional: ${parts.spaced}"),
     YieldStatement: L("yield", "producir[?value: ${value}]"),
     ImportStatement: L("importación", "importar ${names}"),
     FromImport: L(
       "importación desde",
       "desde ${module} importar ${names.length|nombre|nombres}"
     ),
-    Alias: L("nombre", "${name} ${alias}"),
+    Alias: L("nombre", "${name}[?alias: como ${alias}]"),
     ImportName: L("nombre"),
     Body: L("cuerpo", "${body.length|instrucción|instrucciones}"),
     ExpressionStatement: L("instrucción", "${expr.describe}"),

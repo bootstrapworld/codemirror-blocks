@@ -23,7 +23,7 @@ export const javascriptEs: Locale = {
     LogicOp: L("operador"),
     UpdateOp: L("operador"),
     KwOp: L("operador"),
-    BinaryExpression: L("operación", "${left} ${rest}"),
+    BinaryExpression: L("operación", "${left} ${rest.spaced}"),
     UnaryExpression: L("operación unaria", "${op} ${value}"),
     AssignmentExpression: L("asignación", "asignar ${value} a ${target}"),
     UpdateAssign: L("actualización", "${target} ${op} ${value}"),
@@ -39,7 +39,10 @@ export const javascriptEs: Locale = {
       "bucle for-of",
       "para cada ${var} de ${iterable}: ${body.describe}"
     ),
-    ForStatement: L("bucle for", "bucle for sobre ${parts}: ${body.describe}"),
+    ForStatement: L(
+      "bucle for",
+      "bucle for[?parts: sobre ${parts.header}]: ${body.describe}"
+    ),
     ForIn: L("bucle for-in", "para cada ${var} en ${object}: ${body.describe}"),
     DoStatement: L("do-while", "hacer ${body.describe}, mientras ${test}"),
     ClassDeclaration: L("clase", "clase ${name}"),
@@ -70,6 +73,19 @@ export const javascriptEs: Locale = {
     NewExpression: L(
       "nuevo",
       "nuevo ${func} con ${args.length|argumento|argumentos}"
+    ),
+    YieldStar: L("producir todo", "producir todo de ${value}"),
+    GeneratorDeclaration: L(
+      "función generadora",
+      "función generadora ${name} con ${params.length|parámetro|parámetros}"
+    ),
+    GeneratorExpression: L(
+      "expresión generadora",
+      "expresión generadora[?name: ${name}] con ${params.length|parámetro|parámetros}"
+    ),
+    GeneratorMethod: L(
+      "método generador",
+      "método generador ${name} con ${params.length|parámetro|parámetros}"
     ),
     AwaitExpression: L("await", "esperar ${value}"),
     SequenceExpression: L(
@@ -113,7 +129,7 @@ export const javascriptEs: Locale = {
     ImportDeclaration: L("importación", "importar desde ${source}"),
     ImportBare: L("importación", "importar ${source}"),
     ImportGroup: L("nombres importados"),
-    ExportGroup: L("nombres exportados"),
+    ExportGroup: L("lista de exportación"),
     Star: L("estrella"),
     Block: L("bloque", "${body.length|instrucción|instrucciones}"),
     ExpressionStatement: L("instrucción", "${expr.describe}"),
