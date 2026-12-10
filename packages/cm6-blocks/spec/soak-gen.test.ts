@@ -47,7 +47,10 @@ describe("soak generator", () => {
   });
   test("the languages are all used, and a program is text", () => {
     const seen = new Set(
-      Array.from({ length: 60 }, (_, i) => makeSequence("jsdom", i, 1).language)
+      Array.from(
+        { length: 200 },
+        (_, i) => makeSequence("jsdom", i, 1).language
+      )
     );
     expect([...seen].sort()).toEqual([...LANG_NAMES].sort());
     const rnd = mulberry32(3);

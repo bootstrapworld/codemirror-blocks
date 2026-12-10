@@ -15,6 +15,7 @@ export type Lang = {
   start: string[];
   snippets: string[];
   words: string[];
+  item?: string;
 };
 export const LANGS: Record<string, Lang> = perLanguage((l) => ({
   opts: {

@@ -28,7 +28,13 @@ export interface LanguageEntry {
   sample: string;
   constructs: string;
   /** for the random steps of spec/steps.ts */
-  steps: { start: string[]; snippets: string[]; words: string[] };
+  steps: {
+    start: string[];
+    snippets: string[];
+    words: string[];
+    /** what is written into a list inside a block, where `snippets[0]` is no list item (SQL: it is a statement) */
+    item?: string;
+  };
   /** for scripts/parse-fuzz.ts */
   fuzz: {
     comments: { line: string; open: string; close: string };
