@@ -25,9 +25,9 @@ export const javascriptEs: Locale = {
     UpdateOp: L("operador"),
     KwOp: L("operador"),
     BinaryExpression: L("operación", "${left} ${rest}"),
-    UnaryExpression: L("operación unaria"),
+    UnaryExpression: L("operación unaria", "${op} ${value}"),
     AssignmentExpression: L("asignación", "asignar ${value} a ${target}"),
-    UpdateAssign: L("actualización"),
+    UpdateAssign: L("actualización", "${target} ${op} ${value}"),
     VariableDeclaration: L("declaración", "declarar ${name} como ${value}"),
     FunctionDeclaration: L(
       "función",
@@ -36,58 +36,94 @@ export const javascriptEs: Locale = {
     ReturnStatement: L("retorno", "devolver ${value}"),
     IfStatement: L("si", "si ${test}"),
     WhileStatement: L("mientras", "mientras ${test}"),
-    ForOf: L("bucle for-of"),
-    ForStatement: L("bucle for"),
-    ForIn: L("bucle for-in"),
-    DoStatement: L("do-while"),
+    ForOf: L(
+      "bucle for-of",
+      "para cada ${var} de ${iterable}: ${body.describe}"
+    ),
+    ForStatement: L("bucle for", "bucle for sobre ${parts}: ${body.describe}"),
+    ForIn: L("bucle for-in", "para cada ${var} en ${object}: ${body.describe}"),
+    DoStatement: L("do-while", "hacer ${body.describe}, mientras ${test}"),
     ClassDeclaration: L("clase", "clase ${name}"),
-    ClassBody: L("cuerpo de clase"),
-    MethodDeclaration: L("método"),
+    ClassBody: L("cuerpo de clase", "${body.length|miembro|miembros}"),
+    MethodDeclaration: L(
+      "método",
+      "método ${name} con ${params.length|parámetro|parámetros}"
+    ),
     LineComment: L("comentario"),
     BlockComment: L("comentario"),
-    ThrowStatement: L("lanzar"),
-    SwitchStatement: L("switch"),
-    SwitchBody: L("casos"),
-    CaseLabel: L("caso"),
+    ThrowStatement: L("lanzar", "lanzar ${value}"),
+    SwitchStatement: L("switch", "switch según ${test}"),
+    SwitchBody: L("casos", "${body.length|elemento|elementos}"),
+    CaseLabel: L("caso", "caso ${test}"),
     DefaultLabel: L("por defecto"),
-    ArrowFunction: L("función flecha"),
-    FunctionExpression: L("expresión de función"),
-    ConditionalExpression: L("condicional"),
-    NewExpression: L("nuevo"),
-    AwaitExpression: L("await"),
-    SequenceExpression: L("secuencia"),
-    ObjectPattern: L("patrón de objeto"),
-    ArrayPattern: L("patrón de arreglo"),
-    PatternProperty: L("propiedad del patrón"),
-    TryStatement: L("try"),
-    CatchClause: L("catch"),
-    FinallyClause: L("finally"),
+    ArrowFunction: L(
+      "función flecha",
+      "función flecha con ${params.length|parámetro|parámetros}: ${body.describe}"
+    ),
+    FunctionExpression: L(
+      "expresión de función",
+      "expresión de función[?name: ${name}] con ${params.length|parámetro|parámetros}"
+    ),
+    ConditionalExpression: L(
+      "condicional",
+      "si ${test}, entonces ${then}, si no ${else}"
+    ),
+    NewExpression: L(
+      "nuevo",
+      "nuevo ${func} con ${args.length|argumento|argumentos}"
+    ),
+    AwaitExpression: L("await", "esperar ${value}"),
+    SequenceExpression: L(
+      "secuencia",
+      "secuencia de ${items.length|expresión|expresiones}"
+    ),
+    ObjectPattern: L("patrón de objeto", "patrón de objeto: ${items.and}"),
+    ArrayPattern: L("patrón de arreglo", "patrón de arreglo: ${items.and}"),
+    PatternProperty: L("propiedad del patrón", "${key}[?value:: ${value}]"),
+    TryStatement: L(
+      "try",
+      "intentar: ${body.describe}[?handlers:, ${handlers.length|manejador|manejadores}]"
+    ),
+    CatchClause: L("catch", "atrapar[?param: ${param}]: ${body.describe}"),
+    FinallyClause: L("finally", "al final: ${body.describe}"),
     RegExp: L("expresión regular"),
-    LabeledStatement: L("instrucción con etiqueta"),
+    LabeledStatement: L(
+      "instrucción con etiqueta",
+      "etiqueta ${label}: ${body.describe}"
+    ),
     Label: L("etiqueta"),
     BreakStatement: L("break"),
     ContinueStatement: L("continue"),
-    ClassExpression: L("expresión de clase"),
-    PropertyDeclaration: L("campo"),
+    ClassExpression: L(
+      "expresión de clase",
+      "expresión de clase[?name: ${name}][?base:, que extiende ${base}]"
+    ),
+    PropertyDeclaration: L(
+      "campo",
+      "campo ${name}[?value:, con valor ${value}]"
+    ),
     PrivatePropertyName: L("propiedad privada"),
-    YieldExpression: L("yield"),
-    PostfixExpression: L("operación posfija"),
-    ExportDeclaration: L("exportación"),
-    ExportDefault: L("exportación por defecto"),
-    ExportFrom: L("reexportación"),
+    YieldExpression: L("yield", "producir[?value: ${value}]"),
+    PostfixExpression: L("operación posfija", "${value}${op}"),
+    ExportDeclaration: L("exportación", "exportar ${items.describe}"),
+    ExportDefault: L(
+      "exportación por defecto",
+      "exportar por defecto ${items.describe}"
+    ),
+    ExportFrom: L("reexportación", "reexportar ${items} desde ${source}"),
     ImportDeclaration: L("importación", "importar desde ${source}"),
     ImportBare: L("importación", "importar ${source}"),
     ImportGroup: L("nombres importados"),
     ExportGroup: L("nombres exportados"),
     Star: L("estrella"),
-    Block: L("bloque"),
-    ExpressionStatement: L("instrucción"),
+    Block: L("bloque", "${body.length|instrucción|instrucciones}"),
+    ExpressionStatement: L("instrucción", "${expr.describe}"),
     CallExpression: L(
       "llamada",
       "llamada a ${func} con ${args.length|argumento|argumentos}"
     ),
     MemberExpression: L("miembro", "${property} de ${object}"),
-    Index: L("índice"),
+    Index: L("índice", "${object} en la posición ${index}"),
     TemplateString: L(
       "plantilla de texto",
       "plantilla de texto con ${parts.length|parte|partes}"
@@ -96,8 +132,11 @@ export const javascriptEs: Locale = {
       "arreglo",
       "arreglo de ${elements.length|elemento|elementos}"
     ),
-    ObjectExpression: L("objeto"),
-    Property: L("propiedad"),
+    ObjectExpression: L(
+      "objeto",
+      "objeto con ${properties.length|propiedad|propiedades}"
+    ),
+    Property: L("propiedad", "${key}: ${value}"),
   },
   words: spanishTableWords,
 };

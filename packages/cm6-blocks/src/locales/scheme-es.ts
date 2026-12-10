@@ -16,10 +16,13 @@ export const schemeEs: Locale = {
     String: { label: "cadena" },
     Boolean: { label: "booleano" },
     Char: { label: "carácter" },
-    QuoteForm: { label: "cita" },
-    QuasiquoteForm: { label: "cuasicita" },
-    UnquoteForm: { label: "descita" },
-    Vector: { label: "vector" },
+    QuoteForm: { label: "cita", describe: "cita de ${datum}" },
+    QuasiquoteForm: { label: "cuasicita", describe: "cuasicita de ${datum}" },
+    UnquoteForm: { label: "descita", describe: "descita de ${datum}" },
+    Vector: {
+      label: "vector",
+      describe: "vector con ${elements.length|elemento|elementos}",
+    },
     LineComment: { label: "comentario" },
     BlockComment: { label: "comentario" },
     ParenList: {

@@ -79,24 +79,28 @@ export const schemeTable: BlockTable = {
     QuoteForm: {
       kind: "quote",
       label: "quote",
+      describe: "quote of ${datum}",
       keyword: "'",
       slots: [{ name: "datum", kind: "one", take: ["#0"] }],
     },
     QuasiquoteForm: {
       kind: "quote",
       label: "quasiquote",
+      describe: "quasiquote of ${datum}",
       keyword: "`",
       slots: [{ name: "datum", kind: "one", take: ["#0"] }],
     },
     UnquoteForm: {
       kind: "quote",
       label: "unquote",
+      describe: "unquote of ${datum}",
       keyword: ",",
       slots: [{ name: "datum", kind: "one", take: ["#0"] }],
     },
     Vector: {
       kind: "vector",
       label: "vector",
+      describe: "vector with ${elements.length|element|elements}",
       keyword: "#",
       slots: [{ name: "elements", kind: "list", take: "*" }],
     },

@@ -44,6 +44,7 @@ export const pythonTable: BlockTable = {
     UnaryExpression: {
       kind: "unary",
       label: "unary operation",
+      describe: "${op} ${value}",
       slots: [one("op", ["KwOp", "ArithOp"]), one("value", ["#1"])],
     },
     AssignStatement: {
@@ -58,6 +59,7 @@ export const pythonTable: BlockTable = {
     UpdateStatement: {
       kind: "assign",
       label: "update",
+      describe: "${target} ${op} ${value}",
       slots: [
         one("target", ["#0"]),
         one("op", ["UpdateOp"]),
@@ -92,6 +94,8 @@ export const pythonTable: BlockTable = {
     LambdaExpression: {
       kind: "lambda",
       label: "lambda",
+      describe:
+        "lambda with ${params.length|parameter|parameters}: ${body.describe}",
       keyword: "lambda",
       slots: [list("params", ["ParamList"]), one("body", "*" as never)],
     },
@@ -107,6 +111,7 @@ export const pythonTable: BlockTable = {
     Index: {
       kind: "index",
       label: "index",
+      describe: "${object} at ${index}",
       slots: [one("object", ["#0"]), one("index", ["#1"])],
     },
     ReturnStatement: {
@@ -158,6 +163,7 @@ export const pythonTable: BlockTable = {
     ForStatement: {
       kind: "for",
       label: "for-in loop",
+      describe: "for each ${var} in ${iterable}: ${body.describe}",
       keyword: "for",
       modifiers: ["async"],
       slots: [
@@ -169,6 +175,7 @@ export const pythonTable: BlockTable = {
     TryStatement: {
       kind: "try",
       label: "try",
+      describe: "try: ${body.describe}[?rest:, ${rest.length|clause|clauses}]",
       keyword: "try",
       slots: [one("body", ["Body#0"]), list("rest", "*")],
       groups: {
@@ -180,12 +187,14 @@ export const pythonTable: BlockTable = {
     RaiseStatement: {
       kind: "raise",
       label: "raise",
+      describe: "raise[?value: ${value}]",
       keyword: "raise",
       slots: [list("value", "*")],
     },
     WithStatement: {
       kind: "with",
       label: "with",
+      describe: "with ${items}: ${body.describe}",
       keyword: "with",
       modifiers: ["async"],
       slots: [list("items", "*"), one("body", ["Body"])],
@@ -193,6 +202,8 @@ export const pythonTable: BlockTable = {
     DecoratedStatement: {
       kind: "decorated",
       label: "decorated definition",
+      describe:
+        "${definition.describe}, with ${decorators.length|decorator|decorators}",
       slots: [
         list("decorators", ["Decorator"]),
         { name: "definition", kind: "one", take: "*" },
@@ -201,6 +212,7 @@ export const pythonTable: BlockTable = {
     Decorator: {
       kind: "decorator",
       label: "decorator",
+      describe: "decorator ${value}",
       keyword: "@",
       slots: [list("value", "*")],
     },
@@ -208,18 +220,21 @@ export const pythonTable: BlockTable = {
     AssertStatement: {
       kind: "assert",
       label: "assert",
+      describe: "assert ${value}",
       keyword: "assert",
       slots: [list("value", "*")],
     },
     DeleteStatement: {
       kind: "delete",
       label: "delete",
+      describe: "delete ${targets.and}",
       keyword: "del",
       slots: [list("targets", "*")],
     },
     ScopeStatement: {
       kind: "scope",
       label: "scope declaration",
+      describe: "${keyword} ${names.and}",
       keyword: "$first",
       slots: [list("names", "*")],
     },
@@ -227,27 +242,32 @@ export const pythonTable: BlockTable = {
     DictionaryExpression: {
       kind: "dict",
       label: "dictionary",
+      describe: "dictionary with ${items.length|entry|entries}",
       slots: [list("items", "*")],
       groups: { slot: "items", row: "Entry", sep: "," },
     },
     TupleExpression: {
       kind: "tuple",
       label: "tuple",
+      describe: "tuple of ${items.length|item|items}",
       slots: [list("items", "*")],
     },
     ArrayComprehensionExpression: {
       kind: "comprehension",
       label: "list comprehension",
+      describe: "list comprehension with ${parts.length|part|parts}",
       slots: [list("parts", "*")],
     },
     ConditionalExpression: {
       kind: "conditional",
       label: "conditional",
+      describe: "conditional: ${parts}",
       slots: [list("parts", "*")],
     },
     YieldStatement: {
       kind: "yield",
       label: "yield",
+      describe: "yield[?value: ${value}]",
       keyword: "yield",
       slots: [list("value", "*")],
     },
@@ -285,10 +305,16 @@ export const pythonTable: BlockTable = {
       ],
     },
     ImportName: { ...leaf("literal", "name"), dataType: "symbol" },
-    Body: { kind: "body", label: "body", slots: [list("body", "*")] },
+    Body: {
+      kind: "body",
+      label: "body",
+      describe: "${body.length|statement|statements}",
+      slots: [list("body", "*")],
+    },
     ExpressionStatement: {
       kind: "statement",
       label: "statement",
+      describe: "${expr.describe}",
       slots: [one("expr", ["#0"])],
     },
     CallExpression: {

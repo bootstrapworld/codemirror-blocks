@@ -50,7 +50,9 @@ async function scrollDown(page: Page, notches: number) {
 /** The drop targets that belong to the tall block itself (between its calls) */
 // edited: the places are the block's gaps (`.blocks-gap`), the direct children of the function body's `.blocks-args`
 const sequenceTargets = (page: Page) =>
-  block(page, /^block with /).locator(":scope > .blocks-args > .blocks-gap");
+  block(page, /^\d+ statements$/).locator(
+    ":scope > .blocks-args > .blocks-gap"
+  );
 /** A drop target inside a call near the bottom: between its arguments, or in an empty one */
 const callTarget = (page: Page, label: RegExp, index: number) =>
   block(page, label).locator(".blocks-gap").nth(index);

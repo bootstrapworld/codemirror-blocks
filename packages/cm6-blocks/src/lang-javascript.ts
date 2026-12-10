@@ -52,6 +52,7 @@ export const javascriptTable: BlockTable = {
     UnaryExpression: {
       kind: "unary",
       label: "unary operation",
+      describe: "${op} ${value}",
       slots: [one("op", ["LogicOp", "ArithOp", "KwOp"]), one("value", ["#1"])],
     },
     AssignmentExpression: {
@@ -66,6 +67,7 @@ export const javascriptTable: BlockTable = {
     UpdateAssign: {
       kind: "assign",
       label: "update",
+      describe: "${target} ${op} ${value}",
       slots: [
         one("target", ["#0"]),
         one("op", ["UpdateOp"]),
@@ -126,6 +128,7 @@ export const javascriptTable: BlockTable = {
     ForOf: {
       kind: "for",
       label: "for-of loop",
+      describe: "for each ${var} of ${iterable}: ${body.describe}",
       keyword: "for",
       slots: [
         one("var", ["#0"]),
@@ -136,6 +139,7 @@ export const javascriptTable: BlockTable = {
     ForStatement: {
       kind: "for",
       label: "for loop",
+      describe: "for loop over ${parts}: ${body.describe}",
       keyword: "for",
       slots: [
         list("parts", ["ForSpec"]),
@@ -153,10 +157,14 @@ export const javascriptTable: BlockTable = {
         one("body", ["ClassBody"]),
       ],
     },
-    ClassBody: stmts("classbody", "class body"),
+    ClassBody: {
+      ...stmts("classbody", "class body"),
+      describe: "${body.length|member|members}",
+    },
     MethodDeclaration: {
       kind: "method",
       label: "method",
+      describe: "method ${name} with ${params.length|parameter|parameters}",
       modifiers: ["async", "static", "get", "set"],
       slots: [
         one("name", ["#0"]),
@@ -169,22 +177,28 @@ export const javascriptTable: BlockTable = {
     ThrowStatement: {
       kind: "throw",
       label: "throw",
+      describe: "throw ${value}",
       keyword: "throw",
       slots: [one("value", ["#0"])],
     },
     SwitchStatement: {
       kind: "switch",
       label: "switch",
+      describe: "switch on ${test}",
       keyword: "switch",
       slots: [
         one("test", ["ParenthesizedExpression"]),
         one("body", ["SwitchBody"]),
       ],
     },
-    SwitchBody: stmts("switchbody", "cases"),
+    SwitchBody: {
+      ...stmts("switchbody", "cases"),
+      describe: "${body.length|item|items}",
+    },
     CaseLabel: {
       kind: "case",
       label: "case",
+      describe: "case ${test}",
       keyword: "case",
       slots: [one("test", ["#0"])],
     },
@@ -192,6 +206,8 @@ export const javascriptTable: BlockTable = {
     ArrowFunction: {
       kind: "arrow",
       label: "arrow function",
+      describe:
+        "arrow function with ${params.length|parameter|parameters}: ${body.describe}",
       modifiers: ["async"],
       slots: [
         list("params", ["ParamList", "VariableDefinition"]),
@@ -201,6 +217,8 @@ export const javascriptTable: BlockTable = {
     FunctionExpression: {
       kind: "function",
       label: "function expression",
+      describe:
+        "function expression[?name: ${name}] with ${params.length|parameter|parameters}",
       keyword: "function",
       modifiers: ["async"],
       slots: [
@@ -212,6 +230,7 @@ export const javascriptTable: BlockTable = {
     ConditionalExpression: {
       kind: "conditional",
       label: "conditional",
+      describe: "if ${test}, then ${then}, else ${else}",
       slots: [
         one("test", ["#0"]),
         { ...one("then", ["#2"]), before: " ? " },
@@ -221,56 +240,67 @@ export const javascriptTable: BlockTable = {
     NewExpression: {
       kind: "new",
       label: "new",
+      describe: "new ${func} with ${args.length|argument|arguments}",
       keyword: "new",
       slots: [one("func", ["#0"]), list("args", ["ArgList"])],
     },
     AwaitExpression: {
       kind: "await",
       label: "await",
+      describe: "await ${value}",
       keyword: "await",
       slots: [one("value", ["#0"])],
     },
     SequenceExpression: {
       kind: "sequence",
       label: "sequence",
+      describe: "sequence of ${items.length|expression|expressions}",
       slots: [list("items", "*")],
     },
     ObjectPattern: {
       kind: "pattern",
       label: "object pattern",
+      describe: "object pattern: ${items.and}",
       slots: [list("items", "*")],
     },
     ArrayPattern: {
       kind: "pattern",
       label: "array pattern",
+      describe: "array pattern: ${items.and}",
       slots: [list("items", "*")],
     },
     PatternProperty: {
       kind: "property",
       label: "pattern property",
+      describe: "${key}[?value:: ${value}]",
       slots: [one("key", ["#0"]), { ...list("value", ["#1"]), before: ": " }],
     },
     TryStatement: {
       kind: "try",
       label: "try",
+      describe:
+        "try: ${body.describe}[?handlers:, ${handlers.length|handler|handlers}]",
       keyword: "try",
       slots: [one("body", ["Block#0"]), list("handlers", "*")],
     },
     CatchClause: {
       kind: "catch",
       label: "catch",
+      describe: "catch[?param: ${param}]: ${body.describe}",
       keyword: "catch",
       slots: [list("param", ["VariableDefinition"]), one("body", ["Block"])],
     },
     FinallyClause: {
       kind: "finally",
       label: "finally",
+      describe: "finally: ${body.describe}",
       keyword: "finally",
       slots: [one("body", ["Block"])],
     },
     DoStatement: {
       kind: "do",
       label: "do-while",
+      describe: "do ${body.describe}, while ${test}",
       keyword: "do",
       slots: [
         one("body", ["Block"]),
@@ -280,6 +310,7 @@ export const javascriptTable: BlockTable = {
     ForIn: {
       kind: "for",
       label: "for-in loop",
+      describe: "for each ${var} in ${object}: ${body.describe}",
       keyword: "for",
       slots: [
         one("var", ["#0"]),
@@ -291,6 +322,7 @@ export const javascriptTable: BlockTable = {
     LabeledStatement: {
       kind: "labeled",
       label: "labeled statement",
+      describe: "label ${label}: ${body.describe}",
       slots: [
         one("label", ["Label"]),
         { name: "body", kind: "one", take: "*", before: ": " },
@@ -302,6 +334,7 @@ export const javascriptTable: BlockTable = {
     ClassExpression: {
       kind: "class",
       label: "class expression",
+      describe: "class expression[?name: ${name}][?base:, extending ${base}]",
       keyword: "class",
       slots: [
         list("name", ["VariableDefinition"]),
@@ -312,6 +345,7 @@ export const javascriptTable: BlockTable = {
     PropertyDeclaration: {
       kind: "field",
       label: "field",
+      describe: "field ${name}[?value:, set to ${value}]",
       modifiers: ["static"],
       slots: [
         one("name", ["PropertyDefinition"]),
@@ -323,29 +357,34 @@ export const javascriptTable: BlockTable = {
     YieldExpression: {
       kind: "yield",
       label: "yield",
+      describe: "yield[?value: ${value}]",
       keyword: "yield",
       slots: [list("value", "*")],
     },
     PostfixExpression: {
       kind: "postfix",
       label: "postfix operation",
+      describe: "${value}${op}",
       slots: [one("value", ["#0"]), one("op", ["ArithOp"])],
     },
     ExportDeclaration: {
       kind: "export",
       label: "export",
+      describe: "export ${items.describe}",
       keyword: "export",
       slots: [list("items", "*")],
     },
     ExportDefault: {
       kind: "export",
       label: "default export",
+      describe: "default export of ${items.describe}",
       keyword: "export default",
       slots: [list("items", "*")],
     },
     ExportFrom: {
       kind: "export",
       label: "re-export",
+      describe: "re-export ${items} from ${source}",
       keyword: "export",
       slots: [
         list("items", ["Star", "ExportGroup"]),
@@ -375,10 +414,14 @@ export const javascriptTable: BlockTable = {
     ImportGroup: { ...leaf("literal", "imported names"), dataType: "other" },
     ExportGroup: { ...leaf("literal", "exported names"), dataType: "other" },
     Star: { ...leaf("literal", "star"), dataType: "symbol" },
-    Block: stmts("block", "block"),
+    Block: {
+      ...stmts("block", "block"),
+      describe: "${body.length|statement|statements}",
+    },
     ExpressionStatement: {
       kind: "statement",
       label: "statement",
+      describe: "${expr.describe}",
       slots: [one("expr", ["#0"])],
     },
     CallExpression: {
@@ -402,6 +445,7 @@ export const javascriptTable: BlockTable = {
     Index: {
       kind: "index",
       label: "index",
+      describe: "${object} at ${index}",
       slots: [one("object", ["#0"]), one("index", ["#1"])],
     },
     TemplateString: {
@@ -419,11 +463,13 @@ export const javascriptTable: BlockTable = {
     ObjectExpression: {
       kind: "object",
       label: "object",
+      describe: "object with ${properties.length|property|properties}",
       slots: [list("properties", "*")],
     },
     Property: {
       kind: "property",
       label: "property",
+      describe: "${key}: ${value}",
       slots: [one("key", ["#0"]), one("value", ["#1"])],
     },
   },
