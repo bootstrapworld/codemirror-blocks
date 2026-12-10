@@ -2165,7 +2165,7 @@ export function createBlockEditor(
         },
         enter,
         inner,
-        options.skipRoots === false
+        options.skipRoots === false || errs.length > 0
           ? undefined
           : (from, to) => {
               const o = old.get(from);

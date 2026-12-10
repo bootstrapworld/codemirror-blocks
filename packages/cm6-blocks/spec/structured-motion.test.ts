@@ -242,6 +242,7 @@ const FOLDY: Record<string, string> = {
   json: '{\n  "a": {\n    "b": [1, 2],\n    "c": 3\n  }\n}',
   html: '<div class="a">\n  <ul>\n    <li>one <b>two</b></li>\n  </ul>\n  <!-- c -->\n  <br>\n</div>\n<p>1</p>',
   rust: "fn f(a: i32) {\n    if a > 0 {\n        g(a);\n    }\n    h(a)\n}\nfn k() {}",
+  cpp: "int f(int a) {\n    if (a > 0) {\n        g(a);\n    }\n    return h(a);\n}\nvoid k() {}",
   css: "@media print {\n  a {\n    b: c;\n    d: f(g);\n  }\n}\nk { l: 1 }\nm {\n  n: 2 3;\n}",
 };
 const rk = (r: { from: number; to: number }): string => `${r.from}-${r.to}`;
