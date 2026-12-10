@@ -127,7 +127,7 @@ export const pyretTable: BlockTable = {
     Binary: {
       kind: "binary",
       label: "operation",
-      describe: "${left} ${rest}",
+      describe: "${left} ${rest.spaced}",
       slots: [one("left", ["#0"]), list("rest", "*")],
     },
     App: {
@@ -461,7 +461,7 @@ export const pyretTable: BlockTable = {
     Test: {
       kind: "test",
       label: "test",
-      describe: "test that ${left} ${op} ${rest}",
+      describe: "test that ${left} ${op} ${rest.spaced}",
       slots: [one("left", ["#0"]), one("op", ["CheckOp"]), list("rest", "*")],
     },
     Refine: {
@@ -519,7 +519,7 @@ export const pyretTable: BlockTable = {
     Spec: {
       kind: "spec",
       label: "provided name",
-      describe: "${what} ${name}",
+      describe: "${what} ${name}[?as: as ${as}]",
       slots: [
         list("what", ["SpecKind"]),
         one("name", ["SpecName"]),
@@ -633,7 +633,7 @@ export const pyretTable: BlockTable = {
     ExtendField: {
       kind: "field",
       label: "new column",
-      describe: "${key}: ${value}",
+      describe: "${key}[?ann:, a ${ann}]: ${value}[?of: of ${of}]",
       slots: [
         one("key", ["Prop"]),
         ann("ann", " :: "),

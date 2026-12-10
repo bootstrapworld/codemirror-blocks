@@ -84,7 +84,7 @@ export const pyretEs: Locale = {
     LineComment: L("comentario"),
     BlockComment: L("comentario"),
     Paren: L("paréntesis", "(${expr})"),
-    Binary: L("operación", "${left} ${rest}"),
+    Binary: L("operación", "${left} ${rest.spaced}"),
     App: L(
       "llamada",
       "llamada a ${func} con ${args.length|argumento|argumentos}"
@@ -168,7 +168,7 @@ export const pyretEs: Locale = {
     TableRow: L("fila", "fila"),
     Check: L("bloque de pruebas", "bloque de pruebas"),
     Examples: L("bloque de ejemplos", "bloque de ejemplos"),
-    Test: L("prueba", "probar que ${left} ${op} ${rest}"),
+    Test: L("prueba", "probar que ${left} ${op} ${rest.spaced}"),
     Refine: L("dentro de", "dentro de ${by}"),
     Because: L("porque", "porque ${why}"),
     SpecName: L("nombre provisto"),
@@ -188,7 +188,7 @@ export const pyretEs: Locale = {
     Provide: L("provide", "proveer ${what}"),
     ProvideBlock: L("bloque provide", "proveer ${specs.length|nombre|nombres}"),
     ProvideTypes: L("provide de tipos", "proveer los tipos ${what}"),
-    Spec: L("nombre provisto", "${what} ${name}"),
+    Spec: L("nombre provisto", "${what} ${name}[?as: como ${as}]"),
     Hiding: L("nombres ocultos", "ocultando ${names.length|nombre|nombres}"),
     MultiLet: L("let", "let con ${binds.length|definición|definiciones}"),
     Letrec: L(
@@ -210,7 +210,10 @@ export const pyretEs: Locale = {
     ColumnOrder: L("orden de columna", "${name} ${direction}"),
     TableTransform: L("transformación", "transformar ${source}"),
     TableExtend: L("extensión de tabla", "extender ${source}"),
-    ExtendField: L("columna nueva", "${key}: ${value}"),
+    ExtendField: L(
+      "columna nueva",
+      "${key}[?ann:, de tipo ${ann}]: ${value}[?of: de ${of}]"
+    ),
     LoadTable: L(
       "cargar tabla",
       "cargar una tabla con ${columns.length|columna|columnas}"

@@ -38,7 +38,7 @@ export const pythonTable: BlockTable = {
     BinaryExpression: {
       kind: "binary",
       label: "operation",
-      describe: "${left} ${rest}",
+      describe: "${left} ${rest.spaced}",
       slots: [one("left", ["#0"]), list("rest", "*")],
     },
     UnaryExpression: {
@@ -144,7 +144,7 @@ export const pythonTable: BlockTable = {
     Branch: {
       kind: "branch",
       label: "branch",
-      describe: "${keyword} ${head}",
+      describe: "${keyword} ${head.spaced}",
       slots: [list("head", "*"), one("body", ["Body"])],
     },
     Entry: {
@@ -187,14 +187,14 @@ export const pythonTable: BlockTable = {
     RaiseStatement: {
       kind: "raise",
       label: "raise",
-      describe: "raise[?value: ${value}]",
+      describe: "raise[?value: ${value.joined| from |}]",
       keyword: "raise",
       slots: [list("value", "*")],
     },
     WithStatement: {
       kind: "with",
       label: "with",
-      describe: "with ${items}: ${body.describe}",
+      describe: "with ${items.aliased}: ${body.describe}",
       keyword: "with",
       modifiers: ["async"],
       slots: [list("items", "*"), one("body", ["Body"])],
@@ -261,7 +261,7 @@ export const pythonTable: BlockTable = {
     ConditionalExpression: {
       kind: "conditional",
       label: "conditional",
-      describe: "conditional: ${parts}",
+      describe: "conditional: ${parts.spaced}",
       slots: [list("parts", "*")],
     },
     YieldStatement: {
@@ -298,7 +298,7 @@ export const pythonTable: BlockTable = {
     Alias: {
       kind: "alias",
       label: "name",
-      describe: "${name} ${alias}",
+      describe: "${name}[?alias: as ${alias}]",
       slots: [
         one("name", ["#0"]),
         { ...list("alias", ["@prev:as"]), before: " as " },

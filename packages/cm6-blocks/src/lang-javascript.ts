@@ -46,7 +46,7 @@ export const javascriptTable: BlockTable = {
     BinaryExpression: {
       kind: "binary",
       label: "operation",
-      describe: "${left} ${rest}",
+      describe: "${left} ${rest.spaced}",
       slots: [one("left", ["#0"]), list("rest", "*")],
     },
     UnaryExpression: {
@@ -139,7 +139,7 @@ export const javascriptTable: BlockTable = {
     ForStatement: {
       kind: "for",
       label: "for loop",
-      describe: "for loop over ${parts}: ${body.describe}",
+      describe: "for loop[?parts: over ${parts.header}]: ${body.describe}",
       keyword: "for",
       slots: [
         list("parts", ["ForSpec"]),
@@ -412,7 +412,7 @@ export const javascriptTable: BlockTable = {
       slots: [list("source", ["String"])],
     },
     ImportGroup: { ...leaf("literal", "imported names"), dataType: "other" },
-    ExportGroup: { ...leaf("literal", "exported names"), dataType: "other" },
+    ExportGroup: { ...leaf("literal", "export list"), dataType: "other" },
     Star: { ...leaf("literal", "star"), dataType: "symbol" },
     Block: {
       ...stmts("block", "block"),
