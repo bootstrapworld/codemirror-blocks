@@ -41,7 +41,7 @@ export function plainComment(raw: string): string {
     .trim()
     .replace(/^(#\||\/\*|<!--)/, "")
     .replace(/(\|#|\*\/|-->)$/, "")
-    .replace(/^\s*(;+|\/\/+|#+)/, "")
+    .replace(/^\s*(;+|\/\/+|#+|--+)/, "")
     .trim();
 }
 

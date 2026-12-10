@@ -130,7 +130,7 @@ describe.each(MANY_ROOTS)("lezer editor: %s", (name) => {
     )!;
     const count = slot.nodes.length;
     const t0 = textOf(ed);
-    ed.insertText(slot, 1, L.snippets[0]);
+    ed.insertText(slot, 1, L.item ?? L.snippets[0]);
     ok(ed);
     const slot2 = ed
       .roots()

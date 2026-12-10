@@ -1,0 +1,224 @@
+// Standard SQL as a classroom writes it: SELECT (with joins, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT and subqueries), INSERT,
+// UPDATE, DELETE, CREATE TABLE and DROP TABLE. Keywords are read in any case (keywords.ts).
+// `npm run grammar` writes parser.ts and parser.terms.ts from this file.
+//
+// The `;` that ends a statement is part of the statement, so it moves with its block. It is optional here: the table says that a
+// statement without one that another follows is an error (`damaged`).
+
+@top Script { (statement | ";")* }
+
+@skip { space | LineComment | BlockComment }
+
+@precedence {
+  unary,
+  times @left,
+  plus @left,
+  compare @left,
+  not,
+  and @left,
+  or @left
+}
+
+statement {
+  SelectStatement |
+  InsertStatement |
+  UpdateStatement |
+  DeleteStatement |
+  CreateTableStatement |
+  DropTableStatement
+}
+
+end { !unary ";" }
+
+SelectStatement { query end? }
+
+// (the clauses of a query stand in this order)
+query {
+  SelectClause
+  (FromClause JoinClause*)?
+  WhereClause?
+  GroupByClause?
+  HavingClause?
+  OrderByClause?
+  LimitClause?
+}
+
+SelectClause { Select (Distinct | All)? commaList<selectItem> }
+selectItem { expression | Star | Alias<expression> }
+Star { "*" }
+Alias<content> { content As? Identifier }
+
+FromClause { From commaList<tableItem> }
+tableItem { tableName | Subquery | Alias<tableName | Subquery> }
+tableName { Identifier | QuotedIdentifier | QualifiedName }
+
+JoinClause {
+  JoinType? Join tableItem (On expression | Using ColumnList)?
+}
+JoinType { Inner | (Left | Right | Full) Outer? | Cross }
+
+WhereClause { Where expression }
+GroupByClause { Group By commaList<expression> }
+HavingClause { Having expression }
+OrderByClause { Order By commaList<orderItem> }
+orderItem { expression | OrderItem }
+OrderItem { expression SortOrder }
+SortOrder { Asc | Desc }
+LimitClause { Limit expression (Offset expression)? }
+
+InsertStatement { Insert Into tableName ColumnList? (ValuesClause | query) end? }
+ValuesClause { Values commaList<Row> }
+Row { "(" commaList<expression> ")" }
+ColumnList { "(" commaList<columnName> ")" }
+columnName { Identifier | QuotedIdentifier }
+
+UpdateStatement { Update tableName SetClause WhereClause? end? }
+SetClause { Set commaList<Assignment> }
+Assignment { columnName "=" expression }
+
+DeleteStatement { Delete From tableName WhereClause? end? }
+
+CreateTableStatement {
+  Create Table IfNotExists? tableName "(" commaList<ColumnDefinition | TableConstraint> ")" end?
+}
+IfNotExists { If Not Exists }
+ColumnDefinition { columnName TypeName constraint* }
+TypeName { identifier identifier? ("(" Number ("," Number)? ")")? }
+constraint {
+  PrimaryKey |
+  NotNull |
+  NullAllowed |
+  UniqueConstraint |
+  DefaultConstraint |
+  CheckConstraint |
+  ReferencesConstraint
+}
+PrimaryKey { Primary Key }
+NotNull { Not Null }
+NullAllowed { Null }
+UniqueConstraint { Unique }
+DefaultConstraint { Default defaultValue }
+// (not any expression: `DEFAULT 0 NOT NULL` is a default and then a constraint)
+defaultValue { Number | String | Boolean | Null | Identifier | CallExpression }
+CheckConstraint { Check "(" expression ")" }
+ReferencesConstraint { References tableName ColumnList? }
+TableConstraint {
+  Primary Key ColumnList |
+  Unique ColumnList |
+  Foreign Key ColumnList References tableName ColumnList? |
+  Check "(" expression ")"
+}
+
+DropTableStatement { Drop Table IfExists? tableName end? }
+IfExists { If Exists }
+
+Subquery { "(" query ")" }
+
+expression {
+  Number |
+  String |
+  Boolean |
+  Null |
+  Identifier |
+  QuotedIdentifier |
+  QualifiedName |
+  CallExpression |
+  ParenthesizedExpression |
+  Subquery |
+  ExistsExpression |
+  CaseExpression |
+  UnaryExpression |
+  NotExpression |
+  BinaryExpression |
+  IsExpression |
+  InExpression |
+  BetweenExpression
+}
+
+BinaryExpression {
+  expression !times ArithOp<"*" | "/" | "%"> expression |
+  expression !plus ArithOp<"+" | "-" | "||"> expression |
+  expression !compare CompareOp<"=" | CompareSign> expression |
+  expression !compare LikeOp expression |
+  expression !and LogicOp<And> expression |
+  expression !or LogicOp<Or> expression
+}
+ArithOp<signs> { signs }
+CompareOp<signs> { signs }
+LogicOp<word> { word }
+LikeOp { Not? Like }
+IsExpression { expression !compare IsOp }
+IsOp { Is Not? Null }
+InExpression { expression !compare InOp (Row | Subquery) }
+InOp { Not? In }
+// (a bound is arithmetic only: the AND between the two is BETWEEN's own)
+BetweenExpression { expression !compare BetweenOp bound And bound }
+bound {
+  Number |
+  String |
+  Identifier |
+  QuotedIdentifier |
+  QualifiedName |
+  CallExpression |
+  ParenthesizedExpression |
+  Subquery |
+  UnaryExpression |
+  boundSum
+}
+boundSum[@name=BinaryExpression] {
+  bound !times ArithOp<"*" | "/" | "%"> bound |
+  bound !plus ArithOp<"+" | "-" | "||"> bound
+}
+BetweenOp { Not? Between }
+NotExpression { Not !not expression }
+UnaryExpression { ArithOp<"-" | "+"> !unary expression }
+ParenthesizedExpression { "(" expression ")" }
+ExistsExpression { Exists Subquery }
+
+CallExpression { FunctionName "(" (Star | Distinct? commaList<expression>)? ")" }
+FunctionName { identifier }
+
+CaseExpression { Case expression? WhenClause+ ElseClause? End }
+WhenClause { When expression Then expression }
+ElseClause { Else expression }
+
+QualifiedName { identifier "." (identifier | "*") }
+Identifier { identifier }
+
+commaList<item> { item ("," item)* }
+
+@external specialize {identifier} specializeKeyword from "./keywords" {
+  Select, Distinct, All, From, Where, Group, By, Having, Order, Limit, As,
+  Join, Inner, Left, Right, Full, Outer, Cross, On, Using,
+  Insert, Into, Values, Update, Delete,
+  Create, Table, Drop, Primary, Foreign, Unique, Default, Check, References,
+  And, Or, Not, In, Like, Between, Is, Null, Exists,
+  Case, When, Then, Else, End,
+  Boolean
+}
+
+// (words that are keywords only where one can stand: a column may be called `key` or `set`)
+@external extend {identifier} extendKeyword from "./keywords" {
+  Set, Key, If, Offset, Asc, Desc
+}
+
+@tokens {
+  space { @whitespace+ }
+  LineComment { "--" ![\n]* }
+  BlockComment { "/*" blockRest }
+  blockRest { ![*] blockRest | "*" blockStar }
+  blockStar { ![/*] blockRest | "*" blockStar | "/" }
+
+  // (letters: ASCII, accented Latin, Greek, Cyrillic and so on up to the first spaces, then CJK)
+  letter { @asciiLetter | $[_\u{c0}-\u{167f}\u{3040}-\u{d7ff}] }
+  identifier { letter (letter | @digit | "$")* }
+  QuotedIdentifier { '"' (!["\n] | '""')* '"' }
+  String { "'" (!['\n] | "''")* "'" }
+  Number { (@digit+ ("." @digit*)? | "." @digit+) ($[eE] $[+\-]? @digit+)? }
+  CompareSign { "<>" | "!=" | "<=" | ">=" | "<" | ">" }
+
+  @precedence { LineComment, "-" }
+  @precedence { BlockComment, "/" }
+  @precedence { Number, "." }
+  "(" ")" "," ";" "." "*" "/" "%" "+" "-" "||" "="
+}

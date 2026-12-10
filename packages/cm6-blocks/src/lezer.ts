@@ -763,7 +763,10 @@ export function lezerLanguage(
       extra.keyword = kw;
       // (only inside the node: a keyword that may be left out, as the `|` of Pyret's first variant, would be found further down the
       // document, and the block would then depend on text outside it. Soak seed 11629)
-      const at = text.slice(n.from, n.to).indexOf(kw);
+      let at = text.slice(n.from, n.to).indexOf(kw);
+      // (a language that reads its keywords in any case, SQL: the table's `SELECT` is the source's `select`)
+      if (at < 0)
+        at = text.slice(n.from, n.to).toUpperCase().indexOf(kw.toUpperCase());
       extra.keywordTo = n.from + (at >= 0 ? at + kw.length : 0) + offset;
     }
     if (row.modifiers) {

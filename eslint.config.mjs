@@ -17,6 +17,9 @@ export default tseslint.config(
       "packages/cm6-blocks/demo/*.js",
       "packages/cm6-blocks/demo/*.map",
       "packages/cm6-blocks/test-results/**",
+      // (generated from packages/cmb6-sql/src/sql.grammar)
+      "packages/cmb6-sql/src/parser.ts",
+      "packages/cmb6-sql/src/parser.terms.ts",
     ],
   },
   js.configs.recommended,

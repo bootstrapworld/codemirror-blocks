@@ -230,6 +230,7 @@ const sKey = (k: { mac: string; other: string }, mac: boolean): string =>
   mac ? k.mac : k.other;
 
 const FOLDY: Record<string, string> = {
+  sql: "SELECT a,\n  f(b)\nFROM t\nWHERE a > 1\n  AND b IN (1, 2);\nDELETE FROM t;",
   scheme:
     "(define (f x)\n  (let ((a 1))\n    (g a)\n    (h x)))\n(k 1)\n(m\n  (n 2)\n  3)",
   wescheme:

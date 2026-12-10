@@ -1,0 +1,92 @@
+/* ---- SQL: a statement's clauses and a table's columns in a column; the commas the blocks do not hold are drawn ---- */
+.blocks-lang-sql
+  :is(
+    .blocks-query,
+    .blocks-insert,
+    .blocks-update,
+    .blocks-delete,
+    .blocks-create-table,
+    .blocks-drop-table,
+    .blocks-subquery
+  ) {
+  border-color: #b8860b;
+  background: #fdf6e3;
+}
+.blocks-lang-sql :is(.blocks-clause, .blocks-join) {
+  border-color: #4a9a5c;
+  background: #edf8f0;
+}
+.blocks-lang-sql
+  :is(.blocks-assignment, .blocks-column, .blocks-alias, .blocks-order) {
+  border-color: #8a7fbf;
+  background: #f3f0fb;
+}
+.blocks-lang-sql
+  :is(
+    .blocks-binary,
+    .blocks-unary,
+    .blocks-test,
+    .blocks-between,
+    .blocks-not,
+    .blocks-paren,
+    .blocks-exists,
+    .blocks-call,
+    .blocks-case,
+    .blocks-when,
+    .blocks-else,
+    .blocks-row
+  ) {
+  border-color: #5b7fbf;
+  background: #eef3fb;
+}
+.blocks-lang-sql
+  :is(
+    [data-slot="clauses"],
+    [data-slot="source"],
+    [data-slot="whens"],
+    .blocks-create-table > [data-slot="columns"]
+  ) {
+  display: block;
+  margin-left: 0.6em;
+}
+.blocks-lang-sql
+  :is(
+    [data-slot="clauses"],
+    [data-slot="source"],
+    [data-slot="whens"],
+    .blocks-create-table > [data-slot="columns"]
+  )
+  > .blocks-node {
+  display: block;
+  width: fit-content;
+  margin-block: 2px;
+}
+.blocks-lang-sql
+  :is(
+    [data-slot="clauses"],
+    [data-slot="source"],
+    [data-slot="whens"],
+    .blocks-create-table > [data-slot="columns"]
+  )
+  > .blocks-gap {
+  display: block;
+  width: auto;
+  height: 3px;
+}
+.blocks-lang-sql
+  :is(
+    [data-slot="columns"],
+    [data-slot="tables"],
+    [data-slot="items"],
+    [data-slot="rows"],
+    [data-slot="values"],
+    [data-slot="assignments"],
+    [data-slot="args"]
+  )
+  > .blocks-node:not(:nth-last-child(2))::after {
+  content: ",";
+}
+.blocks-lang-sql .blocks-case::after {
+  content: "END";
+  font-weight: bold;
+}
