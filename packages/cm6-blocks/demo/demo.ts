@@ -11,6 +11,7 @@ import { keysProbe, keysNodes } from "../spec/keys-probe";
 import { mountModeToggle, ModeToggle } from "../src/mode";
 import { outlineStats } from "../src/morph";
 import { mountKeyProbe } from "./key-probe";
+import { mountSpeechPanel } from "./speech-panel";
 import { BIG } from "./samples";
 import { spanishEditor } from "../src/locales/es";
 import { schemeEs } from "@bootstrapworld/cmb6-scheme";
@@ -506,6 +507,7 @@ $("small").addEventListener("click", loadSample);
 setInterval(stats, 1000);
 const q = new URLSearchParams(location.search);
 if (q.has("probe")) mountKeyProbe(); // (?probe: a panel that lists the keys the page receives)
+if (q.has("showSpeech")) mountSpeechPanel(); // (?showSpeech: a panel that lists what a screen reader is given)
 if (q.get("lang") && q.get("lang")! in LANGS) {
   lang = q.get("lang") as LangName;
   $<HTMLSelectElement>("lang").value = lang;
