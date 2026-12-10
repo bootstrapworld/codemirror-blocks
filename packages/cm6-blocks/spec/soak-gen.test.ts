@@ -559,7 +559,7 @@ describe("WeScheme in the soak", () => {
     for (let seed = 1; seed <= 300; seed++) {
       const language = makeSequence("jsdom", seed, 1).language;
       const drawn = first(seed);
-      if (language === "css") continue;
+      if (language === "css" || language === "rust") continue;
       if (language === "pyret") py++;
       else if (drawn === "scheme") {
         expect(["scheme", "wescheme"]).toContain(language);

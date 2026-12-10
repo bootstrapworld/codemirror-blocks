@@ -637,7 +637,10 @@ export function lezerLanguage(
     if (c.firstChild) {
       for (
         let k = c.lastChild;
-        k && table.nodes[keyOf(k, text)]?.kind === "comment";
+        k &&
+        table.nodes[keyOf(k, text)]?.kind === "comment" &&
+        // (not one with more of the node after it: the `/* a */` of a Rust `/* /* a */ */`)
+        !text.slice(k.to, end).trim();
         k = k.prevSibling
       )
         end = k.from;

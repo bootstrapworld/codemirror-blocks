@@ -16,6 +16,7 @@ import { pythonParser, pythonTable } from "@bootstrapworld/cmb6-python";
 import { weschemeParser, weschemeTable } from "@bootstrapworld/cmb6-wescheme";
 import { pyretParser, pyretTable } from "@bootstrapworld/cmb6-pyret";
 import { cssParser, cssTable } from "@bootstrapworld/cmb6-css";
+import { rustParser, rustTable } from "@bootstrapworld/cmb6-rust";
 import type { BNode } from "../src/types";
 
 export type Lang = {
@@ -25,6 +26,35 @@ export type Lang = {
   words: string[];
 };
 export const LANGS: Record<string, Lang> = {
+  rust: {
+    opts: {
+      parser: rustParser as never,
+      table: rustTable,
+      freezeTrees: true,
+      detectStale: true,
+    },
+    start: [
+      "fn f(a: i32) -> i32 {\n    let b = g(a, 1);\n    if b > 0 {\n        h(b);\n    }\n    b\n}\nfn k() {}",
+      "struct P {\n    x: i32,\n    y: i32,\n}\nfn m(p: P) {\n    match p.x {\n        0 => f(),\n        _ => g(1, 2),\n    }\n}",
+      "use std::fmt;\n// c\nfn main() {\n    let mut v = vec![1, 2];\n    for i in 0..3 {\n        v.push(i);\n    }\n}",
+    ],
+    snippets: ["fn g() {}", "x", "f(1)", "42", "let a = 1;"],
+    words: [
+      "(",
+      ")",
+      " ",
+      "\n",
+      "x",
+      "12",
+      "{",
+      "}",
+      ";",
+      ",",
+      '"',
+      "//c\n",
+      "/*c*/",
+    ],
+  },
   css: {
     opts: {
       parser: cssParser as never,

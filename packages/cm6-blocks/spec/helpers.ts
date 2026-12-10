@@ -9,6 +9,7 @@ import {
 } from "../src/lezer-view";
 import type { EditorState } from "@codemirror/state";
 import { cssParser, cssTable } from "@bootstrapworld/cmb6-css";
+import { rustParser, rustTable } from "@bootstrapworld/cmb6-rust";
 import type { BNode } from "../src/types";
 import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
 import {
@@ -42,9 +43,10 @@ export const OPTS: Record<string, InternalOptions> = {
   python: { parser: pythonParser as never, table: pythonTable },
   pyret: { parser: pyretParser as never, table: pyretTable },
 };
-/** languages that `make` knows but whose programs have no calls, so the tests written around `OPTS` and `TEXT` do not iterate them */
+/** languages that `make` knows but whose programs have no calls (or none as `OPTS` has them), so the tests written around `OPTS` and `TEXT` do not iterate them */
 const MORE_OPTS: Record<string, InternalOptions> = {
   css: { parser: cssParser as never, table: cssTable },
+  rust: { parser: rustParser as never, table: rustTable },
 };
 export const TEXT: Record<string, string> = {
   scheme: "(f 1 (g 2) 3)\n(h 4)\n(k 5)",

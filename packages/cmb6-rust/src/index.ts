@@ -1,0 +1,800 @@
+// Rust blocks from @lezer/rust. Raw trees: spec/constructs.test.ts.
+import { parser } from "@lezer/rust";
+import type { SyntaxNode } from "@lezer/common";
+import rustCss from "./rust.css";
+import {
+  lezerLanguage,
+  BlockRow,
+  BlockTable,
+  lineSeparator,
+  statementsCss,
+} from "@bootstrapworld/cm6-blocks";
+import { punctuationChanges } from "./punctuation";
+
+const leaf = (kind: string, label: string): BlockRow => ({
+  kind,
+  label,
+  leaf: true,
+});
+const list = (name: string, take: string[] | "*") => ({
+  name,
+  kind: "list" as const,
+  take,
+});
+const one = (name: string, take: string[]) => ({
+  name,
+  kind: "one" as const,
+  take,
+});
+const rows = (names: string[], row: BlockRow): Record<string, BlockRow> =>
+  Object.fromEntries(names.map((n) => [n, row]));
+
+// (a type is one block, read and edited as its text, as a pattern is)
+const typeNodes = [
+  "TypeIdentifier",
+  "ScopedTypeIdentifier",
+  "GenericType",
+  "FunctionType",
+  "ReferenceType",
+  "PointerType",
+  "TupleType",
+  "UnitType",
+  "ArrayType",
+  "EmptyType",
+  "DynamicType",
+  "AbstractType",
+  "BoundedType",
+  "SelfType",
+  "MetaType",
+];
+const patternNodes = [
+  "_",
+  "TuplePattern",
+  "StructPattern",
+  "SlicePattern",
+  "CapturedPattern",
+  "ReferencePattern",
+  "RefPattern",
+  "MutPattern",
+  "RangePattern",
+  "OrPattern",
+  "MacroPattern",
+  "LiteralPattern",
+  "SelfPattern",
+  "MetaPattern",
+];
+
+/** `fn`, with its parts; a function with no body (in a trait) has none */
+const fn = (body: boolean): BlockRow => ({
+  kind: "function",
+  label: body ? "function" : "function signature",
+  describe: `${body ? "function" : "function signature"} \${name} with \${params.length|parameter|parameters}[?ret:, returning \${ret}]`,
+  keyword: "fn",
+  modifiers: ["Vis", "default", "const", "async", "unsafe", "ExternModifier"],
+  slots: [
+    one("name", ["BoundIdentifier"]),
+    list("generics", ["TypeParamList"]),
+    list("params", ["ParamList"]),
+    { ...list("ret", typeNodes), before: " -> " },
+    { ...list("where", ["WhereClause"]), before: " " },
+    ...(body ? [one("body", ["Block"])] : []),
+  ],
+});
+
+const letRow = (keyword: string, label: string, other = false): BlockRow => ({
+  kind: "let",
+  label,
+  keyword,
+  describe: `${label} \${pattern}[?type:, a \${type}][?value:, set to \${value}]${other ? ", else ${else.describe}" : ""}`,
+  slots: [
+    one("pattern", ["#0"]),
+    { ...list("type", typeNodes), before: ": " },
+    // (a `let` with a pattern and no value is `let x;`)
+    { ...list("value", ["@after:="]), before: " = " },
+    ...(other ? [one("else", ["Block"])] : []),
+  ],
+});
+
+/** `const` and `static` */
+const constant = (keyword: string, label: string): BlockRow => ({
+  kind: "const",
+  label,
+  keyword,
+  modifiers: ["Vis"],
+  describe: `${label} \${name}, a \${type}[?value:, set to \${value}]`,
+  slots: [
+    one("name", ["BoundIdentifier"]),
+    { ...one("type", typeNodes), before: ": " },
+    { ...list("value", ["@after:="]), before: " = " },
+  ],
+});
+
+/** a keyword and a body: `unsafe { }`, `loop { }` */
+const keyworded = (
+  keyword: string,
+  label: string,
+  modifiers?: string[]
+): BlockRow => ({
+  kind: "block-expression",
+  label,
+  keyword,
+  modifiers,
+  describe: `${label}: \${body.describe}`,
+  slots: [one("body", ["Block"])],
+});
+
+const items = (
+  name: string,
+  label: string,
+  one: string,
+  many: string
+): BlockRow => ({
+  kind: "item-list",
+  label,
+  describe: `\${${name}.length|${one}|${many}}`,
+  slots: [list(name, "*")],
+});
+
+/** a `struct` or `union` with named fields (`body`), or without: a unit or tuple struct */
+const adt = (keyword: string, label: string, body: boolean): BlockRow => ({
+  kind: "type-definition",
+  label,
+  keyword,
+  modifiers: ["Vis"],
+  describe:
+    `${label} \${name}` +
+    (body ? " with ${fields.describe}" : "[?tuple: with ${tuple}]"),
+  slots: [
+    one("name", ["TypeIdentifier"]),
+    list("generics", ["TypeParamList"]),
+    ...(body ? [] : [list("tuple", ["OrderedFieldDeclarationList"])]),
+    { ...list("where", ["WhereClause"]), before: " " },
+    ...(body ? [one("fields", ["FieldDeclarationList"])] : []),
+  ],
+});
+
+export const rustTable: BlockTable = {
+  lang: "rust",
+  syntax: {
+    // (`'` is not a quote: it starts a lifetime as often as a character)
+    pairs: { quotes: '"' },
+    blockComment: ["/*", "*/"],
+    strings: '"',
+    multiline: '"',
+    stringPrefix: /[brc]/,
+  },
+  adjustChanges: punctuationChanges,
+  css: statementsCss + rustCss,
+  nodes: {
+    Integer: { ...leaf("literal", "number"), dataType: "number" },
+    Float: { ...leaf("literal", "number"), dataType: "number" },
+    String: { ...leaf("literal", "string"), dataType: "string" },
+    RawString: { ...leaf("literal", "string"), dataType: "string" },
+    Char: { ...leaf("literal", "character"), dataType: "character" },
+    Boolean: { ...leaf("literal", "boolean"), dataType: "boolean" },
+    Identifier: { ...leaf("literal", "name"), dataType: "symbol" },
+    BoundIdentifier: { ...leaf("literal", "name"), dataType: "symbol" },
+    FieldIdentifier: { ...leaf("literal", "field name"), dataType: "symbol" },
+    ScopedIdentifier: { ...leaf("literal", "path"), dataType: "symbol" },
+    self: { ...leaf("literal", "self"), dataType: "symbol" },
+    UnitExpression: { ...leaf("literal", "unit"), dataType: "other" },
+    Lifetime: leaf("literal", "lifetime"),
+    LoopLabel: leaf("literal", "loop label"),
+    ...rows(typeNodes, leaf("type", "type")),
+    ...rows(patternNodes, leaf("pattern", "pattern")),
+    TypeArgList: leaf("type", "type arguments"),
+    TypeParamList: leaf("type", "type parameters"),
+    TraitBounds: leaf("type", "trait bounds"),
+    WhereClause: leaf("type", "where clause"),
+    OrderedFieldDeclarationList: leaf("type", "tuple fields"),
+    UseList: leaf("path", "names"),
+    ScopedUseList: leaf("path", "names"),
+    UseWildcard: leaf("path", "everything"),
+    UseAsClause: leaf("path", "renamed name"),
+    Attribute: leaf("attribute", "attribute"),
+    InnerAttribute: leaf("attribute", "attribute"),
+    ArithOp: leaf("operator", "operator"),
+    CompareOp: leaf("operator", "operator"),
+    LogicOp: leaf("operator", "operator"),
+    BitOp: leaf("operator", "operator"),
+    DerefOp: leaf("operator", "operator"),
+    UpdateOp: leaf("operator", "operator"),
+    "..": leaf("operator", "range"),
+    "..=": leaf("operator", "inclusive range"),
+    LineComment: { ...leaf("comment", "comment"), topLevelOnly: true },
+    BlockComment: { ...leaf("comment", "comment"), topLevelOnly: true },
+    // (a modifier is drawn as a word before the keyword, and is not a block of its own: no slot takes it)
+    Vis: leaf("keyword", "visibility"),
+    ExternModifier: leaf("keyword", "external"),
+
+    Block: {
+      kind: "block",
+      label: "block",
+      describe: "${body.length|statement|statements}",
+      slots: [list("body", "*")],
+    },
+    ExpressionStatement: {
+      kind: "statement",
+      label: "statement",
+      describe: "${expr.describe}",
+      slots: [one("expr", ["#0"])],
+    },
+    LetDeclaration: letRow("let", "let"),
+    LetMut: letRow("let mut", "mutable let"),
+    LetElse: letRow("let", "let-else", true),
+    ConstItem: constant("const", "constant"),
+    StaticItem: constant("static", "static"),
+    StaticMut: constant("static mut", "mutable static"),
+    BinaryExpression: {
+      kind: "binary",
+      label: "operation",
+      describe: "${left} ${rest.spaced}",
+      slots: [one("left", ["#0"]), list("rest", "*")],
+    },
+    UnaryExpression: {
+      kind: "unary",
+      label: "unary operation",
+      describe: "${op} ${value}",
+      slots: [
+        one("op", ["ArithOp", "LogicOp", "DerefOp"]),
+        one("value", ["#1"]),
+      ],
+    },
+    ReferenceExpression: {
+      kind: "reference",
+      label: "reference",
+      keyword: "&",
+      describe: "reference to ${value}",
+      slots: [one("value", ["#0"])],
+    },
+    MutReference: {
+      kind: "reference",
+      label: "mutable reference",
+      keyword: "&mut",
+      describe: "mutable reference to ${value}",
+      slots: [one("value", ["#0"])],
+    },
+    TryExpression: {
+      kind: "try",
+      label: "try",
+      describe: "try ${value}",
+      slots: [one("value", ["#0"])],
+    },
+    AwaitExpression: {
+      kind: "await",
+      label: "await",
+      describe: "await ${value}",
+      slots: [one("value", ["#0"])],
+    },
+    AssignmentExpression: {
+      kind: "assign",
+      label: "assignment",
+      describe: "set ${target} to ${value}",
+      slots: [
+        one("target", ["#0"]),
+        { ...one("value", ["#1"]), before: " = " },
+      ],
+    },
+    UpdateAssignment: {
+      kind: "assign",
+      label: "update",
+      describe: "${target} ${op} ${value}",
+      slots: [
+        one("target", ["#0"]),
+        one("op", ["UpdateOp"]),
+        one("value", ["#2"]),
+      ],
+    },
+    TypeCastExpression: {
+      kind: "cast",
+      label: "cast",
+      describe: "${value} as ${type}",
+      slots: [
+        one("value", ["#0"]),
+        { ...one("type", typeNodes), before: " as " },
+      ],
+    },
+    ReturnExpression: {
+      kind: "return",
+      label: "return",
+      keyword: "return",
+      describe: "return[?value: ${value}]",
+      slots: [list("value", "*")],
+    },
+    BreakExpression: {
+      kind: "jump",
+      label: "break",
+      keyword: "break",
+      describe: "break[?label: ${label}][?value: with ${value}]",
+      slots: [list("label", ["LoopLabel"]), list("value", "*")],
+    },
+    ContinueExpression: {
+      kind: "jump",
+      label: "continue",
+      keyword: "continue",
+      describe: "continue[?label: ${label}]",
+      slots: [list("label", "*")],
+    },
+    ParenthesizedExpression: {
+      kind: "paren",
+      label: "parentheses",
+      describe: "${parts.spaced} in parentheses",
+      slots: [list("parts", "*")],
+    },
+    TupleExpression: {
+      kind: "tuple",
+      label: "tuple",
+      describe: "tuple of ${items.length|item|items}",
+      slots: [list("items", "*")],
+    },
+    ArrayExpression: {
+      kind: "array",
+      label: "array",
+      describe: "array of ${elements.length|item|items}",
+      slots: [list("elements", "*")],
+    },
+    ArrayRepeat: {
+      kind: "array",
+      label: "repeated array",
+      describe: "array of ${value}, ${count} times",
+      slots: [one("value", ["#0"]), { ...one("count", ["#1"]), before: "; " }],
+    },
+    RangeExpression: {
+      kind: "range",
+      label: "range",
+      describe: "range ${parts.spaced}",
+      slots: [list("parts", "*")],
+    },
+    CallExpression: {
+      kind: "call",
+      label: "call",
+      describe: "call to ${func} with ${args.length|argument|arguments}",
+      slots: [one("func", ["#0"]), list("args", ["ArgList"])],
+    },
+    GenericFunction: {
+      kind: "generic",
+      label: "generic function",
+      describe: "${func} of ${types}",
+      slots: [
+        one("func", ["#0"]),
+        { ...one("types", ["TypeArgList"]), before: "::" },
+      ],
+    },
+    MacroInvocation: {
+      kind: "macro",
+      label: "macro call",
+      describe: "macro ${name} with ${args.describe}",
+      slots: [
+        one("name", ["#0"]),
+        one("args", ["ParenthesizedTokens", "BracketedTokens", "BracedTokens"]),
+      ],
+    },
+    ...rows(["ParenthesizedTokens", "BracketedTokens", "BracedTokens"], {
+      kind: "macro-arguments",
+      label: "macro arguments",
+      describe: "${args.length|argument|arguments}",
+      chunks: {
+        delims: ["(", ")", "[", "]", "{", "}", ","],
+        row: "MacroArgument",
+      },
+      slots: [list("args", "*")],
+    }),
+    MacroArgument: leaf("literal", "macro argument"),
+    FieldExpression: {
+      kind: "member",
+      label: "field",
+      describe: "${field} of ${object}",
+      slots: [one("object", ["#0"]), { ...one("field", ["#1"]), before: "." }],
+    },
+    IndexExpression: {
+      kind: "index",
+      label: "index",
+      describe: "${object} at ${index}",
+      slots: [one("object", ["#0"]), one("index", ["#1"])],
+    },
+    StructExpression: {
+      kind: "struct-value",
+      label: "struct value",
+      describe: "${name} with ${fields.describe}",
+      slots: [one("name", ["#0"]), one("fields", ["FieldInitializerList"])],
+    },
+    FieldInitializerList: items("items", "field values", "field", "fields"),
+    FieldInitializer: {
+      kind: "field-value",
+      label: "field value",
+      describe: "${name} set to ${value}",
+      slots: [one("name", ["#0"]), { ...one("value", ["#1"]), before: ": " }],
+    },
+    ShorthandFieldInitializer: {
+      ...leaf("literal", "field value"),
+      dataType: "symbol",
+    },
+    BaseFieldInitializer: leaf("literal", "remaining fields"),
+    ClosureExpression: {
+      kind: "closure",
+      label: "closure",
+      modifiers: ["move", "async"],
+      describe:
+        "closure with ${params.length|parameter|parameters}: ${body.describe}",
+      slots: [
+        list("params", ["ParamList"]),
+        { ...list("ret", typeNodes), before: " -> " },
+        { name: "body", kind: "one", take: "*" },
+      ],
+    },
+    Parameter: {
+      kind: "parameter",
+      label: "parameter",
+      modifiers: ["mut"],
+      describe: "parameter ${name}[?type:, a ${type}]",
+      slots: [
+        one("name", ["#0"]),
+        { ...list("type", typeNodes), before: ": " },
+      ],
+    },
+    SelfParameter: leaf("parameter", "self parameter"),
+    VariadicParameter: leaf("parameter", "variadic parameter"),
+
+    IfExpression: {
+      kind: "if",
+      label: "if",
+      keyword: "if",
+      describe: "if ${test}[?else:, with an else]",
+      slots: [
+        one("test", ["#0"]),
+        one("then", ["Block#0"]),
+        { ...list("else", ["@after:else"]), before: " else " },
+      ],
+    },
+    LetChain: leaf("operator", "condition chain"),
+    MatchExpression: {
+      kind: "match",
+      label: "match",
+      keyword: "match",
+      describe: "match ${value}: ${arms.describe}",
+      slots: [one("value", ["#0"]), one("arms", ["MatchBlock"])],
+    },
+    MatchBlock: items("arms", "match arms", "arm", "arms"),
+    MatchArm: {
+      kind: "arm",
+      label: "match arm",
+      describe:
+        "when ${pattern}[?guard:, ${guard.describe}], ${value.describe}",
+      slots: [
+        list("attributes", ["Attribute"]),
+        one("pattern", ["@before:=>"]),
+        list("guard", ["Guard"]),
+        { ...one("value", ["@after:=>"]), before: " => " },
+      ],
+    },
+    Guard: {
+      kind: "guard",
+      label: "guard",
+      keyword: "if",
+      describe: "if ${test}",
+      slots: [one("test", ["#0"])],
+    },
+    WhileExpression: {
+      kind: "while",
+      label: "while",
+      keyword: "while",
+      describe: "while ${test}",
+      slots: [
+        list("label", ["LoopLabel"]),
+        one("test", ["#0", "#1"]),
+        one("body", ["Block"]),
+      ],
+    },
+    LoopExpression: {
+      kind: "loop",
+      label: "loop",
+      keyword: "loop",
+      describe: "loop: ${body.describe}",
+      slots: [list("label", ["LoopLabel"]), one("body", ["Block"])],
+    },
+    ForExpression: {
+      kind: "for",
+      label: "for-in loop",
+      keyword: "for",
+      describe: "for each ${var} in ${iterable}: ${body.describe}",
+      slots: [
+        list("label", ["LoopLabel"]),
+        one("var", ["@before:in"]),
+        { ...one("iterable", ["@after:in"]), before: " in " },
+        one("body", ["Block"]),
+      ],
+    },
+    UnsafeBlock: keyworded("unsafe", "unsafe block"),
+    AsyncBlock: keyworded("async", "async block", ["move"]),
+    ConstBlock: keyworded("const", "constant block"),
+    TryBlock: keyworded("try", "try block"),
+    LabeledBlock: {
+      kind: "block-expression",
+      label: "labeled block",
+      describe: "block ${label}: ${body.describe}",
+      slots: [one("label", ["LoopLabel"]), one("body", ["Block"])],
+    },
+
+    FunctionItem: fn(true),
+    FunctionSignature: fn(false),
+    StructItem: adt("struct", "struct", true),
+    UnitStruct: adt("struct", "struct", false),
+    UnionItem: adt("union", "union", true),
+    FieldDeclarationList: items("fields", "fields", "field", "fields"),
+    FieldDeclaration: {
+      kind: "field",
+      label: "field",
+      modifiers: ["Vis"],
+      describe: "field ${name}, a ${type}",
+      slots: [
+        one("name", ["FieldIdentifier"]),
+        { ...one("type", typeNodes), before: ": " },
+      ],
+    },
+    EnumItem: {
+      kind: "type-definition",
+      label: "enum",
+      keyword: "enum",
+      modifiers: ["Vis"],
+      describe: "enum ${name} with ${variants.describe}",
+      slots: [
+        one("name", ["TypeIdentifier"]),
+        list("generics", ["TypeParamList"]),
+        { ...list("where", ["WhereClause"]), before: " " },
+        one("variants", ["EnumVariantList"]),
+      ],
+    },
+    EnumVariantList: items("variants", "variants", "variant", "variants"),
+    EnumVariant: {
+      kind: "variant",
+      label: "variant",
+      describe: "variant ${name}[?data: of ${data}][?value:, set to ${value}]",
+      slots: [
+        one("name", ["#0"]),
+        list("data", ["OrderedFieldDeclarationList", "FieldDeclarationList"]),
+        { ...list("value", ["@after:="]), before: " = " },
+      ],
+    },
+    ImplItem: {
+      kind: "impl",
+      label: "implementation",
+      keyword: "impl",
+      modifiers: ["unsafe"],
+      describe: "implementation of ${type}: ${body.describe}",
+      slots: [
+        list("generics", ["TypeParamList"]),
+        one("type", typeNodes),
+        { ...list("where", ["WhereClause"]), before: " " },
+        one("body", ["DeclarationList"]),
+      ],
+    },
+    TraitImpl: {
+      kind: "impl",
+      label: "trait implementation",
+      keyword: "impl",
+      modifiers: ["unsafe"],
+      describe: "implementation of ${trait} for ${type}: ${body.describe}",
+      slots: [
+        list("generics", ["TypeParamList"]),
+        one("trait", ["@before:for"]),
+        { ...one("type", ["@after:for"]), before: " for " },
+        { ...list("where", ["WhereClause"]), before: " " },
+        one("body", ["DeclarationList"]),
+      ],
+    },
+    TraitItem: {
+      kind: "trait",
+      label: "trait",
+      keyword: "trait",
+      modifiers: ["Vis", "unsafe"],
+      describe: "trait ${name}: ${body.describe}",
+      slots: [
+        one("name", ["TypeIdentifier"]),
+        list("generics", ["TypeParamList"]),
+        list("bounds", ["TraitBounds"]),
+        { ...list("where", ["WhereClause"]), before: " " },
+        one("body", ["DeclarationList"]),
+      ],
+    },
+    DeclarationList: {
+      kind: "block",
+      label: "declarations",
+      describe: "${body.length|declaration|declarations}",
+      slots: [list("body", "*")],
+    },
+    ModItem: {
+      kind: "module",
+      label: "module",
+      keyword: "mod",
+      modifiers: ["Vis"],
+      describe: "module ${name}: ${body.describe}",
+      slots: [
+        one("name", ["BoundIdentifier"]),
+        one("body", ["DeclarationList"]),
+      ],
+    },
+    ModDeclaration: {
+      kind: "module",
+      label: "module declaration",
+      keyword: "mod",
+      modifiers: ["Vis"],
+      describe: "module ${name}",
+      slots: [one("name", ["BoundIdentifier"])],
+    },
+    ForeignModItem: {
+      kind: "module",
+      label: "external block",
+      keyword: "extern",
+      modifiers: ["Vis"],
+      describe: "external block: ${body.describe}",
+      slots: [list("abi", ["String"]), one("body", ["DeclarationList"])],
+    },
+    TypeItem: {
+      kind: "type-alias",
+      label: "type alias",
+      keyword: "type",
+      modifiers: ["Vis"],
+      describe: "type ${name}[?type: set to ${type}]",
+      slots: [
+        one("name", ["#0"]),
+        list("generics", ["TypeParamList"]),
+        { ...list("type", ["@after:="]), before: " = " },
+        { ...list("where", ["WhereClause"]), before: " " },
+      ],
+    },
+    AssociatedType: {
+      kind: "type-alias",
+      label: "associated type",
+      keyword: "type",
+      describe: "associated type ${name}",
+      slots: [one("name", ["#0"]), list("rest", "*")],
+    },
+    UseDeclaration: {
+      kind: "import",
+      label: "use",
+      keyword: "use",
+      modifiers: ["Vis"],
+      describe: "use ${path}",
+      slots: [
+        list("path", [
+          "Identifier",
+          "BoundIdentifier",
+          "ScopedIdentifier",
+          "UseList",
+          "ScopedUseList",
+          "UseWildcard",
+          "UseAsClause",
+        ]),
+      ],
+    },
+    ExternCrateDeclaration: {
+      kind: "import",
+      label: "external crate",
+      keyword: "extern crate",
+      modifiers: ["Vis"],
+      describe: "external crate ${name}[?alias: as ${alias}]",
+      slots: [
+        one("name", ["#0"]),
+        { ...list("alias", ["@after:as"]), before: " as " },
+      ],
+    },
+    AttributeItem: {
+      kind: "attributed",
+      label: "attributed item",
+      describe:
+        "${item.describe}, with ${attributes.length|attribute|attributes}",
+      slots: [
+        list("attributes", ["Attribute"]),
+        { name: "item", kind: "one", take: "*" },
+      ],
+    },
+  },
+  // (read as their text: macro definitions have a language of their own)
+  opaque: ["MacroDefinition", "DeclarativeMacroItem", "Shebang"],
+  blank: "__",
+  lineComment: "//",
+  separators: {
+    params: ", ",
+    args: ", ",
+    items: ", ",
+    elements: ", ",
+    fields: ", ",
+    variants: ", ",
+    arms: " ",
+    roots: "\n",
+  },
+  kindOf: (n: SyntaxNode) => {
+    switch (n.name) {
+      // (a statement with no `;` is what it holds: a block's last value, or an `if`, `match` or loop. Only when that is ONE thing: a
+      // top-level node that is looked through must not make two blocks, an error and what follows it)
+      case "ExpressionStatement":
+        return n.firstChild &&
+          !n.firstChild.nextSibling &&
+          !n.firstChild.type.isError
+          ? "TailStatement"
+          : undefined;
+      case "LetDeclaration":
+        return n.getChild("else")
+          ? "LetElse"
+          : n.getChild("mut")
+            ? "LetMut"
+            : undefined;
+      case "StaticItem":
+        return n.getChild("mut") ? "StaticMut" : undefined;
+      case "ReferenceExpression":
+        return n.getChild("mut") ? "MutReference" : undefined;
+      case "AssignmentExpression":
+        return n.getChild("UpdateOp") ? "UpdateAssignment" : undefined;
+      case "ArrayExpression":
+        return n.getChild(";") ? "ArrayRepeat" : undefined;
+      case "FunctionItem":
+        return n.getChild("Block") ? undefined : "FunctionSignature";
+      case "StructItem":
+        return n.getChild("FieldDeclarationList") ? undefined : "UnitStruct";
+      case "ModItem":
+        return n.getChild("DeclarationList") ? undefined : "ModDeclaration";
+      case "ImplItem":
+        return n.getChild("for") ? "TraitImpl" : undefined;
+      default:
+        return undefined;
+    }
+  },
+  separatorFor: (slot, text) => {
+    const line = lineSeparator(" ")(slot, text);
+    if (line !== undefined) return line;
+    // (the arms of a match and the fields of a type each start a line when the first does; an arm carries its own `,`)
+    if (/^(arms|fields|variants|items)$/.test(slot.name) && slot.nodes.length) {
+      const at = slot.nodes[0].from;
+      const before = text.slice(text.lastIndexOf("\n", at - 1) + 1, at);
+      if (!before.trim())
+        return slot.name === "arms" ? "\n" + before : ",\n" + before;
+    }
+    return undefined;
+  },
+  statementSlots: ["body", "roots"],
+  statementSuffix: ";",
+  templates: {
+    variable: { text: "let ${name|x} = ${value};", kind: "let", stmt: true },
+    function: {
+      text: "fn ${name|run}(${param|x}: ${type|i32}) {\n    ${body}\n}",
+      kind: "function",
+      stmt: true,
+    },
+    call: { text: "${func}(${arg})", kind: "call" },
+    "if-else": {
+      text: "if ${test} {\n    ${then}\n} else {\n    ${else}\n}",
+      kind: "if",
+      stmt: true,
+    },
+    while: {
+      text: "while ${test} {\n    ${body}\n}",
+      kind: "while",
+      stmt: true,
+    },
+    for: {
+      text: "for ${item|x} in ${items} {\n    ${body}\n}",
+      kind: "for",
+      stmt: true,
+    },
+    match: {
+      text: "match ${value} {\n    ${pattern|_} => ${result},\n}",
+      kind: "match",
+      stmt: true,
+    },
+    struct: {
+      text: "struct ${name|Point} {\n    ${field|x}: ${type|i32},\n}",
+      kind: "type-definition",
+      stmt: true,
+    },
+    return: { text: "return ${value};", kind: "statement", stmt: true },
+    print: { text: 'println!("{}", ${value});', kind: "macro", stmt: true },
+    number: { text: "0", kind: "literal" },
+    string: { text: '"text"', kind: "literal" },
+    array: { text: "[${a}, ${b}]", kind: "array" },
+  },
+};
+export { parser as rustParser };
+export const rust = lezerLanguage(parser as never, rustTable);
+
+export { rustEs } from "./spanish";
+export { punctuationChanges } from "./punctuation";

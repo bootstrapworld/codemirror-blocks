@@ -33,8 +33,42 @@ import {
 
 import { pyretEs, pyretParser, pyretTable } from "@bootstrapworld/cmb6-pyret";
 import { cssEs, cssParser, cssTable } from "@bootstrapworld/cmb6-css";
+import { rustEs, rustParser, rustTable } from "@bootstrapworld/cmb6-rust";
 
 const LANGS = {
+  rust: {
+    opts: {
+      parser: rustParser as never,
+      table: withLocales(rustTable, { es: rustEs }),
+    },
+    sample: `// a point on a plane
+use std::fmt;
+
+#[derive(Debug, Clone)]
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+fn distance(a: &Point, b: &Point) -> i32 {
+    let dx = a.x - b.x;
+    let dy = a.y - b.y;
+    dx * dx + dy * dy
+}
+
+fn main() {
+    let mut total = 0;
+    for i in 0..10 {
+        total += i;
+    }
+    match total {
+        0 => println!("none"),
+        n if n > 5 => println!("big: {}", n),
+        _ => (),
+    }
+}
+`,
+  },
   css: {
     opts: {
       parser: cssParser as never,

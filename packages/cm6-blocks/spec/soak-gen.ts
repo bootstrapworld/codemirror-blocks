@@ -46,10 +46,11 @@ import { soak as javascript } from "../../cmb6-javascript/spec/soak";
 import { soak as python } from "../../cmb6-python/spec/soak";
 import { soak as pyret } from "../../cmb6-pyret/spec/soak";
 import { soak as css } from "../../cmb6-css/spec/soak";
+import { soak as rust } from "../../cmb6-rust/spec/soak";
 export { pick, type Rnd };
 
 export type Lang =
-  "scheme" | "wescheme" | "javascript" | "python" | "pyret" | "css";
+  "scheme" | "wescheme" | "javascript" | "python" | "pyret" | "css" | "rust";
 export const LANG_NAMES: Lang[] = [
   "scheme",
   "wescheme",
@@ -57,6 +58,7 @@ export const LANG_NAMES: Lang[] = [
   "python",
   "pyret",
   "css",
+  "rust",
 ];
 /** the languages a sequence's language is drawn from when none is asked for: the three there were before WeScheme, so that the seeds of earlier soaks keep their language (a Scheme draw becomes WeScheme for half the seeds, and one seed in five is Pyret, each by a draw of its own: see `makeSequence`) */
 const DRAWN: Lang[] = ["scheme", "javascript", "python"];
@@ -155,6 +157,7 @@ export const SNIPPETS: Record<Lang, string[]> = {
   python: python.snippets,
   pyret: pyret.snippets,
   css: css.snippets,
+  rust: rust.snippets,
 };
 /** words for text edits: some make a program that does not parse (the editor must live with that) */
 export const WORDS: Record<Lang, string[]> = {
@@ -164,6 +167,7 @@ export const WORDS: Record<Lang, string[]> = {
   python: python.words,
   pyret: pyret.words,
   css: css.words,
+  rust: rust.words,
 };
 /** text for an edit box: the first four parse as a block in every language, the others are refused */
 export const BOX_TEXTS: string[] = [
@@ -197,6 +201,7 @@ export const BROKEN: Record<Lang, string[]> = {
   python: python.broken,
   pyret: pyret.broken,
   css: css.broken,
+  rust: rust.broken,
 };
 export const COMMENT_WORDS = ["note", "a b c", "", "TODO: fix", "x; y"];
 export const SEARCH_WORDS = ["x", "f", "1", "define", "zzz", "("];
@@ -208,6 +213,7 @@ const START: Record<Lang, string[]> = {
   python: python.start,
   pyret: pyret.start,
   css: css.start,
+  rust: rust.start,
 };
 
 // ---- random programs, per language: valid, with some nesting, comments and blank lines ----
@@ -219,6 +225,7 @@ const gen = {
   python: python.program,
   pyret: pyret.program,
   css: css.program,
+  rust: rust.program,
 };
 
 // ---- chunks of real files (the corpora of scripts/corpus-lib.ts), cached in a file so that parallel workers do not each scan the repository ----
@@ -236,6 +243,7 @@ const PARSERS: Record<Lang, string> = {
   python: "@lezer/python",
   pyret: "@bootstrapworld/cmb6-pyret",
   css: "@lezer/css",
+  rust: "@lezer/rust",
 };
 function parsesClean(lang: Lang, text: string): boolean {
   try {
@@ -360,6 +368,7 @@ const COMMENT_LINE: Record<Lang, string> = {
   python: python.comment,
   pyret: pyret.comment,
   css: css.comment,
+  rust: rust.comment,
 };
 const COMMENT_END: Partial<Record<Lang, string>> = {
   css: ` ${css.commentEnd}`,
@@ -518,6 +527,7 @@ export const TYPED: Record<Lang, string[]> = {
   python: python.typed,
   pyret: pyret.typed,
   css: css.typed,
+  rust: rust.typed,
 };
 /** wider operations (forty-sixth round) that both engines run */
 const WIDE: Table = [
@@ -1124,16 +1134,19 @@ export function makeSequence(
   const drawn = pick(rnd, DRAWN);
   // (WeScheme: half of the Scheme draws, by a draw that does not use `rnd`, so that no other seed changes. Pyret: one seed in five, by a draw of its
   // own as well, so that `rnd` runs as before and a seed that is not drawn for Pyret keeps the language and the sequence it had)
+  // (Rust: one seed in eight, by a draw of its own in front of all the others)
   // (CSS: one seed in six, by a draw of its own in front of the others, so that every other seed is what it was)
   const language =
     opts.language ??
-    (mulberry32(seed * 97 + 41)() < 0.16
-      ? "css"
-      : mulberry32(seed * 53 + 7)() < 0.2
-        ? "pyret"
-        : drawn === "scheme" && mulberry32(seed * 31 + 17)() < 0.5
-          ? "wescheme"
-          : drawn);
+    (mulberry32(seed * 89 + 59)() < 0.125
+      ? "rust"
+      : mulberry32(seed * 97 + 41)() < 0.16
+        ? "css"
+        : mulberry32(seed * 53 + 7)() < 0.2
+          ? "pyret"
+          : drawn === "scheme" && mulberry32(seed * 31 + 17)() < 0.5
+            ? "wescheme"
+            : drawn);
   const code = randomProgram(language, rnd, engine);
   const motion = rnd() < (opts.motion ? 0.8 : 0.35) ? "full" : "reduced";
   const long = topLevelForms(code) > 60;
