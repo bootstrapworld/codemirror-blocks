@@ -169,6 +169,8 @@ export interface BlockTable {
    * file imports it as text (`import css from "./css/<lang>.css"`) and puts it here; the editor injects it with the core sheet, once per root.
    */
   css?: string;
+  /** the language has no comments (JSON): none can be written on a block */
+  noComments?: boolean;
   /** the sign that starts a line comment (`;`, `//`, `#`): used to write a comment above a block */
   lineComment?: string;
   /**
@@ -336,12 +338,20 @@ interface Cand {
   members?: Cand[];
 }
 
+/** the error a grammar whose top node needs content (HTML's, JSON's) puts in a text with nothing in it, empty or blank */
+const nothingThere = (n: SyntaxNode): boolean =>
+  n.from === n.to &&
+  !n.prevSibling &&
+  !n.nextSibling &&
+  !!n.parent &&
+  !n.parent.parent;
+
 /**
- * Is `n` damage: a parse error of Lezer's, or what the table says is one (`BlockTable.damaged`)? A text of no length has nothing wrong
- * with it, though a grammar whose top node needs content (HTML's) marks it with an error.
+ * Is `n` damage: a parse error of Lezer's, or what the table says is one (`BlockTable.damaged`)? A text with nothing in it has nothing
+ * wrong with it.
  */
 export const isDamage = (table: BlockTable, n: SyntaxNodeRef): boolean =>
-  n.type.isError ? n.to > 0 || n.node.parent?.to !== 0 : !!table.damaged?.(n);
+  n.type.isError ? !nothingThere(n.node) : !!table.damaged?.(n);
 
 /** the source text a node was built from (undefined if this adapter did not build it): the exact source of every node this adapter built (to print it again) */
 export const sourceOf = (n: BNode): string | undefined => n.src;

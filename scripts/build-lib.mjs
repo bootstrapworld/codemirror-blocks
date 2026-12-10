@@ -28,6 +28,7 @@ const packages = [
   "cmb6-javascript",
   "cmb6-python",
   "cmb6-html",
+  "cmb6-json",
   "cmb6-wescheme",
   "cmb6-pyret",
   "cmb6-css",

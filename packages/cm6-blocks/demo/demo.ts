@@ -33,6 +33,7 @@ import {
 
 import { pyretEs, pyretParser, pyretTable } from "@bootstrapworld/cmb6-pyret";
 import { htmlEs, htmlParser, htmlTable } from "@bootstrapworld/cmb6-html";
+import { jsonEs, jsonParser, jsonTable } from "@bootstrapworld/cmb6-json";
 import { cssEs, cssParser, cssTable } from "@bootstrapworld/cmb6-css";
 import { rustEs, rustParser, rustTable } from "@bootstrapworld/cmb6-rust";
 
@@ -184,6 +185,23 @@ check:
   area(rect(2, 3)) is 6
   total is 9
 end
+`,
+  },
+  json: {
+    opts: {
+      parser: jsonParser as never,
+      table: withLocales(jsonTable, { es: jsonEs }),
+    },
+    sample: `{
+  "name": "fruit-stand",
+  "open": true,
+  "owner": null,
+  "fruit": [
+    { "kind": "apple", "price": 0.5 },
+    { "kind": "pear", "price": 0.75 }
+  ],
+  "hours": { "from": 9, "to": 17 }
+}
 `,
   },
   html: {

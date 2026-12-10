@@ -33,6 +33,7 @@ import { schemeParser } from "@bootstrapworld/cmb6-scheme";
 import { javascriptParser } from "@bootstrapworld/cmb6-javascript";
 import { pythonParser } from "@bootstrapworld/cmb6-python";
 import { htmlParser } from "@bootstrapworld/cmb6-html";
+import { jsonParser } from "@bootstrapworld/cmb6-json";
 import { cssParser } from "@bootstrapworld/cmb6-css";
 import { rustParser } from "@bootstrapworld/cmb6-rust";
 import { LANGS } from "../spec/steps";
@@ -45,6 +46,7 @@ import {
 import { walk } from "../src/doc";
 import {
   longProgram,
+  WRAP,
   mulberry32,
   randomProgram,
   type Lang,
@@ -60,6 +62,7 @@ export const PARSERS: Record<Lang, Parser> = {
   python: pythonParser as unknown as Parser,
   pyret: pyretParser as unknown as Parser,
   html: htmlParser as unknown as Parser,
+  json: jsonParser as unknown as Parser,
   css: cssParser as unknown as Parser,
   rust: rustParser as unknown as Parser,
 };
@@ -580,6 +583,8 @@ const COMMENTS: Record<Lang, { line: string; open: string; close: string }> = {
   python: { line: "#", open: '"""', close: '"""' },
   pyret: { line: "#", open: "#|", close: "|#" },
   html: { line: "<!--", open: "<!--", close: "-->" },
+  // (JSON has no comments: what is typed here is a mistake)
+  json: { line: "//", open: "/*", close: "*/" },
   css: { line: "/*", open: "/*", close: "*/" },
   rust: { line: "//", open: "/*", close: "*/" },
 };
@@ -590,6 +595,7 @@ const OPENERS: Record<Lang, string[]> = {
   python: ['"""', '"', "(", "[", "{", "def f(x):\n    if x:"],
   pyret: ["#|", '"', "(", "[", "{", "fun f(x):\n  if x:"],
   html: ["<!--", '<a href="', "<div>", "<ul><li>", "<script>", "<"],
+  json: ['"', "{", "[", '{"a": ', "/*"],
   css: ["/*", '"', "(", "{", "@media screen {", "a { b: "],
   rust: ["/*", '"', 'r#"', "(", "{", "fn f(x: u8) {\n    if x > 0 {"],
 };
@@ -700,6 +706,24 @@ const TOKENS: Record<Lang, string[]> = {
     "lam(x):",
     "x",
     "| ",
+  ],
+  json: [
+    "{",
+    "}",
+    "[",
+    "]",
+    ",",
+    ":",
+    '"',
+    "\\",
+    " ",
+    "\n",
+    "\n  ",
+    "1",
+    "true",
+    "null",
+    '"k": 1',
+    "[]",
   ],
   html: [
     "<",
@@ -819,6 +843,12 @@ export function baseDoc(lang: Lang, r: Rnd, target: number): string {
     while (s > 0 && /^\s/.test(ls[s])) s--;
     for (let i = s; i < ls.length && doc.length < target; i++)
       doc += ls[i] + "\n";
+  } else if (WRAP[lang]) {
+    // (a document is one value: the programs are its items, one comma apart, and no comment is written in it)
+    const items: string[] = [];
+    for (let n = 0; n < target; n += items[items.length - 1].length)
+      items.push(randomProgram(lang, r));
+    return WRAP[lang](items);
   } else {
     while (doc.length < target) {
       let piece =

@@ -18,6 +18,7 @@ export interface Messages {
   /** "editing x.  Use Enter to save, and Alt-Q to cancel" */
   editing(what: string): string;
   editingComment(words: string): string;
+  noComments: string;
   /** "inserted x" / "changed x" / "deleted x": the words of one edit (a few of them are said together, joined with `and`) */
   inserted(what: string): string;
   changed(what: string): string;
@@ -55,6 +56,7 @@ export const englishMessages: Messages = {
   phrases: {},
   and: " and ",
   editing: (what) => `editing ${what}.  Use Enter to save, and Alt-Q to cancel`,
+  noComments: "this language has no comments",
   editingComment: (words) =>
     `editing comment: ${words}.  Use Enter to save, and Alt-Q to cancel`,
   inserted: (what) => `inserted ${what}`,

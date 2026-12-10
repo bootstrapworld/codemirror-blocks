@@ -21,7 +21,7 @@ import { EditorView, keymap } from "@codemirror/view";
 import type { BlockTable, Syntax } from "./lezer";
 
 /** the parts of a language's table that typing and pasting read */
-export type Written = Pick<BlockTable, "lineComment" | "syntax">;
+export type Written = Pick<BlockTable, "lineComment" | "syntax" | "noComments">;
 
 export type Lexical = "code" | "string" | "comment";
 
@@ -207,7 +207,8 @@ export function balanceOf(
 ): { free: number[]; open: string[] } {
   const { syntax = {} } = table;
   // (a language with block comments only, CSS or HTML, names no line comment: `//` is then ordinary text)
-  const lineComment = table.lineComment ?? (syntax.blockComment ? "" : "//");
+  const lineComment =
+    table.lineComment ?? (syntax.blockComment || table.noComments ? "" : "//");
   const { brackets } = pairsOf(syntax);
   const {
     blockComment,

@@ -480,6 +480,7 @@ export function attachInteraction(ed: EditorInternals): {
 
   /** Shift-Ctrl-]: a box for the comment of a block (the old editor's "Edit Comment") */
   function editComment(node: BNode): void {
+    if (ed.language.table.noComments) return ed.say(ed.msg.noComments);
     // (a comment block is its own comment: the same box, on the words, and emptying it removes the block)
     const host = node.kind === "comment" ? node : ed.commentHost(node);
     if (renderer.isCollapsed(host)) ed.collapse(host, false);

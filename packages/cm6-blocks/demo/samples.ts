@@ -1,5 +1,15 @@
 // EXPERIMENT: a larger program per language, with the constructs the tables are checked against.
 export const BIG: Record<string, string> = {
+  json: `{
+  "string": "a \\"quoted\\" word \\u00e9",
+  "numbers": [0, -1, 2.5, 6.02e23],
+  "booleans": [true, false],
+  "nothing": null,
+  "empty": { "object": {}, "array": [] },
+  "nested": [[1, [2, [3]]], { "a": { "b": { "c": "deep" } } }],
+  "a key with spaces": 1
+}
+`,
   html: `<!DOCTYPE html>
 <html lang="en">
   <head>

@@ -10,7 +10,9 @@ export interface SoakLanguage {
   broken: string[];
   /** hand-written programs to start from */
   start: string[];
-  /** what starts a line comment (a language with block comments only: what opens one) */
+  /** a long document from many programs, for a language whose document is one value (JSON); undefined: one after the other */
+  wrap?(forms: string[]): string;
+  /** what starts a line comment (a language with block comments only: what opens one; "": there are no comments) */
   comment: string;
   /** and what ends it, for a language with block comments only */
   commentEnd?: string;

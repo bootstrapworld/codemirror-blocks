@@ -548,7 +548,7 @@ describe("WeScheme in the soak", () => {
     }
   });
 
-  test("the seeds of the other languages did not change (but one in eight is Rust, one in six of the rest CSS, then one in five Pyret and one in six HTML); a Scheme draw is Scheme or WeScheme", () => {
+  test("the seeds of the other languages did not change (but one in eight is Rust, one in six of the rest CSS, then one in five Pyret, one in six of the rest HTML and one in eight of those left JSON); a Scheme draw is Scheme or WeScheme", () => {
     const first = (seed: number): string => {
       const rnd = mulberry32(seed * 7919 + 1);
       return ["scheme", "javascript", "python"][Math.floor(rnd() * 3)];
@@ -557,12 +557,14 @@ describe("WeScheme in the soak", () => {
     let sc = 0;
     let py = 0;
     let html = 0;
+    let json = 0;
     for (let seed = 1; seed <= 300; seed++) {
       const language = makeSequence("jsdom", seed, 1).language;
       const drawn = first(seed);
       if (language === "css" || language === "rust") continue;
       if (language === "pyret") py++;
       else if (language === "html") html++;
+      else if (language === "json") json++;
       else if (drawn === "scheme") {
         expect(["scheme", "wescheme"]).toContain(language);
         if (language === "wescheme") ws++;
@@ -575,6 +577,8 @@ describe("WeScheme in the soak", () => {
     expect(py).toBeLessThan(90);
     expect(html).toBeGreaterThan(20);
     expect(html).toBeLessThan(70);
+    expect(json).toBeGreaterThan(5);
+    expect(json).toBeLessThan(50);
   });
 
   test("a language can be asked for", () => {

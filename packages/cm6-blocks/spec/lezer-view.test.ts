@@ -56,7 +56,10 @@ const els = (ed: EditorInternals) =>
     .filter((r) => r.kind !== "error")
     .map((r) => ed.renderer.element(r));
 
-describe.each(Object.keys(LANGS))("lezer editor: %s", (name) => {
+// (these are about several top-level blocks, and a JSON document is one value)
+const MANY_ROOTS = Object.keys(LANGS).filter((l) => l !== "json");
+
+describe.each(MANY_ROOTS)("lezer editor: %s", (name) => {
   const L = LANGS[name];
   const START = L.start[0];
 
