@@ -81,6 +81,29 @@ test.each([
     "test that 1 is within f 1",
     "probar que 1 is dentro de f 1",
   ],
+  ["python", "await q", "await q", "esperar q"],
+  ["python", "{1, 2}", "set of 2 items", "conjunto de 2 elementos"],
+  [
+    "python",
+    "{k: v for k, v in z}",
+    "dictionary comprehension with 5 parts",
+    "diccionario por comprensión con 5 partes",
+  ],
+  [
+    "python",
+    "(a for a in b)",
+    "generator expression with 3 parts",
+    "expresión generadora con 3 partes",
+  ],
+  ["python", "(n := 10)", "set n to 10", "asignar 10 a n"],
+  ["python", "yield from x", "yield from x", "producir desde x"],
+  [
+    "javascript",
+    "function* h() {}",
+    "generator function h with 0 parameters",
+    "función generadora h con 0 parámetros",
+  ],
+  ["javascript", "yield* x", "yield all of x", "producir todo de x"],
 ])("%s: %j", (lang, code, en, es) => {
   const [parser, table, locale] = {
     javascript: [jsParser, javascriptTable, javascriptEs] as const,

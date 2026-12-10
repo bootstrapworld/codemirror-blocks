@@ -75,6 +75,19 @@ export const javascriptEs: Locale = {
       "nuevo",
       "nuevo ${func} con ${args.length|argumento|argumentos}"
     ),
+    YieldStar: L("producir todo", "producir todo de ${value}"),
+    GeneratorDeclaration: L(
+      "función generadora",
+      "función generadora ${name} con ${params.length|parámetro|parámetros}"
+    ),
+    GeneratorExpression: L(
+      "expresión generadora",
+      "expresión generadora[?name: ${name}] con ${params.length|parámetro|parámetros}"
+    ),
+    GeneratorMethod: L(
+      "método generador",
+      "método generador ${name} con ${params.length|parámetro|parámetros}"
+    ),
     AwaitExpression: L("await", "esperar ${value}"),
     SequenceExpression: L(
       "secuencia",

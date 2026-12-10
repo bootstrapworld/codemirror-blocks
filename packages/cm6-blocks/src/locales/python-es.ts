@@ -7,6 +7,9 @@ import { spanishTableWords } from "./words-es";
 
 const L = (label: string, describe?: string) => ({ label, describe });
 
+const comprehension = (label: string) =>
+  L(label, `${label} con \${parts.length|parte|partes}`);
+
 export const pythonEs: Locale = {
   name: "Español",
   nodes: {
@@ -71,10 +74,19 @@ export const pythonEs: Locale = {
       "diccionario con ${items.length|entrada|entradas}"
     ),
     TupleExpression: L("tupla", "tupla de ${items.length|elemento|elementos}"),
-    ArrayComprehensionExpression: L(
-      "lista por comprensión",
-      "lista por comprensión con ${parts.length|parte|partes}"
+    ArrayComprehensionExpression: comprehension("lista por comprensión"),
+    SetExpression: L(
+      "conjunto",
+      "conjunto de ${elements.length|elemento|elementos}"
     ),
+    SetComprehensionExpression: comprehension("conjunto por comprensión"),
+    DictionaryComprehensionExpression: comprehension(
+      "diccionario por comprensión"
+    ),
+    ComprehensionExpression: comprehension("expresión generadora"),
+    NamedExpression: L("expresión de asignación", "asignar ${value} a ${name}"),
+    AwaitExpression: L("await", "esperar ${value}"),
+    YieldFrom: L("yield from", "producir desde ${value}"),
     ConditionalExpression: L("condicional", "condicional: ${parts.spaced}"),
     YieldStatement: L("yield", "producir[?value: ${value}]"),
     ImportStatement: L("importación", "importar ${names}"),

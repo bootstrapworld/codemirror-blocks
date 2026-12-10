@@ -20,6 +20,13 @@ const one = (name: string, take: string[]) => ({
   take,
 });
 
+const comprehension = (label: string): BlockRow => ({
+  kind: "comprehension",
+  label,
+  describe: `${label} with \${parts.length|part|parts}`,
+  slots: [list("parts", "*")],
+});
+
 export const pythonTable: BlockTable = {
   lang: "python",
   css: statementsCss,
@@ -252,12 +259,34 @@ export const pythonTable: BlockTable = {
       describe: "tuple of ${items.length|item|items}",
       slots: [list("items", "*")],
     },
-    ArrayComprehensionExpression: {
-      kind: "comprehension",
-      label: "list comprehension",
-      describe: "list comprehension with ${parts.length|part|parts}",
-      slots: [list("parts", "*")],
+    SetExpression: {
+      kind: "set",
+      label: "set",
+      describe: "set of ${elements.length|item|items}",
+      slots: [list("elements", "*")],
     },
+    SetComprehensionExpression: comprehension("set comprehension"),
+    DictionaryComprehensionExpression: comprehension(
+      "dictionary comprehension"
+    ),
+    ComprehensionExpression: comprehension("generator expression"),
+    NamedExpression: {
+      kind: "assign",
+      label: "assignment expression",
+      describe: "set ${name} to ${value}",
+      slots: [
+        one("name", ["#0"]),
+        { ...one("value", ["@after:AssignOp"]), before: " := " },
+      ],
+    },
+    AwaitExpression: {
+      kind: "await",
+      label: "await",
+      describe: "await ${value}",
+      keyword: "await",
+      slots: [one("value", ["#0"])],
+    },
+    ArrayComprehensionExpression: comprehension("list comprehension"),
     ConditionalExpression: {
       kind: "conditional",
       label: "conditional",
@@ -269,6 +298,13 @@ export const pythonTable: BlockTable = {
       label: "yield",
       describe: "yield[?value: ${value}]",
       keyword: "yield",
+      slots: [list("value", "*")],
+    },
+    YieldFrom: {
+      kind: "yield",
+      label: "yield from",
+      describe: "yield from ${value}",
+      keyword: "yield from",
       slots: [list("value", "*")],
     },
     ImportStatement: {
@@ -347,7 +383,6 @@ export const pythonTable: BlockTable = {
     params: ", ",
     roots: "\n",
   },
-  opaque: ["AwaitExpression"],
   kindOf: (n: SyntaxNode) =>
     /^(and|or|in|is|not)$/.test(n.name) &&
     /^(Binary|Unary)Expression$/.test(n.parent?.name ?? "")
@@ -359,7 +394,9 @@ export const pythonTable: BlockTable = {
           ? "FromImport"
           : n.name === "MemberExpression" && n.getChild("[")
             ? "Index"
-            : undefined,
+            : n.name === "YieldStatement" && n.getChild("from")
+              ? "YieldFrom"
+              : undefined,
   separatorFor: (slot, text) => {
     const line = lineSeparator()(slot, text);
     if (line !== undefined) return line;
