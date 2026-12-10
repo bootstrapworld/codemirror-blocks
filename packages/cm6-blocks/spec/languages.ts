@@ -11,6 +11,7 @@ import { rust } from "../../cmb6-rust/spec/language";
 import { json } from "../../cmb6-json/spec/language";
 import { sql } from "../../cmb6-sql/spec/language";
 import { xml } from "../../cmb6-xml/spec/language";
+import { java } from "../../cmb6-java/spec/language";
 import type { LanguageEntry } from "./language-entry";
 
 export const LANGUAGES: LanguageEntry[] = [
@@ -25,6 +26,7 @@ export const LANGUAGES: LanguageEntry[] = [
   json,
   sql,
   xml,
+  java,
 ];
 /** one record per language, keyed by its id */
 export const perLanguage = <T>(

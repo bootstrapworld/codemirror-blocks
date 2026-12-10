@@ -20,7 +20,7 @@ It is made to be usable with a keyboard and a screen reader as well as a mouse.
 
 The editor is the package [`packages/cm6-blocks`](packages/cm6-blocks/), with
 each language in a package of its own beside it (`packages/cmb6-scheme`,
-`cmb6-javascript`, `cmb6-python`, `cmb6-html`, `cmb6-json`, `cmb6-xml`, `cmb6-wescheme`, `cmb6-pyret`). Its README covers how to
+`cmb6-javascript`, `cmb6-python`, `cmb6-html`, `cmb6-json`, `cmb6-xml`, `cmb6-sql`, `cmb6-java`, `cmb6-wescheme`, `cmb6-pyret`). Its README covers how to
 use it, how to add a language, and how it is tested. The earlier CodeMirror 5 /
 React editor, with its language packages, lives on the
 [`CM5` branch](https://github.com/bootstrapworld/codemirror-blocks/tree/CM5).

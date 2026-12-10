@@ -23,6 +23,7 @@ import { htmlParser, htmlTable } from "@bootstrapworld/cmb6-html";
 import { jsonParser, jsonTable } from "@bootstrapworld/cmb6-json";
 import { sqlParser, sqlTable } from "@bootstrapworld/cmb6-sql";
 import { xmlParser, xmlTable } from "@bootstrapworld/cmb6-xml";
+import { javaParser, javaTable } from "@bootstrapworld/cmb6-java";
 
 const zeroRect = {
   x: 0,
@@ -57,6 +58,7 @@ const MORE_OPTS: Record<string, InternalOptions> = {
   json: { parser: jsonParser as never, table: jsonTable },
   sql: { parser: sqlParser as never, table: sqlTable },
   xml: { parser: xmlParser as never, table: xmlTable },
+  java: { parser: javaParser as never, table: javaTable },
 };
 export const TEXT: Record<string, string> = {
   scheme: "(f 1 (g 2) 3)\n(h 4)\n(k 5)",

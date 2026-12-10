@@ -1,0 +1,156 @@
+/* ---- Java: bodies in a column; the words and signs the blocks do not hold are drawn ---- */
+.blocks-lang-java :is(.blocks-method, .blocks-type-definition, .blocks-lambda) {
+  border-color: #b8860b;
+  background: #fdf6e3;
+}
+.blocks-lang-java
+  :is(
+    .blocks-declare,
+    .blocks-field,
+    .blocks-variable,
+    .blocks-assign,
+    .blocks-update,
+    .blocks-parameter
+  ) {
+  border-color: #8a7fbf;
+  background: #f3f0fb;
+}
+.blocks-lang-java
+  :is(
+    .blocks-if,
+    .blocks-switch,
+    .blocks-case,
+    .blocks-rule,
+    .blocks-while,
+    .blocks-do,
+    .blocks-for,
+    .blocks-try,
+    .blocks-catch,
+    .blocks-finally
+  ) {
+  border-color: #4a9a5c;
+  background: #edf8f0;
+}
+.blocks-lang-java
+  :is(
+    .blocks-call,
+    .blocks-new,
+    .blocks-binary,
+    .blocks-unary,
+    .blocks-paren,
+    .blocks-cast
+  ) {
+  border-color: #5b7fbf;
+  background: #eef3fb;
+}
+.blocks-lang-java
+  :is(
+    .blocks-block,
+    .blocks-classbody,
+    .blocks-interfacebody,
+    .blocks-switchbody
+  )
+  > .blocks-args {
+  display: block;
+  margin-left: 0.6em;
+}
+.blocks-lang-java
+  :is(
+    .blocks-block,
+    .blocks-classbody,
+    .blocks-interfacebody,
+    .blocks-switchbody
+  )
+  > .blocks-args
+  > .blocks-node {
+  display: block;
+  width: fit-content;
+  margin-block: 2px;
+}
+.blocks-lang-java
+  :is(
+    .blocks-block,
+    .blocks-classbody,
+    .blocks-interfacebody,
+    .blocks-switchbody
+  )
+  > .blocks-args
+  > .blocks-gap {
+  display: block;
+  width: auto;
+  height: 3px;
+}
+/* (a body starts a line of its own, under what declares it) */
+.blocks-lang-java
+  :is(.blocks-type-definition, .blocks-method)
+  > [data-slot="body"] {
+  display: block;
+}
+/* (a declaration has no keyword of its own to head it: the word is drawn before the name) */
+.blocks-lang-java .blocks-type-definition > [data-slot="name"]::before {
+  content: "class ";
+}
+.blocks-lang-java
+  .blocks-type-definition:has(> [data-slot="body"] > .blocks-enumbody)
+  > [data-slot="name"]::before {
+  content: "enum ";
+}
+.blocks-lang-java
+  .blocks-type-definition:has(> [data-slot="body"] > .blocks-interfacebody)
+  > [data-slot="name"]::before {
+  content: "interface ";
+}
+.blocks-lang-java :is(.blocks-method) > [data-slot="params"]::before {
+  content: "(";
+}
+.blocks-lang-java :is(.blocks-method) > [data-slot="params"]::after {
+  content: ")";
+}
+.blocks-lang-java :is(.blocks-call, .blocks-new) > [data-slot="args"]::before {
+  content: "(";
+}
+.blocks-lang-java :is(.blocks-call, .blocks-new) > [data-slot="args"]::after {
+  content: ")";
+}
+.blocks-lang-java
+  .blocks-call
+  > [data-slot="object"]:has(> .blocks-node)::after {
+  content: ".";
+}
+.blocks-lang-java .blocks-index > [data-slot="index"]::before,
+.blocks-lang-java .blocks-dimension::before {
+  content: "[";
+}
+.blocks-lang-java .blocks-index > [data-slot="index"]::after,
+.blocks-lang-java .blocks-dimension::after {
+  content: "]";
+}
+.blocks-lang-java .blocks-cast > [data-slot="type"]::before {
+  content: "(";
+}
+.blocks-lang-java .blocks-cast > [data-slot="type"]::after {
+  content: ")";
+}
+/* (`default:` is a value that holds its own colon) */
+.blocks-lang-java .blocks-case:has(> [data-slot="values"])::after {
+  content: ":";
+}
+.blocks-lang-java .blocks-rule > [data-slot="label"] > .blocks-case::after {
+  content: "";
+}
+.blocks-lang-java .blocks-reference > [data-slot="name"]::before {
+  content: "::";
+}
+.blocks-lang-java
+  :is(
+    [data-slot="args"],
+    [data-slot="params"],
+    [data-slot="elements"],
+    [data-slot="vars"],
+    [data-slot="constants"],
+    [data-slot="types"],
+    [data-slot="values"]
+  )
+  > .blocks-node:not(:nth-last-child(2))::after {
+  content: ",";
+}

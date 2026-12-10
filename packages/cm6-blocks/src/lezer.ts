@@ -76,6 +76,11 @@ export interface BlockRow {
    */
   chunks?: { delims: string[]; row: string };
   /** EXPERIMENTAL (may change after 1.0).
+   * The sibling token of this name right after the node is part of the block (Java's `case 1` and the `:` that Lezer leaves beside it),
+   * so that the two are moved and removed together. A slot of this row cannot take children by `@before` / `@after`.
+   */
+  through?: string;
+  /** EXPERIMENTAL (may change after 1.0).
    * The node is NOT a block: it is spread into its parent's candidates (thirteenth round, the head of a Scheme `define`: `(f a b)`).
    * Its first child (comments aside) goes to the parent as itself, marked "SplitHead"; the children after it are wrapped in ONE block of
    * table row `rest` (marked "SplitRest"), whose range is from the first of them to the end of the last (zero width at the end of the first
@@ -494,7 +499,19 @@ export function lezerLanguage(
         splitCands(c, row.split.rest, path, out, text);
         continue;
       }
-      if (row && (!row.topLevelOnly || top))
+      if (row?.through && c.nextSibling?.name === row.through) {
+        const from = c.from;
+        const members: Cand[] = [];
+        collect(c, [], members, text);
+        c = c.nextSibling;
+        const node = { from, to: c.to, name: "Through" };
+        out.push({
+          node: node as unknown as SyntaxNode,
+          key,
+          path: [...path, key],
+          members,
+        });
+      } else if (row && (!row.topLevelOnly || top))
         out.push({ node: c, key, path: [...path, c.name, key] });
       else if (row) {
         // a comment inside a block: a candidate that no slot numbers or takes; build1 files it into a list
