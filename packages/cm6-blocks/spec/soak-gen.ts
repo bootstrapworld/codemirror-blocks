@@ -39,8 +39,14 @@
 import * as fs from "fs";
 import * as path from "path";
 import { DEFAULT_KEYS } from "../src/keys";
+import { int, pick, type Rnd } from "./soak-random";
+import { soak as scheme } from "../../cmb6-scheme/spec/soak";
+import { soak as wescheme } from "../../cmb6-wescheme/spec/soak";
+import { soak as javascript } from "../../cmb6-javascript/spec/soak";
+import { soak as python } from "../../cmb6-python/spec/soak";
+import { soak as pyret } from "../../cmb6-pyret/spec/soak";
+export { pick, type Rnd };
 
-export type Rnd = () => number;
 export type Lang = "scheme" | "wescheme" | "javascript" | "python" | "pyret";
 export const LANG_NAMES: Lang[] = [
   "scheme",
@@ -133,10 +139,6 @@ export function mulberry32(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-export const pick = <T>(rnd: Rnd, a: readonly T[]): T =>
-  a[Math.floor(rnd() * a.length)];
-const int = (rnd: Rnd, lo: number, hi: number): number =>
-  lo + Math.floor(rnd() * (hi - lo + 1));
 /** the index `f` (a fraction) stands for among `n` things; -1 when there are none */
 export const at = (f: unknown, n: number): number =>
   n <= 0 ? -1 : Math.min(n - 1, Math.floor(Number(f) * n));
@@ -144,146 +146,19 @@ export const at = (f: unknown, n: number): number =>
 // ---- small pieces of source, per language ----
 
 export const SNIPPETS: Record<Lang, string[]> = {
-  scheme: ["7", "(g 1)", "x", '"s"', "(define y 2)", "(f)", "#t", "'(1 2)"],
-  wescheme: [
-    "7",
-    "(g 1)",
-    "x",
-    '"s"',
-    "(define y 2)",
-    "(f)",
-    "#t",
-    "'(1 2)",
-    "[a 1]",
-    "1/2",
-    "#\\a",
-    "(let ([a 1]) a)",
-    "(cond [x 1] [else 2])",
-    "(define-struct p (x y))",
-    "3d-point",
-  ],
-  javascript: ["1", "g(2)", "x", '"s"', "[1, 2]", "f()", "true", "{a: 1}"],
-  python: ["1", "g(2)", "x", '"s"', "[1, 2]", "f()", "True", "{1: 2}"],
-  pyret: [
-    "1",
-    "g(2)",
-    "x",
-    '"s"',
-    "[list: 1, 2]",
-    "f()",
-    "true",
-    "{a: 1}",
-    "x = 2",
-    "x + 1",
-    "import m as n",
-    "t = table: a row: 1 end",
-  ],
+  scheme: scheme.snippets,
+  wescheme: wescheme.snippets,
+  javascript: javascript.snippets,
+  python: python.snippets,
+  pyret: pyret.snippets,
 };
 /** words for text edits: some make a program that does not parse (the editor must live with that) */
 export const WORDS: Record<Lang, string[]> = {
-  scheme: [
-    "(",
-    ")",
-    " ",
-    "\n",
-    "x",
-    "12",
-    "(f ",
-    "define",
-    '"',
-    "[",
-    "]",
-    "; c\n",
-    "if",
-    "'",
-    "#;",
-  ],
-  wescheme: [
-    "(",
-    ")",
-    " ",
-    "\n",
-    "x",
-    "12",
-    "(f ",
-    "define",
-    "define-struct",
-    "lambda",
-    "λ",
-    '"',
-    "[",
-    "]",
-    "{",
-    "}",
-    "; c\n",
-    "#| c |#",
-    "#;",
-    "else",
-    "'",
-    "`",
-    ",@",
-    "1/2",
-    "#\\a",
-    "...",
-    "3d",
-  ],
-  javascript: [
-    "(",
-    ")",
-    " ",
-    "\n",
-    "x",
-    "12",
-    "f(",
-    ";",
-    "{",
-    "}",
-    '"',
-    "/*",
-    "if (a) ",
-    "//c\n",
-    "`",
-    "=>",
-  ],
-  python: [
-    "(",
-    ")",
-    " ",
-    "\n",
-    "x",
-    "12",
-    "f(",
-    ":",
-    "    ",
-    "\n    ",
-    '"',
-    "#c\n",
-    "if a:\n    b",
-    "lambda",
-  ],
-  pyret: [
-    "(",
-    ")",
-    " ",
-    "\n",
-    "x",
-    "12",
-    "f(",
-    ":",
-    "end",
-    "fun f(x):",
-    "if a:",
-    "else:",
-    "where:",
-    "|",
-    "=>",
-    "::",
-    "[list: ",
-    '"',
-    "# c\n",
-    "#|",
-    " + ",
-  ],
+  scheme: scheme.words,
+  wescheme: wescheme.words,
+  javascript: javascript.words,
+  python: python.words,
+  pyret: pyret.words,
 };
 /** text for an edit box: the first four parse as a block in every language, the others are refused */
 export const BOX_TEXTS: string[] = [
@@ -311,470 +186,31 @@ const snip = (rnd: Rnd, lang: Lang): string =>
   rnd() < 0.3 ? multiSnippet(rnd, lang) : pick(rnd, SNIPPETS[lang]);
 /** text that does not parse (an unclosed bracket or string, a stray token): typed in text mode, then the editor is asked to go back to blocks */
 export const BROKEN: Record<Lang, string[]> = {
-  scheme: [
-    "(define (f x",
-    "(f 1 2",
-    ")",
-    '"unclosed',
-    "[1 2)",
-    "#;",
-    "'",
-    "(a . )",
-    "(if",
-    "#|",
-  ],
-  wescheme: [
-    "(define (f x",
-    "(f 1 2",
-    ")",
-    '"unclosed',
-    '"bad\\q"',
-    "[1 2)",
-    "#;",
-    "'",
-    "`",
-    "(cond [",
-    "(let ([x",
-    "#|",
-    "(define-struct p (x",
-  ],
-  javascript: [
-    "function f(",
-    "if (x) {",
-    '"abc',
-    "}",
-    "let = ;",
-    "a +",
-    "[1, 2",
-    "f(1,",
-    "/* open",
-    "`tpl ${",
-  ],
-  python: [
-    "def f(:",
-    "if x",
-    "    y = (",
-    '"""abc',
-    "x = [1,",
-    "else:",
-    "f(1,",
-    "lambda",
-    "  stray",
-    "x = 'a",
-  ],
-  pyret: [
-    "fun f(:",
-    "if x:",
-    "fun f(x): x",
-    '"abc',
-    "[list: 1,",
-    "else:",
-    "f(1,",
-    "end",
-    "data D: | a",
-    "x = ",
-    "#| open",
-  ],
+  scheme: scheme.broken,
+  wescheme: wescheme.broken,
+  javascript: javascript.broken,
+  python: python.broken,
+  pyret: pyret.broken,
 };
 export const COMMENT_WORDS = ["note", "a b c", "", "TODO: fix", "x; y"];
 export const SEARCH_WORDS = ["x", "f", "1", "define", "zzz", "("];
 
 const START: Record<Lang, string[]> = {
-  scheme: [
-    "(define x 5)\n(f 1 2)\n(if (> x 1) 2 3)",
-    "(define (sq x) (* x x))\n(sq 3)\n(cond [(= x 2) 3] [else 4])\n42",
-    "(a b c)\n(d)\n(e (f g) (h i))",
-    "; a comment\n(define (fact n)\n  (if (<= n 1)\n      1\n      (* n (fact (- n 1)))))\n(fact 5)\n",
-    "(let ([a 1] [b 2]) (+ a b))\n(lambda (x) x)\n'(1 2 3)\n",
-    "",
-  ],
-  wescheme: [
-    "(define x 5)\n(f 1 2)\n(if (> x 1) 2 3)",
-    "(define-struct point (x y))\n(define (norm p)\n  (sqrt (+ (sqr (point-x p)) (sqr (point-y p)))))\n",
-    '(define (grade s)\n  (cond [(>= s 90) "A"]\n        [(>= s 80) "B"]\n        [else "C"]))\n(case (grade 85) [("A" "B") \'good] [else \'ok])\n',
-    "; a comment\n(let* ([a 1] [b (+ a 1)]) (local [(define c 3)] (+ a b c)))\n(λ (x) x)\n",
-    "#| block |#\n(when (> x 1) (display x) (newline))\n(unless done (begin 1 2))\n#;(skipped)\n(and a (or b c))\n",
-    '(define-values (q r) (quotient/remainder 7 2))\n(require (lib "x.rkt"))\n(provide f)\n\'(1 "two" #\\3 3d-pt)\n`(a ,b ,@c)\n',
-    "",
-  ],
-  javascript: [
-    "let x = 1 + 2;\nf(x, 3);\nwhile (x < 9) { x = x + 1; g(x); }",
-    "function f(a, b) { return a * b; }\nf(1, 2);\nif (x) { f(1, 2); } else { g(); }",
-    "a.b(c);\n[1, 2, 3];\nlet y = 5;",
-    '// a comment\nfor (const x of [1, 2, 3]) {\n  total = total + x;\n}\nconsole.log(total, "done");\n',
-    "class A {\n  m() {\n    return 1;\n  }\n}\nnew A().m();\n",
-    "",
-  ],
-  python: [
-    "x = 1 + 2\nf(x, 3)\nwhile x < 9:\n    x = x + 1\n    g(x)\ny = 2",
-    "def f(a, b):\n    y = a\n    return y\nf(1, 2)\n",
-    "if x:\n    f(1)\nelif y:\n    g()\nelse:\n    h()\n[1, 2]",
-    '# a comment\ntotal = 0\nfor x in [1, 2, 3]:\n    total = total + x\nprint(total, "done")\n',
-    "class A:\n    def m(self):\n        return 1\nA().m()\n",
-    "",
-  ],
-  pyret: [
-    "x = 1 + 2\nf(x, 3)\nwhen x < 9:\n  g(x)\nend\ny = 2",
-    "fun f(a, b):\n  y = a\n  y + b\nwhere:\n  f(1, 2) is 3\nend\nf(1, 2)\n",
-    "if x:\n  f(1)\nelse if y:\n  g()\nelse:\n  h()\nend\n[list: 1, 2]",
-    "# a comment\ndata Shape:\n  | circle(r :: Number)\n  | square(s :: Number)\nend\nfun area(sh): cases (Shape) sh: | circle(r) => r * r | square(s) => s * s end end\n",
-    "check:\n  1 + 1 is 2\n  f(2) is 3\nend\nlam(x): x + 1 end\n",
-    "",
-  ],
+  scheme: scheme.start,
+  wescheme: wescheme.start,
+  javascript: javascript.start,
+  python: python.start,
+  pyret: pyret.start,
 };
 
 // ---- random programs, per language: valid, with some nesting, comments and blank lines ----
 
-const NAMES = ["x", "y", "f", "g", "h", "total", "n", "acc", "lst", "fact"];
 const gen = {
-  scheme(rnd: Rnd): string {
-    const atom = (): string =>
-      pick(rnd, [
-        String(int(rnd, 0, 99)),
-        pick(rnd, NAMES),
-        '"s' + int(rnd, 0, 9) + '"',
-        "#t",
-        "#f",
-        "'a",
-      ]);
-    const expr = (d: number): string => {
-      if (d <= 0 || rnd() < 0.3) return atom();
-      const r = rnd();
-      const args = (k: number) =>
-        Array.from({ length: k }, () => expr(d - 1)).join(" ");
-      if (r < 0.45)
-        return `(${pick(rnd, NAMES)} ${args(int(rnd, 0, 3))})`.replace(
-          " )",
-          ")"
-        );
-      if (r < 0.55) return `(if ${args(3)})`;
-      if (r < 0.62)
-        return `(cond [${expr(d - 1)} ${expr(d - 1)}] [else ${expr(d - 1)}])`;
-      if (r < 0.7) return `(lambda (${pick(rnd, NAMES)}) ${expr(d - 1)})`;
-      if (r < 0.78)
-        return `(let ([${pick(rnd, NAMES)} ${expr(d - 1)}]) ${expr(d - 1)})`;
-      if (r < 0.84) return `'(${args(int(rnd, 1, 3))})`;
-      return `(${pick(rnd, ["+", "-", "*", "<", "="])} ${args(2)})`;
-    };
-    const forms: string[] = [];
-    for (let i = int(rnd, 1, 8); i > 0; i--) {
-      if (rnd() < 0.2) forms.push(`; ${pick(rnd, ["note", "TODO", "a b c"])}`);
-      forms.push(
-        rnd() < 0.35
-          ? `(define ${pick(rnd, NAMES)} ${expr(3)})`
-          : rnd() < 0.5
-            ? `(define (${pick(rnd, NAMES)} ${pick(rnd, NAMES)}) ${expr(3)})`
-            : expr(4)
-      );
-      if (rnd() < 0.15) forms.push("");
-    }
-    return forms.join("\n") + (rnd() < 0.7 ? "\n" : "");
-  },
-  wescheme(rnd: Rnd): string {
-    const NAME = [...NAMES, "x?", "a->b", "3d-pt", "set-x!", "λ-f"];
-    const atom = (): string =>
-      pick(rnd, [
-        String(int(rnd, 0, 99)),
-        "-" + int(rnd, 1, 9) + "." + int(rnd, 0, 9),
-        `${int(rnd, 1, 9)}/${int(rnd, 2, 9)}`,
-        pick(rnd, NAME),
-        pick(rnd, NAME),
-        '"s' + int(rnd, 0, 9) + '"',
-        '"a\\n b"',
-        "#t",
-        "#f",
-        "#true",
-        "#\\" + pick(rnd, ["a", "b", "space", "1"]),
-        "'a",
-        "...",
-      ]);
-    const br = (open: string, close: string, inner: string): string =>
-      `${open}${inner}${close}`;
-    const sq = (inner: string): string =>
-      rnd() < 0.5 ? br("[", "]", inner) : br("(", ")", inner);
-    const expr = (d: number): string => {
-      if (d <= 0 || rnd() < 0.25) return atom();
-      const r = rnd();
-      const args = (k: number) =>
-        Array.from({ length: k }, () => expr(d - 1)).join(" ");
-      if (r < 0.28)
-        return `(${pick(rnd, NAME)} ${args(int(rnd, 0, 3))})`.replace(
-          " )",
-          ")"
-        );
-      if (r < 0.36) return `(if ${args(3)})`;
-      if (r < 0.43)
-        return `(cond ${sq(`${expr(d - 1)} ${expr(d - 1)}`)} ${sq(`else ${expr(d - 1)}`)})`;
-      if (r < 0.48)
-        return `(case ${expr(d - 1)} ${sq(`(${atom()} ${atom()}) ${expr(d - 1)}`)} ${sq(`else ${expr(d - 1)}`)})`;
-      if (r < 0.55)
-        return `(${pick(rnd, ["lambda", "λ"])} (${pick(rnd, NAME)}${rnd() < 0.4 ? " " + pick(rnd, NAME) : ""}) ${expr(d - 1)})`;
-      if (r < 0.63)
-        return `(${pick(rnd, ["let", "let*", "letrec"])} (${sq(`${pick(rnd, NAME)} ${expr(d - 1)}`)}${rnd() < 0.4 ? " " + sq(`${pick(rnd, NAME)} ${expr(d - 1)}`) : ""}) ${expr(d - 1)})`;
-      if (r < 0.67)
-        return `(local [(define ${pick(rnd, NAME)} ${expr(d - 1)})] ${expr(d - 1)})`;
-      if (r < 0.71) return `(begin ${args(int(rnd, 1, 3))})`;
-      if (r < 0.77)
-        return `(${pick(rnd, ["and", "or"])} ${args(int(rnd, 0, 3))})`.replace(
-          " )",
-          ")"
-        );
-      if (r < 0.82)
-        return `(${pick(rnd, ["when", "unless"])} ${args(int(rnd, 2, 3))})`;
-      if (r < 0.88) return `'(${args(int(rnd, 1, 3))})`;
-      if (r < 0.92)
-        return (
-          "`(" + atom() + " ," + pick(rnd, NAME) + " ,@" + pick(rnd, NAME) + ")"
-        );
-      return `(${pick(rnd, ["+", "-", "*", "<", "="])} ${args(2)})`;
-    };
-    const forms: string[] = [];
-    for (let i = int(rnd, 1, 8); i > 0; i--) {
-      const c = rnd();
-      if (c < 0.12) forms.push(`; ${pick(rnd, ["note", "TODO", "a b c"])}`);
-      else if (c < 0.17) forms.push(`#| ${pick(rnd, ["note", "a\nb"])} |#`);
-      else if (c < 0.2) forms.push(`#;${expr(1)}`);
-      const r = rnd();
-      forms.push(
-        r < 0.25
-          ? `(define ${pick(rnd, NAME)} ${expr(3)})`
-          : r < 0.45
-            ? `(define (${pick(rnd, NAME)} ${pick(rnd, NAME)}) ${expr(3)})`
-            : r < 0.52
-              ? `(define-struct ${pick(rnd, NAME)} (${pick(rnd, NAME)} ${pick(rnd, NAME)}))`
-              : r < 0.56
-                ? `(define-values (${pick(rnd, NAME)} ${pick(rnd, NAME)}) ${expr(2)})`
-                : r < 0.6
-                  ? `(${pick(rnd, ["require", "provide"])} ${pick(rnd, NAME)})`
-                  : expr(4)
-      );
-      if (rnd() < 0.15) forms.push("");
-    }
-    return forms.join("\n") + (rnd() < 0.7 ? "\n" : "");
-  },
-  javascript(rnd: Rnd): string {
-    const atom = (): string =>
-      pick(rnd, [
-        String(int(rnd, 0, 99)),
-        pick(rnd, NAMES),
-        '"s' + int(rnd, 0, 9) + '"',
-        "true",
-        "null",
-      ]);
-    const expr = (d: number): string => {
-      if (d <= 0 || rnd() < 0.3) return atom();
-      const r = rnd();
-      const args = (k: number) =>
-        Array.from({ length: k }, () => expr(d - 1)).join(", ");
-      if (r < 0.4) return `${pick(rnd, NAMES)}(${args(int(rnd, 0, 3))})`;
-      if (r < 0.55)
-        return `${expr(d - 1)} ${pick(rnd, ["+", "-", "*", "<", "==="])} ${expr(d - 1)}`;
-      if (r < 0.65) return `[${args(int(rnd, 0, 3))}]`;
-      if (r < 0.72) return `{a: ${expr(d - 1)}, b: ${expr(d - 1)}}`;
-      if (r < 0.8)
-        return `${pick(rnd, NAMES)}.${pick(rnd, NAMES)}(${args(int(rnd, 0, 2))})`;
-      if (r < 0.88) {
-        // (an arrow's body that starts with a brace is a block, not an object)
-        const b = expr(d - 1);
-        return `(${pick(rnd, NAMES)}) => ${b.startsWith("{") ? `(${b})` : b}`;
-      }
-      return `${expr(d - 1)} ? ${expr(d - 1)} : ${expr(d - 1)}`;
-    };
-    const stmt = (d: number, inFn: boolean): string => {
-      const r = rnd();
-      const body = (): string =>
-        `{\n${Array.from({ length: int(rnd, 1, 3) }, () => "  " + stmt(d - 1, inFn).replace(/\n/g, "\n  ")).join("\n")}\n}`;
-      if (d > 0 && r < 0.12)
-        return `if (${expr(2)}) ${body()}${rnd() < 0.4 ? ` else ${body()}` : ""}`;
-      if (d > 0 && r < 0.2) return `while (${expr(2)}) ${body()}`;
-      if (d > 0 && r < 0.27)
-        return `for (const ${pick(rnd, NAMES)} of ${expr(1)}) ${body()}`;
-      if (d > 0 && r < 0.35)
-        return `function ${pick(rnd, NAMES)}(${pick(rnd, NAMES)}, ${pick(rnd, NAMES)}) ${bodyFn(d - 1)}`;
-      if (inFn && r < 0.42) return `return ${expr(2)};`;
-      if (r < 0.62)
-        return `${pick(rnd, ["let", "const", "var"])} ${pick(rnd, NAMES)} = ${expr(3)};`;
-      if (r < 0.7) return `${pick(rnd, NAMES)} = ${expr(2)};`;
-      // (a statement that starts with a brace is a block, not an object)
-      const e = expr(3);
-      return e.startsWith("{") ? `(${e});` : `${e};`;
-    };
-    const bodyFn = (d: number): string =>
-      `{\n${Array.from({ length: int(rnd, 1, 3) }, () => "  " + stmt(d, true).replace(/\n/g, "\n  ")).join("\n")}\n}`;
-    const out: string[] = [];
-    for (let i = int(rnd, 1, 8); i > 0; i--) {
-      if (rnd() < 0.2) out.push(`// ${pick(rnd, ["note", "TODO", "a b c"])}`);
-      out.push(stmt(2, false));
-      if (rnd() < 0.15) out.push("");
-    }
-    return out.join("\n") + (rnd() < 0.7 ? "\n" : "");
-  },
-  python(rnd: Rnd): string {
-    const atom = (): string =>
-      pick(rnd, [
-        String(int(rnd, 0, 99)),
-        pick(rnd, NAMES),
-        '"s' + int(rnd, 0, 9) + '"',
-        "True",
-        "None",
-      ]);
-    // (a lambda reaches as far to the right as it can: next to an operator, as a key or before the colon of a header it is not Python
-    // unless it is in parentheses, and a program that does not parse is no fair start for the invariants)
-    const operand = (d: number): string => {
-      const e = expr(d);
-      return e.startsWith("lambda") ? `(${e})` : e;
-    };
-    const expr = (d: number): string => {
-      if (d <= 0 || rnd() < 0.3) return atom();
-      const r = rnd();
-      const args = (k: number) =>
-        Array.from({ length: k }, () => expr(d - 1)).join(", ");
-      if (r < 0.4) return `${pick(rnd, NAMES)}(${args(int(rnd, 0, 3))})`;
-      if (r < 0.58)
-        return `${operand(d - 1)} ${pick(rnd, ["+", "-", "*", "<", "=="])} ${operand(d - 1)}`;
-      if (r < 0.7) return `[${args(int(rnd, 0, 3))}]`;
-      if (r < 0.78) return `{${operand(d - 1)}: ${expr(d - 1)}}`;
-      if (r < 0.86)
-        return `${pick(rnd, NAMES)}.${pick(rnd, NAMES)}(${args(int(rnd, 0, 2))})`;
-      return `lambda ${pick(rnd, NAMES)}: ${expr(d - 1)}`;
-    };
-    const block = (d: number, inFn: boolean): string[] =>
-      Array.from({ length: int(rnd, 1, 3) }, () => stmt(d, inFn))
-        .flat()
-        .map((l) => "    " + l);
-    const stmt = (d: number, inFn: boolean): string[] => {
-      const r = rnd();
-      if (d > 0 && r < 0.12) {
-        const o = [`if ${operand(2)}:`, ...block(d - 1, inFn)];
-        if (rnd() < 0.4) o.push("else:", ...block(d - 1, inFn));
-        return o;
-      }
-      if (d > 0 && r < 0.2)
-        return [`while ${operand(2)}:`, ...block(d - 1, inFn)];
-      if (d > 0 && r < 0.27)
-        return [
-          `for ${pick(rnd, NAMES)} in ${operand(1)}:`,
-          ...block(d - 1, inFn),
-        ];
-      if (d > 0 && r < 0.35)
-        return [
-          `def ${pick(rnd, NAMES)}(${pick(rnd, NAMES)}, ${pick(rnd, NAMES)}):`,
-          ...block(d - 1, true),
-        ];
-      if (inFn && r < 0.42) return [`return ${expr(2)}`];
-      if (r < 0.65) return [`${pick(rnd, NAMES)} = ${expr(3)}`];
-      return [expr(3)];
-    };
-    const out: string[] = [];
-    for (let i = int(rnd, 1, 8); i > 0; i--) {
-      if (rnd() < 0.2) out.push(`# ${pick(rnd, ["note", "TODO", "a b c"])}`);
-      out.push(...stmt(2, false));
-      if (rnd() < 0.15) out.push("");
-    }
-    return out.join("\n") + (rnd() < 0.7 ? "\n" : "");
-  },
-  pyret(rnd: Rnd): string {
-    const atom = (): string =>
-      pick(rnd, [
-        String(int(rnd, 0, 99)),
-        pick(rnd, NAMES),
-        '"s' + int(rnd, 0, 9) + '"',
-        "true",
-        "false",
-      ]);
-    const expr = (d: number): string => {
-      if (d <= 0 || rnd() < 0.3) return atom();
-      const r = rnd();
-      const args = (k: number) =>
-        Array.from({ length: k }, () => expr(d - 1)).join(", ");
-      if (r < 0.4) return `${pick(rnd, NAMES)}(${args(int(rnd, 0, 3))})`;
-      if (r < 0.58)
-        return `${expr(d - 1)} ${pick(rnd, ["+", "-", "*", "<", "=="])} ${atom()}`;
-      if (r < 0.7) return `[list: ${args(int(rnd, 0, 3))}]`;
-      if (r < 0.78) return `{a: ${expr(d - 1)}, b: ${atom()}}`;
-      if (r < 0.86)
-        return `${pick(rnd, NAMES)}.${pick(rnd, NAMES)}(${args(int(rnd, 0, 2))})`;
-      return `lam(${pick(rnd, NAMES)}): ${expr(d - 1)} end`;
-    };
-    const block = (d: number, inFn: boolean): string[] =>
-      Array.from({ length: int(rnd, 1, 3) }, () => stmt(d, inFn))
-        .flat()
-        .map((l) => "  " + l);
-    const stmt = (d: number, inFn: boolean): string[] => {
-      const r = rnd();
-      if (d > 0 && r < 0.12) {
-        const o = [`if ${expr(2)}:`, ...block(d - 1, inFn)];
-        if (rnd() < 0.4) o.push("else:", ...block(d - 1, inFn));
-        o.push("end");
-        return o;
-      }
-      if (d > 0 && r < 0.2)
-        return [`when ${expr(2)}:`, ...block(d - 1, inFn), "end"];
-      if (d > 0 && r < 0.3)
-        return [
-          `fun ${pick(rnd, NAMES)}(${pick(rnd, NAMES)}, ${pick(rnd, NAMES)}):`,
-          ...block(d - 1, true),
-          "end",
-        ];
-      if (d > 0 && r < 0.36)
-        return [
-          `data ${pick(rnd, ["Shape", "Tree", "Opt"])}:`,
-          `  | a`,
-          `  | b(${pick(rnd, NAMES)} :: Number)`,
-          "end",
-        ];
-      if (d > 0 && r < 0.42) return ["check:", ...block(d - 1, inFn), "end"];
-      if (d > 0 && r < 0.45)
-        return [
-          `import ${pick(rnd, NAMES)} as ${pick(rnd, NAMES)}`,
-          `t = table: a, b :: Number`,
-          `  row: ${atom()}, ${atom()}`,
-          `  row: ${atom()}, ${atom()}`,
-          "end",
-        ];
-      if (d > 0 && r < 0.48)
-        return [
-          `data ${pick(rnd, ["Shape", "Tree", "Opt"])}:`,
-          `  | a with:`,
-          `    m(self): ${atom()} end`,
-          `sharing:`,
-          `  n(self): ${atom()} end`,
-          "end",
-        ];
-      if (r < 0.52) return [`${expr(2)} is ${atom()}`];
-      if (d > 0 && r < 0.6) {
-        const n = (): string => pick(rnd, NAMES);
-        return pick(rnd, [
-          [`include from G: *, type ${n()}, data D hiding (${n()}) end`],
-          [`provide: ${n()}, ${n()} as ${n()} end`],
-          ["provide-types *"],
-          [`let ${n()} = ${atom()}, var ${n()} = ${expr(1)}: ${expr(1)} end`],
-          [`spy "s": ${n()}, ${n()}: ${expr(1)} end`],
-          [`select ${n()}, ${n()} from t end`],
-          [`sieve t using ${n()}: ${expr(2)} end`],
-          [`order t: ${n()} ascending, ${n()} descending end`],
-          [`transform t using ${n()}: ${n()}: ${expr(1)} end`],
-          [`extend t using ${n()}: ${n()} :: Number: ${expr(1)} end`],
-          [
-            "load-table: a, b",
-            `  source: csv-table(${atom()})`,
-            `  sanitize b using ${n()}`,
-            "end",
-          ],
-          ["reactor:", `  init: ${atom()},`, `  on-tick: ${n()}`, "end"],
-        ]);
-      }
-      if (r < 0.7) return [`${pick(rnd, NAMES)} = ${expr(3)}`];
-      return [expr(3)];
-    };
-    const out: string[] = [];
-    for (let i = int(rnd, 1, 8); i > 0; i--) {
-      if (rnd() < 0.2) out.push(`# ${pick(rnd, ["note", "TODO", "a b c"])}`);
-      out.push(...stmt(2, false));
-      if (rnd() < 0.15) out.push("");
-    }
-    return out.join("\n") + (rnd() < 0.7 ? "\n" : "");
-  },
+  scheme: scheme.program,
+  wescheme: wescheme.program,
+  javascript: javascript.program,
+  python: python.program,
+  pyret: pyret.program,
 };
 
 // ---- chunks of real files (the corpora of scripts/corpus-lib.ts), cached in a file so that parallel workers do not each scan the repository ----
@@ -909,11 +345,11 @@ export function longDocs(engine: Engine = "jsdom"): number {
 const LONG_MIN = 60;
 const LONG_MAX = 400;
 const COMMENT_LINE: Record<Lang, string> = {
-  scheme: ";",
-  wescheme: ";",
-  javascript: "//",
-  python: "#",
-  pyret: "#",
+  scheme: scheme.comment,
+  wescheme: wescheme.comment,
+  javascript: javascript.comment,
+  python: python.comment,
+  pyret: pyret.comment,
 };
 /** the number of top-level forms (lines that start at column 0 with something that is not a closer or a comment) */
 export function topLevelForms(code: string): number {
@@ -1063,95 +499,11 @@ const COMMON: Table = [
 ];
 /** what structured mode's typing step types or pastes: balanced and unbalanced fragments (stage D of doc/experiments/cm6-plain-mode.md) */
 export const TYPED: Record<Lang, string[]> = {
-  scheme: [
-    "(",
-    ")",
-    "[",
-    "]",
-    "{",
-    "}",
-    '"',
-    "x",
-    " ",
-    "(f ",
-    "1) ",
-    "(define (g x) (+ x 1))",
-    "(a (b",
-    "))",
-    '"s',
-    "; c\n",
-  ],
-  wescheme: [
-    "(",
-    ")",
-    "[",
-    "]",
-    "{",
-    "}",
-    '"',
-    "x",
-    " ",
-    "(f ",
-    "1) ",
-    "(define (g x) (+ x 1))",
-    "(a (b",
-    "))",
-    '"s',
-    "; c\n",
-    "'",
-    "#;",
-  ],
-  javascript: [
-    "(",
-    ")",
-    "[",
-    "]",
-    "{",
-    "}",
-    "x",
-    " ",
-    "f(",
-    "1) ",
-    "g([1, {a: 2}]);",
-    "f(a, [b",
-    "}}",
-    "'a",
-    "// c\n",
-  ],
-  python: [
-    "(",
-    ")",
-    "[",
-    "]",
-    "{",
-    "}",
-    "x",
-    " ",
-    "f(",
-    "1) ",
-    "g([1, {1: 2}])\n",
-    "f(a, [b",
-    "))",
-    "'a",
-    "# c\n",
-  ],
-  pyret: [
-    "(",
-    ")",
-    "[",
-    "]",
-    "{",
-    "}",
-    "x",
-    " ",
-    "f(",
-    "1) ",
-    "g([list: 1, {a: 2}])\n",
-    "f(a, [list: b",
-    "end",
-    "'a",
-    "# c\n",
-  ],
+  scheme: scheme.typed,
+  wescheme: wescheme.typed,
+  javascript: javascript.typed,
+  python: python.typed,
+  pyret: pyret.typed,
 };
 /** wider operations (forty-sixth round) that both engines run */
 const WIDE: Table = [

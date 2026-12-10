@@ -2,7 +2,7 @@
 // statement before it (`swapAdjusted`, used by `moveNodesBy`). Swaps across slots seldom happen in JavaScript (the text between the two has to be
 // white space, commas and semicolons), so the rule is tested on the change itself.
 import { asiChanges } from "@bootstrapworld/cmb6-javascript";
-import { swapAdjusted } from "../src/node-edit";
+import { swapAdjusted } from "../../cm6-blocks/src/node-edit";
 
 const apply = (
   text: string,
