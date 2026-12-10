@@ -1,0 +1,125 @@
+/* ---- Go: bodies, cases and fields in a column; the signs the blocks do not hold are drawn ----
+   (the words a slot has in front of it, `=`, `:=`, `range`, `else`, are drawn by the editor: the table's `before`) */
+.blocks-lang-go
+  :is(
+    .blocks-function,
+    .blocks-method,
+    .blocks-closure,
+    .blocks-type-definition
+  ) {
+  border-color: #b8860b;
+  background: #fdf6e3;
+}
+.blocks-lang-go
+  :is(
+    .blocks-declare,
+    .blocks-const,
+    .blocks-assign,
+    .blocks-send,
+    .blocks-field,
+    .blocks-field-value,
+    .blocks-parameter
+  ) {
+  border-color: #8a7fbf;
+  background: #f3f0fb;
+}
+.blocks-lang-go
+  :is(
+    .blocks-if,
+    .blocks-switch,
+    .blocks-case,
+    .blocks-for,
+    .blocks-go,
+    .blocks-defer
+  ) {
+  border-color: #4a9a5c;
+  background: #edf8f0;
+}
+.blocks-lang-go
+  :is(
+    .blocks-call,
+    .blocks-binary,
+    .blocks-unary,
+    .blocks-paren,
+    .blocks-cast,
+    .blocks-receive
+  ) {
+  border-color: #5b7fbf;
+  background: #eef3fb;
+}
+.blocks-lang-go :is(.blocks-item-list) > .blocks-args {
+  display: block;
+  margin-left: 0.6em;
+}
+.blocks-lang-go .blocks-item-list > .blocks-args > .blocks-node {
+  display: block;
+  width: fit-content;
+  margin-block: 2px;
+}
+.blocks-lang-go .blocks-item-list > .blocks-args > .blocks-gap {
+  display: block;
+  width: auto;
+  height: 3px;
+}
+.blocks-lang-go .blocks-call > [data-slot="args"]::before,
+.blocks-lang-go :is(.blocks-receiver, .blocks-results)::before {
+  content: "(";
+}
+.blocks-lang-go .blocks-call > [data-slot="args"]::after,
+.blocks-lang-go :is(.blocks-receiver, .blocks-results)::after {
+  content: ")";
+}
+.blocks-lang-go
+  :is(.blocks-function, .blocks-method, .blocks-closure)
+  > [data-slot="params"]::before {
+  content: "(";
+}
+.blocks-lang-go
+  :is(.blocks-function, .blocks-method, .blocks-closure)
+  > [data-slot="params"]::after {
+  content: ")";
+}
+.blocks-lang-go
+  :is(
+    [data-slot="args"],
+    [data-slot="params"],
+    [data-slot="names"],
+    [data-slot="targets"],
+    [data-slot="values"]
+  )
+  > .blocks-node:not(:nth-last-child(2))::after {
+  content: ",";
+}
+.blocks-lang-go
+  [data-slot="clauses"]
+  > .blocks-node:not(:nth-last-child(2))::after,
+.blocks-lang-go
+  :is(.blocks-if, .blocks-switch)
+  > [data-slot="init"]
+  > .blocks-node::after {
+  content: ";";
+}
+.blocks-lang-go .blocks-case > [data-slot="values"]::after {
+  content: ":";
+}
+.blocks-lang-go .blocks-index > [data-slot="index"]::before {
+  content: "[";
+}
+.blocks-lang-go .blocks-index > [data-slot="index"]::after {
+  content: "]";
+}
+.blocks-lang-go .blocks-index > [data-slot="low"]::before {
+  content: "[";
+}
+.blocks-lang-go .blocks-index > [data-slot="low"]::after {
+  content: ":";
+}
+.blocks-lang-go .blocks-index > [data-slot="high"]::before {
+  content: "[ :";
+}
+.blocks-lang-go .blocks-index > [data-slot="low"] ~ [data-slot="high"]::before {
+  content: "";
+}
+.blocks-lang-go .blocks-index > [data-slot="max"]::before {
+  content: ":";
+}

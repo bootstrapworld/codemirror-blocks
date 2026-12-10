@@ -22,6 +22,7 @@ import { pyretParser, pyretTable } from "@bootstrapworld/cmb6-pyret";
 import { htmlParser, htmlTable } from "@bootstrapworld/cmb6-html";
 import { jsonParser, jsonTable } from "@bootstrapworld/cmb6-json";
 import { sqlParser, sqlTable } from "@bootstrapworld/cmb6-sql";
+import { goParser, goTable } from "@bootstrapworld/cmb6-go";
 
 const zeroRect = {
   x: 0,
@@ -55,6 +56,7 @@ const MORE_OPTS: Record<string, InternalOptions> = {
   rust: { parser: rustParser as never, table: rustTable },
   json: { parser: jsonParser as never, table: jsonTable },
   sql: { parser: sqlParser as never, table: sqlTable },
+  go: { parser: goParser as never, table: goTable },
 };
 export const TEXT: Record<string, string> = {
   scheme: "(f 1 (g 2) 3)\n(h 4)\n(k 5)",

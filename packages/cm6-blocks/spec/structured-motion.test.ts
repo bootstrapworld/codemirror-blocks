@@ -243,6 +243,7 @@ const FOLDY: Record<string, string> = {
   html: '<div class="a">\n  <ul>\n    <li>one <b>two</b></li>\n  </ul>\n  <!-- c -->\n  <br>\n</div>\n<p>1</p>',
   rust: "fn f(a: i32) {\n    if a > 0 {\n        g(a);\n    }\n    h(a)\n}\nfn k() {}",
   css: "@media print {\n  a {\n    b: c;\n    d: f(g);\n  }\n}\nk { l: 1 }\nm {\n  n: 2 3;\n}",
+  go: "func f(a int) int {\n\tif a > 0 {\n\t\tg(a)\n\t}\n\treturn h(a)\n}\nfunc k() {}",
 };
 const rk = (r: { from: number; to: number }): string => `${r.from}-${r.to}`;
 /** the ranges of a block editor's blocks in the order of Down from the first block, one entry for blocks of the same range */

@@ -1,0 +1,23 @@
+{
+  "name": "@bootstrapworld/cmb6-go",
+  "version": "0.0.0",
+  "private": true,
+  "sideEffects": false,
+  "description": "Go for @bootstrapworld/cm6-blocks",
+  "main": "./src/index.ts",
+  "scripts": {
+    "grammar": "lezer-generator src/go.grammar -o src/parser --typeScript",
+    "typecheck": "tsc -p . --noEmit"
+  },
+  "peerDependencies": {
+    "@bootstrapworld/cm6-blocks": "*"
+  },
+  "dependencies": {
+    "@lezer/common": "^1.5.5",
+    "@lezer/lr": "^1.4.0",
+    "@lezer/highlight": "^1.0.0"
+  },
+  "devDependencies": {
+    "@lezer/generator": "^1.8.1"
+  }
+}
