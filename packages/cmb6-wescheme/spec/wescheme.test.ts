@@ -12,9 +12,9 @@ import {
 import {
   explainError,
   refusal,
-  scheme,
   type BNode as ReadonlyNode,
 } from "@bootstrapworld/cm6-blocks";
+import { scheme } from "@bootstrapworld/cmb6-scheme";
 
 /** kind and value of each block, with its slots, on one line */
 const shape = (n: ReadonlyNode): string =>

@@ -150,11 +150,7 @@ export default {
     {
       ...sharedConfig,
       displayName: "cm6",
-      testMatch: [
-        "<rootDir>/packages/cm6-blocks/**/?(*.)+(spec|test).[tj]s?(x)",
-        "<rootDir>/packages/cmb6-wescheme/**/?(*.)+(spec|test).[tj]s?(x)",
-        "<rootDir>/packages/cmb6-pyret/**/?(*.)+(spec|test).[tj]s?(x)",
-      ],
+      testMatch: ["<rootDir>/packages/*/**/?(*.)+(spec|test).[tj]s?(x)"],
       testPathIgnorePatterns: ["/node_modules/"],
     },
     {

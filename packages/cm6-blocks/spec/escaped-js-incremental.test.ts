@@ -7,7 +7,7 @@
  */
 import { TreeFragment } from "@lezer/common";
 import { checkBlockEditor, createBlockEditor } from "../src/lezer-view";
-import { javascriptParser } from "../src/lang-javascript";
+import { javascriptParser } from "@bootstrapworld/cmb6-javascript";
 import { LANGS, shape } from "./steps";
 import fixtures from "./fixtures/escaped-js-incremental.json";
 

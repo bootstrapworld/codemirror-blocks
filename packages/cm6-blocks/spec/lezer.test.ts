@@ -4,14 +4,27 @@ import { parser as pyParser } from "@lezer/python";
 import { parser as scParser } from "cm6-lezer-scheme-common-lang";
 import { NodeWeakMap, Tree, TreeFragment } from "@lezer/common";
 import type { Parser } from "@lezer/common";
-import { scheme } from "../src/lang-scheme";
-import { javascript } from "../src/lang-javascript";
-import { python } from "../src/lang-python";
-import { insertChange, removeChange, LezerLanguage } from "../src/lezer";
+import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
+import {
+  javascriptParser,
+  javascriptTable,
+} from "@bootstrapworld/cmb6-javascript";
+import { pythonParser, pythonTable } from "@bootstrapworld/cmb6-python";
+import {
+  insertChange,
+  lezerLanguage,
+  removeChange,
+  LezerLanguage,
+} from "../src/lezer";
 import { wescheme } from "../src/wescheme";
 import { applyText } from "../src/doc";
 import { Renderer } from "../src/render";
 import type { BNode, Slot } from "../src/types";
+
+// (built here, for the editor's own view of a language, which says more than the public one)
+const scheme = lezerLanguage(schemeParser as never, schemeTable);
+const javascript = lezerLanguage(javascriptParser as never, javascriptTable);
+const python = lezerLanguage(pythonParser as never, pythonTable);
 
 const outline = (n: BNode, d = 0): string => {
   const head =

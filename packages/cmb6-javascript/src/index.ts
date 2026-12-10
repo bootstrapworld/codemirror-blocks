@@ -1,9 +1,15 @@
 // EXPERIMENT: JavaScript blocks from @lezer/javascript. Raw trees: spec/lezer.test.ts "raw trees".
 import { parser } from "@lezer/javascript";
 import type { SyntaxNode } from "@lezer/common";
-import statementsCss from "./css/statements.css";
-import javascriptCss from "./css/javascript.css";
-import { lezerLanguage, BlockRow, BlockTable, lineSeparator } from "./lezer";
+import javascriptCss from "./javascript.css";
+import {
+  lezerLanguage,
+  BlockRow,
+  BlockTable,
+  lineSeparator,
+  statementsCss,
+} from "@bootstrapworld/cm6-blocks";
+import { asiChanges } from "./asi";
 
 const leaf = (kind: string, label: string): BlockRow => ({
   kind,
@@ -28,6 +34,11 @@ const stmts = (kind: string, label: string): BlockRow => ({
 
 export const javascriptTable: BlockTable = {
   lang: "javascript",
+  syntax: {
+    pairs: { quotes: "'\"`" },
+    blockComment: ["/*", "*/"],
+  },
+  adjustChanges: asiChanges,
   css: statementsCss + javascriptCss,
   nodes: {
     Number: { ...leaf("literal", "number"), dataType: "number" },
@@ -539,3 +550,6 @@ export const javascriptTable: BlockTable = {
 };
 export { parser as javascriptParser };
 export const javascript = lezerLanguage(parser as never, javascriptTable);
+
+export { javascriptEs } from "./spanish";
+export { asiChanges } from "./asi";

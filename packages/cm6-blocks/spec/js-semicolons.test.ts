@@ -3,7 +3,7 @@
 import { checkBlockEditor, createBlockEditor } from "../src/lezer-view";
 import type { BNode } from "../src/types";
 import { parser as jsParser } from "@lezer/javascript";
-import { javascriptTable } from "../src/lang-javascript";
+import { javascriptTable } from "@bootstrapworld/cmb6-javascript";
 
 describe("javascript: nothing runs into its neighbour", () => {
   const make = (text: string): any => {

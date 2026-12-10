@@ -6,7 +6,7 @@
  */
 import type { EditorInternals } from "./lezer-view";
 import type { BNode, Slot, TextChange } from "./types";
-import { asiChanges, type BlockTable } from "./lezer";
+import type { BlockTable } from "./lezer";
 import { outermost, siblingsAcross, type EyeHost } from "./eye-siblings";
 
 /** Delete: say what goes, clear the block selection, remove the nodes (comments that go with them stay, as in the old editor) */
@@ -360,7 +360,8 @@ export function planEyeMove(
  * JavaScript without semicolons: a swap may put a line that starts with `[`, `(` or a backtick after a statement, or a statement before one. The
  * `;` goes in the same change (so it is one undo step); `shift`, how far the nodes moved, grows by the `;` that is added before them.
  */
-export function swapWithAsi(
+export function swapAdjusted(
+  adjust: NonNullable<BlockTable["adjustChanges"]>,
   text: string,
   change: TextChange,
   shift: number,
@@ -369,13 +370,13 @@ export function swapWithAsi(
   /** the pieces of `change.insert` (see `Move`): a line break inside one is not looked at, a statement that holds a `[` on its second line is one */
   parts?: string[]
 ): { change: TextChange; shift: number } {
-  // (`asiChanges` looks at the ends of a change: the swapped text is given to it line by line, so that a line the swap puts after another inside it
+  // (`adjustChanges` looks at the ends of a change: the swapped text is given to it line by line, so that a line the swap puts after another inside it
   // is looked at too: `h` + `[1]` swapped is `[1]` + `h`, and the one that follows is the one that needs it)
   const lines = parts ?? change.insert.split(/(?<=\n)/);
   const pieces = lines.map((insert, i) =>
     i === 0 ? { ...change, insert } : { from: change.to, to: change.to, insert }
   );
-  const fixed = asiChanges(text, pieces);
+  const fixed = adjust(text, pieces);
   if (
     fixed.length === pieces.length &&
     fixed.every((c, i) => c.insert === pieces[i].insert)
@@ -430,8 +431,10 @@ export function moveNodesBy(
   if ("change" in target) {
     let change = target.change;
     let shift = target.shift;
-    if (ed.options.table.lang === "javascript")
-      ({ change, shift } = swapWithAsi(
+    const adjust = ed.options.table.adjustChanges;
+    if (adjust)
+      ({ change, shift } = swapAdjusted(
+        adjust,
         ed.view.state.doc.toString(),
         change,
         shift,

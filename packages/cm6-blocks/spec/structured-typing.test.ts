@@ -1,3 +1,5 @@
+import { javascriptTable } from "@bootstrapworld/cmb6-javascript";
+import { schemeTable } from "@bootstrapworld/cmb6-scheme";
 /** @jest-environment jsdom */
 /*
  * Stage D of doc/experiments/cm6-plain-mode.md: well-formedness while typing in structured mode. Typed pairs, step-over, wrap, empty-pair
@@ -247,12 +249,15 @@ describe("structured typing: the gesture filter", () => {
     expect(text(ed)).toBe("(f 1))");
   });
   test("balanceOf skips strings, comments and character literals", () => {
-    expect(balanceOf('(a "(" ; (\n b', "scheme")).toEqual({
+    expect(balanceOf('(a "(" ; (\n b', schemeTable)).toEqual({
       free: [],
       open: [")"],
     });
-    expect(balanceOf("#\\( )", "scheme")).toEqual({ free: [4], open: [] });
-    expect(balanceOf("f('(', [", "javascript").open).toEqual(
+    expect(balanceOf("#\\( )", schemeTable)).toEqual({
+      free: [4],
+      open: [],
+    });
+    expect(balanceOf("f('(', [", javascriptTable).open).toEqual(
       ["]", ")"].reverse().reverse() && ["]", ")"]
     );
   });

@@ -29,9 +29,9 @@ import { execSync } from "child_process";
 import { TreeFragment, type Parser, type Tree } from "@lezer/common";
 import { weschemeParser } from "@bootstrapworld/cmb6-wescheme";
 import { pyretParser } from "@bootstrapworld/cmb6-pyret";
-import { schemeParser } from "../src/lang-scheme";
-import { javascriptParser } from "../src/lang-javascript";
-import { pythonParser } from "../src/lang-python";
+import { schemeParser } from "@bootstrapworld/cmb6-scheme";
+import { javascriptParser } from "@bootstrapworld/cmb6-javascript";
+import { pythonParser } from "@bootstrapworld/cmb6-python";
 import { LANGS } from "../spec/steps";
 import {
   checkBlockEditor,

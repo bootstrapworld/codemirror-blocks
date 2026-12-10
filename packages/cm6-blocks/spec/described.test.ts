@@ -1,12 +1,12 @@
 // Every block with parts has a sentence of its own, in English and in Spanish: without one it is read as its label and "N slotName",
 // with the slot's English name in any language.
 import { localized, withLocales, type BlockTable } from "../src/lezer";
-import { schemeTable } from "../src/lang-scheme";
-import { javascriptTable } from "../src/lang-javascript";
-import { pythonTable } from "../src/lang-python";
-import { schemeEs } from "../src/locales/scheme-es";
-import { javascriptEs } from "../src/locales/javascript-es";
-import { pythonEs } from "../src/locales/python-es";
+import { schemeTable } from "@bootstrapworld/cmb6-scheme";
+import { javascriptTable } from "@bootstrapworld/cmb6-javascript";
+import { pythonTable } from "@bootstrapworld/cmb6-python";
+import { schemeEs } from "@bootstrapworld/cmb6-scheme";
+import { javascriptEs } from "@bootstrapworld/cmb6-javascript";
+import { pythonEs } from "@bootstrapworld/cmb6-python";
 import { weschemeEs, weschemeTable } from "../../cmb6-wescheme/src";
 import { pyretEs, pyretTable } from "../../cmb6-pyret/src";
 

@@ -5,7 +5,7 @@
  */
 import { TreeFragment } from "@lezer/common";
 import { checkBlockEditor, createBlockEditor } from "../src/lezer-view";
-import { pythonParser } from "../src/lang-python";
+import { pythonParser } from "@bootstrapworld/cmb6-python";
 import { LANGS } from "./steps";
 
 const host = (): HTMLElement =>

@@ -13,13 +13,16 @@ import { outlineStats } from "../src/morph";
 import { mountKeyProbe } from "./key-probe";
 import { BIG } from "./samples";
 import { spanishEditor } from "../src/locales/es";
-import { schemeEs } from "../src/locales/scheme-es";
-import { javascriptEs } from "../src/locales/javascript-es";
-import { pythonEs } from "../src/locales/python-es";
+import { schemeEs } from "@bootstrapworld/cmb6-scheme";
+import { javascriptEs } from "@bootstrapworld/cmb6-javascript";
+import { pythonEs } from "@bootstrapworld/cmb6-python";
 import { withLocales } from "../src/lezer";
-import { schemeParser, schemeTable } from "../src/lang-scheme";
-import { javascriptParser, javascriptTable } from "../src/lang-javascript";
-import { pythonParser, pythonTable } from "../src/lang-python";
+import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
+import {
+  javascriptParser,
+  javascriptTable,
+} from "@bootstrapworld/cmb6-javascript";
+import { pythonParser, pythonTable } from "@bootstrapworld/cmb6-python";
 import {
   weschemeParser,
   weschemeTable,

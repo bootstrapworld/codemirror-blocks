@@ -94,6 +94,7 @@ const funSlots = (named: boolean) => [
 
 export const pyretTable: BlockTable = {
   lang: "pyret",
+  syntax: { blockComment: ["#|", "|#"] },
   css: statementsCss,
   nodes: {
     Name: leaf("literal", "name", "symbol"),

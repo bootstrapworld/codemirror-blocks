@@ -1,6 +1,9 @@
 // EXPERIMENT: an entry with only the JavaScript table.
 import { createBlockEditor } from "../src/lezer-view";
-import { javascriptParser, javascriptTable } from "../src/lang-javascript";
+import {
+  javascriptParser,
+  javascriptTable,
+} from "@bootstrapworld/cmb6-javascript";
 
 createBlockEditor(
   document.body,

@@ -6,7 +6,7 @@ import {
   ASTNode,
   API,
 } from "./test-utils";
-import { schemeTable } from "../../src/lang-scheme";
+import { schemeTable } from "@bootstrapworld/cmb6-scheme";
 import { drag, type DragMode } from "./dnd";
 
 export const kids = (node: ASTNode) => [...node.children()];

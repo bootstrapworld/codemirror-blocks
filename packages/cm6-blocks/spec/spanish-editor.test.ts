@@ -6,9 +6,8 @@ import { redo, undo } from "@codemirror/commands";
 import {
   javascriptParser,
   javascriptTable,
-  pythonParser,
-  pythonTable,
-} from "@bootstrapworld/cm6-blocks";
+} from "@bootstrapworld/cmb6-javascript";
+import { pythonParser, pythonTable } from "@bootstrapworld/cmb6-python";
 import { spanishEditor, spanishMessages } from "../src";
 
 const mount = (

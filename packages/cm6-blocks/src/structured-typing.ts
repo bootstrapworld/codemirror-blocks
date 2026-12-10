@@ -18,13 +18,17 @@ import {
   type TransactionSpec,
 } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
+import type { BlockTable, Syntax } from "./lezer";
+
+/** the parts of a language's table that typing and pasting read */
+export type Written = Pick<BlockTable, "lineComment" | "syntax">;
 
 export type Lexical = "code" | "string" | "comment";
 
 export interface TypingHost {
   ready(): boolean;
-  /** the language's name (`table.lang`) */
-  lang(): string;
+  /** how the language writes comments, strings and brackets */
+  table(): Written;
   /** is `pos` in code, in a string or in a comment (by the Lezer tree: a point query) */
   lexical(state: EditorState, pos: number): Lexical;
   /** how many parse errors the state has (O(1): the editor keeps the list) */
@@ -33,15 +37,6 @@ export interface TypingHost {
   refuse(message: string): void;
 }
 
-/**
- * what each language pairs when it is typed (and wraps a selection). Scheme: ( [ { (Racket reads braces as parens) and the double quote;
- * its single quote is the quote prefix ('x), not a pair, so it is not here.
- */
-export const PAIRS: Record<string, { brackets: string; quotes: string }> = {
-  scheme: { brackets: "([{", quotes: '"' },
-  javascript: { brackets: "([{", quotes: "'\"`" },
-  python: { brackets: "([{", quotes: "'\"" },
-};
 const CLOSER: Record<string, string> = {
   "(": ")",
   "[": "]",
@@ -51,8 +46,10 @@ const CLOSERS = ")]}";
 const WORD = /[\p{L}\p{N}_$]/u;
 const isWord = (c: string): boolean => c !== "" && WORD.test(c);
 
-const pairsOf = (h: TypingHost) =>
-  PAIRS[h.lang()] ?? { brackets: "([{", quotes: "" };
+const pairsOf = ({ pairs }: Syntax = {}) => ({
+  brackets: pairs?.brackets ?? "([{",
+  quotes: pairs?.quotes ?? "",
+});
 
 /* ---------------------------------------------------------------- typed characters */
 
@@ -71,7 +68,8 @@ export function typedAt(
   c: string
 ): Typed | null {
   if (c.length !== 1) return null;
-  const { brackets, quotes } = pairsOf(h);
+  const syntax = h.table().syntax ?? {};
+  const { brackets, quotes } = pairsOf(syntax);
   const isQuote = quotes.includes(c);
   const isOpen = brackets.includes(c);
   const isClose = CLOSERS.includes(c) && brackets.includes(opener(c));
@@ -105,26 +103,25 @@ export function typedAt(
       return { changes: [], anchor: from + 1, head: from + 1 };
     }
     if (where !== "code") return null;
-    // scheme's character literal `#\"`
-    if (h.lang() === "scheme" && prev === "\\") return null;
-    // python's triple quote: `""` and a third quote makes `""""""` with the caret in the middle
+    // a character literal `#\"`
+    if (syntax.charLiterals && prev === "\\") return null;
+    // a triple quote: `""` and a third quote makes `""""""` with the caret in the middle
     if (
-      h.lang() === "python" &&
+      syntax.tripleQuotes &&
       prev === c &&
       doc.sliceString(Math.max(0, from - 3), from - 2) !== c &&
       next !== c
     )
       return { changes: { from, insert: c.repeat(4) }, ...cursor(from + 1) };
-    if (isWord(prev) && !(h.lang() === "python" && /[rbfuRBFU]/.test(prev)))
-      return null;
+    if (isWord(prev) && !syntax.stringPrefix?.test(prev)) return null;
     if (isWord(next) || next === c) return null;
     return { changes: { from, insert: c + c }, ...cursor(from + 1) };
   }
   // an opener
   if (where !== "code") return null;
   if (isWord(next)) return null;
-  // scheme's character literal `#\(`
-  if (h.lang() === "scheme" && prev === "\\") return null;
+  // a character literal `#\(`
+  if (syntax.charLiterals && prev === "\\") return null;
   return { changes: { from, insert: c + CLOSER[c] }, ...cursor(from + 1) };
 }
 const cursor = (at: number) => ({ anchor: at, head: at });
@@ -184,7 +181,8 @@ export function emptyPair(
   if (at < 0 || at + 2 > doc.length) return null;
   const a = doc.sliceString(at, at + 1);
   const b = doc.sliceString(at + 1, at + 2);
-  const { brackets, quotes } = pairsOf(h);
+  const table = h.table();
+  const { brackets, quotes } = pairsOf(table.syntax);
   if (brackets.includes(a) && CLOSER[a] === b) {
     return h.lexical(state, at) === "code" ? { from: at, to: at + 2 } : null;
   }
@@ -205,36 +203,39 @@ export function emptyPair(
 /** the delimiters of `text` that no other delimiter of it matches: the closers with nothing to close (their indexes), and the openers left open (the closers they need, innermost last) */
 export function balanceOf(
   text: string,
-  lang: string
+  table: Written
 ): { free: number[]; open: string[] } {
-  const { brackets } = pairsOf({ lang: () => lang } as TypingHost);
+  const { lineComment = "//", syntax = {} } = table;
+  const { brackets } = pairsOf(syntax);
+  const {
+    blockComment,
+    strings = "\"'`",
+    multiline = "`",
+    tripleQuotes,
+    charLiterals,
+  } = syntax;
   const free: number[] = [];
   const stack: string[] = [];
   const n = text.length;
   let i = 0;
-  const lineComment = lang === "scheme" ? ";" : lang === "python" ? "#" : "//";
   while (i < n) {
     const c = text[i];
-    if (text.startsWith(lineComment, i)) {
+    if (blockComment && text.startsWith(blockComment[0], i)) {
+      const e = text.indexOf(blockComment[1], i + blockComment[0].length);
+      i = e < 0 ? n : e + blockComment[1].length;
+    } else if (text.startsWith(lineComment, i)) {
       const e = text.indexOf("\n", i);
       i = e < 0 ? n : e + 1;
-    } else if (lang === "scheme" && text.startsWith("#|", i)) {
-      const e = text.indexOf("|#", i + 2);
-      i = e < 0 ? n : e + 2;
-    } else if (lang === "javascript" && text.startsWith("/*", i)) {
-      const e = text.indexOf("*/", i + 2);
-      i = e < 0 ? n : e + 2;
-    } else if (lang === "scheme" && text.startsWith("#\\", i)) {
+    } else if (charLiterals && text.startsWith("#\\", i)) {
       i += 3;
-    } else if (c === '"' || (lang !== "scheme" && (c === "'" || c === "`"))) {
-      const triple = lang === "python" && text.startsWith(c.repeat(3), i);
+    } else if (strings.includes(c)) {
+      const triple = !!tripleQuotes && text.startsWith(c.repeat(3), i);
       const end = triple ? c.repeat(3) : c;
       i += end.length;
       for (; i < n; i++) {
         if (text[i] === "\\") i++;
         else if (text.startsWith(end, i)) break;
-        else if (!triple && c !== "`" && lang !== "scheme" && text[i] === "\n")
-          break;
+        else if (!triple && !multiline.includes(c) && text[i] === "\n") break;
       }
       i += end.length;
     } else {
@@ -283,13 +284,13 @@ function repair(
     ch.push({ from, to, insert: ins.toString() })
   );
   const event = tr.annotation(Transaction.userEvent) as string | undefined;
-  const lang = h.lang();
+  const table = h.table();
   const tries: ChangeSpec[] = [];
   let caret: ((changes: ChangeSpec) => number) | null = null;
   if (ch.length === 1) {
     const { from, to, insert } = ch[0];
     if (insert !== "") {
-      const b = balanceOf(insert, lang);
+      const b = balanceOf(insert, table);
       const drop = (t: string): string => {
         let o = "";
         let k = 0;
@@ -308,10 +309,10 @@ function repair(
       caret = (c) => from + (c as { insert: string }).insert.length;
     } else if (from < to) {
       // a deletion: what it takes from a pair leaves the partner; take the partners of openers too (closers it takes are refused)
-      const b = balanceOf(start.doc.sliceString(from, to), lang);
+      const b = balanceOf(start.doc.sliceString(from, to), table);
       if (!b.free.length && b.open.length) {
         const rest = start.doc.sliceString(to);
-        const r = balanceOf(rest, lang);
+        const r = balanceOf(rest, table);
         const need = b.open;
         const got: number[] = [];
         for (const i of r.free) {

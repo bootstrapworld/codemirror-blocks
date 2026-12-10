@@ -69,7 +69,6 @@ import {
   localized,
   removeChanges,
   separatorFor,
-  asiChanges,
   keyOfNode,
   hasError,
   cloneTree,
@@ -2596,7 +2595,7 @@ export function createBlockEditor(
   // structured mode only: pairs, step-over, whole-pair delete and the gesture filter (stage D); a block's edit box keeps its own rules
   const structuredEditing = structuredTyping({
     ready: () => !!structuredHost.whole && internals.has(structuredHost.whole),
-    lang: () => table.lang ?? "",
+    table: () => table,
     lexical: (s, pos) =>
       lexicalAt(structuredHost.whole as EditorInternals, s, pos),
     errorCount: (s) =>
@@ -3060,7 +3059,7 @@ export function createBlockEditor(
   let dry: ((c: TextChange) => void) | null = null;
   const DRY = new Error("dry run");
   /**
-   * Write `c`. JavaScript: with the `;` it needs not to run into its neighbours (`asiChanges`); `c` is then changed in place to where
+   * Write `c`, with what the language needs not to run into its neighbours (`adjustChanges`: JavaScript's `;`); `c` is then changed in place to where
    * and what was written, for the callers that go on to find the new block.
    */
   function dispatch(c: TextChange): void {
@@ -3070,8 +3069,7 @@ export function createBlockEditor(
     }
     stats.edits++;
     c.insert ??= ""; // (a change that only deletes may have no `insert`)
-    const all =
-      table.lang === "javascript" ? asiChanges(currentText(), [c]) : [c];
+    const all = table.adjustChanges?.(currentText(), [c]) ?? [c];
     // (which of the changes is `c`, perhaps with a `;` at its end; a `;` written before it moves it along)
     const own = all.findIndex(
       (x) => x.from === c.from && x.to === c.to && x.insert.startsWith(c.insert)
@@ -3385,12 +3383,10 @@ export function createBlockEditor(
     stats.edits++;
     view.dispatch({
       changes:
-        table.lang === "javascript"
-          ? asiChanges(
-              currentText(),
-              cs.map((c) => ({ ...c, insert: c.insert ?? "" }))
-            )
-          : cs,
+        table.adjustChanges?.(
+          currentText(),
+          cs.map((c) => ({ ...c, insert: c.insert ?? "" }))
+        ) ?? cs,
       annotations: [isolateHistory.of("full")],
       userEvent: "input.block",
     });
@@ -4690,8 +4686,7 @@ export function createBlockEditor(
         if (planned[i - 1].to > planned[i].from)
           throw new Error("cannot move a block there");
       // (JavaScript without semicolons: a line that starts with `[`, `(` or a backtick would join the statement before it)
-      const both =
-        table.lang === "javascript" ? asiChanges(t, planned) : planned;
+      const both = table.adjustChanges?.(t, planned) ?? planned;
       const put0 = put;
       put =
         both.find(

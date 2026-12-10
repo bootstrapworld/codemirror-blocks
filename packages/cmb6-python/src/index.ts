@@ -1,8 +1,13 @@
 // EXPERIMENT: Python blocks from @lezer/python. Raw trees: spec/lezer.test.ts "raw trees".
 import { parser } from "@lezer/python";
 import type { SyntaxNode } from "@lezer/common";
-import statementsCss from "./css/statements.css";
-import { lezerLanguage, BlockRow, BlockTable, lineSeparator } from "./lezer";
+import {
+  lezerLanguage,
+  BlockRow,
+  BlockTable,
+  lineSeparator,
+  statementsCss,
+} from "@bootstrapworld/cm6-blocks";
 
 const leaf = (kind: string, label: string): BlockRow => ({
   kind,
@@ -22,6 +27,11 @@ const one = (name: string, take: string[]) => ({
 
 export const pythonTable: BlockTable = {
   lang: "python",
+  syntax: {
+    pairs: { quotes: "'\"" },
+    tripleQuotes: true,
+    stringPrefix: /[rbfuRBFU]/,
+  },
   css: statementsCss,
   nodes: {
     Number: { ...leaf("literal", "number"), dataType: "number" },
@@ -403,3 +413,5 @@ export const pythonTable: BlockTable = {
 };
 export { parser as pythonParser };
 export const python = lezerLanguage(parser as never, pythonTable);
+
+export { pythonEs } from "./spanish";

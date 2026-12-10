@@ -1,4 +1,4 @@
-import { asiChanges } from "../src/lezer";
+import { asiChanges } from "@bootstrapworld/cmb6-javascript";
 
 const apply = (t: string, cs: { from: number; to: number; insert: string }[]) =>
   [...cs]

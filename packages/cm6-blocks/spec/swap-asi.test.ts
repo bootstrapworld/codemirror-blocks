@@ -1,19 +1,20 @@
 // A swap across slots in JavaScript with no semicolons adds the `;` that keeps a line starting with `[`, `(` or a backtick from joining the
-// statement before it (`swapWithAsi`, used by `moveNodesBy`). Swaps across slots seldom happen in JavaScript (the text between the two has to be
+// statement before it (`swapAdjusted`, used by `moveNodesBy`). Swaps across slots seldom happen in JavaScript (the text between the two has to be
 // white space, commas and semicolons), so the rule is tested on the change itself.
-import { swapWithAsi } from "../src/node-edit";
+import { asiChanges } from "@bootstrapworld/cmb6-javascript";
+import { swapAdjusted } from "../src/node-edit";
 
 const apply = (
   text: string,
   c: { from: number; to: number; insert: string }
 ): string => text.slice(0, c.from) + c.insert + text.slice(c.to);
 
-describe("swapWithAsi", () => {
+describe("swapAdjusted", () => {
   test("a `;` goes before the swap's text, and the nodes' shift grows by it", () => {
     const text = "g()\nh\n[1]\n";
     // (swap `h` and `[1]`: the array then follows `g()`)
     const change = { from: 4, to: 9, insert: "[1]\nh" };
-    const r = swapWithAsi(text, change, 4);
+    const r = swapAdjusted(asiChanges, text, change, 4);
     expect(apply(text, r.change)).toBe("g();\n[1]\nh\n");
     expect(r.shift).toBe(5);
   });
@@ -21,7 +22,7 @@ describe("swapWithAsi", () => {
   test("a `;` goes inside the swap's text when the statement that needs it moves too", () => {
     const text = "[1]\nh\nz\n";
     const change = { from: 0, to: 5, insert: "h\n[1]" };
-    const r = swapWithAsi(text, change, 4);
+    const r = swapAdjusted(asiChanges, text, change, 4);
     expect(apply(text, r.change)).toBe("h;\n[1]\nz\n");
     expect(r.shift).toBe(4);
   });
@@ -31,7 +32,7 @@ describe("swapWithAsi", () => {
     // selection was left one character early)
     const text = "[1, 2]\ntrue\n[1, 2]";
     const change = { from: 0, to: 18, insert: "true\n[1, 2]\n[1, 2]" };
-    const r = swapWithAsi(text, change, 12, 0);
+    const r = swapAdjusted(asiChanges, text, change, 12, 0);
     const out = apply(text, r.change);
     expect(out).toBe("true;\n[1, 2];\n[1, 2]");
     expect(out.slice(r.shift, r.shift + 6)).toBe("[1, 2]");
@@ -39,11 +40,18 @@ describe("swapWithAsi", () => {
     // (nothing added: the shift is the one given)
     const t2 = "a\nb\nc\n";
     expect(
-      swapWithAsi(t2, { from: 0, to: 3, insert: "b\na" }, 2, 0).shift
+      swapAdjusted(asiChanges, t2, { from: 0, to: 3, insert: "b\na" }, 2, 0)
+        .shift
     ).toBe(2);
     // (a `;` added before the nodes, outside the swapped text)
     const t3 = "g()\nh\n[1]\n";
-    const r3 = swapWithAsi(t3, { from: 4, to: 9, insert: "[1]\nh" }, 4, 4);
+    const r3 = swapAdjusted(
+      asiChanges,
+      t3,
+      { from: 4, to: 9, insert: "[1]\nh" },
+      4,
+      4
+    );
     expect(apply(t3, r3.change).slice(4 + r3.shift, 4 + r3.shift + 1)).toBe(
       "h"
     );
@@ -55,11 +63,11 @@ describe("swapWithAsi", () => {
     const text = "f()\n[1, 2]\nf()\n";
     const change = { from: 0, to: 14, insert: "f()\nf()\n[1, 2]" };
     const parts = ["f()", "\n", "f()\n[1, 2]"];
-    expect(apply(text, swapWithAsi(text, change, 0, 0, parts).change)).toBe(
-      "f()\nf()\n[1, 2]\n"
-    );
+    expect(
+      apply(text, swapAdjusted(asiChanges, text, change, 0, 0, parts).change)
+    ).toBe("f()\nf()\n[1, 2]\n");
     // (the pieces are the swapped texts: with the lines as the pieces, the break inside the index was taken for a join)
-    expect(apply(text, swapWithAsi(text, change, 0).change)).toBe(
+    expect(apply(text, swapAdjusted(asiChanges, text, change, 0).change)).toBe(
       "f()\nf();\n[1, 2]\n"
     );
   });
@@ -68,16 +76,16 @@ describe("swapWithAsi", () => {
     for (const open of ["(a)", "`t`"]) {
       const text = `g()\nh\n${open}\n`;
       const change = { from: 4, to: 5 + 1 + open.length, insert: `${open}\nh` };
-      expect(apply(text, swapWithAsi(text, change, 0).change)).toBe(
-        `g();\n${open}\nh\n`
-      );
+      expect(
+        apply(text, swapAdjusted(asiChanges, text, change, 0).change)
+      ).toBe(`g();\n${open}\nh\n`);
     }
   });
 
   test("a swap that joins nothing is left as it is", () => {
     const text = "a\nb\nc\n";
     const change = { from: 0, to: 3, insert: "b\na" };
-    const r = swapWithAsi(text, change, 2);
+    const r = swapAdjusted(asiChanges, text, change, 2);
     expect(r.change).toBe(change);
     expect(r.shift).toBe(2);
   });
@@ -85,6 +93,6 @@ describe("swapWithAsi", () => {
   test("a statement that already ends with `;` needs none", () => {
     const text = "g();\nh;\n[1];\n";
     const change = { from: 5, to: 11, insert: "[1];\nh;" };
-    expect(swapWithAsi(text, change, 0).change).toBe(change);
+    expect(swapAdjusted(asiChanges, text, change, 0).change).toBe(change);
   });
 });

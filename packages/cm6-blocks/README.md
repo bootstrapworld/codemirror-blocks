@@ -28,12 +28,8 @@ for one language, to measure what a single-language build weighs.
 ## Using the editor
 
 ```ts
-import {
-  createBlockEditor,
-  mountModeToggle,
-  schemeParser,
-  schemeTable,
-} from "@bootstrapworld/cm6-blocks";
+import { createBlockEditor, mountModeToggle } from "@bootstrapworld/cm6-blocks";
+import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
 
 const ed = createBlockEditor(
   document.getElementById("editor")!,
@@ -113,18 +109,21 @@ blocks it moves new copies, so keep an id (`ed.hold(node)`) or call
 
 ## Languages
 
-`src/lang-scheme.ts`, `lang-javascript.ts` and `lang-python.ts` each export a
-Lezer parser and a `BlockTable`, and come with the editor. Other languages are
-packages of their own, as CodeMirror's are (`@codemirror/lang-*`): see
-[`packages/cmb6-wescheme`](../cmb6-wescheme/), a second Scheme mode.
+The editor comes with no language. Each one is a package of its own, as
+CodeMirror's are (`@codemirror/lang-*`), and exports a parser, a `BlockTable`
+built on it and its translations:
+[`cmb6-scheme`](../cmb6-scheme/), [`cmb6-javascript`](../cmb6-javascript/),
+[`cmb6-python`](../cmb6-python/), [`cmb6-wescheme`](../cmb6-wescheme/) (a second
+Scheme mode) and [`cmb6-pyret`](../cmb6-pyret/).
 
 What a language package may import is `src/index.ts` (the package root):
 `createBlockEditor`, `mountModeToggle`, `lezerLanguage`, the `BlockTable`
-and `BlockRow` types, `explainError`, and the three languages above.
+and `BlockRow` types, `explainError` and `explainBrackets`, and the shared
+stylesheets `schemeCss` and `statementsCss`.
 
 ### Adding a language
 
-Make it a package of its own (copy `packages/cmb6-wescheme`), with a peer
+Make it a package of its own (copy `packages/cmb6-python`), with a peer
 dependency on this one. You need a Lezer parser (an existing `@lezer/*` package, or one you generate
 with `@lezer/generator`) and a table (`BlockTable` in `src/lezer.ts`, with every
 field documented):
@@ -143,6 +142,10 @@ field documented):
   is one) and `explain` (a sentence for a parse error).
 - Experimental, may change after 1.0: `split`, `openList`, `groups`, `chunks`
   and `pairs`.
+- `syntax`: how comments, strings and brackets are written, for typing and
+  pasting in structured mode.
+- `adjustChanges`: what to add to an edit so that no statement runs into its
+  neighbour (JavaScript's `;`).
 - `messages` and `words`: what the editor says that is not in a row, in the
   language's own words (English when absent). `messages` is a `Partial<Messages>`
   (`src/messages.ts`): functions for what has words of the program in it ("changed
@@ -164,13 +167,13 @@ field documented):
   (`src/css/core.css`), under the class `blocks-lang-<lang>` that the editor
   gets from `lang`.
 
-The Scheme, JavaScript and Python tables are complete examples; a quick way in
+The Scheme, JavaScript and Python packages are complete examples; a quick way in
 is to copy the smallest and run the spec helpers over a few programs
 (`spec/soak-gen.ts` has a generator per language).
 
 ## Publishing
 
-The workspace packages (`cm6-blocks`, `cmb6-wescheme`, `cmb6-pyret`) stay `private`
+The workspace packages (`cm6-blocks` and the `cmb6-*` languages) stay `private`
 and resolve each other by name to their source, so tests and the demo need no
 build. From the repository root:
 

@@ -1,9 +1,9 @@
 /** @jest-environment jsdom */
 // An insertion box refuses text that does not parse (as the old editor's edit boxes do); the messages.
 import { make } from "./helpers";
-import { schemeTable, scheme } from "./../src/lang-scheme";
-import { javascript } from "./../src/lang-javascript";
-import { python } from "./../src/lang-python";
+import { schemeTable, scheme } from "@bootstrapworld/cmb6-scheme";
+import { javascript } from "@bootstrapworld/cmb6-javascript";
+import { python } from "@bootstrapworld/cmb6-python";
 import { refusal, END_MESSAGE } from "../src/explain";
 
 const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>

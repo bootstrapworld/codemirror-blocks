@@ -636,6 +636,13 @@ const comment: BlockRow = {
 
 export const weschemeTable: BlockTable = {
   lang: "scheme",
+  syntax: {
+    pairs: { quotes: '"' },
+    blockComment: ["#|", "|#"],
+    strings: '"',
+    multiline: '"',
+    charLiterals: true,
+  },
   css: schemeCss,
   nodes: {
     Blank: { kind: "blank", label: "blank", leaf: true },

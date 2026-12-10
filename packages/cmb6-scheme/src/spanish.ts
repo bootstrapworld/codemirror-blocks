@@ -3,7 +3,7 @@
  * A named export of its own, so a bundle that does not import it does not carry it: `withLocales(schemeTable, { es: schemeEs })`.
  * (The editor's own words are `spanishEditor`; parse errors stay in English here.)
  */
-import type { Locale } from "../lezer";
+import type { Locale } from "@bootstrapworld/cm6-blocks";
 
 export const schemeEs: Locale = {
   name: "Español",

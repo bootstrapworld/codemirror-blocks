@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 // The optional `attach` rule of a language table: a test table that attaches a comment to the block BEFORE it (the generic rule: the one after).
 import { redo, undo } from "@codemirror/commands";
-import { schemeParser, schemeTable } from "../src/lang-scheme";
+import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
 import type { BlockTable } from "../src/lezer";
 import type { EditorInternals } from "../src/lezer-view";
 import { make } from "./helpers";

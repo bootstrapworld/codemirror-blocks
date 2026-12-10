@@ -10,9 +10,9 @@ import * as path from "path";
 import { parser as sp } from "cm6-lezer-scheme-common-lang";
 import { parser as jp } from "@lezer/javascript";
 import { parser as pp } from "@lezer/python";
-import { schemeTable } from "../src/lang-scheme";
-import { javascriptTable } from "../src/lang-javascript";
-import { pythonTable } from "../src/lang-python";
+import { schemeTable } from "@bootstrapworld/cmb6-scheme";
+import { javascriptTable } from "@bootstrapworld/cmb6-javascript";
+import { pythonTable } from "@bootstrapworld/cmb6-python";
 import { walk } from "../src/doc";
 import {
   createBlockEditor,

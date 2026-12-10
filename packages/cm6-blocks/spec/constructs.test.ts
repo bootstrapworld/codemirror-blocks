@@ -2,8 +2,8 @@
 /* Fourth round, step 3: constructs that needed more than a row. Each case: the words that must be drawn, and the oracle. */
 import { parser as jp } from "@lezer/javascript";
 import { parser as pp } from "@lezer/python";
-import { javascriptTable } from "../src/lang-javascript";
-import { pythonTable } from "../src/lang-python";
+import { javascriptTable } from "@bootstrapworld/cmb6-javascript";
+import { pythonTable } from "@bootstrapworld/cmb6-python";
 import {
   createBlockEditor,
   checkBlockEditor,

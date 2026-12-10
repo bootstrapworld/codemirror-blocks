@@ -8,6 +8,9 @@
   },
   "workspaces": [
     "packages/cm6-blocks",
+    "packages/cmb6-scheme",
+    "packages/cmb6-javascript",
+    "packages/cmb6-python",
     "packages/cmb6-wescheme",
     "packages/cmb6-pyret"
   ],

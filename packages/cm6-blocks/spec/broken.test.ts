@@ -1,8 +1,11 @@
 /** @jest-environment jsdom */
 // Step 5d: what Lezer's tree gives for an unbalanced bracket in the middle of a program.
-import { schemeParser, schemeTable } from "../src/lang-scheme";
-import { javascriptParser, javascriptTable } from "../src/lang-javascript";
-import { pythonParser, pythonTable } from "../src/lang-python";
+import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
+import {
+  javascriptParser,
+  javascriptTable,
+} from "@bootstrapworld/cmb6-javascript";
+import { pythonParser, pythonTable } from "@bootstrapworld/cmb6-python";
 import { lezerLanguage } from "../src/lezer";
 import { hasError } from "../src/lezer";
 

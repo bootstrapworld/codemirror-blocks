@@ -1,5 +1,5 @@
 /**
- * Builds the three packages for publishing: `npm run build:lib`.
+ * Builds the packages for publishing: `npm run build:lib`.
  *
  * The source `package.json`s stay as they are (`private`, `main` pointing at `src/index.ts`) so that the workspace, Jest, esbuild and
  * `tsc` keep resolving the packages by name to their source. This script makes a second, publishable copy of each package under
@@ -22,9 +22,14 @@ import { fileURLToPath } from "node:url";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const only = process.argv.slice(2);
 // the order matters: the declarations of a language package are checked against the editor's
-const packages = ["cm6-blocks", "cmb6-wescheme", "cmb6-pyret"].filter(
-  (p) => only.length === 0 || only.includes(p)
-);
+const packages = [
+  "cm6-blocks",
+  "cmb6-scheme",
+  "cmb6-javascript",
+  "cmb6-python",
+  "cmb6-wescheme",
+  "cmb6-pyret",
+].filter((p) => only.length === 0 || only.includes(p));
 
 const packageName = (spec) =>
   spec.startsWith("@")

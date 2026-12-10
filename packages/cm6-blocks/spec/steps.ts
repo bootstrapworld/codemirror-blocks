@@ -7,9 +7,12 @@ import {
   type EditorInternals,
   type InternalOptions,
 } from "../src/lezer-view";
-import { schemeParser, schemeTable } from "../src/lang-scheme";
-import { javascriptParser, javascriptTable } from "../src/lang-javascript";
-import { pythonParser, pythonTable } from "../src/lang-python";
+import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
+import {
+  javascriptParser,
+  javascriptTable,
+} from "@bootstrapworld/cmb6-javascript";
+import { pythonParser, pythonTable } from "@bootstrapworld/cmb6-python";
 import { weschemeParser, weschemeTable } from "@bootstrapworld/cmb6-wescheme";
 import { pyretParser, pyretTable } from "@bootstrapworld/cmb6-pyret";
 import type { BNode } from "../src/types";

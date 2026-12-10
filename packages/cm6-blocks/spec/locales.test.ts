@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 // Several spoken languages on one table: `locales`, `localized`, `withLocales`, the editor's `locale` option and `setLocale`.
 import { localesOf, localized, withLocales, type Locale } from "../src/lezer";
-import { javascriptTable } from "../src/lang-javascript";
+import { javascriptTable } from "@bootstrapworld/cmb6-javascript";
 import { englishMessages, mergeMessages } from "../src/messages";
 import { make } from "./helpers";
 

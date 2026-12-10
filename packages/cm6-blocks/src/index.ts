@@ -38,6 +38,7 @@ export {
   type BlockRow,
   type BlockTable,
   type Locale,
+  type Syntax,
 } from "./lezer";
 export { englishMessages, type EditorLocale, type Messages } from "./messages";
 export type {
@@ -47,24 +48,13 @@ export type {
   TextSource,
 } from "./types";
 export { explainError, refusal } from "./explain";
-// the languages that come with the editor, and the look of Scheme (a Scheme-like language draws itself with the same sheet)
-import { scheme as schemeLanguage } from "./lang-scheme";
-export const scheme: LezerLanguage = schemeLanguage;
-export { schemeParser, schemeTable, explainBrackets } from "./lang-scheme";
-import { javascript as javascriptLanguage } from "./lang-javascript";
-export const javascript: LezerLanguage = javascriptLanguage;
-export { javascriptParser, javascriptTable } from "./lang-javascript";
-import { python as pythonLanguage } from "./lang-python";
-export const python: LezerLanguage = pythonLanguage;
-export { pythonParser, pythonTable } from "./lang-python";
+// (a language is a package of its own, such as `@bootstrapworld/cmb6-javascript`; the looks that several of them share are here)
+export { explainBrackets } from "./explain";
 import schemeCssText from "./css/scheme.css";
 import statementsCssText from "./css/statements.css";
-/** the look of Scheme, and the look of the statement languages (JavaScript, Python, Pyret), as CSS text */
+/** the look of the Schemes, and the look of the statement languages (JavaScript, Python, Pyret), as CSS text */
 export const schemeCss: string = schemeCssText;
 export const statementsCss: string = statementsCssText;
 
 export { spanishEditor, spanishMessages } from "./locales/es";
-export { schemeEs } from "./locales/scheme-es";
-export { javascriptEs } from "./locales/javascript-es";
-export { pythonEs } from "./locales/python-es";
 export { spanishTableWords } from "./locales/words-es";

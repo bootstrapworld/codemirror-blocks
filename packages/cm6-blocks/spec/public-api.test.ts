@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 // The public calls (src/api.ts) take a block or its id, and `pasteText` a list of texts.
 import { createBlockEditor, type BlockEditor } from "../src";
-import { schemeParser, schemeTable } from "../src/lang-scheme";
+import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
 
 const make = (text: string): BlockEditor => {
   const parent = document.createElement("div");

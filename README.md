@@ -19,7 +19,8 @@ It is made to be usable with a keyboard and a screen reader as well as a mouse.
 ## About this repository
 
 The editor is the package [`packages/cm6-blocks`](packages/cm6-blocks/), with
-languages for Scheme, JavaScript and Python, and a separate [`packages/cmb6-wescheme`](packages/cmb6-wescheme/) for WeScheme. Its README covers how to
+each language in a package of its own beside it (`packages/cmb6-scheme`,
+`cmb6-javascript`, `cmb6-python`, `cmb6-wescheme`, `cmb6-pyret`). Its README covers how to
 use it, how to add a language, and how it is tested. The earlier CodeMirror 5 /
 React editor, with its language packages, lives on the
 [`CM5` branch](https://github.com/bootstrapworld/codemirror-blocks/tree/CM5).

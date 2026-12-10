@@ -4,7 +4,7 @@ import { undo } from "@codemirror/commands";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { checkBlockEditor, createBlockEditor } from "../src/lezer-view";
-import { schemeParser, schemeTable } from "../src/lang-scheme";
+import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
 
 const make = (text: string) => {
   const parent = document.createElement("div");

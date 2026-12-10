@@ -8,7 +8,7 @@ import {
   createBlockEditor,
   EditorInternals,
 } from "../../src/lezer-view";
-import { schemeParser, schemeTable } from "../../src/lang-scheme";
+import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
 import { mountModeToggle } from "../../src/mode";
 import { makeAPI, ASTNode, CompatAPI } from "./api";
 import * as announcer from "./announcer";

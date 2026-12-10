@@ -1,8 +1,8 @@
 /** @jest-environment jsdom */
 import { createBlockEditor } from "../src/lezer-view";
 import { withLocales } from "../src/lezer";
-import { schemeParser, schemeTable } from "../src/lang-scheme";
-import { schemeEs } from "../src/locales/scheme-es";
+import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
+import { schemeEs } from "@bootstrapworld/cmb6-scheme";
 import { spanishEditor } from "../src/locales/es";
 
 test("Scheme in Spanish: a function definition is said in Spanish", () => {
@@ -22,10 +22,13 @@ test("Scheme in Spanish: a function definition is said in Spanish", () => {
   ed.destroy();
 });
 
-import { javascriptParser, javascriptTable } from "../src/lang-javascript";
-import { pythonParser, pythonTable } from "../src/lang-python";
-import { javascriptEs } from "../src/locales/javascript-es";
-import { pythonEs } from "../src/locales/python-es";
+import {
+  javascriptParser,
+  javascriptTable,
+} from "@bootstrapworld/cmb6-javascript";
+import { pythonParser, pythonTable } from "@bootstrapworld/cmb6-python";
+import { javascriptEs } from "@bootstrapworld/cmb6-javascript";
+import { pythonEs } from "@bootstrapworld/cmb6-python";
 import { pyretEs, pyretParser, pyretTable } from "@bootstrapworld/cmb6-pyret";
 
 test.each([

@@ -1,8 +1,12 @@
 // EXPERIMENT: Scheme blocks from the Lezer grammar `cm6-lezer-scheme-common-lang`.
-import { place } from "./explain";
-import schemeCss from "./css/scheme.css";
 import { parser } from "cm6-lezer-scheme-common-lang";
-import { lezerLanguage, BlockRow, BlockTable } from "./lezer";
+import {
+  explainBrackets,
+  lezerLanguage,
+  BlockRow,
+  BlockTable,
+  schemeCss,
+} from "@bootstrapworld/cm6-blocks";
 
 const atom = (dataType: string): BlockRow => ({
   kind: "literal",
@@ -29,43 +33,15 @@ const headerOf = (d: SN): SN | null => {
   return h && its.length > 0 && its.every(isSym) ? h : null;
 };
 
-const CLOSER: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
-/** a sentence for the first unbalanced bracket or quote of `text`, if there is one */
-export function explainBrackets(text: string): string | undefined {
-  const open: { ch: string; at: number }[] = [];
-  const where = (pos: number) => place(text, pos);
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (c === ";") {
-      while (i < text.length && text[i] !== "\n") i++;
-    } else if (c === "#" && text[i + 1] === "\\") {
-      i += 2; // a character: #\( is not a bracket
-    } else if (c === "#" && text[i + 1] === "|") {
-      const end = text.indexOf("|#", i + 2);
-      if (end < 0) return `Missing "|#" to close the comment at ${where(i)}`;
-      i = end + 1;
-    } else if (c === '"') {
-      let j = i + 1;
-      while (j < text.length && text[j] !== '"') j += text[j] === "\\" ? 2 : 1;
-      if (j >= text.length)
-        return `Missing the closing quote of the string at ${where(i)}`;
-      i = j;
-    } else if (CLOSER[c]) open.push({ ch: c, at: i });
-    else if (c === ")" || c === "]" || c === "}") {
-      const top = open.pop();
-      if (!top) return `Unexpected "${c}" at ${where(i)}: no bracket is open`;
-      if (CLOSER[top.ch] !== c)
-        return `Unexpected "${c}" at ${where(i)}: "${CLOSER[top.ch]}" is needed to close the "${top.ch}" at ${where(top.at)}`;
-    }
-  }
-  const top = open.pop();
-  return top
-    ? `Missing "${CLOSER[top.ch]}" to close the "${top.ch}" at ${where(top.at)}`
-    : undefined;
-}
-
 export const schemeTable: BlockTable = {
   lang: "scheme",
+  syntax: {
+    pairs: { quotes: '"' },
+    blockComment: ["#|", "|#"],
+    strings: '"',
+    multiline: '"',
+    charLiterals: true,
+  },
   css: schemeCss,
   nodes: {
     Blank: { kind: "blank", label: "blank", leaf: true },
@@ -310,3 +286,5 @@ export const schemeTable: BlockTable = {
 };
 export { parser as schemeParser };
 export const scheme = lezerLanguage(parser, schemeTable);
+
+export { schemeEs } from "./spanish";
