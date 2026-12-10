@@ -1,0 +1,33 @@
+/* ---- XML: the head of an element is its name and attributes, its children are a column below ---- */
+.blocks-lang-xml .blocks-element,
+.blocks-lang-xml .blocks-empty-element {
+  border-color: #4f86b5;
+  background: #eef5fb;
+}
+.blocks-lang-xml .blocks-attribute {
+  border-color: #8a7fbf;
+  background: #f3f0fb;
+}
+.blocks-lang-xml .blocks-element > .blocks-args[data-slot="body"] {
+  display: block;
+  margin: 2px 0 2px 1.4em;
+}
+.blocks-lang-xml
+  .blocks-element
+  > .blocks-args[data-slot="body"]
+  > .blocks-node {
+  display: block;
+  width: fit-content;
+}
+.blocks-lang-xml
+  .blocks-element
+  > .blocks-args[data-slot="body"]
+  > .blocks-gap {
+  display: block;
+  width: auto;
+  height: 3px;
+}
+/* (a text block keeps its line breaks) */
+.blocks-lang-xml .blocks-text {
+  white-space: pre-wrap;
+}

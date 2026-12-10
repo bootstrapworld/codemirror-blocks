@@ -238,6 +238,7 @@ const FOLDY: Record<string, string> = {
     "function f(x) {\n  if (x) {\n    g(x);\n  }\n  return h(x);\n}\nk(1);",
   python: "def f(a):\n    if a:\n        g(a)\n    return a\nf(1)",
   pyret: "fun f(a):\n  if a:\n    g(a)\n  else:\n    h(a)\n  end\nend\nk(1)",
+  xml: '<a n="1">\n  <l>\n    <i>one <b>two</b></i>\n  </l>\n  <!-- c -->\n  <e/>\n</a>\n<p>1</p>',
   json: '{\n  "a": {\n    "b": [1, 2],\n    "c": 3\n  }\n}',
   html: '<div class="a">\n  <ul>\n    <li>one <b>two</b></li>\n  </ul>\n  <!-- c -->\n  <br>\n</div>\n<p>1</p>',
   rust: "fn f(a: i32) {\n    if a > 0 {\n        g(a);\n    }\n    h(a)\n}\nfn k() {}",

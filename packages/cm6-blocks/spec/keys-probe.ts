@@ -58,7 +58,14 @@ export function keysProbe(ed: EditorInternals, structured: boolean): KeysProbe {
   return {
     // (comments are not counted: Python gives the comments after a block's last statement to the outside, so a move that puts a statement
     // above them turns them into top-level comments; the comments are checked as texts, by `comments`)
-    roots: roots.filter((r) => r.kind !== "comment").length,
+    // (markup: texts that become neighbours are ONE block, `textRuns`, so a text counts as its words)
+    roots: roots
+      .filter((r) => r.kind !== "comment")
+      .reduce((sum, r) => {
+        const at = ed.options.table.textRuns && !r.slots.length && range(r);
+        const s = at ? view.state.doc.sliceString(at.from, at.to) : "<";
+        return sum + (s.startsWith("<") ? 1 : s.split(/\s+/).length);
+      }, 0),
     rootsShareLine: rs.some(
       (r, i) => i > 0 && lineOf(r.from) === lineOf(rs[i - 1].to)
     ),

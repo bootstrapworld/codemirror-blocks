@@ -89,8 +89,10 @@ describe.each(MANY_ROOTS)("lezer editor: %s", (name) => {
     const second = ed.roots()[1];
     ed.view.dispatch({ changes: { from: second.from, insert: "x" } });
     ok(ed);
-    // (HTML: what is typed before an element is a text of its own, and the element is the one it was)
-    expect(ed.roots().some((r) => r.id === second.id)).toBe(name === "html");
+    // (HTML, XML: what is typed before an element is a text of its own, and the element is the one it was)
+    expect(ed.roots().some((r) => r.id === second.id)).toBe(
+      name === "html" || name === "xml"
+    );
     expect(ed.roots()[ed.roots().length - 1].id).toBe(last.id);
     expect(ed.renderer.element(ed.roots()[ed.roots().length - 1])).toBe(lastEl);
   });
