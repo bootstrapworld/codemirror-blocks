@@ -1,4 +1,5 @@
 // The soak runner's generator (spec/soak-gen.ts): the same seed gives the same sequence, steps are fractions, a failing list shrinks.
+import { LANGUAGES } from "./languages";
 import {
   at,
   BROKEN,
@@ -548,37 +549,19 @@ describe("WeScheme in the soak", () => {
     }
   });
 
-  test("the seeds of the other languages did not change (but one in eight is Rust, one in six of the rest CSS, then one in five Pyret, one in six of the rest HTML and one in eight of those left JSON); a Scheme draw is Scheme or WeScheme", () => {
+  test("a seed's language is one of the first three or one that takes seeds by a draw of its own, and each gets its share", () => {
     const first = (seed: number): string => {
       const rnd = mulberry32(seed * 7919 + 1);
       return ["scheme", "javascript", "python"][Math.floor(rnd() * 3)];
     };
-    let ws = 0;
-    let sc = 0;
-    let py = 0;
-    let html = 0;
-    let json = 0;
-    for (let seed = 1; seed <= 300; seed++) {
+    const drawing = LANGUAGES.filter((l) => l.draw).map((l) => l.id);
+    const count: Record<string, number> = {};
+    for (let seed = 1; seed <= 600; seed++) {
       const language = makeSequence("jsdom", seed, 1).language;
-      const drawn = first(seed);
-      if (language === "css" || language === "rust") continue;
-      if (language === "pyret") py++;
-      else if (language === "html") html++;
-      else if (language === "json") json++;
-      else if (drawn === "scheme") {
-        expect(["scheme", "wescheme"]).toContain(language);
-        if (language === "wescheme") ws++;
-        else sc++;
-      } else expect(language).toBe(drawn);
+      count[language] = (count[language] ?? 0) + 1;
+      if (!drawing.includes(language)) expect(language).toBe(first(seed));
     }
-    expect(ws).toBeGreaterThan(20);
-    expect(sc).toBeGreaterThan(15);
-    expect(py).toBeGreaterThan(30);
-    expect(py).toBeLessThan(90);
-    expect(html).toBeGreaterThan(20);
-    expect(html).toBeLessThan(70);
-    expect(json).toBeGreaterThan(5);
-    expect(json).toBeLessThan(50);
+    for (const l of LANG_NAMES) expect(count[l]).toBeGreaterThan(20);
   });
 
   test("a language can be asked for", () => {

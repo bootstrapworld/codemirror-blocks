@@ -1,4 +1,5 @@
 // shared by the fuzzers of the Lezer editor: the languages, a seeded random generator, and ONE random step (the fuzzer's own generator)
+import { perLanguage } from "./languages";
 import { redo, undo } from "@codemirror/commands";
 import { walk } from "../src/doc";
 import {
@@ -7,18 +8,6 @@ import {
   type EditorInternals,
   type InternalOptions,
 } from "../src/lezer-view";
-import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
-import {
-  javascriptParser,
-  javascriptTable,
-} from "@bootstrapworld/cmb6-javascript";
-import { pythonParser, pythonTable } from "@bootstrapworld/cmb6-python";
-import { weschemeParser, weschemeTable } from "@bootstrapworld/cmb6-wescheme";
-import { pyretParser, pyretTable } from "@bootstrapworld/cmb6-pyret";
-import { htmlParser, htmlTable } from "@bootstrapworld/cmb6-html";
-import { jsonParser, jsonTable } from "@bootstrapworld/cmb6-json";
-import { cssParser, cssTable } from "@bootstrapworld/cmb6-css";
-import { rustParser, rustTable } from "@bootstrapworld/cmb6-rust";
 import type { BNode } from "../src/types";
 
 export type Lang = {
@@ -27,245 +16,15 @@ export type Lang = {
   snippets: string[];
   words: string[];
 };
-export const LANGS: Record<string, Lang> = {
-  rust: {
-    opts: {
-      parser: rustParser as never,
-      table: rustTable,
-      freezeTrees: true,
-      detectStale: true,
-    },
-    start: [
-      "fn f(a: i32) -> i32 {\n    let b = g(a, 1);\n    if b > 0 {\n        h(b);\n    }\n    b\n}\nfn k() {}",
-      "struct P {\n    x: i32,\n    y: i32,\n}\nfn m(p: P) {\n    match p.x {\n        0 => f(),\n        _ => g(1, 2),\n    }\n}",
-      "use std::fmt;\n// c\nfn main() {\n    let mut v = vec![1, 2];\n    for i in 0..3 {\n        v.push(i);\n    }\n}",
-    ],
-    snippets: ["fn g() {}", "x", "f(1)", "42", "let a = 1;"],
-    words: [
-      "(",
-      ")",
-      " ",
-      "\n",
-      "x",
-      "12",
-      "{",
-      "}",
-      ";",
-      ",",
-      '"',
-      "//c\n",
-      "/*c*/",
-    ],
+export const LANGS: Record<string, Lang> = perLanguage((l) => ({
+  opts: {
+    parser: l.parser as never,
+    table: l.table,
+    freezeTrees: true,
+    detectStale: true,
   },
-  css: {
-    opts: {
-      parser: cssParser as never,
-      table: cssTable,
-      freezeTrees: true,
-      detectStale: true,
-    },
-    start: [
-      "a {\n  color: red;\n  margin: 0 auto;\n}\n.box > p:hover {\n  width: calc(100% - 10px);\n}\nh1 {}",
-      "@media screen {\n  nav, main {\n    transition: opacity 1s, color 2s;\n  }\n}\n:root { --gap: 4px }",
-      "@keyframes fade {\n  from { opacity: 0 }\n  to { opacity: 1 }\n}\nh1 { background: rgb(0, 0, 0) !important }",
-    ],
-    // (some are rules, which may go at the top, and some values, which may not)
-    snippets: ["a { b: c }", "p {}", "red", "10px", "color: red"],
-    words: [
-      "(",
-      ")",
-      " ",
-      "\n",
-      "x",
-      "12",
-      "{",
-      "}",
-      ";",
-      ":",
-      ",",
-      '"',
-      "/*c*/",
-    ],
-  },
-  scheme: {
-    opts: {
-      parser: schemeParser as never,
-      table: schemeTable,
-      freezeTrees: true,
-      detectStale: true,
-    },
-    start: [
-      "(define x 5)\n(f 1 2)\n(if (> x 1) 2 3)",
-      "(define (sq x) (* x x))\n(sq 3)\n(cond [(= x 2) 3] [else 4])\n42",
-      "(a b c)\n(d)\n(e (f g) (h i))",
-    ],
-    snippets: ["7", "(g 1)", "x", '"s"', "(define y 2)"],
-    words: [
-      "(",
-      ")",
-      " ",
-      "\n",
-      "x",
-      "12",
-      "(f ",
-      "define",
-      '"',
-      "[",
-      "]",
-      "; c\n",
-      "if",
-    ],
-  },
-  wescheme: {
-    opts: {
-      parser: weschemeParser as never,
-      table: weschemeTable,
-      freezeTrees: true,
-      detectStale: true,
-    },
-    start: [
-      "(define x 5)\n(f 1 2)\n(if (> x 1) 2 3)",
-      "(define-struct p (x y))\n(define (sq x) (* x x))\n(cond [(= x 2) 3] [else 4])\n42",
-      "(let ([a 1] [b 2]) (+ a b))\n(case x [(1 2) 'a] [else 'b])\n(a b c)",
-    ],
-    snippets: ["7", "(g 1)", "x", '"s"', "(define y 2)", "[a 1]"],
-    words: [
-      "(",
-      ")",
-      " ",
-      "\n",
-      "x",
-      "12",
-      "(f ",
-      "define",
-      '"',
-      "[",
-      "]",
-      "; c\n",
-      "if",
-      "#|",
-      "λ",
-    ],
-  },
-  javascript: {
-    opts: {
-      parser: javascriptParser as never,
-      table: javascriptTable,
-      freezeTrees: true,
-      detectStale: true,
-    },
-    start: [
-      "let x = 1 + 2;\nf(x, 3);\nwhile (x < 9) { x = x + 1; g(x); }",
-      "function f(a, b) { return a * b; }\nf(1, 2);\nif (x) { f(1, 2); } else { g(); }",
-      "a.b(c);\n[1, 2, 3];\nlet y = 5;",
-    ],
-    snippets: ["1", "g(2)", "x", '"s"', "[1, 2]"],
-    words: [
-      "(",
-      ")",
-      " ",
-      "\n",
-      "x",
-      "12",
-      "f(",
-      ";",
-      "{",
-      "}",
-      '"',
-      "/*",
-      "if (a) ",
-      "//c\n",
-    ],
-  },
-  python: {
-    opts: {
-      parser: pythonParser as never,
-      table: pythonTable,
-      freezeTrees: true,
-      detectStale: true,
-    },
-    start: [
-      "x = 1 + 2\nf(x, 3)\nwhile x < 9:\n    x = x + 1\n    g(x)\ny = 2",
-      "def f(a, b):\n    y = a\n    return y\nf(1, 2)\n",
-      "if x:\n    f(1)\nelif y:\n    g()\nelse:\n    h()\n[1, 2]",
-    ],
-    snippets: ["1", "g(2)", "x", '"s"', "[1, 2]"],
-    words: [
-      "(",
-      ")",
-      " ",
-      "\n",
-      "x",
-      "12",
-      "f(",
-      ":",
-      "    ",
-      "\n    ",
-      '"',
-      "#c\n",
-      "if a:\n    b",
-    ],
-  },
-  pyret: {
-    opts: {
-      parser: pyretParser as never,
-      table: pyretTable,
-      freezeTrees: true,
-      detectStale: true,
-    },
-    start: [
-      "x = 1 + 2\nf(x, 3)\nwhen x < 9:\n  g(x)\nend\ny = 2",
-      "fun f(a, b):\n  y = a\n  y + b\nwhere:\n  f(1, 2) is 3\nend\nf(1, 2)\n",
-      "if x:\n  f(1)\nelse if y:\n  g()\nelse:\n  h()\nend\n[list: 1, 2]",
-    ],
-    snippets: ["1", "g(2)", "x", '"s"', "[list: 1, 2]", "x = 2"],
-    words: [
-      "(",
-      ")",
-      " ",
-      "\n",
-      "x",
-      "12",
-      "f(",
-      ":",
-      "end",
-      "fun f(x):",
-      "where:",
-      '"',
-      "# c\n",
-    ],
-  },
-  json: {
-    opts: {
-      parser: jsonParser as never,
-      table: jsonTable,
-      freezeTrees: true,
-      detectStale: true,
-    },
-    start: [
-      '{"name": "x", "tags": [1, 2], "on": true}',
-      '{\n  "a": {\n    "b": null\n  },\n  "c": []\n}\n',
-      '[\n  1,\n  "two",\n  {}\n]',
-    ],
-    snippets: ["1", '"s"', "[]", '{"a": 1}', "null"],
-    words: ["{", "}", "[", "]", ",", ":", '"', " ", "\n", "x", "1"],
-  },
-  html: {
-    opts: {
-      parser: htmlParser as never,
-      table: htmlTable,
-      freezeTrees: true,
-      detectStale: true,
-    },
-    start: [
-      '<h1 id="a">Title</h1>\n<p class="x">one <b>two</b> three</p>\n<br>',
-      "<ul>\n  <li>a</li>\n  <li>b</li>\n</ul>\n<p>done</p>\n",
-      "<div>\n  <!-- c -->\n  <img src=x alt>\n  <span></span>\n</div>",
-    ],
-    snippets: ["<b>x</b>", "<br>", "word", "<p></p>", "<!-- c -->"],
-    words: ["<", ">", "/", " ", "\n", "x", "<b>", "</b>", "=", '"', "<!--"],
-  },
-};
+  ...l.steps,
+}));
 
 export function mulberry32(seed: number): () => number {
   let a = seed >>> 0;

@@ -36,43 +36,17 @@
  * block or of selected blocks, the real system clipboard read back, then a paste by key at a gap, onto a block or over a selected one).
  * The steps of a seed that are not replaced are what they were.
  */
+import { LANGUAGES, perLanguage } from "./languages";
 import * as fs from "fs";
 import * as path from "path";
 import { DEFAULT_KEYS } from "../src/keys";
 import { int, pick, type Rnd } from "./soak-random";
-import { soak as scheme } from "../../cmb6-scheme/spec/soak";
-import { soak as wescheme } from "../../cmb6-wescheme/spec/soak";
-import { soak as javascript } from "../../cmb6-javascript/spec/soak";
-import { soak as python } from "../../cmb6-python/spec/soak";
-import { soak as pyret } from "../../cmb6-pyret/spec/soak";
-import { soak as html } from "../../cmb6-html/spec/soak";
-import { soak as json } from "../../cmb6-json/spec/soak";
-import { soak as css } from "../../cmb6-css/spec/soak";
-import { soak as rust } from "../../cmb6-rust/spec/soak";
 export { pick, type Rnd };
 
-export type Lang =
-  | "scheme"
-  | "wescheme"
-  | "javascript"
-  | "python"
-  | "pyret"
-  | "css"
-  | "html"
-  | "rust"
-  | "json";
-export const LANG_NAMES: Lang[] = [
-  "scheme",
-  "wescheme",
-  "javascript",
-  "python",
-  "pyret",
-  "css",
-  "html",
-  "rust",
-  "json",
-];
-/** the languages a sequence's language is drawn from when none is asked for: the three there were before WeScheme, so that the seeds of earlier soaks keep their language (a Scheme draw becomes WeScheme for half the seeds, one seed in eight is Rust, one in six of the rest CSS, one in five of the rest Pyret, one in six of those left HTML and one in eight of the rest JSON, each by a draw of its own: see `makeSequence`) */
+/** a language's id (spec/languages.ts) */
+export type Lang = string;
+export const LANG_NAMES: Lang[] = LANGUAGES.map((l) => l.id);
+/** the languages a sequence's language is drawn from when none is asked for: the three there were before WeScheme, so that the seeds of earlier soaks keep their language (each later language takes some of them by a draw of its own: see `draw` in spec/language-entry.ts) */
 const DRAWN: Lang[] = ["scheme", "javascript", "python"];
 export type Step = { op: string } & Record<string, unknown>;
 export type Engine = "jsdom" | "chromium";
@@ -162,29 +136,11 @@ export const at = (f: unknown, n: number): number =>
 
 // ---- small pieces of source, per language ----
 
-export const SNIPPETS: Record<Lang, string[]> = {
-  scheme: scheme.snippets,
-  wescheme: wescheme.snippets,
-  javascript: javascript.snippets,
-  python: python.snippets,
-  pyret: pyret.snippets,
-  css: css.snippets,
-  html: html.snippets,
-  rust: rust.snippets,
-  json: json.snippets,
-};
+export const SNIPPETS: Record<Lang, string[]> = perLanguage(
+  (l) => l.soak.snippets
+);
 /** words for text edits: some make a program that does not parse (the editor must live with that) */
-export const WORDS: Record<Lang, string[]> = {
-  scheme: scheme.words,
-  wescheme: wescheme.words,
-  javascript: javascript.words,
-  python: python.words,
-  pyret: pyret.words,
-  css: css.words,
-  html: html.words,
-  rust: rust.words,
-  json: json.words,
-};
+export const WORDS: Record<Lang, string[]> = perLanguage((l) => l.soak.words);
 /** text for an edit box: the first four parse as a block in every language, the others are refused */
 export const BOX_TEXTS: string[] = [
   "42",
@@ -210,45 +166,15 @@ export function multiSnippet(rnd: Rnd, lang: Lang): string {
 const snip = (rnd: Rnd, lang: Lang): string =>
   rnd() < 0.3 ? multiSnippet(rnd, lang) : pick(rnd, SNIPPETS[lang]);
 /** text that does not parse (an unclosed bracket or string, a stray token): typed in text mode, then the editor is asked to go back to blocks */
-export const BROKEN: Record<Lang, string[]> = {
-  scheme: scheme.broken,
-  wescheme: wescheme.broken,
-  javascript: javascript.broken,
-  python: python.broken,
-  pyret: pyret.broken,
-  css: css.broken,
-  html: html.broken,
-  rust: rust.broken,
-  json: json.broken,
-};
+export const BROKEN: Record<Lang, string[]> = perLanguage((l) => l.soak.broken);
 export const COMMENT_WORDS = ["note", "a b c", "", "TODO: fix", "x; y"];
 export const SEARCH_WORDS = ["x", "f", "1", "define", "zzz", "("];
 
-const START: Record<Lang, string[]> = {
-  scheme: scheme.start,
-  wescheme: wescheme.start,
-  javascript: javascript.start,
-  python: python.start,
-  pyret: pyret.start,
-  css: css.start,
-  html: html.start,
-  rust: rust.start,
-  json: json.start,
-};
+const START: Record<Lang, string[]> = perLanguage((l) => l.soak.start);
 
 // ---- random programs, per language: valid, with some nesting, comments and blank lines ----
 
-const gen = {
-  scheme: scheme.program,
-  wescheme: wescheme.program,
-  javascript: javascript.program,
-  python: python.program,
-  pyret: pyret.program,
-  css: css.program,
-  html: html.program,
-  rust: rust.program,
-  json: json.program,
-};
+const gen = perLanguage((l) => l.soak.program);
 
 // ---- chunks of real files (the corpora of scripts/corpus-lib.ts), cached in a file so that parallel workers do not each scan the repository ----
 
@@ -385,24 +311,12 @@ export function longDocs(engine: Engine = "jsdom"): number {
 }
 const LONG_MIN = 60;
 const LONG_MAX = 400;
-const COMMENT_LINE: Record<Lang, string> = {
-  scheme: scheme.comment,
-  wescheme: wescheme.comment,
-  javascript: javascript.comment,
-  python: python.comment,
-  pyret: pyret.comment,
-  css: css.comment,
-  html: html.comment,
-  rust: rust.comment,
-  json: json.comment,
-};
-const COMMENT_END: Partial<Record<Lang, string>> = {
-  css: ` ${css.commentEnd}`,
-  html: ` ${html.commentEnd}`,
-};
-export const WRAP: Partial<Record<Lang, (forms: string[]) => string>> = {
-  json: json.wrap,
-};
+const COMMENT_LINE: Record<Lang, string> = perLanguage((l) => l.soak.comment);
+const COMMENT_END: Partial<Record<Lang, string>> = perLanguage((l) =>
+  l.soak.commentEnd ? ` ${l.soak.commentEnd}` : undefined
+);
+export const WRAP: Partial<Record<Lang, (forms: string[]) => string>> =
+  perLanguage((l) => l.soak.wrap);
 /** the number of top-level forms (lines that start at column 0 with something that is not a closer or a comment) */
 export function topLevelForms(code: string): number {
   let n = 0;
@@ -552,17 +466,7 @@ const COMMON: Table = [
   ],
 ];
 /** what structured mode's typing step types or pastes: balanced and unbalanced fragments (stage D of doc/experiments/cm6-plain-mode.md) */
-export const TYPED: Record<Lang, string[]> = {
-  scheme: scheme.typed,
-  wescheme: wescheme.typed,
-  javascript: javascript.typed,
-  python: python.typed,
-  pyret: pyret.typed,
-  css: css.typed,
-  html: html.typed,
-  rust: rust.typed,
-  json: json.typed,
-};
+export const TYPED: Record<Lang, string[]> = perLanguage((l) => l.soak.typed);
 /** wider operations (forty-sixth round) that both engines run */
 const WIDE: Table = [
   // several forms pasted at the top level (a multi-line paste)
@@ -1157,6 +1061,19 @@ export interface Sequence {
   editor?: EditorChoice;
 }
 
+/** the language of `seed`: the first language whose own draw takes it, else `drawn`. No draw uses the sequence's `rnd` */
+function drawLanguage(seed: number, drawn: Lang): Lang {
+  const draws = LANGUAGES.filter((l) => l.draw).sort(
+    (a, b) => a.draw!.order - b.draw!.order
+  );
+  for (const { id, draw } of draws) {
+    const { times, plus, chance, from } = draw!;
+    if (from && from !== drawn) continue;
+    if (mulberry32(seed * times + plus)() < chance) return id;
+  }
+  return drawn;
+}
+
 /** the whole sequence of `seed`: its language, program, motion setting and steps. The same seed always gives the same sequence. */
 export function makeSequence(
   engine: Engine,
@@ -1166,25 +1083,7 @@ export function makeSequence(
 ): Sequence {
   const rnd = mulberry32(seed * 7919 + (engine === "jsdom" ? 1 : 2));
   const drawn = pick(rnd, DRAWN);
-  // (WeScheme: half of the Scheme draws, by a draw that does not use `rnd`, so that no other seed changes. Pyret: one seed in five, by a draw of its
-  // own as well, so that `rnd` runs as before and a seed that is not drawn for Pyret keeps the language and the sequence it had)
-  // (Rust: one seed in eight, by a draw of its own in front of all the others)
-  // (CSS: one seed in six, by a draw of its own in front of the others, so that every other seed is what it was)
-  const language =
-    opts.language ??
-    (mulberry32(seed * 89 + 59)() < 0.125
-      ? "rust"
-      : mulberry32(seed * 97 + 41)() < 0.16
-        ? "css"
-        : mulberry32(seed * 53 + 7)() < 0.2
-          ? "pyret"
-          : mulberry32(seed * 61 + 29)() < 1 / 6
-            ? "html"
-            : mulberry32(seed * 71 + 13)() < 1 / 8
-              ? "json"
-              : drawn === "scheme" && mulberry32(seed * 31 + 17)() < 0.5
-                ? "wescheme"
-                : drawn);
+  const language = opts.language ?? drawLanguage(seed, drawn);
   const code = randomProgram(language, rnd, engine);
   const motion = rnd() < (opts.motion ? 0.8 : 0.35) ? "full" : "reduced";
   const long = topLevelForms(code) > 60;

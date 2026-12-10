@@ -23,19 +23,11 @@
  * the chain through the editor. Minimised repros (delta-debugging on lines then characters) go to --out (default soak-results/parse-fuzz,
  * git-ignored) as JSON {language, before, edit, after, ...}. Seeded: the same --seed and --edits make the same edits.
  */
+import { perLanguage } from "../spec/languages";
 import * as fs from "fs";
 import * as path from "path";
 import { execSync } from "child_process";
 import { TreeFragment, type Parser, type Tree } from "@lezer/common";
-import { weschemeParser } from "@bootstrapworld/cmb6-wescheme";
-import { pyretParser } from "@bootstrapworld/cmb6-pyret";
-import { schemeParser } from "@bootstrapworld/cmb6-scheme";
-import { javascriptParser } from "@bootstrapworld/cmb6-javascript";
-import { pythonParser } from "@bootstrapworld/cmb6-python";
-import { htmlParser } from "@bootstrapworld/cmb6-html";
-import { jsonParser } from "@bootstrapworld/cmb6-json";
-import { cssParser } from "@bootstrapworld/cmb6-css";
-import { rustParser } from "@bootstrapworld/cmb6-rust";
 import { LANGS } from "../spec/steps";
 import {
   checkBlockEditor,
@@ -55,17 +47,9 @@ import {
 
 // ---------------------------------------------------------------- the comparison helpers (tested by spec/parse-fuzz.test.ts)
 
-export const PARSERS: Record<Lang, Parser> = {
-  scheme: schemeParser as unknown as Parser,
-  wescheme: weschemeParser as unknown as Parser,
-  javascript: javascriptParser as unknown as Parser,
-  python: pythonParser as unknown as Parser,
-  pyret: pyretParser as unknown as Parser,
-  html: htmlParser as unknown as Parser,
-  json: jsonParser as unknown as Parser,
-  css: cssParser as unknown as Parser,
-  rust: rustParser as unknown as Parser,
-};
+export const PARSERS: Record<Lang, Parser> = perLanguage(
+  (l) => l.parser as Parser
+);
 
 export interface Change {
   fromA: number;
@@ -576,233 +560,10 @@ const files = (lang: Lang): string[] => {
   return fileCache?.[lang] ?? [];
 };
 
-const COMMENTS: Record<Lang, { line: string; open: string; close: string }> = {
-  scheme: { line: ";", open: "#|", close: "|#" },
-  wescheme: { line: ";", open: "#|", close: "|#" },
-  javascript: { line: "//", open: "/*", close: "*/" },
-  python: { line: "#", open: '"""', close: '"""' },
-  pyret: { line: "#", open: "#|", close: "|#" },
-  html: { line: "<!--", open: "<!--", close: "-->" },
-  // (JSON has no comments: what is typed here is a mistake)
-  json: { line: "//", open: "/*", close: "*/" },
-  css: { line: "/*", open: "/*", close: "*/" },
-  rust: { line: "//", open: "/*", close: "*/" },
-};
-const OPENERS: Record<Lang, string[]> = {
-  scheme: ["#|", '"', "(", "[", "(define (f x"],
-  wescheme: ["#|", '"', "(", "[", "(define (f x"],
-  javascript: ["/*", '"', "`", "(", "{", "[", "function f(a, b) "],
-  python: ['"""', '"', "(", "[", "{", "def f(x):\n    if x:"],
-  pyret: ["#|", '"', "(", "[", "{", "fun f(x):\n  if x:"],
-  html: ["<!--", '<a href="', "<div>", "<ul><li>", "<script>", "<"],
-  json: ['"', "{", "[", '{"a": ', "/*"],
-  css: ["/*", '"', "(", "{", "@media screen {", "a { b: "],
-  rust: ["/*", '"', 'r#"', "(", "{", "fn f(x: u8) {\n    if x > 0 {"],
-};
-const TOKENS: Record<Lang, string[]> = {
-  scheme: [
-    "(",
-    ")",
-    "[",
-    "]",
-    '"',
-    "'",
-    ";",
-    "#|",
-    "|#",
-    "#;",
-    " ",
-    "\n",
-    "\n  ",
-    "x",
-    "(f x)",
-    "\\",
-  ],
-  wescheme: [
-    "(",
-    ")",
-    "[",
-    "]",
-    '"',
-    "'",
-    ";",
-    "#|",
-    "|#",
-    "#;",
-    " ",
-    "\n",
-    "\n  ",
-    "x",
-    "(f x)",
-    "\\",
-  ],
-  javascript: [
-    "(",
-    ")",
-    "[",
-    "]",
-    "{",
-    "}",
-    '"',
-    "'",
-    "`",
-    "/*",
-    "*/",
-    "//",
-    ";",
-    "\n",
-    "\n  ",
-    " ",
-    "=>",
-    "x",
-    "function f(a) ",
-    "else ",
-    "{}",
-  ],
-  python: [
-    "(",
-    ")",
-    "[",
-    "]",
-    "{",
-    "}",
-    '"',
-    "'",
-    '"""',
-    "#",
-    ":",
-    "\n",
-    "\n    ",
-    "\n  ",
-    "\n\t",
-    "    ",
-    " ",
-    "else:",
-    "def f(x):",
-    "return ",
-    "\\\n",
-    "x",
-  ],
-  pyret: [
-    "(",
-    ")",
-    "[",
-    "]",
-    "{",
-    "}",
-    '"',
-    "'",
-    "#",
-    "#|",
-    "|#",
-    ":",
-    "::",
-    "\n",
-    "\n  ",
-    " ",
-    "end",
-    "else:",
-    "fun f(x):",
-    "lam(x):",
-    "x",
-    "| ",
-  ],
-  json: [
-    "{",
-    "}",
-    "[",
-    "]",
-    ",",
-    ":",
-    '"',
-    "\\",
-    " ",
-    "\n",
-    "\n  ",
-    "1",
-    "true",
-    "null",
-    '"k": 1',
-    "[]",
-  ],
-  html: [
-    "<",
-    ">",
-    "/",
-    "</",
-    '"',
-    "'",
-    "=",
-    " ",
-    "\n",
-    "\n  ",
-    "x",
-    "<b>x</b>",
-    "<br>",
-    "<!--",
-    "-->",
-    "&",
-    "&amp;",
-    "<script>",
-    "</script>",
-  ],
-  rust: [
-    "(",
-    ")",
-    "[",
-    "]",
-    "{",
-    "}",
-    "<",
-    ">",
-    '"',
-    "'",
-    "'a",
-    'r#"',
-    "/*",
-    "*/",
-    "//",
-    ";",
-    ",",
-    "::",
-    "=>",
-    "|",
-    "#[",
-    "!",
-    "?",
-    "\n",
-    "\n    ",
-    " ",
-    "let ",
-    "else ",
-    "fn f() ",
-    "x",
-  ],
-  css: [
-    "(",
-    ")",
-    "{",
-    "}",
-    '"',
-    "'",
-    "/*",
-    "*/",
-    "//",
-    ":",
-    ";",
-    ",",
-    "@media ",
-    "!important",
-    "url(",
-    ".c",
-    "&",
-    "\n",
-    "\n  ",
-    " ",
-    "x",
-    "a { b: c }",
-  ],
-};
+const COMMENTS: Record<Lang, { line: string; open: string; close: string }> =
+  perLanguage((l) => l.fuzz.comments);
+const OPENERS: Record<Lang, string[]> = perLanguage((l) => l.fuzz.openers);
+const TOKENS: Record<Lang, string[]> = perLanguage((l) => l.fuzz.tokens);
 
 /** a long comment (10k to 14k chars) of the language, made of the document's own lines (commented-out code, as in the repros) */
 function longComment(lang: Lang, base: string, r: Rnd): string {

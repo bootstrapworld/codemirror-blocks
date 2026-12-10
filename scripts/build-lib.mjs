@@ -24,15 +24,15 @@ const only = process.argv.slice(2);
 // the order matters: the declarations of a language package are checked against the editor's
 const packages = [
   "cm6-blocks",
-  "cmb6-scheme",
-  "cmb6-javascript",
-  "cmb6-python",
-  "cmb6-html",
-  "cmb6-json",
-  "cmb6-wescheme",
-  "cmb6-pyret",
-  "cmb6-css",
-  "cmb6-rust",
+  // (the language packages, by name; one may import another that sorts before it)
+  ...fs
+    .readdirSync(path.join(root, "packages"))
+    .filter(
+      (p) =>
+        p !== "cm6-blocks" &&
+        fs.existsSync(path.join(root, "packages", p, "package.json"))
+    )
+    .sort(),
 ].filter((p) => only.length === 0 || only.includes(p));
 
 const packageName = (spec) =>

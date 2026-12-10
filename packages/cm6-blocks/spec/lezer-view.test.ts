@@ -9,7 +9,7 @@ import {
   InternalOptions,
 } from "../src/lezer-view";
 import type { BNode } from "../src/types";
-import { BIG } from "../demo/samples";
+import { perLanguage } from "./languages";
 import { LANGS, mulberry32, randomStep } from "./steps";
 
 const zeroRect = {
@@ -213,7 +213,12 @@ describe("fuzzer", () => {
       fuzz(
         name,
         LANGS[name],
-        [BIG[name].split("\n").slice(0, 70).join("\n")],
+        [
+          perLanguage((l) => l.constructs)
+            [name].split("\n")
+            .slice(0, 70)
+            .join("\n"),
+        ],
         Number(process.env.CMB_BIGSEEDS) || 20
       );
     }
