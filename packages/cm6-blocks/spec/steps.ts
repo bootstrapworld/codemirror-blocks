@@ -15,6 +15,7 @@ import {
 import { pythonParser, pythonTable } from "@bootstrapworld/cmb6-python";
 import { weschemeParser, weschemeTable } from "@bootstrapworld/cmb6-wescheme";
 import { pyretParser, pyretTable } from "@bootstrapworld/cmb6-pyret";
+import { cssParser, cssTable } from "@bootstrapworld/cmb6-css";
 import type { BNode } from "../src/types";
 
 export type Lang = {
@@ -24,6 +25,36 @@ export type Lang = {
   words: string[];
 };
 export const LANGS: Record<string, Lang> = {
+  css: {
+    opts: {
+      parser: cssParser as never,
+      table: cssTable,
+      freezeTrees: true,
+      detectStale: true,
+    },
+    start: [
+      "a {\n  color: red;\n  margin: 0 auto;\n}\n.box > p:hover {\n  width: calc(100% - 10px);\n}\nh1 {}",
+      "@media screen {\n  nav, main {\n    transition: opacity 1s, color 2s;\n  }\n}\n:root { --gap: 4px }",
+      "@keyframes fade {\n  from { opacity: 0 }\n  to { opacity: 1 }\n}\nh1 { background: rgb(0, 0, 0) !important }",
+    ],
+    // (some are rules, which may go at the top, and some values, which may not)
+    snippets: ["a { b: c }", "p {}", "red", "10px", "color: red"],
+    words: [
+      "(",
+      ")",
+      " ",
+      "\n",
+      "x",
+      "12",
+      "{",
+      "}",
+      ";",
+      ":",
+      ",",
+      '"',
+      "/*c*/",
+    ],
+  },
   scheme: {
     opts: {
       parser: schemeParser as never,
@@ -187,21 +218,25 @@ export function mulberry32(seed: number): () => number {
 
 /**
  * a block and what is in it as plain data (kind, text, slots), leaving out the blocks in `skip` and the comments (a comment is not counted,
- * and one left alone in an emptied list is no node at all: `f((a) =>//c` is `f(() =>//c` with the comment gone from the parameters)
+ * and one left alone in an emptied list is no node at all: `f((a) =>//c` is `f(() =>//c` with the comment gone from the parameters).
+ * CSS draws a list by whether it has commas: its blocks are of another kind then (`comma-call`), and a run of several values between two
+ * commas is a `group`. Removing the last comma, or all but one value of a run, takes those away, so neither is compared.
  */
 export function shape(
   n: BNode,
   skip: Set<BNode> | ((c: BNode) => boolean)
 ): unknown {
   const skipped = typeof skip === "function" ? skip : (c: BNode) => skip.has(c);
+  const kept = (nodes: readonly BNode[]): BNode[] =>
+    nodes
+      .filter((c) => !skipped(c) && c.kind !== "comment")
+      .flatMap((c) => (c.kind === "group" ? kept(c.slots[0].nodes) : [c]));
   return [
-    n.kind,
+    n.kind.replace(/^comma-/, ""),
     n.value ?? null,
     n.slots.map((sl) => [
       sl.name,
-      sl.nodes
-        .filter((c) => !skipped(c) && c.kind !== "comment")
-        .map((c) => shape(c, skipped)),
+      kept(sl.nodes).map((c) => shape(c, skipped)),
     ]),
   ];
 }

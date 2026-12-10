@@ -18,7 +18,7 @@
  * sends SIGINT to the pid in the lock (never to a guessed one) and waits until it is gone; Ctrl-C and `kill <pid>` (SIGINT, SIGTERM) are the
  * same clean stop: no new batches, the running ones finish (a second signal ends them now), then the summary is written.
  *
- * WHAT IT COVERS. Two engines, random language per sequence (scheme, wescheme, javascript, python, pyret) and a random program per sequence (a hand-written
+ * WHAT IT COVERS. Two engines, random language per sequence (scheme, wescheme, javascript, python, pyret, css) and a random program per sequence (a hand-written
  * one, a generated one, or a piece of a real file from the corpora of scripts/corpus-lib.ts); the step lists are plain data (spec/soak-gen.ts).
  *   jsdom     (spec/soak-jsdom.ts)   the editor's real API and key handlers: keys, edit boxes (accepted and refused text), comments, collapse
  *                                    and expand, text/blocks toggle, undo and redo, search, text edits, top-level typing and paste (the
@@ -57,7 +57,7 @@
  *   --jsdom | --e2e      only that engine (default: both; --e2e is Chromium)
  *   --alternate          jsdom, plus ONE Chromium batch at a time, every --e2e-every (20th) batch (instead of both at once)
  *   --motion             Chromium only, with the text/blocks toggle favoured and motion on in most sequences; results in soak-results/motion
- *   --language L         scheme, wescheme, javascript, python or pyret (default: random per sequence)
+ *   --language L         scheme, wescheme, javascript, python, pyret or css (default: random per sequence)
  *   --long-docs F        the fraction F (0 to 1) of sequences that start from a LONG document of 60 to 400 top-level forms (default 0.18 for jsdom, 0.4 for Chromium; one value sets both engines; 0 or
  *                        --no-long-docs: only small programs). A long document gets fewer steps, and in Chromium more scrolling
  *   --seed N             start there (it resumes where it stopped by default); --fresh forgets the saved progress

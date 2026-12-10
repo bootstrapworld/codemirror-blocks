@@ -36,6 +36,7 @@ export interface BlockRow {
     take: string[] | "*";
     /** the text between the children is drawn as pieces (see `Slot.pieces`) */ pieces?: boolean;
     /** text put before a node written into this slot when it was missing (`" = "`) */ before?: string;
+    /** a list that cannot be empty (a CSS rule's selectors): deleting all of it leaves the blank */ required?: boolean;
   }[];
   leaf?: boolean; // a value: its source text is its value
   /** only a block when it is a direct child of the tree's top (comments: not inside other blocks) */
@@ -51,6 +52,10 @@ export interface BlockRow {
    *    blocks after it, up to the next token;
    *  - `sep`: groups of the blocks between bare `sep` tokens (the `,` of a dict: key and value).
    * Blocks before the first token go to the node's own slots as usual.
+   *
+   * With `sep`: `within` names a child of the node whose tokens and blocks are the grouped ones (a call's `ArgList`; blocks outside it stay
+   * with the node's own slots), `after` a token before which blocks stay with them (the `:` of a CSS declaration), and `bare` puts a group
+   * of one block into the slot as that block, with no group around it.
    */
   groups?: {
     slot: string;
@@ -58,6 +63,9 @@ export interface BlockRow {
     tokens?: string[];
     sep?: string;
     /** chunks that follow one of these tokens (`from`) stay with the node's own slots */ own?: string[];
+    within?: string;
+    after?: string;
+    bare?: boolean;
   };
   /** EXPERIMENTAL (may change after 1.0).
    * The node is a flat run of tokens whose parts Lezer gives no node (Python's `import a.b as c, d`): its children are cut at the
@@ -163,6 +171,12 @@ export interface BlockTable {
    * block of table row `row` (its parts tagged "PairName", "PairType" (what came from a `TypeDef`), "PairValue" for the slots to take).
    */
   pairs?: Record<string, { op: string; row: string }>;
+  /** EXPERIMENTAL (may change after 1.0).
+   * Lezer nodes that are not blocks themselves but hold runs of children that the grammar gives no node (the steps of a CSS `@keyframes`:
+   * selectors and their braces). Keyed by the Lezer node name: the blocks up to and including a child named `end` are ONE block of table
+   * row `row`, from the first of them to the end of that child (comments before the first stay outside).
+   */
+  runs?: Record<string, { end: string; row: string }>;
   /** how elements of a list are separated, by list-slot name or node kind */
   separators?: Record<string, string>;
   /** OPTIONAL: the row (a key of `nodes`) of a Lezer node whose name alone does not say it; undefined: the node's name */
@@ -424,7 +438,9 @@ export function lezerLanguage(
         out.push({ node: c, key: "@opaque", path });
       else if (c.firstChild) {
         const pr = table.pairs?.[c.name];
+        const run = table.runs?.[c.name];
         if (pr) pairCands(c, pr, [...path, c.name], out, text);
+        else if (run) runCands(c, run, [...path, c.name], out, text);
         else collect(c, [...path, c.name], out, text);
       }
     }
@@ -496,6 +512,40 @@ export function lezerLanguage(
         members,
       });
     }
+  }
+
+  /** the candidates of a node whose runs of children are blocks of their own (see `BlockTable.runs`) */
+  function runCands(
+    n: SyntaxNode,
+    run: { end: string; row: string },
+    path: string[],
+    out: Cand[],
+    text: string
+  ): void {
+    const sub: Cand[] = [];
+    collect(n, [], sub, text);
+    const ends: SyntaxNode[] = [];
+    for (let c = n.firstChild; c; c = c.nextSibling)
+      if (c.name === run.end) ends.push(c);
+    let i = 0;
+    for (const end of ends) {
+      const members: Cand[] = [];
+      for (; i < sub.length && sub[i].node.from < end.to; i++)
+        if (!members.length && table.nodes[sub[i].key]?.kind === "comment")
+          out.push({ ...sub[i], path: [...path, ...sub[i].path] });
+        else members.push(sub[i]);
+      // (an `end` child that is looked through, with nothing in it, still ends the run)
+      const from = members.length ? members[0].node.from : end.from;
+      out.push({
+        node: { from, to: end.to, name: "Run" } as unknown as SyntaxNode,
+        key: run.row,
+        path: [...path, "Run"],
+        members,
+      });
+    }
+    // (what follows the last run: half-typed, as it is)
+    for (; i < sub.length; i++)
+      out.push({ ...sub[i], path: [...path, ...sub[i].path] });
   }
 
   /** a node of a row with `split`: its first child goes to the parent, the others make one block (see `BlockRow.split`) */
@@ -685,7 +735,9 @@ export function lezerLanguage(
     if (g) {
       rest = [];
       const toks: SyntaxNode[] = [];
-      for (let c = n.firstChild; c; c = c.nextSibling)
+      const inner = g.within ? n.getChild(g.within) : null;
+      const after = g.after ? n.getChild(g.after) : null;
+      for (let c = (inner ?? n).firstChild; c; c = c.nextSibling)
         if (g.tokens ? g.tokens.includes(c.name) : c.name === g.sep)
           toks.push(c);
       if (g.tokens) for (const t of toks) groups.push({ tok: t, members: [] });
@@ -693,6 +745,8 @@ export function lezerLanguage(
       for (const cd of cands) {
         if (g.tokens?.includes(cd.node.name)) continue; // the token itself (a keyword block by the table's kind rule)
         if (
+          (inner && (cd.node.from < inner.from || cd.node.to > inner.to)) ||
+          (after && cd.node.from < after.from) ||
           g.own?.includes(
             (cd.node as unknown as { prev?: string }).prev ?? "\0"
           )
@@ -716,6 +770,13 @@ export function lezerLanguage(
       const grow = table.nodes[g.row];
       for (const gr of groups) {
         if (!g.tokens && !gr.members.length) continue;
+        if (g.bare && gr.members.length === 1) {
+          const only = childOf(gr.members[0], text, offset);
+          only.parent = b;
+          only.slot = gs;
+          gs.nodes.push(only);
+          continue;
+        }
         const first = gr.tok ? gr.tok.from : gr.members[0].node.from;
         const last = gr.members.length
           ? gr.members[gr.members.length - 1].node.to

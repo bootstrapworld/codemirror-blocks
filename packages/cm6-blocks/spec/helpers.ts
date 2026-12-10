@@ -8,6 +8,7 @@ import {
   treeOf,
 } from "../src/lezer-view";
 import type { EditorState } from "@codemirror/state";
+import { cssParser, cssTable } from "@bootstrapworld/cmb6-css";
 import type { BNode } from "../src/types";
 import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
 import {
@@ -40,6 +41,10 @@ export const OPTS: Record<string, InternalOptions> = {
   javascript: { parser: javascriptParser as never, table: javascriptTable },
   python: { parser: pythonParser as never, table: pythonTable },
   pyret: { parser: pyretParser as never, table: pyretTable },
+};
+/** languages that `make` knows but whose programs have no calls, so the tests written around `OPTS` and `TEXT` do not iterate them */
+const MORE_OPTS: Record<string, InternalOptions> = {
+  css: { parser: cssParser as never, table: cssTable },
 };
 export const TEXT: Record<string, string> = {
   scheme: "(f 1 (g 2) 3)\n(h 4)\n(k 5)",
@@ -85,7 +90,7 @@ export function make(
   document.body.appendChild(parent);
   // (every node of every state is frozen: a write to a published tree throws where it is made)
   const ed = createBlockEditor(parent, text ?? TEXT[l], {
-    ...OPTS[l],
+    ...(OPTS[l] ?? MORE_OPTS[l]),
     freezeTrees: true,
     detectStale: true,
     ...extra,

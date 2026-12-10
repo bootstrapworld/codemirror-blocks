@@ -12,6 +12,8 @@ export interface SoakLanguage {
   start: string[];
   /** what starts a line comment */
   comment: string;
+  /** and what ends it, for a language with block comments only */
+  commentEnd?: string;
   /** what structured mode's typing step types or pastes */
   typed: string[];
   /** a random valid program */

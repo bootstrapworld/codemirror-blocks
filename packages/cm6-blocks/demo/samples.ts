@@ -1,5 +1,45 @@
 // EXPERIMENT: a larger program per language, with the constructs the tables are checked against.
 export const BIG: Record<string, string> = {
+  css: `/* a small style sheet with comments */
+@import url("fonts.css") screen;
+:root {
+  --accent: #3366cc;
+  --gap: 8px;
+}
+html, body {
+  margin: 0 auto !important;
+  font: 14px/1.5 "Open Sans", sans-serif;
+}
+nav > a:hover, .card h2::after {
+  color: var(--accent, black);
+  width: calc((100% - var(--gap)) / 2);
+  transition: color 0.2s ease, width 1s;
+  content: "x";
+}
+@media screen and (max-width: 600px) {
+  body {
+    font-size: 12px;
+  }
+  .card {
+    &:focus {
+      outline: none;
+    }
+    background: linear-gradient(to right, red 10%, blue);
+  }
+}
+@keyframes fade {
+  from { opacity: 0; }
+  50%, 75% { opacity: 0.5; }
+  to { opacity: 1; transform: translate(10px, 0) rotate(45deg); }
+}
+@font-face {
+  font-family: "A";
+  src: url(a.woff) format("woff");
+}
+@supports (display: grid) {
+  main { display: grid; }
+}
+`,
   pyret: `# a Pyret program with many forms
 include string-dict
 import lists as L
