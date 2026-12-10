@@ -131,6 +131,14 @@ export const pythonTable: BlockTable = {
       describe: "${object} at ${index}",
       slots: [one("object", ["#0"]), one("index", ["#1"])],
     },
+    // `a[1:2]`, `a[i, j]`: any number of parts, and a slice's colons are blocks too (without them `a[1:]` and `a[:1]` look alike)
+    Slice: {
+      kind: "index",
+      label: "slice",
+      describe: "${object} at ${index.colons| colon |}",
+      slots: [one("object", ["#0"]), list("index", "*")],
+    },
+    SliceColon: leaf("operator", "colon"),
     ReturnStatement: {
       kind: "return",
       label: "return",
@@ -389,6 +397,7 @@ export const pythonTable: BlockTable = {
     args: ", ",
     elements: ", ",
     items: ", ",
+    index: ", ",
     names: ", ",
     params: ", ",
     roots: "\n",
@@ -402,11 +411,15 @@ export const pythonTable: BlockTable = {
         ? "Kw"
         : n.name === "ImportStatement" && n.firstChild?.name === "from"
           ? "FromImport"
-          : n.name === "MemberExpression" && n.getChild("[")
-            ? "Index"
-            : n.name === "YieldStatement" && n.getChild("from")
-              ? "YieldFrom"
-              : undefined,
+          : n.name === ":" && n.parent?.name === "MemberExpression"
+            ? "SliceColon"
+            : n.name === "MemberExpression" && n.getChild("[")
+              ? n.getChild(":") || n.getChild(",")
+                ? "Slice"
+                : "Index"
+              : n.name === "YieldStatement" && n.getChild("from")
+                ? "YieldFrom"
+                : undefined,
   separatorFor: (slot, text) => {
     const line = lineSeparator()(slot, text);
     if (line !== undefined) return line;
