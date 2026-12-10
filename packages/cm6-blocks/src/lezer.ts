@@ -1348,7 +1348,7 @@ export function fillTemplate(
 }
 
 /**
- * JavaScript with no semicolons: a line that starts with `[`, `(` or a backtick goes on the statement before it (`1` + `[1, 2]` is
+ * JavaScript with no semicolons: a line that starts with `[`, `(`, a backtick, `+`, `-` or `/` goes on the statement before it (`1` + `[1, 2]` is
  * `1[1, 2]`). `changes` (non-overlapping, any order) are about to be made to `text`; where the result would put such a line after a
  * statement that has no `;`, at either end of a change, this gives the `;` that keeps them apart, as changes of the same text (an insert
  * at the end of the statement, or a `;` added to the end of the text a change inserts).
@@ -1382,7 +1382,12 @@ export function asiChanges(
         q = e < 0 ? out.length : e + 2;
       } else break;
     }
-    if (q >= out.length || !/[[(`]/.test(out[q])) return;
+    // (and one that starts with `+`, `-` or a `/` (a regular expression) is read as the rest of a sum or a quotient; `++` and `--` are not)
+    if (
+      q >= out.length ||
+      !/^([[(`/]|\+(?!\+)|-(?!-))/.test(out.slice(q, q + 2))
+    )
+      return;
     let p = q - 1;
     for (;;) {
       while (p >= 0 && /\s/.test(out[p])) p--;

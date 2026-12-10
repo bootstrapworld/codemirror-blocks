@@ -3059,16 +3059,36 @@ export function createBlockEditor(
   /** set while `refusePaste` asks what a paste would write: the change is caught, not dispatched */
   let dry: ((c: TextChange) => void) | null = null;
   const DRY = new Error("dry run");
+  /**
+   * Write `c`. JavaScript: with the `;` it needs not to run into its neighbours (`asiChanges`); `c` is then changed in place to where
+   * and what was written, for the callers that go on to find the new block.
+   */
   function dispatch(c: TextChange): void {
     if (dry) {
       dry(c);
       throw DRY;
     }
     stats.edits++;
+    c.insert ??= ""; // (a change that only deletes may have no `insert`)
+    const all =
+      table.lang === "javascript" ? asiChanges(currentText(), [c]) : [c];
+    // (which of the changes is `c`, perhaps with a `;` at its end; a `;` written before it moves it along)
+    const own = all.findIndex(
+      (x) => x.from === c.from && x.to === c.to && x.insert.startsWith(c.insert)
+    );
+    const shift = all
+      .slice(0, Math.max(own, 0))
+      .reduce((n, x) => n + x.insert.length - (x.to - x.from), 0);
+    const written = all[own]?.insert ?? c.insert;
     view.dispatch({
-      changes: c,
+      changes: all,
       annotations: [isolateHistory.of("full")],
       userEvent: "input.block",
+    });
+    Object.assign(c, {
+      from: c.from + shift,
+      to: c.to + shift,
+      insert: written,
     });
   }
   const currentText = () => view.state.doc.toString();
@@ -3364,7 +3384,13 @@ export function createBlockEditor(
   function dispatchAll(cs: TextChange[]): void {
     stats.edits++;
     view.dispatch({
-      changes: cs,
+      changes:
+        table.lang === "javascript"
+          ? asiChanges(
+              currentText(),
+              cs.map((c) => ({ ...c, insert: c.insert ?? "" }))
+            )
+          : cs,
       annotations: [isolateHistory.of("full")],
       userEvent: "input.block",
     });
