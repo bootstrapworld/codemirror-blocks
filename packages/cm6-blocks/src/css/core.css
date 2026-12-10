@@ -629,6 +629,13 @@
   }
 }
 
+/* room beside a top-level block for the drop caret that says "after this block" (see showDropLine in interact.ts), so that it does not lie on
+   the block's border, nor run into a block that follows on the same line */
+/* (the doubled class outweighs a language's own `margin` shorthand, as Scheme's) */
+.cm-editor .cm-line > .blocks-node.blocks-node {
+  margin-right: 4px;
+}
+
 /* a comment that goes with a block is not drawn as a block: its words are the popup of that block (the text it stands for is hidden) */
 .blocks-node.blocks-attached {
   display: none !important;

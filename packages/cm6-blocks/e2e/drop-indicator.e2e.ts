@@ -1,7 +1,7 @@
 import { expect, test, Page } from "@playwright/test";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-// While a block is dragged over bare whitespace, a thin caret shows where a drop would put it (class cm-dropCursor, CodeMirror's own drop-cursor class, out of the flow), at the start of the line where the block will land.
+// While a block is dragged over bare whitespace, a thin caret shows where a drop would put it (class cm-dropCursor, CodeMirror's own drop-cursor class, out of the flow), at the start of the line the block goes before, or at the end of the line it goes after.
 const TEXT = "(a 1)\n\n(b 2)\n(c 3) (d 4)";
 async function load(page: Page, text: string) {
   await page.goto("/index.html?lang=scheme");
@@ -58,18 +58,42 @@ test("over the blank line between blocks: a caret on it", async ({ page }) => {
   await expect(caret(page)).toHaveCount(0);
 });
 
-test("right of a line of text: a caret at the start of the line below", async ({
+// (the pointer beside a line: the caret is on THAT line, after its last block, never on the line under it)
+for (const [name, i] of [
+  ["the first line", 0],
+  ["the last line, after two blocks", 3],
+] as const)
+  test(`right of ${name}: a caret at its end, on the same line`, async ({
+    page,
+  }) => {
+    await load(page, TEXT);
+    const b = await top(page, i);
+    await start(page);
+    await page.mouse.move(b.x + 700, b.y + b.height / 2, { steps: 4 });
+    await expect(caret(page)).toHaveCount(1);
+    const l = (await caret(page).boundingBox())!;
+    expect(Math.abs(l.y - b.y)).toBeLessThan(10);
+    expect(l.y + l.height).toBeLessThan(b.y + b.height + 10);
+    expect(Math.abs(l.x - (b.x + b.width))).toBeLessThan(12);
+    await page.keyboard.press("Escape");
+    await expect(caret(page)).toHaveCount(0);
+  });
+
+test("right of a block of several lines: a caret beside it, not under it", async ({
   page,
 }) => {
-  await load(page, TEXT);
-  const a = await top(page, 0);
+  await load(page, "(a 1)\n(define (f x)\n  (if x\n      1\n      2))\n(b 2)");
+  const f = (await page
+    .locator(".cm-content .cm-line > .blocks-node")
+    .nth(1)
+    .boundingBox())!;
   await start(page);
-  await page.mouse.move(a.x + 700, a.y + a.height / 2, { steps: 4 });
+  await page.mouse.move(f.x + 700, f.y + f.height / 2, { steps: 4 });
   await expect(caret(page)).toHaveCount(1);
   const l = (await caret(page).boundingBox())!;
-  expect(Math.abs(l.y - (a.y + a.height))).toBeLessThan(14);
+  expect(Math.abs(l.y - f.y)).toBeLessThan(10);
+  expect(Math.abs(l.y + l.height - (f.y + f.height))).toBeLessThan(10);
   await page.keyboard.press("Escape");
-  await expect(caret(page)).toHaveCount(0);
 });
 
 test("below the last block: a caret under it, gone after the drop", async ({
@@ -109,15 +133,14 @@ test("the caret is where the block lands (right of a line of text)", async ({
   const c = (await caret(page).boundingBox())!;
   await page.mouse.up();
   await expect(caret(page)).toHaveCount(0);
-  // (the moved block is the last top-level block now: its box starts at the caret, on a line of its own)
+  // (the moved block is the last top-level block now, on a line of its own)
   const n = await page
     .locator('.cm-content [role="treeitem"]:has(> .blocks-args)')
     .count();
   const moved = await top(page, n - 1);
-  // (the caret stood at the bottom of the line of "(c 3) (d 4)": the block is on the line right below it, at its left edge; the lines above
-  // are shorter once the block has left them, so the heights are not compared)
+  // (the caret stood at the end of the line of "(c 3) (d 4)": the block is on the line right below it, at its left edge)
   expect(
     await page.evaluate(() => (window as any).demo.ed.view.state.doc.toString())
   ).toMatch(/\(c 3\) \(d 4\)\n\(a 1\)$/);
-  expect(Math.abs(moved.x - c.x)).toBeLessThan(20);
+  expect(moved.x).toBeLessThan(c.x);
 });

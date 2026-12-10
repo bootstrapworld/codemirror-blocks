@@ -1585,13 +1585,15 @@ export function attachInteraction(ed: EditorInternals): {
     },
   });
   /**
-   * The drop caret of a drop on bare whitespace: a thin caret where the block will START, out of the flow (absolute, in the editor's box), no
-   * pointer events, gone when the drag ends. The write puts the block on a line of its own (see `dropLineAt`): at the start of the line
-   * below the text ("below"), at the start of the line whose text it goes before ("above"), at the start of the blank line ("here"): so the
-   * caret stands at the left edge of that line, one line high, never at the pointer's own column.
+   * The drop caret of a drop on bare whitespace: a thin caret that says where the block will go, out of the flow (absolute, in the editor's
+   * box), no pointer events, gone when the drag ends. The write puts the block on a line of its own (see `dropLineAt`):
+   * - "above" the text of a line, or on a blank line: at the left edge of that line;
+   * - after the text of a line, with the pointer beside that line: at the END of that line, where the pointer is (it stood at the start of
+   *   the line below, which read as one line too low);
+   * - after the text of a line, with the pointer under all of it: at the left edge, under the line.
    */
   let dropLine: HTMLElement | null = null;
-  function showDropLine(at: number | null): void {
+  function showDropLine(at: number | null, y = 0): void {
     if (at == null) {
       dropLine?.remove();
       dropLine = null;
@@ -1601,9 +1603,15 @@ export function attachInteraction(ed: EditorInternals): {
     const c = ed.view.coordsAtPos(at);
     const s = c && ed.view.coordsAtPos(d.lineAt(at).from);
     if (!c || !s) return showDropLine(null);
-    const where = dropLineAt(d.toString(), at);
-    const lineH = Math.max(c.bottom - c.top, 8);
-    const top = where === "below" ? c.bottom : c.top;
+    let where: string = dropLineAt(d.toString(), at);
+    // (the side before `at`: the right edge of the block that ends there, not the start of what follows)
+    const end = where === "below" ? ed.view.coordsAtPos(at, -1) : null;
+    if (end && y <= end.bottom) where = "after";
+    const box = where === "after" ? end! : c;
+    // (2px into the right margin a top-level block has, core.css: flush against its border the caret could not be seen)
+    const left = where === "after" ? box.right + 2 : s.left;
+    const lineH = Math.max(box.bottom - box.top, 8);
+    const top = where === "below" ? box.bottom : box.top;
     // (CodeMirror's own drop cursor, `cm-dropCursor` (its extension `dropCursor()`): the same class, in the scroller, placed the way its
     // `readPos` does, so that the caret looks like any CodeMirror caret, theme and all; only the place is ours)
     const scroller = ed.view.scrollDOM;
@@ -1616,13 +1624,13 @@ export function attachInteraction(ed: EditorInternals): {
     }
     const { scaleX, scaleY } = ed.view;
     dropLine.dataset.where = where;
-    dropLine.style.left = `${(s.left - outer.left + scroller.scrollLeft * scaleX) / scaleX}px`;
+    dropLine.style.left = `${(left - outer.left + scroller.scrollLeft * scaleX) / scaleX}px`;
     dropLine.style.top = `${(top - outer.top + scroller.scrollTop * scaleY) / scaleY}px`;
     dropLine.style.height = `${lineH / scaleY}px`;
   }
   function retarget(d: { mark: Element | null }, x: number, y: number): void {
     const hit = targetAt(x, y, drag?.on ? drag.nodeId : null);
-    showDropLine(hit && "at" in hit.target ? hit.target.at : null);
+    showDropLine(hit && "at" in hit.target ? hit.target.at : null, y);
     if (hit?.mark !== d.mark) {
       d.mark?.classList.remove("blocks-drop-target", "blocks-drop-replace");
       hit?.mark?.classList.add("blocks-drop-target");
