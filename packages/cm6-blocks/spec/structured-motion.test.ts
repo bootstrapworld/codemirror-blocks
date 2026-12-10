@@ -238,6 +238,7 @@ const FOLDY: Record<string, string> = {
     "function f(x) {\n  if (x) {\n    g(x);\n  }\n  return h(x);\n}\nk(1);",
   python: "def f(a):\n    if a:\n        g(a)\n    return a\nf(1)",
   pyret: "fun f(a):\n  if a:\n    g(a)\n  else:\n    h(a)\n  end\nend\nk(1)",
+  html: '<div class="a">\n  <ul>\n    <li>one <b>two</b></li>\n  </ul>\n  <!-- c -->\n  <br>\n</div>\n<p>1</p>',
 };
 const rk = (r: { from: number; to: number }): string => `${r.from}-${r.to}`;
 /** the ranges of a block editor's blocks in the order of Down from the first block, one entry for blocks of the same range */

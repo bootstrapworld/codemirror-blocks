@@ -4,7 +4,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { BEEP_URL, WRAP_URL } from "../src/sounds";
 import { browserPlayer, SoundEvent, SoundName } from "../src/sound";
-import { make, TEXT } from "./helpers";
+import { make, TEXT, withCalls } from "./helpers";
 import { walk } from "../src/doc";
 import type { EditorInternals } from "../src/lezer-view";
 import type { BNode } from "../src/types";
@@ -354,5 +354,5 @@ describe.each(LANGS)("sounds: %s", (l) => {
 
 // every event of sound.ts has a test above or in search.test.ts (no-match, wrapped)
 test("TEXT is what these tests rely on", () => {
-  expect(Object.keys(TEXT)).toEqual(LANGS);
+  expect(Object.keys(TEXT).filter(withCalls)).toEqual(LANGS);
 });

@@ -10,8 +10,10 @@ export interface SoakLanguage {
   broken: string[];
   /** hand-written programs to start from */
   start: string[];
-  /** what starts a line comment */
+  /** what starts a line comment (a language with block comments only: what opens one) */
   comment: string;
+  /** what closes it, when a comment has to be closed */
+  commentEnd?: string;
   /** what structured mode's typing step types or pastes */
   typed: string[];
   /** a random valid program */

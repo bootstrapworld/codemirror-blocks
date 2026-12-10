@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 import { walk } from "../src/doc";
 import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
-import { make, OPTS } from "./helpers";
+import { make, OPTS, withCalls } from "./helpers";
 import type { BNode } from "../src/types";
 
 const textOf = (ed: EditorInternals) => ed.view.state.doc.toString();
@@ -56,39 +56,46 @@ describe("A2: a missing 'one' slot (zero-width blank) is filled where it belongs
   });
 });
 
-describe.each(Object.keys(OPTS))("A3: focus after Delete: %s", (l) => {
-  const key = (el: Element, k: string) =>
-    el.dispatchEvent(
-      new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })
-    );
-  /** select the block (Space), then Delete: the old editor deletes only what is selected */
-  const del = (el: Element, k = "Delete") => {
-    key(el, " ");
-    key(el, k);
-  };
-  const focusedText = (ed: EditorInternals) => {
-    const n = ed.focusedNode();
-    return n ? ed.view.state.doc.sliceString(n.from, n.to) : null;
-  };
-  const withText = (ed: EditorInternals, t: string) =>
-    all(ed).find(
-      (n) =>
-        ed.view.state.doc.sliceString(n.from, n.to) === t &&
-        n.kind !== "statement"
-    )!;
-  test("next sibling, else previous sibling, else parent", () => {
-    const ed = make(l);
-    ed.focusNode(withText(ed, "1"));
-    del(ed.renderer.element(ed.focusedNode()!), "Delete");
-    expect(focusedText(ed)).toBe(/scheme$/.test(l) ? "(g 2)" : "g(2)");
-    ed.focusNode(withText(ed, /scheme$/.test(l) ? "3" : "3"));
-    del(ed.renderer.element(ed.focusedNode()!), "Delete");
-    expect(focusedText(ed)).toBe(/scheme$/.test(l) ? "(g 2)" : "g(2)");
-    ed.focusNode(withText(ed, "4"));
-    del(ed.renderer.element(ed.focusedNode()!), "Delete");
-    expect(focusedText(ed)).toBe(
-      /scheme$/.test(l) ? "(h)" : l === "python" ? "h()" : "h()"
-    );
-    ok(ed);
-  });
-});
+describe.each(Object.keys(OPTS).filter(withCalls))(
+  "A3: focus after Delete: %s",
+  (l) => {
+    const key = (el: Element, k: string) =>
+      el.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: k,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+    /** select the block (Space), then Delete: the old editor deletes only what is selected */
+    const del = (el: Element, k = "Delete") => {
+      key(el, " ");
+      key(el, k);
+    };
+    const focusedText = (ed: EditorInternals) => {
+      const n = ed.focusedNode();
+      return n ? ed.view.state.doc.sliceString(n.from, n.to) : null;
+    };
+    const withText = (ed: EditorInternals, t: string) =>
+      all(ed).find(
+        (n) =>
+          ed.view.state.doc.sliceString(n.from, n.to) === t &&
+          n.kind !== "statement"
+      )!;
+    test("next sibling, else previous sibling, else parent", () => {
+      const ed = make(l);
+      ed.focusNode(withText(ed, "1"));
+      del(ed.renderer.element(ed.focusedNode()!), "Delete");
+      expect(focusedText(ed)).toBe(/scheme$/.test(l) ? "(g 2)" : "g(2)");
+      ed.focusNode(withText(ed, /scheme$/.test(l) ? "3" : "3"));
+      del(ed.renderer.element(ed.focusedNode()!), "Delete");
+      expect(focusedText(ed)).toBe(/scheme$/.test(l) ? "(g 2)" : "g(2)");
+      ed.focusNode(withText(ed, "4"));
+      del(ed.renderer.element(ed.focusedNode()!), "Delete");
+      expect(focusedText(ed)).toBe(
+        /scheme$/.test(l) ? "(h)" : l === "python" ? "h()" : "h()"
+      );
+      ok(ed);
+    });
+  }
+);

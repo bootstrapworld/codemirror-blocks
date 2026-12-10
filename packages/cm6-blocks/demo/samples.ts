@@ -1,5 +1,27 @@
 // EXPERIMENT: a larger program per language, with the constructs the tables are checked against.
 export const BIG: Record<string, string> = {
+  html: `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Constructs</title>
+    <style>p { color: teal }</style>
+  </head>
+  <body>
+    <!-- every kind of thing -->
+    <h1 id="top" class='big x' data-n=3 hidden>A &amp; B</h1>
+    <p>one <b>two</b> <i>three</i> four</p>
+    <ul>
+      <li><a href="#top">up</a></li>
+      <li><br></li>
+    </ul>
+    <input disabled value="">
+    <svg viewBox="0 0 1 1"><path d="M0 0" /></svg>
+    <textarea>a < b</textarea>
+    <script>if (a < b) f("</p>");</script>
+  </body>
+</html>
+`,
   pyret: `# a Pyret program with many forms
 include string-dict
 import lists as L

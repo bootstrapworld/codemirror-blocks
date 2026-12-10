@@ -113,7 +113,8 @@ The editor comes with no language. Each one is a package of its own, as
 CodeMirror's are (`@codemirror/lang-*`), and exports a parser, a `BlockTable`
 built on it and its translations:
 [`cmb6-scheme`](../cmb6-scheme/), [`cmb6-javascript`](../cmb6-javascript/),
-[`cmb6-python`](../cmb6-python/), [`cmb6-wescheme`](../cmb6-wescheme/) (a second
+[`cmb6-python`](../cmb6-python/), [`cmb6-html`](../cmb6-html/),
+[`cmb6-wescheme`](../cmb6-wescheme/) (a second
 Scheme mode) and [`cmb6-pyret`](../cmb6-pyret/).
 
 What a language package may import is `src/index.ts` (the package root):

@@ -7,7 +7,7 @@ import {
 } from "../src/lezer-view";
 import { replay, applyChanges } from "../src/activity";
 import { LANGS, mulberry32, randomStep } from "./steps";
-import { make, OPTS, TEXT } from "./helpers";
+import { make, OPTS, TEXT, withCalls } from "./helpers";
 import { walk } from "../src/doc";
 import type { BNode } from "../src/types";
 
@@ -380,7 +380,7 @@ describe.each(NAMES)("replay of a random session: %s", (name) => {
 });
 
 test("TEXT and OPTS are what these tests use", () => {
-  expect(Object.keys(OPTS)).toEqual(NAMES);
-  expect(Object.keys(TEXT)).toEqual(NAMES);
+  expect(Object.keys(OPTS).filter(withCalls)).toEqual(NAMES);
+  expect(Object.keys(TEXT).filter(withCalls)).toEqual(NAMES);
   void createBlockEditor;
 });

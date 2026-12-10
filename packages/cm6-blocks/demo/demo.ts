@@ -32,6 +32,7 @@ import {
 } from "@bootstrapworld/cmb6-wescheme";
 
 import { pyretEs, pyretParser, pyretTable } from "@bootstrapworld/cmb6-pyret";
+import { htmlEs, htmlParser, htmlTable } from "@bootstrapworld/cmb6-html";
 
 const LANGS = {
   scheme: {
@@ -115,6 +116,29 @@ check:
   area(rect(2, 3)) is 6
   total is 9
 end
+`,
+  },
+  html: {
+    opts: {
+      parser: htmlParser as never,
+      table: withLocales(htmlTable, { es: htmlEs }),
+    },
+    sample: `<!DOCTYPE html>
+<html>
+  <head>
+    <title>Fruit</title>
+  </head>
+  <body>
+    <!-- the list -->
+    <h1 id="top">Fruit &amp; nuts</h1>
+    <ul class="food">
+      <li>apples</li>
+      <li><a href="#pears">pears</a></li>
+    </ul>
+    <p>Ripe <b>in autumn</b>.</p>
+    <img src="fruit.png" alt="a basket">
+  </body>
+</html>
 `,
   },
   javascript: {

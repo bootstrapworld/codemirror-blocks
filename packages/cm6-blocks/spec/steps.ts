@@ -15,6 +15,7 @@ import {
 import { pythonParser, pythonTable } from "@bootstrapworld/cmb6-python";
 import { weschemeParser, weschemeTable } from "@bootstrapworld/cmb6-wescheme";
 import { pyretParser, pyretTable } from "@bootstrapworld/cmb6-pyret";
+import { htmlParser, htmlTable } from "@bootstrapworld/cmb6-html";
 import type { BNode } from "../src/types";
 
 export type Lang = {
@@ -171,6 +172,21 @@ export const LANGS: Record<string, Lang> = {
       '"',
       "# c\n",
     ],
+  },
+  html: {
+    opts: {
+      parser: htmlParser as never,
+      table: htmlTable,
+      freezeTrees: true,
+      detectStale: true,
+    },
+    start: [
+      '<h1 id="a">Title</h1>\n<p class="x">one <b>two</b> three</p>\n<br>',
+      "<ul>\n  <li>a</li>\n  <li>b</li>\n</ul>\n<p>done</p>\n",
+      "<div>\n  <!-- c -->\n  <img src=x alt>\n  <span></span>\n</div>",
+    ],
+    snippets: ["<b>x</b>", "<br>", "word", "<p></p>", "<!-- c -->"],
+    words: ["<", ">", "/", " ", "\n", "x", "<b>", "</b>", "=", '"', "<!--"],
   },
 };
 

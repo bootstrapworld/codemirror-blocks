@@ -32,6 +32,7 @@ import { pyretParser } from "@bootstrapworld/cmb6-pyret";
 import { schemeParser } from "@bootstrapworld/cmb6-scheme";
 import { javascriptParser } from "@bootstrapworld/cmb6-javascript";
 import { pythonParser } from "@bootstrapworld/cmb6-python";
+import { htmlParser } from "@bootstrapworld/cmb6-html";
 import { LANGS } from "../spec/steps";
 import {
   checkBlockEditor,
@@ -56,6 +57,7 @@ export const PARSERS: Record<Lang, Parser> = {
   javascript: javascriptParser as unknown as Parser,
   python: pythonParser as unknown as Parser,
   pyret: pyretParser as unknown as Parser,
+  html: htmlParser as unknown as Parser,
 };
 
 export interface Change {
@@ -573,6 +575,7 @@ const COMMENTS: Record<Lang, { line: string; open: string; close: string }> = {
   javascript: { line: "//", open: "/*", close: "*/" },
   python: { line: "#", open: '"""', close: '"""' },
   pyret: { line: "#", open: "#|", close: "|#" },
+  html: { line: "<!--", open: "<!--", close: "-->" },
 };
 const OPENERS: Record<Lang, string[]> = {
   scheme: ["#|", '"', "(", "[", "(define (f x"],
@@ -580,6 +583,7 @@ const OPENERS: Record<Lang, string[]> = {
   javascript: ["/*", '"', "`", "(", "{", "[", "function f(a, b) "],
   python: ['"""', '"', "(", "[", "{", "def f(x):\n    if x:"],
   pyret: ["#|", '"', "(", "[", "{", "fun f(x):\n  if x:"],
+  html: ["<!--", '<a href="', "<div>", "<ul><li>", "<script>", "<"],
 };
 const TOKENS: Record<Lang, string[]> = {
   scheme: [
@@ -689,6 +693,27 @@ const TOKENS: Record<Lang, string[]> = {
     "x",
     "| ",
   ],
+  html: [
+    "<",
+    ">",
+    "/",
+    "</",
+    '"',
+    "'",
+    "=",
+    " ",
+    "\n",
+    "\n  ",
+    "x",
+    "<b>x</b>",
+    "<br>",
+    "<!--",
+    "-->",
+    "&",
+    "&amp;",
+    "<script>",
+    "</script>",
+  ],
 };
 
 /** a long comment (10k to 14k chars) of the language, made of the document's own lines (commented-out code, as in the repros) */
@@ -699,6 +724,7 @@ function longComment(lang: Lang, base: string, r: Rnd): string {
   while (body.length < target)
     body += (lines.length ? pick(r, lines) : "x y z") + "\n";
   const c = COMMENTS[lang];
+  if (lang === "html") return `<!--\n${body.replace(/-->/g, "")}-->\n`;
   if (lang === "python")
     return r() < 0.5
       ? `# ${body.replace(/\n/g, " ")}\n`

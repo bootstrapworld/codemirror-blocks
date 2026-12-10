@@ -17,6 +17,7 @@ import {
 import { pythonParser, pythonTable } from "@bootstrapworld/cmb6-python";
 import { weschemeParser, weschemeTable } from "@bootstrapworld/cmb6-wescheme";
 import { pyretParser, pyretTable } from "@bootstrapworld/cmb6-pyret";
+import { htmlParser, htmlTable } from "@bootstrapworld/cmb6-html";
 
 const zeroRect = {
   x: 0,
@@ -34,12 +35,15 @@ if (!Range.prototype.getClientRects)
 if (!Range.prototype.getBoundingClientRect)
   Range.prototype.getBoundingClientRect = () => zeroRect as DOMRect;
 
+/** the languages whose programs are calls and values: HTML has neither, so the cases written about `f(1, g(2), 3)` leave it out */
+export const withCalls = (l: string): boolean => l !== "html";
 export const OPTS: Record<string, InternalOptions> = {
   scheme: { parser: schemeParser as never, table: schemeTable },
   wescheme: { parser: weschemeParser as never, table: weschemeTable },
   javascript: { parser: javascriptParser as never, table: javascriptTable },
   python: { parser: pythonParser as never, table: pythonTable },
   pyret: { parser: pyretParser as never, table: pyretTable },
+  html: { parser: htmlParser as never, table: htmlTable },
 };
 export const TEXT: Record<string, string> = {
   scheme: "(f 1 (g 2) 3)\n(h 4)\n(k 5)",
@@ -47,6 +51,7 @@ export const TEXT: Record<string, string> = {
   javascript: "f(1, g(2), 3);\nh(4);\nk(5);",
   python: "f(1, g(2), 3)\nh(4)\nk(5)",
   pyret: "f(1, g(2), 3)\nh(4)\nk(5)",
+  html: "<p>one <b>two</b> three</p>\n<ul><li>4</li></ul>\n<p>5</p>",
 };
 /**
  * A structural snapshot of a tree, for the test that a state's tree is never written to: every node's id, kind, offsets, the id of its

@@ -39,8 +39,8 @@ export interface RenderStats {
 export function plainComment(raw: string): string {
   return raw
     .trim()
-    .replace(/^(#\||\/\*)/, "")
-    .replace(/(\|#|\*\/)$/, "")
+    .replace(/^(#\||\/\*|<!--)/, "")
+    .replace(/(\|#|\*\/|-->)$/, "")
     .replace(/^\s*(;+|\/\/+|#+)/, "")
     .trim();
 }

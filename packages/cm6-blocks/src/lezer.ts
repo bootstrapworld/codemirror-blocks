@@ -7,7 +7,7 @@
  * `keyword` says what is drawn at the head).
  */
 import { messagesOf, type Messages } from "./messages";
-import type { Parser, SyntaxNode, Tree } from "@lezer/common";
+import type { Parser, SyntaxNode, SyntaxNodeRef, Tree } from "@lezer/common";
 import { BlockNode, makeNode } from "./node";
 import type {
   BNode,
@@ -36,6 +36,7 @@ export interface BlockRow {
     take: string[] | "*";
     /** the text between the children is drawn as pieces (see `Slot.pieces`) */ pieces?: boolean;
     /** text put before a node written into this slot when it was missing (`" = "`) */ before?: string;
+    /** no comment can be written between this list's items (the attributes of a tag), so none is filed here */ noComments?: boolean;
   }[];
   leaf?: boolean; // a value: its source text is its value
   /** only a block when it is a direct child of the tree's top (comments: not inside other blocks) */
@@ -110,6 +111,25 @@ export interface BlockTable {
     text: string,
     changes: readonly TextChange[]
   ) => TextChange[];
+  /**
+   * OPTIONAL: whether `node` is a parse error although the parser did not mark it as one (an HTML closing tag that closes nothing).
+   * A damaged node is drawn as an "error" block, and counts as the parser's own errors do.
+   */
+  damaged?(node: SyntaxNodeRef): boolean;
+  /**
+   * OPTIONAL: sibling Lezer nodes of these names that follow one another are ONE leaf block of table row `row` (the text of HTML and the
+   * `&amp;` in it), without the blank space at its ends; a run of blank space alone is no block.
+   */
+  runs?: { names: string[]; row: string };
+  /**
+   * OPTIONAL: the change that writes `snippet` into the EMPTY list `slot` (`text` is the source its offsets are of); undefined: the editor's
+   * own rule, before the closing bracket of the owner.
+   */
+  emptyChange?(
+    slot: ReadonlySlot,
+    text: string,
+    snippet: string
+  ): TextChange | undefined;
   /** types drawn as their own text ("unknown" leaf) */
   opaque?: string[];
   /**
@@ -302,6 +322,13 @@ interface Cand {
   members?: Cand[];
 }
 
+/**
+ * Is `n` damage: a parse error of Lezer's, or what the table says is one (`BlockTable.damaged`)? A text of no length has nothing wrong
+ * with it, though a grammar whose top node needs content (HTML's) marks it with an error.
+ */
+export const isDamage = (table: BlockTable, n: SyntaxNodeRef): boolean =>
+  n.type.isError ? n.to > 0 || n.node.parent?.to !== 0 : !!table.damaged?.(n);
+
 /** the source text a node was built from (undefined if this adapter did not build it): the exact source of every node this adapter built (to print it again) */
 export const sourceOf = (n: BNode): string | undefined => n.src;
 /** the table key (or "@error" / "@opaque") a node was built from */
@@ -395,8 +422,37 @@ export function lezerLanguage(
     text: string,
     top = false
   ): void {
+    // a run of text nodes (`table.runs`): from its first character that is not blank to its last
+    let runFrom = -1;
+    let runTo = -1;
+    const flush = (): void => {
+      if (runFrom < 0) return;
+      const key = (table.runs as { row: string }).row;
+      const node = {
+        from: runFrom,
+        to: runTo,
+        name: key,
+      } as unknown as SyntaxNode;
+      const pre = top && topSkip ? topSkip(runFrom, runTo) : null;
+      out.push(
+        pre
+          ? { node, key: "@pre", path, pre }
+          : { node, key, path: [...path, key] }
+      );
+      runFrom = -1;
+    };
     for (let c = n.firstChild; c; c = c.nextSibling) {
-      if (c.type.isError) {
+      if (table.runs?.names.includes(c.name)) {
+        const s = text.slice(c.from, c.to);
+        const lead = s.length - s.trimStart().length;
+        if (lead < s.length) {
+          if (runFrom < 0) runFrom = c.from + lead;
+          runTo = c.from + s.trimEnd().length;
+        }
+        continue;
+      }
+      flush();
+      if (isDamage(table, c)) {
         out.push({ node: c, key: "@error", path });
         continue;
       }
@@ -428,6 +484,7 @@ export function lezerLanguage(
         else collect(c, [...path, c.name], out, text);
       }
     }
+    flush();
   }
 
   /** the candidates of a node whose comma items `name = value` are blocks of their own (see `BlockTable.pairs`) */
@@ -753,6 +810,7 @@ export function lezerLanguage(
       let best = Infinity;
       for (const s of b.slots) {
         if (s.kind !== "list" || s.glue) continue;
+        if (row.slots?.some((q) => q.name === s.name && q.noComments)) continue;
         const d = s.nodes.length
           ? Math.max(
               s.nodes[0].from - (cd.node.to + offset),
@@ -1337,6 +1395,8 @@ export function insertEmptyChange(
   table?: BlockTable
 ): TextChange {
   const o = slot.owner;
+  const own = table?.emptyChange?.(slot, text, snippet);
+  if (own) return own;
   // a list with no brackets of its own (a `split`'s rest): right after its place, after a space
   if (table && table.nodes[o.rowKey ?? ""]?.openList)
     return { from: o.to, to: o.to, insert: " " + snippet };

@@ -205,7 +205,9 @@ export function balanceOf(
   text: string,
   table: Written
 ): { free: number[]; open: string[] } {
-  const { lineComment = "//", syntax = {} } = table;
+  const { syntax = {} } = table;
+  // (no line comment given: `//`, unless the language has only block comments)
+  const lineComment = table.lineComment ?? (syntax.blockComment ? "" : "//");
   const { brackets } = pairsOf(syntax);
   const {
     blockComment,
@@ -223,7 +225,7 @@ export function balanceOf(
     if (blockComment && text.startsWith(blockComment[0], i)) {
       const e = text.indexOf(blockComment[1], i + blockComment[0].length);
       i = e < 0 ? n : e + blockComment[1].length;
-    } else if (text.startsWith(lineComment, i)) {
+    } else if (lineComment && text.startsWith(lineComment, i)) {
       const e = text.indexOf("\n", i);
       i = e < 0 ? n : e + 1;
     } else if (charLiterals && text.startsWith("#\\", i)) {

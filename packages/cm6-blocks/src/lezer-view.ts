@@ -63,6 +63,7 @@ import {
   fillTemplate,
   insertChange,
   insertEmptyChange,
+  isDamage,
   LezerLanguage,
   lezerLanguage,
   localesOf,
@@ -462,12 +463,16 @@ interface PatchList {
   ops: (() => void)[];
   prev: PatchList | null;
 }
-const errorsOf = (tree: Tree, from = 0): [number, number][] => {
+const errorsOf = (
+  table: BlockTable,
+  tree: Tree,
+  from = 0
+): [number, number][] => {
   const out: [number, number][] = [];
   tree.iterate({
     from,
     enter: (n) => {
-      if (n.type.isError) out.push([n.from, n.to]);
+      if (isDamage(table, n)) out.push([n.from, n.to]);
     },
   });
   return out;
@@ -1341,7 +1346,12 @@ export function createBlockEditor(
       .filter(([, r]) => r.kind === "comment")
       .map(([k]) => k)
   );
-  const SIGNS = [table.lineComment ?? "", "#|", "/*"].filter(Boolean);
+  const SIGNS = [
+    table.lineComment ?? "",
+    "#|",
+    "/*",
+    table.syntax?.blockComment?.[0] ?? "",
+  ].filter(Boolean);
   /**
    * Comments inside a block whose slots are all "one" (a Scheme `define`) are not blocks (there is no list to hold them): they are read from
    * the owner's text (the parser, run on that text alone, finds the comments; those inside a child are the child's) and stand for the
@@ -1710,7 +1720,7 @@ export function createBlockEditor(
         tree,
         fragments: TreeFragment.addTree(tree),
         roots: frozen,
-        errs: errorsOf(tree),
+        errs: errorsOf(table, tree),
         patches: null,
         ranks: IdMap.empty.batch((b) => {
           roots.forEach((r, i) => b.set(r.id, i));
@@ -1781,7 +1791,7 @@ export function createBlockEditor(
         let bad = false;
         tree.iterate({
           enter: (n) => {
-            if (n.type.isError) bad = true;
+            if (isDamage(table, n)) bad = true;
             return !bad;
           },
         });
@@ -1958,7 +1968,7 @@ export function createBlockEditor(
           from: Math.max(0, lo - 1),
           to: hi + 1,
           enter: (n) => {
-            if (n.type.isError) found = true;
+            if (isDamage(table, n)) found = true;
             return !found;
           },
         });
@@ -1971,7 +1981,7 @@ export function createBlockEditor(
         const merged = new Map<string, [number, number]>();
         // (all of the new tree's: an incremental parse can make an error before the first change, made by the text after it, in a root that no
         // change touches; that root is then not kept)
-        for (const e of errorsOf(tree)) merged.set(e[0] + ":" + e[1], e);
+        for (const e of errorsOf(table, tree)) merged.set(e[0] + ":" + e[1], e);
         errs = [...merged.values()].sort((x, y) => x[0] - y[0] || x[1] - y[1]);
         const oldB = lastAffected >= 0 ? toAt(lastAffected) : firstChangeA;
         const newB = tr.changes.mapPos(oldB, 1);
@@ -2094,7 +2104,7 @@ export function createBlockEditor(
           from,
           to,
           enter: (n) => {
-            if (n.type.isError) rootErrs.push([n.from, n.to]);
+            if (isDamage(table, n)) rootErrs.push([n.from, n.to]);
           },
         });
         rootErrs.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
@@ -2174,7 +2184,7 @@ export function createBlockEditor(
               from: r.from,
               to: r.to,
               enter: (n) => {
-                if (n.type.isError) errs.push([n.from, n.to]);
+                if (isDamage(table, n)) errs.push([n.from, n.to]);
               },
             });
       // touched roots: the old nodes are kept as far as they are the same (reconcile.ts)
@@ -4206,7 +4216,13 @@ export function createBlockEditor(
       const host = node.kind === "comment" ? node : ed.commentHost(node);
       const c = node.kind === "comment" ? node : commentOf(host);
       const t = words.replace(/\s+/g, " ").trim();
-      const prefix = table.lineComment ?? "#";
+      // (a language with no line comment, HTML, writes its block comment)
+      const around = table.syntax?.blockComment;
+      const prefix = table.lineComment ?? (around ? undefined : "#");
+      const written = (): string =>
+        prefix === undefined
+          ? `${around![0]} ${t} ${around![1]}`
+          : `${prefix} ${t}`;
       if (c) {
         if (!t) {
           if (slotOfN(c)) ed.removeNode(c);
@@ -4214,10 +4230,13 @@ export function createBlockEditor(
           return;
         }
         const raw = curText().slice(c.from, c.to);
-        const block = raw.startsWith(prefix)
-          ? null
-          : [raw.slice(0, 2), raw.slice(-2)];
-        const next = block ? `${block[0]} ${t} ${block[1]}` : `${prefix} ${t}`;
+        const block =
+          prefix !== undefined && raw.startsWith(prefix)
+            ? null
+            : around && raw.startsWith(around[0])
+              ? around
+              : [raw.slice(0, 2), raw.slice(-2)];
+        const next = block ? `${block[0]} ${t} ${block[1]}` : written();
         if (next !== raw) dispatch({ from: c.from, to: c.to, insert: next });
         return;
       }
@@ -4231,7 +4250,7 @@ export function createBlockEditor(
       dispatch({
         from: host.from,
         to: host.from,
-        insert: `${prefix} ${t}\n${indent}`,
+        insert: `${written()}\n${indent}`,
       });
     },
     collapse(node, on) {
@@ -5877,7 +5896,7 @@ export function checkBlockEditor(ed: EditorInternals): string[] {
     for (const t of [own, freshTree])
       t.iterate({
         enter: (n) => {
-          if (n.type.isError) errors = true;
+          if (isDamage(ed.language.table, n)) errors = true;
         },
       });
     // (Lezer puts a skipped comment in another node when it reads on from an old tree: inside the statement before it, which ends without a

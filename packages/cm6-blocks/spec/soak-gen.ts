@@ -45,17 +45,20 @@ import { soak as wescheme } from "../../cmb6-wescheme/spec/soak";
 import { soak as javascript } from "../../cmb6-javascript/spec/soak";
 import { soak as python } from "../../cmb6-python/spec/soak";
 import { soak as pyret } from "../../cmb6-pyret/spec/soak";
+import { soak as html } from "../../cmb6-html/spec/soak";
 export { pick, type Rnd };
 
-export type Lang = "scheme" | "wescheme" | "javascript" | "python" | "pyret";
+export type Lang =
+  "scheme" | "wescheme" | "javascript" | "python" | "pyret" | "html";
 export const LANG_NAMES: Lang[] = [
   "scheme",
   "wescheme",
   "javascript",
   "python",
   "pyret",
+  "html",
 ];
-/** the languages a sequence's language is drawn from when none is asked for: the three there were before WeScheme, so that the seeds of earlier soaks keep their language (a Scheme draw becomes WeScheme for half the seeds, and one seed in five is Pyret, each by a draw of its own: see `makeSequence`) */
+/** the languages a sequence's language is drawn from when none is asked for: the three there were before WeScheme, so that the seeds of earlier soaks keep their language (a Scheme draw becomes WeScheme for half the seeds, one seed in five is Pyret and one in six of the rest HTML, each by a draw of its own: see `makeSequence`) */
 const DRAWN: Lang[] = ["scheme", "javascript", "python"];
 export type Step = { op: string } & Record<string, unknown>;
 export type Engine = "jsdom" | "chromium";
@@ -151,6 +154,7 @@ export const SNIPPETS: Record<Lang, string[]> = {
   javascript: javascript.snippets,
   python: python.snippets,
   pyret: pyret.snippets,
+  html: html.snippets,
 };
 /** words for text edits: some make a program that does not parse (the editor must live with that) */
 export const WORDS: Record<Lang, string[]> = {
@@ -159,6 +163,7 @@ export const WORDS: Record<Lang, string[]> = {
   javascript: javascript.words,
   python: python.words,
   pyret: pyret.words,
+  html: html.words,
 };
 /** text for an edit box: the first four parse as a block in every language, the others are refused */
 export const BOX_TEXTS: string[] = [
@@ -191,6 +196,7 @@ export const BROKEN: Record<Lang, string[]> = {
   javascript: javascript.broken,
   python: python.broken,
   pyret: pyret.broken,
+  html: html.broken,
 };
 export const COMMENT_WORDS = ["note", "a b c", "", "TODO: fix", "x; y"];
 export const SEARCH_WORDS = ["x", "f", "1", "define", "zzz", "("];
@@ -201,6 +207,7 @@ const START: Record<Lang, string[]> = {
   javascript: javascript.start,
   python: python.start,
   pyret: pyret.start,
+  html: html.start,
 };
 
 // ---- random programs, per language: valid, with some nesting, comments and blank lines ----
@@ -211,6 +218,7 @@ const gen = {
   javascript: javascript.program,
   python: python.program,
   pyret: pyret.program,
+  html: html.program,
 };
 
 // ---- chunks of real files (the corpora of scripts/corpus-lib.ts), cached in a file so that parallel workers do not each scan the repository ----
@@ -227,6 +235,7 @@ const PARSERS: Record<Lang, string> = {
   javascript: "@lezer/javascript",
   python: "@lezer/python",
   pyret: "@bootstrapworld/cmb6-pyret",
+  html: "@lezer/html",
 };
 function parsesClean(lang: Lang, text: string): boolean {
   try {
@@ -350,12 +359,14 @@ const COMMENT_LINE: Record<Lang, string> = {
   javascript: javascript.comment,
   python: python.comment,
   pyret: pyret.comment,
+  html: html.comment,
 };
+const COMMENT_END: Partial<Record<Lang, string>> = { html: html.commentEnd };
 /** the number of top-level forms (lines that start at column 0 with something that is not a closer or a comment) */
 export function topLevelForms(code: string): number {
   let n = 0;
   for (const l of code.split("\n"))
-    if (/^[^\s)\]}]/.test(l) && !/^(;|\/\/|#(?![;|!]))/.test(l)) n++;
+    if (/^[^\s)\]}]/.test(l) && !/^(;|\/\/|#(?![;|!])|<!--|<\/)/.test(l)) n++;
   return n;
 }
 /**
@@ -382,7 +393,7 @@ export function longProgram(lang: Lang, rnd: Rnd): string {
     if (rnd() < 0.2) out.push("\n");
     if (rnd() < 0.1)
       out.push(
-        `${COMMENT_LINE[lang]} ${pick(rnd, ["note", "TODO", "a b c"])}\n`
+        `${COMMENT_LINE[lang]} ${pick(rnd, ["note", "TODO", "a b c"])}${COMMENT_END[lang] ? " " + COMMENT_END[lang] : ""}\n`
       );
   }
   return out.join("");
@@ -504,6 +515,7 @@ export const TYPED: Record<Lang, string[]> = {
   javascript: javascript.typed,
   python: python.typed,
   pyret: pyret.typed,
+  html: html.typed,
 };
 /** wider operations (forty-sixth round) that both engines run */
 const WIDE: Table = [
@@ -1114,9 +1126,11 @@ export function makeSequence(
     opts.language ??
     (mulberry32(seed * 53 + 7)() < 0.2
       ? "pyret"
-      : drawn === "scheme" && mulberry32(seed * 31 + 17)() < 0.5
-        ? "wescheme"
-        : drawn);
+      : mulberry32(seed * 61 + 29)() < 1 / 6
+        ? "html"
+        : drawn === "scheme" && mulberry32(seed * 31 + 17)() < 0.5
+          ? "wescheme"
+          : drawn);
   const code = randomProgram(language, rnd, engine);
   const motion = rnd() < (opts.motion ? 0.8 : 0.35) ? "full" : "reduced";
   const long = topLevelForms(code) > 60;
