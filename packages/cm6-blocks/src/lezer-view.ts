@@ -112,11 +112,28 @@ import { END_MESSAGE, errorsIn, explainError, place, refusal } from "./explain";
 import { Bail, compatible, reconcile, ReconcileEnv } from "./reconcile";
 import type { BNode, Doc, Slot, TextChange } from "./types";
 import coreCss from "./css/core.css";
+import statementsCssText from "./css/statements.css";
 
 /**
  * The editor's sheets go into the root its element is in (the document, or a shadow root), once each: a `<style data-cm6-blocks="core">` and
  * one for the language (`table.css`). Nothing else in the page is touched.
  */
+/**
+ * `css` with every selector under `:where(scope)`: the same specificity, but for that language only. The sheet of the statement languages
+ * (`statementsCss`) is part of each of their sheets, and the sheets of the languages a page has used stay in it, so a rule of it that was not
+ * scoped drew every other language too (a Scheme definition was a block, not a grid, once C++ had been on the page). No at-rules in it.
+ */
+export function scopeCss(css: string, scope: string): string {
+  return css.replace(/\/\*[\s\S]*?\*\//g, "").replace(
+    /([^{}]+)\{/g,
+    (_m, sel: string) =>
+      sel
+        .split(/,(?![^(]*\))/)
+        .map((x) => `${scope} ${x.trim()}`)
+        .join(", ") + " {"
+  );
+}
+
 export function injectSheets(
   el: Element,
   table: { lang?: string; css?: string }
@@ -136,7 +153,13 @@ export function injectSheets(
     host.appendChild(st);
   };
   put("core", coreCss);
-  put(table.lang ?? "lang", table.css);
+  // (the statement languages begin their sheet with the shared one)
+  const css =
+    table.lang && table.css?.startsWith(statementsCssText)
+      ? scopeCss(statementsCssText, `:where(.blocks-lang-${table.lang})`) +
+        table.css.slice(statementsCssText.length)
+      : table.css;
+  put(table.lang ?? "lang", css);
 }
 
 export interface InternalOptions extends BlockEditorOptions {

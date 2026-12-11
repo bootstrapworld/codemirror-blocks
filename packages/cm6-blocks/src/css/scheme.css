@@ -664,43 +664,6 @@
   content: none;
 }
 
-/* a comment that goes with a block: a balloon at its corner, and the words in a dark box while it has the focus */
-.blocks-lang-scheme .blocks-has-comment {
-  position: relative;
-}
-.blocks-lang-scheme .blocks-has-comment::before {
-  content: "\1F4AC";
-  position: absolute;
-  top: 3px;
-  right: -8px;
-  margin: 0;
-  font-size: 11px;
-  font-weight: normal;
-  line-height: 1;
-  color: #000;
-  transform: translate(40%, -50%);
-  pointer-events: none;
-  opacity: 0.5;
-  z-index: 3;
-}
-/* (the arrow of the box takes the place of the balloon while the block has focus) */
-.blocks-lang-scheme .blocks-has-comment:focus:not(.blocks-collapsed)::before {
-  content: "";
-  left: 100%;
-  right: auto;
-  top: -2px;
-  width: 0;
-  height: 0;
-  font-size: 14px;
-  transform: none;
-  opacity: 1;
-  z-index: 999;
-  border: 0.5em solid transparent;
-  border-right: 10px solid #444;
-}
-.blocks-lang-scheme .blocks-has-comment:focus.blocks-collapsed::before {
-  display: none;
-}
 /* a comment that goes with no block is a block of its own: dark, light text */
 .blocks-lang-scheme .blocks-node.blocks-comment {
   display: inline-block;

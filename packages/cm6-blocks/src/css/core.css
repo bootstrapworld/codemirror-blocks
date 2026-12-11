@@ -331,12 +331,42 @@
   color: #667;
 }
 
-/* a comment that goes with a block: a marker, and its words on hover (the title) and while the block has focus */
+/* a comment that goes with a block: a balloon badge at its top-right corner (in every language), and its words in the popup below while it has the focus */
+.blocks-has-comment {
+  position: relative; /* (the badge and the popup are placed against the block, not against the editor) */
+}
 .blocks-has-comment::before {
   content: "\1F4AC";
-  font-size: 0.95em;
+  position: absolute;
+  top: 3px;
+  right: -8px;
+  margin: 0;
+  font-size: 11px;
   font-weight: normal;
-  margin-right: 3px;
+  line-height: 1;
+  transform: translate(40%, -50%);
+  pointer-events: none;
+  opacity: 0.5;
+  text-shadow: 1px 2px 5px rgba(0, 0, 0, 1);
+  z-index: 3;
+}
+/* (while the block has focus, the arrow of the popup, pointing back at the block, takes the place of the balloon) */
+.blocks-has-comment:focus:not(.blocks-collapsed)::before {
+  content: "";
+  left: 100%;
+  right: auto;
+  top: -2px;
+  width: 0;
+  height: 0;
+  font-size: 14px;
+  transform: none;
+  opacity: 1;
+  z-index: 999;
+  border: 0.5em solid transparent;
+  border-right: 10px solid #444;
+}
+.blocks-has-comment:focus.blocks-collapsed::before {
+  display: none;
 }
 /* the popup with the comment: a span in the block, shown while the block has focus; it is held at the block's bottom edge and grows
    upwards (blocks-comment-above) where it would leave the editor; it never takes the pointer */
