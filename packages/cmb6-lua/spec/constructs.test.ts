@@ -250,7 +250,7 @@ test("the soak's programs parse", () => {
 test.each([
   // [program, what is done to the argument, the result]
   ['print"s"\n', null, "print()\n"],
-  ['f(1)\n"s"\n', null, "f(1)\n()\n"],
+  ['f(1)\n"s"\n', null, "f(1)()\n"],
   ["f{1}\n", null, "f()\n"],
   ['print"s"\n', "1", "print(1)\n"],
   ['print"s"\n', "'t'", "print't'\n"],
@@ -270,4 +270,24 @@ test("an argument added beside a string with no parentheses", () => {
   ed.insertText(ed.roots()[0].slots[1], 1, "2");
   expect(ed.view.state.doc.toString()).toBe('print("s", 2)\n');
   ed.destroy();
+});
+
+// (soak seeds 19837 and 23576: a comment at the start or end of a body was outside it, and could be read as one of the parameters)
+test.each([
+  "function f(a)\n  -- c\nend",
+  "function f(a) --[[ c ]] end",
+  "function f(a): number -- c\n  return a\nend",
+  "if a then\n  -- c\nend",
+  "if a then\n  f()\n  -- c\nelse\n  -- d\nend",
+  "repeat\n  -- c\nuntil a",
+  "while a do\n  -- c\nend",
+])("a body holds the comments in it: %j", (code) => {
+  expect(errorsIn(code)).toEqual([]);
+  const bad: string[] = [];
+  const walk = (n: BNode, slot: string) => {
+    if (n.kind === "comment" && slot !== "body") bad.push(slot);
+    n.slots.forEach((s) => s.nodes.forEach((c) => walk(c, s.name)));
+  };
+  language.parse(code).forEach((r) => walk(r, "root"));
+  expect(bad).toEqual([]);
 });

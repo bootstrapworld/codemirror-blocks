@@ -36,6 +36,7 @@ export const luaEs: Locale = {
     ),
     LineComment: L("comentario"),
     BlockComment: L("comentario"),
+    TailComment: L("comentario"),
 
     TypedName: L("nombre con tipo", "${name}, de tipo ${type}"),
     LocalDeclaration: L(

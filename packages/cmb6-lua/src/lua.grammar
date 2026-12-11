@@ -71,20 +71,22 @@ VarArg { "..." (":" Type)? }
 binding { DefName | TypedName }
 TypedName { DefName ":" Type }
 ReturnType { ":" (Type | TypePack) }
-// (the body of a function, with the `end` that closes it)
-Block { statements kw<"end"> }
+// (the body of a function, with the `end` that closes it. A body has to hold the comments at its start and end, which would else be
+// outside it: `bodyStart` is empty and starts the body at its first comment, and a comment that only a closing word follows is a
+// `TailComment`, a part of the body and not skipped, tokens.ts)
+Block { bodyStart? statements kw<"end"> }
 
 IfStatement { kw<"if"> expression ThenBlock ElseifClause* ElseBlock? kw<"end"> }
-ThenBlock { kw<"then"> statements }
+ThenBlock { kw<"then"> statements TailComment* }
 ElseifClause { kw<"elseif"> expression ThenBlock }
-ElseBlock { kw<"else"> statements }
+ElseBlock { kw<"else"> statements TailComment* }
 
 WhileStatement { kw<"while"> expression DoBlock }
 DoBlock { kw<"do"> statements kw<"end"> }
 DoStatement { DoBlock }
 
 RepeatStatement { RepeatBlock kw<"until"> expression }
-RepeatBlock { kw<"repeat"> statements }
+RepeatBlock { kw<"repeat"> statements TailComment* }
 
 NumericFor { kw<"for"> binding "=" expression "," expression ("," expression)? DoBlock }
 GenericFor { kw<"for"> commaList<binding> kw<"in"> commaList<expression> DoBlock }
@@ -197,7 +199,7 @@ ckw<term> { @extend[@name={term}]<identifier, term> }
 Boolean { @specialize<identifier, "true" | "false"> }
 Nil { kw<"nil"> }
 
-@external tokens long from "./tokens" { LongString, BlockComment, OpenComment }
+@external tokens long from "./tokens" { LongString, BlockComment, OpenComment, bodyStart, TailComment }
 
 @tokens {
   space { @whitespace+ }

@@ -44,7 +44,10 @@ function parenthesized(
         // the argument goes, or another takes its place
         const value = c.insert.trim();
         if (!value) {
-          if (c.from >= a.func) c.insert = "()";
+          if (c.from < a.func) continue;
+          c.insert = "()";
+          // (`print "s"` becomes `print()`)
+          if (!text.slice(a.func, c.from).trim()) c.from = a.func;
         } else if (c.from >= a.func && !standsAlone(value))
           c.insert = `(${c.insert})`;
       } else if (c.from === c.to && (c.from === a.from || c.from === a.to)) {

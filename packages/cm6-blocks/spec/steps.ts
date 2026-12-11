@@ -164,7 +164,12 @@ export function removeOracle(
   if (lists) {
     let at = 0;
     for (const n of [...gone].sort((a, b) => a.from - b.from)) {
-      expected += text.slice(at, n.from) + " ";
+      // (Lua: the string or table that is a call's whole argument list needs no `()`, which taking it out has to add: `f"x"`)
+      const bare =
+        ed.language.table.lang === "lua" &&
+        n.slot!.name === "args" &&
+        !/[(,]$/.test(text.slice(0, n.from).trimEnd());
+      expected += text.slice(at, n.from) + (bare ? "()" : " ");
       at = n.to;
     }
     expected += text.slice(at);

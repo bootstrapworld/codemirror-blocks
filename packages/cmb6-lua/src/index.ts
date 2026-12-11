@@ -129,6 +129,7 @@ export const luaTable: BlockTable = {
     ),
     LineComment: { ...leaf("comment", "comment"), topLevelOnly: true },
     BlockComment: { ...leaf("comment", "comment"), topLevelOnly: true },
+    TailComment: { ...leaf("comment", "comment"), topLevelOnly: true },
 
     TypedName: {
       kind: "typed",
