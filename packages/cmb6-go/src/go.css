@@ -1,52 +1,3 @@
-/* ---- Go: bodies, cases and fields in a column; the signs the blocks do not hold are drawn ----
-   (the words a slot has in front of it, `=`, `:=`, `range`, `else`, are drawn by the editor: the table's `before`) */
-.blocks-lang-go
-  :is(
-    .blocks-function,
-    .blocks-method,
-    .blocks-closure,
-    .blocks-type-definition
-  ) {
-  border-color: #b8860b;
-  background: #fdf6e3;
-}
-.blocks-lang-go
-  :is(
-    .blocks-declare,
-    .blocks-const,
-    .blocks-assign,
-    .blocks-send,
-    .blocks-field,
-    .blocks-field-value,
-    .blocks-parameter
-  ) {
-  border-color: #8a7fbf;
-  background: #f3f0fb;
-}
-.blocks-lang-go
-  :is(
-    .blocks-if,
-    .blocks-switch,
-    .blocks-case,
-    .blocks-for,
-    .blocks-go,
-    .blocks-defer
-  ) {
-  border-color: #4a9a5c;
-  background: #edf8f0;
-}
-.blocks-lang-go
-  :is(
-    .blocks-call,
-    .blocks-binary,
-    .blocks-unary,
-    .blocks-paren,
-    .blocks-cast,
-    .blocks-receive
-  ) {
-  border-color: #5b7fbf;
-  background: #eef3fb;
-}
 .blocks-lang-go :is(.blocks-item-list) > .blocks-args {
   display: block;
   margin-left: 0.6em;
@@ -122,4 +73,949 @@
 }
 .blocks-lang-go .blocks-index > [data-slot="max"]::before {
   content: ":";
+}
+/* ---- Go: nodes with typed pins ----
+   A function, a method or a type is a node: a coloured header bar (`func name`, `type Name`), a body in the middle, a hairline card around them.
+   Parameters and fields are PINS: a dot coloured by the family of the type, then `name : type`. The receiver is a pin along the top of the node, the
+   parameters are inputs on the left edge, the results outputs on the right edge (the last, an `error`, red). A `go` statement opens a side lane,
+   a `defer` sits on a strip that says when it runs. Everything stays nested, as the blocks are: nothing is drawn between separate nodes.
+   (Only background-color is set on blocks, so that the selection's tint, a background-image, stays.)
+   The family of a type is the class of its text (`blocks-literal-int`, ...): the table's `kindOf` gives each type name its family row. */
+.blocks-lang-go {
+  --go-int: #3b82f6;
+  --go-float: #06b6d4;
+  --go-string: #f59e0b;
+  --go-bool: #ec4899;
+  --go-collection: #8b5cf6;
+  --go-ref: #64748b;
+  --go-chan: #14b8a6;
+  --go-func: #d946ef;
+  --go-user: #10b981;
+  --go-error: #e5484d;
+  --go-hair: #c9d8dd;
+  --go-ink: #14313a;
+  --go-head: #00758f;
+  --go-head-h: 1.9em;
+  --go-recv-h: 1.55em;
+}
+/* ---- plain blocks: hairline chips ---- */
+.blocks-lang-go .blocks-compound {
+  border: 1px solid var(--go-hair);
+  border-radius: 5px;
+  background-color: #f7fbfc;
+  padding: 1px 4px;
+}
+.blocks-lang-go .blocks-value {
+  border: 1px solid var(--go-hair);
+  background-color: #fff;
+}
+.blocks-lang-go .blocks-operator {
+  border-left: 3px solid var(--go-acc, #8fa9b2);
+  color: var(--go-ink);
+}
+.blocks-lang-go
+  :is(
+    .blocks-call,
+    .blocks-binary,
+    .blocks-unary,
+    .blocks-paren,
+    .blocks-cast,
+    .blocks-receive,
+    .blocks-index,
+    .blocks-member,
+    .blocks-generic
+  ) {
+  --go-acc: #3b82f6;
+}
+.blocks-lang-go
+  :is(
+    .blocks-if,
+    .blocks-for,
+    .blocks-switch,
+    .blocks-case,
+    .blocks-jump,
+    .blocks-range
+  ) {
+  --go-acc: #0891b2;
+}
+.blocks-lang-go
+  :is(
+    .blocks-assign,
+    .blocks-return,
+    .blocks-send,
+    .blocks-composite,
+    .blocks-field-value
+  ) {
+  --go-acc: #7c5cbf;
+}
+.blocks-lang-go .blocks-literal-number {
+  color: #0b6b0b;
+}
+.blocks-lang-go .blocks-glue {
+  color: #8fa9b2;
+}
+.blocks-lang-go .blocks-literal-int {
+  color: var(--go-int, #3b82f6);
+}
+.blocks-lang-go .blocks-literal-float {
+  color: var(--go-float, #06b6d4);
+}
+.blocks-lang-go .blocks-literal-string {
+  color: var(--go-string, #f59e0b);
+}
+.blocks-lang-go .blocks-literal-bool {
+  color: var(--go-bool, #ec4899);
+}
+.blocks-lang-go .blocks-literal-collection {
+  color: var(--go-collection, #8b5cf6);
+}
+.blocks-lang-go .blocks-literal-ref {
+  color: var(--go-ref, #64748b);
+}
+.blocks-lang-go .blocks-literal-chan {
+  color: var(--go-chan, #14b8a6);
+}
+.blocks-lang-go .blocks-literal-func {
+  color: var(--go-func, #d946ef);
+}
+.blocks-lang-go .blocks-literal-user {
+  color: var(--go-user, #10b981);
+}
+.blocks-lang-go .blocks-literal-error {
+  color: var(--go-error, #e5484d);
+}
+.blocks-lang-go .blocks-type {
+  border-color: transparent;
+  background-color: transparent;
+  font-weight: 600;
+}
+.blocks-lang-go .blocks-literal-error {
+  font-weight: 700;
+}
+.blocks-lang-go
+  :is(.blocks-parameter, .blocks-field, .blocks-declare, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-int
+  ),
+.blocks-lang-go .blocks-type:has(> .blocks-literal-int) {
+  --go-pin: var(--go-int);
+}
+.blocks-lang-go
+  :is(.blocks-parameter, .blocks-field, .blocks-declare, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-float
+  ),
+.blocks-lang-go .blocks-type:has(> .blocks-literal-float) {
+  --go-pin: var(--go-float);
+}
+.blocks-lang-go
+  :is(.blocks-parameter, .blocks-field, .blocks-declare, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-string
+  ),
+.blocks-lang-go .blocks-type:has(> .blocks-literal-string) {
+  --go-pin: var(--go-string);
+}
+.blocks-lang-go
+  :is(.blocks-parameter, .blocks-field, .blocks-declare, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-bool
+  ),
+.blocks-lang-go .blocks-type:has(> .blocks-literal-bool) {
+  --go-pin: var(--go-bool);
+}
+.blocks-lang-go
+  :is(.blocks-parameter, .blocks-field, .blocks-declare, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-collection
+  ),
+.blocks-lang-go .blocks-type:has(> .blocks-literal-collection) {
+  --go-pin: var(--go-collection);
+}
+.blocks-lang-go
+  :is(.blocks-parameter, .blocks-field, .blocks-declare, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-ref
+  ),
+.blocks-lang-go .blocks-type:has(> .blocks-literal-ref) {
+  --go-pin: var(--go-ref);
+}
+.blocks-lang-go
+  :is(.blocks-parameter, .blocks-field, .blocks-declare, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-chan
+  ),
+.blocks-lang-go .blocks-type:has(> .blocks-literal-chan) {
+  --go-pin: var(--go-chan);
+}
+.blocks-lang-go
+  :is(.blocks-parameter, .blocks-field, .blocks-declare, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-func
+  ),
+.blocks-lang-go .blocks-type:has(> .blocks-literal-func) {
+  --go-pin: var(--go-func);
+}
+.blocks-lang-go
+  :is(.blocks-parameter, .blocks-field, .blocks-declare, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-user
+  ),
+.blocks-lang-go .blocks-type:has(> .blocks-literal-user) {
+  --go-pin: var(--go-user);
+}
+.blocks-lang-go
+  :is(.blocks-parameter, .blocks-field, .blocks-declare, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-error
+  ),
+.blocks-lang-go .blocks-type:has(> .blocks-literal-error) {
+  --go-pin: var(--go-error);
+}
+.blocks-lang-go
+  :is(.blocks-declare, .blocks-const):not(
+    :has(> [data-slot="type"] > .blocks-type)
+  ):has(> [data-slot="value"] > .blocks-value > .blocks-literal-number) {
+  --go-pin: var(--go-int);
+}
+.blocks-lang-go
+  :is(.blocks-declare, .blocks-const):not(
+    :has(> [data-slot="type"] > .blocks-type)
+  ):has(> [data-slot="value"] > .blocks-value > .blocks-literal-string) {
+  --go-pin: var(--go-string);
+}
+.blocks-lang-go
+  :is(.blocks-declare, .blocks-const):not(
+    :has(> [data-slot="type"] > .blocks-type)
+  ):has(> [data-slot="value"] > .blocks-value > .blocks-literal-boolean) {
+  --go-pin: var(--go-bool);
+}
+/* the pin: a dot, hollow for a pointer */
+.blocks-lang-go
+  :is(.blocks-parameter, .blocks-field)
+  > [data-slot="names"]::before,
+.blocks-lang-go :is(.blocks-declare, .blocks-const) > .blocks-operator::before,
+.blocks-lang-go
+  :is(.blocks-declare, .blocks-const):not(:has(> .blocks-operator))
+  > [data-slot="names"]::before,
+.blocks-lang-go
+  .blocks-results
+  > [data-slot="params"]
+  > .blocks-parameter
+  > [data-slot="type"]::after,
+.blocks-lang-go [data-slot="ret"] > .blocks-type::after {
+  content: "";
+  display: inline-block;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border-radius: 50%;
+  border: 2px solid var(--go-pin, #9ab);
+  background-color: var(--go-pin, #9ab);
+  vertical-align: middle;
+}
+.blocks-lang-go
+  .blocks-results
+  > [data-slot="params"]
+  > .blocks-parameter
+  > [data-slot="names"]::before {
+  content: none;
+}
+.blocks-lang-go
+  .blocks-results
+  > [data-slot="params"]
+  > .blocks-parameter
+  > [data-slot="type"]::after,
+.blocks-lang-go [data-slot="ret"] > .blocks-type::after {
+  margin: 0 -5px 0 6px;
+}
+.blocks-lang-go
+  :is(.blocks-parameter, .blocks-field):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-ref
+  )
+  > [data-slot="names"]::before,
+.blocks-lang-go
+  :is(.blocks-declare, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-ref
+  )
+  > .blocks-operator::before,
+.blocks-lang-go
+  :is(.blocks-parameter, .blocks-field):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-ref
+  )
+  > [data-slot="type"]::after,
+.blocks-lang-go
+  [data-slot="ret"]
+  > .blocks-type:has(> .blocks-literal-ref)::after {
+  background-color: #fff;
+}
+/* pins: `name : type` in a row */
+.blocks-lang-go .blocks-node:is(.blocks-parameter, .blocks-field) {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background-color: transparent;
+  padding: 0 2px;
+}
+.blocks-lang-go
+  :is(.blocks-parameter, .blocks-field, .blocks-declare, .blocks-const)
+  > [data-slot="names"] {
+  display: inline-flex;
+  align-items: center;
+}
+.blocks-lang-go
+  :is(.blocks-parameter, .blocks-field)
+  > [data-slot="names"]
+  > .blocks-value {
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--go-ink);
+  font-weight: 600;
+  padding: 0 1px;
+}
+.blocks-lang-go
+  :is(.blocks-parameter, .blocks-field)
+  > [data-slot="names"]:has(> .blocks-node)
+  + [data-slot="type"]::before {
+  content: ":";
+  color: #8fa9b2;
+  margin: 0 4px 0 2px;
+}
+.blocks-lang-go .blocks-field > [data-slot="tag"] {
+  order: 3;
+  margin-left: 6px;
+}
+.blocks-lang-go .blocks-field > [data-slot="tag"] .blocks-value {
+  border-color: transparent;
+  background-color: transparent;
+  color: #8fa9b2;
+}
+.blocks-lang-go .blocks-field > [data-slot="type"] {
+  order: 2;
+}
+/* a var / const / := row: the pin is its first word, as in a labelled row */
+.blocks-lang-go :is(.blocks-declare, .blocks-const) {
+  background-color: #fff;
+  padding: 1px 6px 1px 4px;
+}
+.blocks-lang-go :is(.blocks-declare, .blocks-const) > .blocks-operator {
+  border-left: 0;
+  padding: 0 4px 0 0;
+  font-weight: 600;
+  color: #5d7d88;
+}
+/* ---- nodes: a function, a method, a type ----
+   One line of header (the keyword, the name, the generics), above it the receiver, then a row of inputs | body | outputs. The lines are the
+   lines of a wrapping flex row: `::after` is the break after the header. */
+.blocks-lang-go
+  .blocks-node:is(
+    .blocks-function,
+    .blocks-method:has(> .blocks-operator),
+    .blocks-type-definition
+  ):not(.blocks-collapsed) {
+  --go-head-c: var(--go-head);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  align-content: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0;
+  border: 1px solid var(--go-hair);
+  border-radius: 8px;
+  background-color: #fff;
+  box-shadow:
+    inset 0 calc(var(--go-top, 0em) + var(--go-head-h)) 0 var(--go-head-c),
+    0 1px 2px rgba(15, 40, 50, 0.08);
+}
+.blocks-lang-go .blocks-type-definition {
+  --go-head: #3b5a8c;
+}
+.blocks-lang-go .blocks-method:has(> [data-slot="receiver"]) {
+  --go-top: var(--go-recv-h);
+}
+.blocks-lang-go
+  .blocks-node:is(
+    .blocks-function,
+    .blocks-method:has(> .blocks-operator),
+    .blocks-type-definition
+  ):not(.blocks-collapsed)::after {
+  content: "";
+  order: 1;
+  flex: 0 0 100%;
+  height: 0;
+}
+.blocks-lang-go
+  .blocks-node:is(
+    .blocks-function,
+    .blocks-method:has(> .blocks-operator),
+    .blocks-type-definition
+  ):not(.blocks-collapsed)
+  > :is(.blocks-operator, [data-slot="name"], [data-slot="generics"]) {
+  order: 0;
+  display: flex;
+  align-items: center;
+  height: var(--go-head-h);
+  color: #fff;
+  white-space: nowrap;
+  margin: 0;
+}
+.blocks-lang-go
+  .blocks-node:is(
+    .blocks-function,
+    .blocks-method:has(> .blocks-operator),
+    .blocks-type-definition
+  ):not(.blocks-collapsed)
+  > .blocks-operator {
+  border-left: 0;
+  padding: 0 4px 0 10px;
+  color: #fff;
+}
+.blocks-lang-go
+  .blocks-node:is(
+    .blocks-function,
+    .blocks-method:has(> .blocks-operator),
+    .blocks-type-definition
+  ):not(.blocks-collapsed)
+  > :is([data-slot="name"], [data-slot="generics"])
+  .blocks-node {
+  margin-block: 0;
+  border-color: transparent;
+  background-color: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+.blocks-lang-go
+  .blocks-node:is(
+    .blocks-function,
+    .blocks-method:has(> .blocks-operator),
+    .blocks-type-definition
+  ):not(.blocks-collapsed)
+  > :is([data-slot="name"], [data-slot="generics"])
+  .blocks-literal {
+  color: #fff;
+}
+.blocks-lang-go
+  .blocks-node:is(
+    .blocks-function,
+    .blocks-method:has(> .blocks-operator),
+    .blocks-type-definition
+  ):not(.blocks-collapsed)
+  > [data-slot="name"]
+  .blocks-node {
+  font-weight: 700;
+  background-color: transparent;
+}
+.blocks-lang-go
+  .blocks-node:is(
+    .blocks-function,
+    .blocks-method:has(> .blocks-operator),
+    .blocks-type-definition
+  ):not(.blocks-collapsed)
+  > .blocks-glue {
+  order: 0;
+  display: flex;
+  align-items: center;
+  height: var(--go-head-h);
+  color: rgba(255, 255, 255, 0.75);
+}
+.blocks-lang-go
+  .blocks-node:is(
+    .blocks-function,
+    .blocks-method:has(> .blocks-operator),
+    .blocks-type-definition
+  ):not(.blocks-collapsed)
+  > .blocks-args
+  > .blocks-gap {
+  height: 1.1em;
+}
+/* a type that is a name, not a struct or an interface: it is on the header, after the name */
+.blocks-lang-go
+  .blocks-type-definition:not(.blocks-collapsed)
+  > [data-slot="type"]:not(:has(> .blocks-struct-type)) {
+  order: 0;
+  display: flex;
+  align-items: center;
+  height: var(--go-head-h);
+  white-space: nowrap;
+}
+.blocks-lang-go
+  .blocks-type-definition:not(.blocks-collapsed)
+  > [data-slot="type"]:not(:has(> .blocks-struct-type))
+  .blocks-type {
+  margin-block: 0;
+  border-color: transparent;
+  background-color: rgba(255, 255, 255, 0.14);
+}
+.blocks-lang-go
+  .blocks-type-definition:not(.blocks-collapsed)
+  > [data-slot="type"]:not(:has(> .blocks-struct-type))
+  .blocks-literal {
+  color: #fff;
+}
+.blocks-lang-go
+  .blocks-type-definition:not(.blocks-collapsed)
+  > [data-slot="type"]:has(> .blocks-struct-type) {
+  order: 3;
+  flex: 1 1 auto;
+  min-width: 100%;
+  display: block;
+  height: auto;
+  white-space: normal;
+}
+/* the receiver: a pin along the top */
+.blocks-lang-go .blocks-method:not(.blocks-collapsed) > [data-slot="receiver"] {
+  order: -1;
+  flex: 0 0 100%;
+  display: flex;
+  align-items: center;
+  height: var(--go-recv-h);
+  padding: 0 10px;
+  border-radius: 7px 7px 0 0;
+  background-color: #e3f3f7;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.5);
+  box-sizing: border-box;
+}
+.blocks-lang-go .blocks-receiver {
+  border: 0;
+  background-color: transparent;
+  padding: 0;
+  margin: 0;
+  display: inline-flex;
+}
+.blocks-lang-go .blocks-receiver::before,
+.blocks-lang-go .blocks-receiver::after {
+  content: none;
+}
+.blocks-lang-go .blocks-receiver > [data-slot="params"] {
+  display: inline-flex;
+}
+.blocks-lang-go .blocks-receiver > [data-slot="params"] > .blocks-node::after {
+  content: none;
+}
+.blocks-lang-go .blocks-receiver .blocks-parameter {
+  margin: 0;
+}
+.blocks-lang-go
+  .blocks-method:has(> [data-slot="receiver"])
+  > [data-slot="receiver"]::before {
+  content: "receiver";
+  font-size: 0.75em;
+  color: #5d7d88;
+  margin-right: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+/* the inputs: the pins on the left edge */
+.blocks-lang-go
+  :is(.blocks-function, .blocks-method:has(> .blocks-operator)):not(
+    .blocks-collapsed
+  )
+  > [data-slot="params"] {
+  order: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 3px 10px 3px 0;
+  min-width: 14px;
+}
+.blocks-lang-go
+  :is(.blocks-function, .blocks-method:has(> .blocks-operator)):not(
+    .blocks-collapsed
+  )
+  > [data-slot="params"]::before,
+.blocks-lang-go
+  :is(.blocks-function, .blocks-method:has(> .blocks-operator)):not(
+    .blocks-collapsed
+  )
+  > [data-slot="params"]::after {
+  content: none;
+}
+.blocks-lang-go
+  :is(.blocks-function, .blocks-method:has(> .blocks-operator)):not(
+    .blocks-collapsed
+  )
+  > [data-slot="params"]
+  > .blocks-parameter {
+  margin: 0 0 0 -5px;
+}
+.blocks-lang-go
+  :is(.blocks-function, .blocks-method:has(> .blocks-operator)):not(
+    .blocks-collapsed
+  )
+  > [data-slot="params"]
+  > .blocks-node::after {
+  content: none;
+}
+.blocks-lang-go
+  :is(.blocks-function, .blocks-method:has(> .blocks-operator)):not(
+    .blocks-collapsed
+  )
+  > [data-slot="params"]
+  > .blocks-gap {
+  align-self: stretch;
+  width: auto;
+  height: 4px;
+}
+/* the outputs: on the right edge; each result a pin, the dot after the type */
+.blocks-lang-go
+  :is(.blocks-function, .blocks-method:has(> .blocks-operator)):not(
+    .blocks-collapsed
+  )
+  > [data-slot="ret"] {
+  order: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 3px 0 3px 10px;
+  min-width: 14px;
+  margin-left: auto;
+}
+.blocks-lang-go
+  :is(.blocks-function, .blocks-method:has(> .blocks-operator)):not(
+    .blocks-collapsed
+  )
+  > [data-slot="ret"]
+  > .blocks-type {
+  margin: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+}
+.blocks-lang-go
+  :is(.blocks-function, .blocks-method:has(> .blocks-operator)):not(
+    .blocks-collapsed
+  )
+  > [data-slot="ret"]
+  > .blocks-gap {
+  align-self: stretch;
+  width: auto;
+  height: 4px;
+}
+.blocks-lang-go .blocks-results {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  border: 0;
+  background-color: transparent;
+  padding: 0;
+  margin: 0;
+}
+.blocks-lang-go .blocks-results::before,
+.blocks-lang-go .blocks-results::after {
+  content: none;
+}
+.blocks-lang-go .blocks-results > [data-slot="params"] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.blocks-lang-go .blocks-results > [data-slot="params"] > .blocks-parameter {
+  margin: 0 0 0 0;
+  padding: 0;
+}
+.blocks-lang-go
+  .blocks-results
+  > [data-slot="params"]
+  > .blocks-parameter
+  > [data-slot="names"]
+  > .blocks-value {
+  font-weight: 600;
+}
+.blocks-lang-go .blocks-results > [data-slot="params"] > .blocks-gap {
+  align-self: stretch;
+  width: auto;
+  height: 4px;
+}
+.blocks-lang-go .blocks-results > [data-slot="params"] > .blocks-node::after {
+  content: none;
+}
+/* the body, in the middle */
+.blocks-lang-go
+  :is(.blocks-function, .blocks-method:has(> .blocks-operator)):not(
+    .blocks-collapsed
+  )
+  > [data-slot="body"] {
+  order: 3;
+  flex: 1 1 auto;
+  min-width: 8em;
+  display: block;
+}
+.blocks-lang-go
+  :is(.blocks-function, .blocks-method:has(> .blocks-operator))
+  > [data-slot="body"]
+  > .blocks-block {
+  margin: 0;
+  padding: 4px 8px;
+  border: 0;
+  border-left: 1px dotted var(--go-hair);
+  border-right: 1px dotted var(--go-hair);
+  min-height: 1.6em;
+}
+.blocks-lang-go
+  :is(.blocks-function, .blocks-method:has(> .blocks-operator))
+  > [data-slot="body"]
+  > .blocks-block:only-child {
+  border: 0;
+}
+/* a function with no body: the pins only */
+.blocks-lang-go
+  :is(.blocks-function, .blocks-method:has(> .blocks-operator)):not(
+    .blocks-collapsed
+  ):not(:has(> .blocks-args[data-slot="body"] > .blocks-node))
+  > [data-slot="body"] {
+  min-width: 0;
+}
+/* ---- a type: its fields are pins, one to a row, on the left edge; an interface's methods are pins too ---- */
+.blocks-lang-go .blocks-struct-type {
+  display: block;
+  border: 0;
+  background-color: transparent;
+  padding: 0;
+  margin: 0;
+}
+.blocks-lang-go .blocks-struct-type > .blocks-operator {
+  display: block;
+  border-left: 0;
+  padding: 3px 10px 0;
+  font-weight: 600;
+  font-size: 0.85em;
+  color: #64748b;
+}
+.blocks-lang-go .blocks-struct-type > [data-slot="body"] > .blocks-item-list {
+  display: block;
+  border: 0;
+  background-color: transparent;
+  padding: 3px 10px 3px 0;
+}
+.blocks-lang-go
+  .blocks-item-list
+  > .blocks-args
+  > :is(.blocks-field, .blocks-type) {
+  display: flex;
+  margin: 0 0 0 -5px;
+}
+.blocks-lang-go
+  .blocks-item-list
+  > .blocks-args
+  > .blocks-field
+  > [data-slot="names"]
+  ~ [data-slot="type"] {
+  margin-left: 0;
+}
+.blocks-lang-go .blocks-item-list > .blocks-args > .blocks-field {
+  display: flex;
+}
+.blocks-lang-go .blocks-item-list > .blocks-args > .blocks-method {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  margin: 0 0 0 -5px;
+  border: 0;
+  background-color: transparent;
+}
+.blocks-lang-go
+  .blocks-item-list
+  > .blocks-args
+  > .blocks-method
+  > [data-slot="name"]::before {
+  content: "";
+  display: inline-block;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border-radius: 2px;
+  background-color: #6366f1;
+  vertical-align: middle;
+}
+.blocks-lang-go
+  .blocks-item-list
+  > .blocks-args
+  > .blocks-method
+  > [data-slot="name"]
+  > .blocks-value {
+  border-color: transparent;
+  background-color: transparent;
+  font-weight: 700;
+  color: var(--go-ink);
+  padding: 0 1px;
+}
+.blocks-lang-go
+  .blocks-item-list
+  > .blocks-args
+  > .blocks-method
+  > [data-slot="params"]
+  > .blocks-parameter {
+  margin: 0;
+}
+.blocks-lang-go
+  .blocks-item-list
+  > .blocks-args
+  > .blocks-method
+  > [data-slot="ret"] {
+  margin-left: 4px;
+}
+/* ---- collapsed: the header bar and an ellipsis ---- */
+.blocks-lang-go
+  :is(
+    .blocks-function,
+    .blocks-method:has(> .blocks-operator),
+    .blocks-type-definition
+  ).blocks-collapsed {
+  border: 1px solid var(--go-hair);
+  border-radius: 8px;
+  background-color: var(--go-head);
+  color: #fff;
+  padding: 0 10px 0 0;
+}
+.blocks-lang-go .blocks-type-definition.blocks-collapsed {
+  background-color: #3b5a8c;
+}
+.blocks-lang-go
+  :is(
+    .blocks-function,
+    .blocks-method:has(> .blocks-operator),
+    .blocks-type-definition
+  ).blocks-collapsed
+  > .blocks-operator {
+  border-left: 0;
+  padding-left: 10px;
+  color: #fff;
+}
+.blocks-lang-go
+  :is(
+    .blocks-function,
+    .blocks-method:has(> .blocks-operator),
+    .blocks-type-definition
+  ).blocks-collapsed::after {
+  color: #fff;
+}
+.blocks-lang-go
+  :is(
+    .blocks-function,
+    .blocks-method:has(> .blocks-operator),
+    .blocks-type-definition
+  ).blocks-collapsed
+  > [data-slot="name"] {
+  display: inline;
+}
+.blocks-lang-go
+  :is(
+    .blocks-function,
+    .blocks-method:has(> .blocks-operator),
+    .blocks-type-definition
+  ).blocks-collapsed
+  > [data-slot="name"]
+  .blocks-node {
+  background-color: transparent;
+  border-color: transparent;
+  font-weight: 700;
+}
+.blocks-lang-go
+  :is(
+    .blocks-function,
+    .blocks-method:has(> .blocks-operator),
+    .blocks-type-definition
+  ).blocks-collapsed
+  > [data-slot="name"]
+  .blocks-literal {
+  color: #fff;
+}
+
+/* ---- control flow: a hairline card with a cyan stripe ---- */
+.blocks-lang-go
+  :is(.blocks-if, .blocks-for, .blocks-switch):not(.blocks-collapsed) {
+  border: 1px solid #c9e1e8;
+  border-left: 4px solid #0891b2;
+  border-radius: 4px 7px 7px 4px;
+  background-color: #fafdfe;
+}
+.blocks-lang-go
+  :is(.blocks-if, .blocks-for, .blocks-switch)
+  > .blocks-operator {
+  border-left: 0;
+  padding-left: 2px;
+  color: #0b6e86;
+}
+.blocks-lang-go .blocks-block,
+.blocks-lang-go .blocks-switchbody {
+  border-left-color: #cfdde2;
+  border-left-style: dotted;
+}
+/* a case is a band across the switch; what follows it is its body */
+.blocks-lang-go .blocks-node.blocks-case {
+  display: block;
+  width: fit-content;
+  border: 0;
+  border-left: 3px solid #0891b2;
+  border-radius: 3px;
+  background-color: #e3f3f7;
+  padding: 0 8px 0 6px;
+}
+.blocks-lang-go .blocks-case > .blocks-operator {
+  border-left: 0;
+  color: #0b6e86;
+}
+.blocks-lang-go .blocks-case > [data-slot="values"] > .blocks-node {
+  background-color: #fff;
+}
+.blocks-lang-go .blocks-switchbody {
+  padding-left: 6px;
+}
+/* ---- go: a side lane; defer: a strip along the foot that says when it runs ---- */
+.blocks-lang-go .blocks-node.blocks-go:not(.blocks-collapsed) {
+  margin-left: 1.4em;
+  border: 1px dashed #7cc2cf;
+  border-left: 5px double #0891b2;
+  border-radius: 3px 7px 7px 3px;
+  background-color: #f0fafc;
+}
+.blocks-lang-go .blocks-go > .blocks-operator {
+  border-left: 0;
+  color: #0b6e86;
+}
+.blocks-lang-go .blocks-go > .blocks-operator::after {
+  content: " \21C9  side lane";
+  font-weight: normal;
+  font-size: 0.75em;
+  color: #5d7d88;
+}
+.blocks-lang-go .blocks-node.blocks-defer:not(.blocks-collapsed) {
+  border: 0;
+  border-top: 1px dashed #b8aa8c;
+  border-bottom: 3px solid #d9cfb8;
+  border-radius: 0 0 6px 6px;
+  background-color: #f6f2e8;
+  width: 100%;
+  box-sizing: border-box;
+}
+.blocks-lang-go .blocks-defer > .blocks-operator {
+  border-left: 0;
+  color: #7a6a3f;
+}
+.blocks-lang-go .blocks-defer > .blocks-operator::after {
+  content: "  runs at exit";
+  font-weight: normal;
+  font-size: 0.75em;
+  font-style: italic;
+  color: #8f825e;
+}
+/* ---- a function literal: a small node, its params pins between parentheses ---- */
+.blocks-lang-go .blocks-closure:not(.blocks-collapsed) {
+  border: 1px solid #a7d3dd;
+  border-radius: 12px;
+  background-color: #eefafc;
+  padding: 0 8px;
+}
+.blocks-lang-go .blocks-closure > .blocks-operator {
+  border-left: 0;
+  color: #0b6e86;
+}
+/* ---- small nodes: package, import, return ---- */
+.blocks-lang-go
+  :is(.blocks-import, .blocks-import-spec, .blocks-declaration-group) {
+  border-radius: 6px;
+  background-color: #fff;
+}
+.blocks-lang-go :is(.blocks-import) > .blocks-operator {
+  border-left-color: #00758f;
+  color: #5d7d88;
+}
+.blocks-lang-go .blocks-return > .blocks-operator,
+.blocks-lang-go .blocks-jump > .blocks-operator {
+  border-left-color: #e5484d;
+}
+.blocks-lang-go .blocks-return {
+  background-color: #fff;
 }

@@ -55,6 +55,17 @@ export const rustEs: Locale = {
         "BoundedType",
         "SelfType",
         "MetaType",
+        // (the type-family rows that stand in for them)
+        "TypeInt",
+        "TypeFloat",
+        "TypeString",
+        "TypeBool",
+        "TypeCollection",
+        "TypeRef",
+        "TypeRefMut",
+        "TypeUser",
+        "TypeResult",
+        "TypeOption",
       ],
       "tipo"
     ),
@@ -169,6 +180,8 @@ export const rustEs: Locale = {
     ),
     Parameter: L("parámetro", "parámetro ${name}[?type:, de tipo ${type}]"),
     SelfParameter: L("parámetro self"),
+    SelfRef: L("parámetro self"),
+    SelfRefMut: L("parámetro self"),
     VariadicParameter: L("parámetro variádico"),
 
     IfExpression: L("condicional", "si ${test}[?else:, con alternativa]"),

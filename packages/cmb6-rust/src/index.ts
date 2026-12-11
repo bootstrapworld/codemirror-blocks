@@ -47,6 +47,62 @@ const typeNodes = [
   "SelfType",
   "MetaType",
 ];
+/**
+ * The type families (the colour of a pin in the stylesheet): a type block carries the family as its text's class (`blocks-literal-int`, ...).
+ * The families are rows of their own (`TypeInt`, ...), picked by `kindOf` from the node and its text, so that the stylesheet can tell
+ * `i32` from `String` without reading text. They take the places of the type nodes (`typeNodes`).
+ */
+export const typeFamilies: Record<string, string> = {
+  TypeInt: "int",
+  TypeFloat: "float",
+  TypeString: "string",
+  TypeBool: "bool",
+  TypeCollection: "collection",
+  TypeRef: "ref",
+  TypeRefMut: "refmut",
+  TypeUser: "user",
+  TypeResult: "result",
+  TypeOption: "option",
+};
+const typeFamilyNodes = Object.keys(typeFamilies);
+/** the nodes a slot for a type takes: the parser's, and the family rows that stand in for them */
+const typeTakes = [...typeNodes, ...typeFamilyNodes];
+/** the family row (a key of `typeFamilies`) of a type: `i32` is `TypeInt`, `Vec<T>` `TypeCollection`, `&mut T` `TypeRefMut` */
+function typeFamily(name: string, text: string): string {
+  switch (name) {
+    case "ReferenceType":
+      return /^&\s*(?:'\w+\s+)?mut\b/.test(text) ? "TypeRefMut" : "TypeRef";
+    case "PointerType":
+      return "TypeRef";
+    case "ArrayType":
+    case "TupleType":
+      return "TypeCollection";
+    case "UnitType":
+    case "EmptyType":
+      return "TypeUser";
+    case "GenericType": {
+      const head = /^[\w:]*?(\w+)\s*</.exec(text)?.[1] ?? "";
+      if (head === "Result") return "TypeResult";
+      if (head === "Option") return "TypeOption";
+      if (
+        /^(Vec|VecDeque|HashMap|HashSet|BTreeMap|BTreeSet|BinaryHeap|LinkedList)$/.test(
+          head
+        )
+      )
+        return "TypeCollection";
+      if (/^(Box|Rc|Arc|RefCell|Cell|Mutex|RwLock|Cow)$/.test(head))
+        return "TypeRef";
+      return "TypeUser";
+    }
+    default:
+      if (/^(?:[iu](?:8|16|32|64|128|size))$/.test(text)) return "TypeInt";
+      if (/^f(?:32|64)$/.test(text)) return "TypeFloat";
+      if (/^(?:String|str|char)$/.test(text)) return "TypeString";
+      if (text === "bool") return "TypeBool";
+      if (/(?:^|::)\w*Error$/.test(text)) return "TypeResult";
+      return "TypeUser";
+  }
+}
 const patternNodes = [
   "_",
   "TuplePattern",
@@ -75,7 +131,7 @@ const fn = (body: boolean): BlockRow => ({
     one("name", ["BoundIdentifier"]),
     list("generics", ["TypeParamList"]),
     list("params", ["ParamList"]),
-    { ...list("ret", typeNodes), before: " -> " },
+    { ...list("ret", typeTakes), before: " -> " },
     { ...list("where", ["WhereClause"]), before: " " },
     ...(body ? [one("body", ["Block"])] : []),
   ],
@@ -88,7 +144,7 @@ const letRow = (keyword: string, label: string, other = false): BlockRow => ({
   describe: `${label} \${pattern}[?type:, a \${type}][?value:, set to \${value}]${other ? ", else ${else.describe}" : ""}`,
   slots: [
     one("pattern", ["#0"]),
-    { ...list("type", typeNodes), before: ": " },
+    { ...list("type", typeTakes), before: ": " },
     // (a `let` with a pattern and no value is `let x;`)
     { ...list("value", ["@after:="]), before: " = " },
     ...(other ? [one("else", ["Block"])] : []),
@@ -104,7 +160,7 @@ const constant = (keyword: string, label: string): BlockRow => ({
   describe: `${label} \${name}, a \${type}[?value:, set to \${value}]`,
   slots: [
     one("name", ["BoundIdentifier"]),
-    { ...one("type", typeNodes), before: ": " },
+    { ...one("type", typeTakes), before: ": " },
     { ...list("value", ["@after:="]), before: " = " },
   ],
 });
@@ -181,7 +237,17 @@ export const rustTable: BlockTable = {
     Lifetime: leaf("literal", "lifetime"),
     LoopLabel: leaf("literal", "loop label"),
     ...rows(typeNodes, leaf("type", "type")),
+    ...Object.fromEntries(
+      Object.entries(typeFamilies).map(([k, family]) => [
+        k,
+        { ...leaf("type", "type"), dataType: family },
+      ])
+    ),
+    SelfRef: { ...leaf("parameter", "self parameter"), dataType: "ref" },
+    SelfRefMut: { ...leaf("parameter", "self parameter"), dataType: "refmut" },
     ...rows(patternNodes, leaf("pattern", "pattern")),
+    // (the last row of a match: its class lets the stylesheet draw it as the row that takes what is left)
+    _: { ...leaf("pattern", "pattern"), dataType: "wild" },
     TypeArgList: leaf("type", "type arguments"),
     TypeParamList: leaf("type", "type parameters"),
     TraitBounds: leaf("type", "trait bounds"),
@@ -291,7 +357,7 @@ export const rustTable: BlockTable = {
       describe: "${value} as ${type}",
       slots: [
         one("value", ["#0"]),
-        { ...one("type", typeNodes), before: " as " },
+        { ...one("type", typeTakes), before: " as " },
       ],
     },
     ReturnExpression: {
@@ -418,7 +484,7 @@ export const rustTable: BlockTable = {
         "closure with ${params.length|parameter|parameters}: ${body.describe}",
       slots: [
         list("params", ["ParamList"]),
-        { ...list("ret", typeNodes), before: " -> " },
+        { ...list("ret", typeTakes), before: " -> " },
         { name: "body", kind: "one", take: "*" },
       ],
     },
@@ -429,10 +495,10 @@ export const rustTable: BlockTable = {
       describe: "parameter ${name}[?type:, a ${type}]",
       slots: [
         one("name", ["#0"]),
-        { ...list("type", typeNodes), before: ": " },
+        { ...list("type", typeTakes), before: ": " },
       ],
     },
-    SelfParameter: leaf("parameter", "self parameter"),
+    SelfParameter: { ...leaf("parameter", "self parameter"), dataType: "user" },
     VariadicParameter: leaf("parameter", "variadic parameter"),
 
     IfExpression: {
@@ -528,7 +594,7 @@ export const rustTable: BlockTable = {
       describe: "field ${name}, a ${type}",
       slots: [
         one("name", ["FieldIdentifier"]),
-        { ...one("type", typeNodes), before: ": " },
+        { ...one("type", typeTakes), before: ": " },
       ],
     },
     EnumItem: {
@@ -563,7 +629,7 @@ export const rustTable: BlockTable = {
       describe: "implementation of ${type}: ${body.describe}",
       slots: [
         list("generics", ["TypeParamList"]),
-        one("type", typeNodes),
+        one("type", typeTakes),
         { ...list("where", ["WhereClause"]), before: " " },
         one("body", ["DeclarationList"]),
       ],
@@ -703,8 +769,32 @@ export const rustTable: BlockTable = {
     arms: " ",
     roots: "\n",
   },
-  kindOf: (n: SyntaxNode) => {
+  kindOf: (n: SyntaxNode, text: string) => {
     switch (n.name) {
+      case "TypeIdentifier":
+        // (the name a struct, enum, union or trait is given is not a type in a pin: its slot takes `TypeIdentifier`)
+        return /^(?:StructItem|UnionItem|EnumItem|TraitItem)$/.test(
+          n.parent?.name ?? ""
+        )
+          ? undefined
+          : typeFamily(n.name, text.slice(n.from, n.to));
+      case "ScopedTypeIdentifier":
+      case "GenericType":
+      case "ReferenceType":
+      case "PointerType":
+      case "ArrayType":
+      case "TupleType":
+      case "UnitType":
+      case "EmptyType":
+        return typeFamily(n.name, text.slice(n.from, n.to));
+      case "SelfParameter": {
+        const t = text.slice(n.from, n.to);
+        return /^&/.test(t)
+          ? /\bmut\b/.test(t)
+            ? "SelfRefMut"
+            : "SelfRef"
+          : undefined;
+      }
       // (a statement with no `;` is what it holds: a block's last value, or an `if`, `match` or loop. Only when that is ONE thing: a
       // top-level node that is looked through must not make two blocks, an error and what follows it)
       case "ExpressionStatement":

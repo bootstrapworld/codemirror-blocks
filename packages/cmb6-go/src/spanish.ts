@@ -48,6 +48,13 @@ export const goEs: Locale = {
         "FunctionType",
         "ParenthesizedType",
         "UnderlyingType",
+        // (the type-family rows that stand in for `TypeName`)
+        "TypeInt",
+        "TypeFloat",
+        "TypeString",
+        "TypeBool",
+        "TypeError",
+        "TypeUser",
       ],
       "tipo"
     ),
