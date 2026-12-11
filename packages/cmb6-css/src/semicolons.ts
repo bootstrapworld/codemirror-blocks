@@ -1,3 +1,4 @@
+import { parser } from "@lezer/css";
 import type { TextChange } from "@bootstrapworld/cm6-blocks";
 
 /**
@@ -5,6 +6,7 @@ import type { TextChange } from "@bootstrapworld/cm6-blocks";
  * to `text`; at either end of a change this gives, as changes of the same text, what the result needs:
  *  - a `;` that is left with nothing before it (`{ ;`, `;;`, `};`) is removed (with its line, when it is alone on it);
  *  - a `;` is added between a declaration (or `@import ...`) and what follows it (without it, `a: b` and `c: d` are one broken rule).
+ *    Not where the change is inside a value with braces (`--a: 1px { }`): there a `;` would cut the value in two.
  */
 export function semicolonChanges(
   text: string,
@@ -22,7 +24,7 @@ export function semicolonChanges(
   }
   out += text.slice(at);
   const masked = mask(out);
-  const added = new Set<number>(); // where in the result a `;` goes
+  const added = new Map<number, number>(); // where in the result a `;` goes -> the change that asks for it
   const cut: [number, number][] = []; // what of the result goes
   const isCut = (i: number): boolean => cut.some(([a, b]) => i >= a && i < b);
   /** the first significant character at or after `i` (the result's length: none) */
@@ -34,7 +36,7 @@ export function semicolonChanges(
     while (i >= 0 && (/\s/.test(masked[i]) || isCut(i))) i--;
     return i;
   };
-  const check = (b: number): void => {
+  const check = (b: number, change: number): void => {
     // a stray `;` here, or just before here (the change left it behind)
     let from = b;
     const back = prev(b - 1);
@@ -50,12 +52,12 @@ export function semicolonChanges(
     if ("{};,:(".includes(masked[p]) || ";},{)".includes(masked[q])) return;
     if (!/\s/.test(out.slice(p + 1, q)) && q !== p + 1) return;
     if (endsStatement(masked, p) && startsStatement(masked, q))
-      added.add(p + 1);
+      added.set(p + 1, change);
   };
-  for (const s of spans) {
-    check(s.from);
-    check(s.to);
-  }
+  spans.forEach((s, i) => {
+    check(s.from, i);
+    check(s.to, i);
+  });
   // as changes of the old text: inside an inserted text, or back where it was
   const grown = new Map<
     number,
@@ -81,7 +83,9 @@ export function semicolonChanges(
     );
     if (cutAt >= 0 && !insert) {
       const s = spans[cutAt].from;
-      widened.set(cutAt, [s - from, to - s]);
+      // (two lines can go with the same change: it takes both)
+      const [before, after] = widened.get(cutAt) ?? [0, 0];
+      widened.set(cutAt, [Math.max(before, s - from), Math.max(after, to - s)]);
       return;
     }
     // (any other cut that straddles a change: left alone)
@@ -92,7 +96,10 @@ export function semicolonChanges(
         delta += cs[i].insert.length - (cs[i].to - cs[i].from);
     extra.push({ from: from - delta, to: to - delta, insert });
   };
-  for (const f of added) fix(f, f, ";");
+  const braced = added.size ? bracedValues(text) : [];
+  for (const [f, i] of added)
+    if (!braced.some(([a, b]) => cs[i].from > a && cs[i].to <= b))
+      fix(f, f, ";");
   for (const [a, b] of merged(cut)) fix(a, b, "");
   return [
     ...extra,
@@ -104,6 +111,26 @@ export function semicolonChanges(
       return { from: c.from - before, to: c.to + after, insert };
     }),
   ].sort((a, b) => a.from - b.from || a.to - b.to);
+}
+
+/** the declarations of `text` whose value has braces in it, as [from, to] */
+function bracedValues(text: string): [number, number][] {
+  const out: [number, number][] = [];
+  parser.parse(text).iterate({
+    enter: (n) => {
+      const d = n.name === "BracedValue" ? n.node.parent : null;
+      if (d) out.push([d.from, d.to]);
+    },
+  });
+  return out;
+}
+
+/** what a block of a rule's body (or of the top level) ends with when another follows it: a declaration and a bare `@import` need `;` */
+export function terminator(block: string): string {
+  const said = mask(block).trim();
+  if (said.endsWith(";")) return "";
+  if (/^--[\w-]*\s*:/.test(said)) return ";";
+  return !said.endsWith("}") && /^(@|-?[\w-]+\s*:)/.test(said) ? ";" : "";
 }
 
 /** `text` with comments blanked and the insides of strings and `url(...)` made letters, so that no sign in them counts */
@@ -128,7 +155,8 @@ function merged(spans: [number, number][]): [number, number][] {
   const out: [number, number][] = [];
   for (const [a, b] of [...spans].sort((x, y) => x[0] - y[0])) {
     const last = out[out.length - 1];
-    if (last && a <= last[1]) last[1] = Math.max(last[1], b);
+    // (cuts that only touch stay two: each may widen its own change)
+    if (last && a < last[1]) last[1] = Math.max(last[1], b);
     else out.push([a, b]);
   }
   return out;

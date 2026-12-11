@@ -70,6 +70,8 @@ import {
   localized,
   removeChanges,
   separatorFor,
+  joinItems,
+  terminatorOf,
   keyOfNode,
   hasError,
   cloneTree,
@@ -4367,9 +4369,12 @@ export function createBlockEditor(
       if (anchor && isBlank(anchor)) throw new Error("a hole takes one block");
       const where = pasteSpot(anchor, before);
       if (!where) throw new Error("no place for it beside this block");
-      const joined = texts
-        .map((x) => reindent(x, where.indent))
-        .join(separatorFor(table, currentText(), where.slot));
+      const joined = joinItems(
+        table,
+        currentText(),
+        where.slot,
+        texts.map((x) => reindent(x, where.indent))
+      );
       const change =
         anchor && isTop(anchor)
           ? rootPasteChange(anchor, !!before, joined)
@@ -4399,9 +4404,12 @@ export function createBlockEditor(
         ...(through ? [through, ...commentsOf(through)].map((x) => x.to) : [0])
       );
       const ind = indentAt(node.from);
-      const snippet = texts
-        .map((x) => reindent(x, ind))
-        .join(separatorFor(table, currentText(), slot));
+      const snippet = joinItems(
+        table,
+        currentText(),
+        slot,
+        texts.map((x) => reindent(x, ind))
+      );
       let change: TextChange;
       if (isBlank(node) && !c && !through)
         change = replaceChange(node, snippet);
@@ -4666,6 +4674,8 @@ export function createBlockEditor(
           let text = "";
           const partEnd: number[] = [];
           parts.forEach((x, k) => {
+            // (what the block before needs to stay apart from this one)
+            if (k) text += terminatorOf(table, sl, parts[k - 1]);
             text += joins[k] + x;
             partEnd.push(text.length);
           });
@@ -4773,8 +4783,13 @@ export function createBlockEditor(
         ) ?? put;
       // (the new text starts where the inserted text does, shifted by what was cut before it)
       let shift0 = 0;
+      // (one added at the very place of the new text, such as CSS's `;`, comes before it too)
       for (const g of both)
-        if (g !== put && g.from < put.from)
+        if (
+          g !== put &&
+          (g.from < put.from ||
+            (g.from === put.from && both.indexOf(g) < both.indexOf(put)))
+        )
           shift0 += g.insert.length - (g.to - g.from);
       // collapsed blocks inside the moved ones (each with its path down from the moved block) stay collapsed at the new place
       const pathDown = (top: BNode, n: BNode): number[] => {

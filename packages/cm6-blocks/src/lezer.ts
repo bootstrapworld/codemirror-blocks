@@ -220,6 +220,8 @@ export interface BlockTable {
   kindOf?(node: SyntaxNode, text: string): string | undefined;
   /** OPTIONAL: what is written between the items of a list slot; undefined: `separators`, else a space (see `lineSeparator`) */
   separatorFor?(slot: ReadonlySlot, text: string): string | undefined;
+  /** OPTIONAL: what a block of a statement list needs after its own text when another block is written after it (CSS: `;`) */
+  terminator?(block: string): string;
   /** OPTIONAL: a sentence for the parse error at `from`..`to` of `text`; undefined: the editor's own */
   explain?(text: string, from: number, to: number): string | undefined;
   /**
@@ -1204,6 +1206,30 @@ export function lezerLanguage(
     },
   };
   return lang;
+}
+
+/** `texts` written one after another as items of `slot` */
+export function joinItems(
+  table: BlockTable,
+  text: string,
+  slot: Slot,
+  texts: string[]
+): string {
+  const sep = separatorFor(table, text, slot);
+  return texts
+    .map((x, i) =>
+      i + 1 < texts.length ? x + terminatorOf(table, slot, x) : x
+    )
+    .join(sep);
+}
+export function terminatorOf(
+  table: BlockTable,
+  slot: Slot,
+  block: string
+): string {
+  return table.statementSlots?.includes(slot.name)
+    ? (table.terminator?.(block) ?? "")
+    : "";
 }
 
 /** "a number", "an operator" ("a" before the sounds of "u" as in "unary" and "o" as in "one") */

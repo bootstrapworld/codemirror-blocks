@@ -9,7 +9,7 @@ import {
   lineSeparator,
   statementsCss,
 } from "@bootstrapworld/cm6-blocks";
-import { semicolonChanges } from "./semicolons";
+import { semicolonChanges, terminator } from "./semicolons";
 
 const leaf = (kind: string, label: string): BlockRow => ({
   kind,
@@ -87,6 +87,7 @@ export const cssTable: BlockTable = {
     multiline: "",
   },
   adjustChanges: semicolonChanges,
+  terminator,
   css: statementsCss + cssCss,
   nodes: {
     ...rows(selectorNodes, leaf("selector", "selector")),
