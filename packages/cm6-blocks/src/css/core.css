@@ -333,10 +333,10 @@
 
 /* a comment that goes with a block: a marker, and its words on hover (the title) and while the block has focus */
 .blocks-has-comment::before {
-  content: "\201C";
-  color: #a60;
-  font-weight: bold;
-  margin-right: 2px;
+  content: "\1F4AC";
+  font-size: 0.95em;
+  font-weight: normal;
+  margin-right: 3px;
 }
 /* the popup with the comment: a span in the block, shown while the block has focus; it is held at the block's bottom edge and grows
    upwards (blocks-comment-above) where it would leave the editor; it never takes the pointer */
