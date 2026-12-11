@@ -48,6 +48,10 @@ export interface BlockRow {
   /** bare tokens of the Lezer node that are drawn as modifier words before the keyword (`async`, `static`, `get`) */
   modifiers?: string[];
   brackets?: boolean; // read "()" or "[]" from its first character
+  /** the parser's node ends with the line break after it (a C++ directive): the block ends before the blank space */
+  trimEnd?: boolean;
+  /** a sign that ends the block although the parser's node stops before it (the `;` after a C++ class): only blank space between */
+  suffix?: string;
   /** EXPERIMENTAL (may change after 1.0).
    * Some of the node's blocks make groups, that go into list slot `slot` as nodes of table row `row`:
    *  - `tokens`: each bare token (`elif`, `else`, `except`) starts a group (its keyword is the token) of the
@@ -130,6 +134,11 @@ export interface BlockTable {
    * A damaged node is drawn as an "error" block, and counts as the parser's own errors do.
    */
   damaged?(node: SyntaxNodeRef): boolean;
+  /**
+   * OPTIONAL: whether `node`, which the parser marked as a parse error, is nothing wrong after all (C++: the line break that a
+   * directive on the last line does not have). It is not drawn and does not count.
+   */
+  harmless?(node: SyntaxNodeRef): boolean;
   /**
    * OPTIONAL: sibling Lezer nodes of these names that follow one another are ONE leaf block of table row `row` (the text of HTML and the
    * `&amp;` in it), without the blank space at its ends; a run of blank space alone is no block.
@@ -357,7 +366,9 @@ const nothingThere = (n: SyntaxNode): boolean =>
  * wrong with it.
  */
 export const isDamage = (table: BlockTable, n: SyntaxNodeRef): boolean =>
-  n.type.isError ? !nothingThere(n.node) : !!table.damaged?.(n);
+  n.type.isError
+    ? !nothingThere(n.node) && !table.harmless?.(n)
+    : !!table.damaged?.(n);
 
 /** the source text a node was built from (undefined if this adapter did not build it): the exact source of every node this adapter built (to print it again) */
 export const sourceOf = (n: BNode): string | undefined => n.src;
@@ -445,6 +456,23 @@ export function lezerLanguage(
   const keyOf = (n: SyntaxNode, text: string): string =>
     table.kindOf?.(n, text) || n.name;
 
+  /** `c` with the range of its block: without the blank space at its end (`BlockRow.trimEnd`), with the sign after it (`suffix`) */
+  const ranged = (c: SyntaxNode, row: BlockRow, text: string): SyntaxNode => {
+    let to = c.to;
+    if (row.trimEnd) to = c.from + text.slice(c.from, to).trimEnd().length;
+    if (row.suffix) {
+      let at = to;
+      while (/\s/.test(text[at] ?? "")) at++;
+      // (never beyond the node around it: a class inside a `template`, whose `;` ends the template)
+      const end = at + row.suffix.length;
+      if (text.startsWith(row.suffix, at) && end <= (c.parent?.to ?? end))
+        to = end;
+    }
+    return to === c.to
+      ? c
+      : (Object.create(c, { to: { value: to } }) as SyntaxNode);
+  };
+
   function collect(
     n: SyntaxNode,
     path: string[],
@@ -471,7 +499,10 @@ export function lezerLanguage(
       );
       runFrom = -1;
     };
+    // where a block that took the sign after it ends (`BlockRow.suffix`): the sign is no node of its own then
+    let claimed = -1;
     for (let c = n.firstChild; c; c = c.nextSibling) {
+      if (c.to <= claimed) continue;
       if (table.textRuns?.names.includes(c.name)) {
         const s = text.slice(c.from, c.to);
         const lead = s.length - s.trimStart().length;
@@ -486,15 +517,18 @@ export function lezerLanguage(
         out.push({ node: c, key: "@error", path });
         continue;
       }
+      // (the range of a block may not be its node's: the row is looked up first)
+      const key = keyOf(c, text);
+      const row = table.nodes[key];
+      const node = row?.trimEnd || row?.suffix ? ranged(c, row, text) : c;
+      if (row?.suffix && node.to > c.to) claimed = node.to;
       if (top && topSkip) {
-        const pre = topSkip(c.from, c.to);
+        const pre = topSkip(node.from, node.to);
         if (pre) {
           out.push({ node: c, key: "@pre", path, pre });
           continue;
         }
       }
-      const key = keyOf(c, text);
-      const row = table.nodes[key];
       if (row?.split) {
         splitCands(c, row.split.rest, path, out, text);
         continue;
@@ -512,7 +546,7 @@ export function lezerLanguage(
           members,
         });
       } else if (row && (!row.topLevelOnly || top))
-        out.push({ node: c, key, path: [...path, c.name, key] });
+        out.push({ node, key, path: [...path, c.name, key] });
       else if (row) {
         // a comment inside a block: a candidate that no slot numbers or takes; build1 files it into a list
         if (row.kind === "comment")

@@ -195,6 +195,7 @@ const PARSERS: Record<Lang, string> = {
   rust: "@lezer/rust",
   json: "@lezer/json",
   java: "@lezer/java",
+  cpp: "@lezer/cpp",
 };
 function parsesClean(lang: Lang, text: string): boolean {
   try {

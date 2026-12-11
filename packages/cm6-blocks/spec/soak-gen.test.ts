@@ -559,7 +559,7 @@ describe("WeScheme in the soak", () => {
     };
     const drawing = LANGUAGES.filter((l) => l.draw).map((l) => l.id);
     const count: Record<string, number> = {};
-    for (let seed = 1; seed <= 600; seed++) {
+    for (let seed = 1; seed <= 1200; seed++) {
       const language = makeSequence("jsdom", seed, 1).language;
       count[language] = (count[language] ?? 0) + 1;
       if (!drawing.includes(language)) expect(language).toBe(first(seed));

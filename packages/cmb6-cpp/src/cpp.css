@@ -1,0 +1,181 @@
+/* ---- C++: bodies, members and cases in a column; the signs the blocks do not hold are drawn ----
+   (the words a slot has in front of it, `=`, `:`, `?`, `while`, `else`, are drawn by the editor: the table's `before`) */
+.blocks-lang-cpp
+  :is(
+    .blocks-function,
+    .blocks-reference-function,
+    .blocks-pointer-function,
+    .blocks-prototype,
+    .blocks-reference-prototype,
+    .blocks-pointer-prototype,
+    .blocks-lambda,
+    .blocks-class,
+    .blocks-enum,
+    .blocks-namespace,
+    .blocks-template
+  ) {
+  border-color: #b8860b;
+  background: #fdf6e3;
+}
+.blocks-lang-cpp
+  :is(
+    .blocks-variable,
+    .blocks-variables,
+    .blocks-declarator,
+    .blocks-field,
+    .blocks-assign,
+    .blocks-parameter,
+    .blocks-member-initializer,
+    .blocks-update
+  ) {
+  border-color: #8a7fbf;
+  background: #f3f0fb;
+}
+.blocks-lang-cpp
+  :is(
+    .blocks-if,
+    .blocks-switch,
+    .blocks-case,
+    .blocks-while,
+    .blocks-do,
+    .blocks-for,
+    .blocks-try,
+    .blocks-catch
+  ) {
+  border-color: #4a9a5c;
+  background: #edf8f0;
+}
+.blocks-lang-cpp
+  :is(
+    .blocks-call,
+    .blocks-binary,
+    .blocks-unary,
+    .blocks-paren,
+    .blocks-cast,
+    .blocks-conditional,
+    .blocks-output,
+    .blocks-input
+  ) {
+  border-color: #5b7fbf;
+  background: #eef3fb;
+}
+.blocks-lang-cpp :is(.blocks-include, .blocks-define, .blocks-directive) {
+  border-color: #8a8a8a;
+  background: #f2f2f2;
+}
+.blocks-lang-cpp :is(.blocks-block) > .blocks-args,
+.blocks-lang-cpp .blocks-case > [data-slot="body"] {
+  display: block;
+  margin-left: 0.6em;
+}
+.blocks-lang-cpp .blocks-block > .blocks-args > .blocks-node,
+.blocks-lang-cpp .blocks-case > [data-slot="body"] > .blocks-node {
+  display: block;
+  width: fit-content;
+  margin-block: 2px;
+}
+.blocks-lang-cpp .blocks-block > .blocks-args > .blocks-gap,
+.blocks-lang-cpp .blocks-case > [data-slot="body"] > .blocks-gap {
+  display: block;
+  width: auto;
+  height: 3px;
+}
+.blocks-lang-cpp
+  :is(.blocks-reference-function, .blocks-reference-prototype)
+  > [data-slot="ret"]::after {
+  content: "&";
+}
+.blocks-lang-cpp
+  :is(.blocks-pointer-function, .blocks-pointer-prototype)
+  > [data-slot="ret"]::after {
+  content: "*";
+}
+.blocks-lang-cpp .blocks-call > [data-slot="args"]::before,
+.blocks-lang-cpp
+  :is(
+    .blocks-function,
+    .blocks-reference-function,
+    .blocks-pointer-function,
+    .blocks-prototype,
+    .blocks-reference-prototype,
+    .blocks-pointer-prototype,
+    .blocks-lambda
+  )
+  > [data-slot="params"]::before,
+.blocks-lang-cpp .blocks-constructor-arguments::before {
+  content: "(";
+}
+.blocks-lang-cpp .blocks-call > [data-slot="args"]::after,
+.blocks-lang-cpp
+  :is(
+    .blocks-function,
+    .blocks-reference-function,
+    .blocks-pointer-function,
+    .blocks-prototype,
+    .blocks-reference-prototype,
+    .blocks-pointer-prototype,
+    .blocks-lambda
+  )
+  > [data-slot="params"]::after,
+.blocks-lang-cpp .blocks-constructor-arguments::after {
+  content: ")";
+}
+.blocks-lang-cpp .blocks-braces::before {
+  content: "{";
+}
+.blocks-lang-cpp .blocks-braces::after {
+  content: "}";
+}
+.blocks-lang-cpp .blocks-index > [data-slot="index"]::before {
+  content: "[";
+}
+.blocks-lang-cpp .blocks-index > [data-slot="index"]::after {
+  content: "]";
+}
+.blocks-lang-cpp .blocks-member > [data-slot="field"]::before {
+  content: ".";
+}
+.blocks-lang-cpp .blocks-arrow > [data-slot="field"]::before {
+  content: "->";
+}
+.blocks-lang-cpp .blocks-output > [data-slot="items"] > .blocks-node::before {
+  content: "<<";
+  margin-right: 0.3em;
+}
+.blocks-lang-cpp .blocks-input > [data-slot="items"] > .blocks-node::before {
+  content: ">>";
+  margin-right: 0.3em;
+}
+.blocks-lang-cpp
+  :is(
+    [data-slot="args"],
+    :not(.blocks-template) > [data-slot="params"],
+    [data-slot="inits"],
+    .blocks-braces > [data-slot="items"],
+    .blocks-variables > [data-slot="items"]
+  )
+  > .blocks-node:not(:nth-last-child(2))::after {
+  content: ",";
+}
+.blocks-lang-cpp
+  .blocks-define
+  > [data-slot="params"]:has(> .blocks-node)::after {
+  content: ")";
+}
+.blocks-lang-cpp
+  .blocks-for
+  > [data-slot="parts"]
+  > .blocks-node:not(:nth-last-child(2))::after {
+  content: ";";
+}
+.blocks-lang-cpp .blocks-template > [data-slot="item"] {
+  display: block;
+}
+.blocks-lang-cpp .blocks-new > [data-slot="args"]:has(> .blocks-node)::before,
+.blocks-lang-cpp .blocks-cast > [data-slot="type"]::before {
+  content: "(";
+}
+.blocks-lang-cpp .blocks-new > [data-slot="args"]:has(> .blocks-node)::after,
+.blocks-lang-cpp .blocks-cast > [data-slot="type"]::after {
+  content: ")";
+}

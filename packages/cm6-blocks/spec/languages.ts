@@ -13,6 +13,7 @@ import { sql } from "../../cmb6-sql/spec/language";
 import { xml } from "../../cmb6-xml/spec/language";
 import { java } from "../../cmb6-java/spec/language";
 import { go } from "../../cmb6-go/spec/language";
+import { cpp } from "../../cmb6-cpp/spec/language";
 import type { LanguageEntry } from "./language-entry";
 
 export const LANGUAGES: LanguageEntry[] = [
@@ -29,6 +30,7 @@ export const LANGUAGES: LanguageEntry[] = [
   xml,
   java,
   go,
+  cpp,
 ];
 /** one record per language, keyed by its id */
 export const perLanguage = <T>(

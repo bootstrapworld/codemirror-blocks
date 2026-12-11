@@ -9,7 +9,7 @@ export const go: LanguageEntry = {
   parser: goParser,
   table: goTable,
   spoken: { es: goEs },
-  draw: { order: 7, times: 103, plus: 19, chance: 1 / 10 },
+  draw: { order: 9, times: 103, plus: 19, chance: 1 / 10 },
   soak,
   sample: `package main
 
