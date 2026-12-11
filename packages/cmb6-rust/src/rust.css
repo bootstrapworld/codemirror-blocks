@@ -1,53 +1,3 @@
-/* ---- Rust: bodies, arms and fields in a column; the signs the blocks do not hold are drawn ----
-   (the words a slot has in front of it, `=`, `:`, `->`, `as`, `in`, `else`, are drawn by the editor: the table's `before`) */
-.blocks-lang-rust
-  :is(
-    .blocks-function,
-    .blocks-closure,
-    .blocks-impl,
-    .blocks-trait,
-    .blocks-module
-  ) {
-  border-color: #b8860b;
-  background: #fdf6e3;
-}
-.blocks-lang-rust
-  :is(
-    .blocks-let,
-    .blocks-const,
-    .blocks-assign,
-    .blocks-field,
-    .blocks-field-value,
-    .blocks-parameter
-  ) {
-  border-color: #8a7fbf;
-  background: #f3f0fb;
-}
-.blocks-lang-rust
-  :is(
-    .blocks-if,
-    .blocks-match,
-    .blocks-arm,
-    .blocks-while,
-    .blocks-loop,
-    .blocks-for,
-    .blocks-block-expression
-  ) {
-  border-color: #4a9a5c;
-  background: #edf8f0;
-}
-.blocks-lang-rust
-  :is(
-    .blocks-call,
-    .blocks-macro,
-    .blocks-binary,
-    .blocks-unary,
-    .blocks-paren,
-    .blocks-cast
-  ) {
-  border-color: #5b7fbf;
-  background: #eef3fb;
-}
 .blocks-lang-rust :is(.blocks-block, .blocks-item-list) > .blocks-args {
   display: block;
   margin-left: 0.6em;
@@ -95,4 +45,1049 @@
   > [data-slot="items"]
   > .blocks-node:not(:nth-last-child(2))::after {
   content: ",";
+}
+/* ---- Rust: nodes with typed pins ----
+   A function, struct, impl or trait is a node: a coloured header bar (`fn name`, `struct Name`), a body in the middle, and a hairline card around
+   them. Parameters and fields are PINS: a dot coloured by the family of the type, then `name : type`. The parameters are inputs on the left edge
+   of the card, the return type the output on its right edge. A `match` is a table of pattern -> result rows. Everything stays nested, as the
+   blocks are: nothing is drawn between separate nodes. (Only background-color is set on blocks, so that the selection's tint, a background-image, stays.)
+   The family of a type is the class of its text (`blocks-literal-int`, ...): the table's `kindOf` gives each type block its family row. */
+.blocks-lang-rust {
+  --rs-int: #3b82f6;
+  --rs-float: #06b6d4;
+  --rs-string: #f59e0b;
+  --rs-bool: #ec4899;
+  --rs-collection: #8b5cf6;
+  --rs-ref: #64748b;
+  --rs-user: #10b981;
+  --rs-result: #ef4444;
+  --rs-option: #f97316;
+  --rs-hair: #cdd3dd;
+  --rs-ink: #1f2937;
+  --rs-head: #8c3b12;
+  --rs-head-h: 1.9em;
+}
+/* ---- plain blocks: hairline chips; the colour is kept for what a block is, not for how deep it is ---- */
+.blocks-lang-rust .blocks-compound {
+  border: 1px solid var(--rs-hair);
+  border-radius: 5px;
+  background-color: #f8fafc;
+  padding: 1px 4px;
+}
+.blocks-lang-rust .blocks-value {
+  border: 1px solid var(--rs-hair);
+  background-color: #fff;
+}
+.blocks-lang-rust .blocks-operator {
+  border-left: 3px solid var(--rs-acc, #94a3b8);
+  color: var(--rs-ink);
+}
+.blocks-lang-rust
+  :is(
+    .blocks-call,
+    .blocks-macro,
+    .blocks-binary,
+    .blocks-unary,
+    .blocks-paren,
+    .blocks-cast,
+    .blocks-index,
+    .blocks-member,
+    .blocks-generic,
+    .blocks-range,
+    .blocks-reference
+  ) {
+  --rs-acc: #4f7bd9;
+}
+.blocks-lang-rust
+  :is(
+    .blocks-if,
+    .blocks-while,
+    .blocks-loop,
+    .blocks-for,
+    .blocks-block-expression,
+    .blocks-jump
+  ) {
+  --rs-acc: #2e9e6b;
+}
+.blocks-lang-rust
+  :is(
+    .blocks-assign,
+    .blocks-return,
+    .blocks-statement,
+    .blocks-tuple,
+    .blocks-array,
+    .blocks-struct-value,
+    .blocks-field-value
+  ) {
+  --rs-acc: #7c5cbf;
+}
+.blocks-lang-rust .blocks-literal-number {
+  color: #0b6b0b;
+}
+.blocks-lang-rust .blocks-pattern {
+  background-color: #fdf8ec;
+}
+.blocks-lang-rust .blocks-literal-wild {
+  color: #94a3b8;
+  font-style: italic;
+}
+.blocks-lang-rust .blocks-glue {
+  color: #94a3b8;
+}
+.blocks-lang-rust .blocks-literal-int {
+  color: var(--rs-int, #3b82f6);
+}
+.blocks-lang-rust .blocks-literal-float {
+  color: var(--rs-float, #06b6d4);
+}
+.blocks-lang-rust .blocks-literal-string {
+  color: var(--rs-string, #f59e0b);
+}
+.blocks-lang-rust .blocks-literal-bool {
+  color: var(--rs-bool, #ec4899);
+}
+.blocks-lang-rust .blocks-literal-collection {
+  color: var(--rs-collection, #8b5cf6);
+}
+.blocks-lang-rust .blocks-literal-ref {
+  color: var(--rs-ref, #64748b);
+}
+.blocks-lang-rust .blocks-literal-refmut {
+  color: var(--rs-ref, #64748b);
+}
+.blocks-lang-rust .blocks-literal-user {
+  color: var(--rs-user, #10b981);
+}
+.blocks-lang-rust .blocks-literal-result {
+  color: var(--rs-result, #ef4444);
+}
+.blocks-lang-rust .blocks-literal-option {
+  color: var(--rs-option, #f97316);
+}
+.blocks-lang-rust .blocks-type {
+  border-color: transparent;
+  background-color: transparent;
+  font-weight: 600;
+}
+.blocks-lang-rust
+  :is(.blocks-parameter, .blocks-field, .blocks-let, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-int
+  ),
+.blocks-lang-rust .blocks-parameter:has(> .blocks-literal-int),
+.blocks-lang-rust .blocks-type:has(> .blocks-literal-int) {
+  --rs-pin: var(--rs-int);
+}
+.blocks-lang-rust
+  :is(.blocks-parameter, .blocks-field, .blocks-let, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-float
+  ),
+.blocks-lang-rust .blocks-parameter:has(> .blocks-literal-float),
+.blocks-lang-rust .blocks-type:has(> .blocks-literal-float) {
+  --rs-pin: var(--rs-float);
+}
+.blocks-lang-rust
+  :is(.blocks-parameter, .blocks-field, .blocks-let, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-string
+  ),
+.blocks-lang-rust .blocks-parameter:has(> .blocks-literal-string),
+.blocks-lang-rust .blocks-type:has(> .blocks-literal-string) {
+  --rs-pin: var(--rs-string);
+}
+.blocks-lang-rust
+  :is(.blocks-parameter, .blocks-field, .blocks-let, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-bool
+  ),
+.blocks-lang-rust .blocks-parameter:has(> .blocks-literal-bool),
+.blocks-lang-rust .blocks-type:has(> .blocks-literal-bool) {
+  --rs-pin: var(--rs-bool);
+}
+.blocks-lang-rust
+  :is(.blocks-parameter, .blocks-field, .blocks-let, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-collection
+  ),
+.blocks-lang-rust .blocks-parameter:has(> .blocks-literal-collection),
+.blocks-lang-rust .blocks-type:has(> .blocks-literal-collection) {
+  --rs-pin: var(--rs-collection);
+}
+.blocks-lang-rust
+  :is(.blocks-parameter, .blocks-field, .blocks-let, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-ref
+  ),
+.blocks-lang-rust .blocks-parameter:has(> .blocks-literal-ref),
+.blocks-lang-rust .blocks-type:has(> .blocks-literal-ref) {
+  --rs-pin: var(--rs-ref);
+}
+.blocks-lang-rust
+  :is(.blocks-parameter, .blocks-field, .blocks-let, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-refmut
+  ),
+.blocks-lang-rust .blocks-parameter:has(> .blocks-literal-refmut),
+.blocks-lang-rust .blocks-type:has(> .blocks-literal-refmut) {
+  --rs-pin: var(--rs-ref);
+}
+.blocks-lang-rust
+  :is(.blocks-parameter, .blocks-field, .blocks-let, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-user
+  ),
+.blocks-lang-rust .blocks-parameter:has(> .blocks-literal-user),
+.blocks-lang-rust .blocks-type:has(> .blocks-literal-user) {
+  --rs-pin: var(--rs-user);
+}
+.blocks-lang-rust
+  :is(.blocks-parameter, .blocks-field, .blocks-let, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-result
+  ),
+.blocks-lang-rust .blocks-parameter:has(> .blocks-literal-result),
+.blocks-lang-rust .blocks-type:has(> .blocks-literal-result) {
+  --rs-pin: var(--rs-result);
+}
+.blocks-lang-rust
+  :is(.blocks-parameter, .blocks-field, .blocks-let, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-option
+  ),
+.blocks-lang-rust .blocks-parameter:has(> .blocks-literal-option),
+.blocks-lang-rust .blocks-type:has(> .blocks-literal-option) {
+  --rs-pin: var(--rs-option);
+}
+/* the pin: a dot, hollow for a reference (`&`), a hollow ring around a core for a mutable one (`&mut`) */
+.blocks-lang-rust
+  :is(.blocks-parameter, .blocks-field, .blocks-variant)
+  > [data-slot="name"]::before,
+.blocks-lang-rust :is(.blocks-let, .blocks-const) > .blocks-operator::before,
+.blocks-lang-rust [data-slot="ret"] > .blocks-type::after {
+  content: "";
+  display: inline-block;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border-radius: 50%;
+  border: 2px solid var(--rs-pin, #9ca3af);
+  background-color: var(--rs-pin, #9ca3af);
+  vertical-align: middle;
+}
+.blocks-lang-rust [data-slot="ret"] > .blocks-type::after {
+  margin: 0 -5px 0 6px;
+}
+.blocks-lang-rust
+  :is(.blocks-parameter, .blocks-field, .blocks-let, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-ref
+  )
+  > :is([data-slot="name"], .blocks-operator)::before,
+.blocks-lang-rust
+  .blocks-parameter:has(> .blocks-literal-ref)
+  > .blocks-literal-ref::before,
+.blocks-lang-rust
+  [data-slot="ret"]
+  > .blocks-type:has(> .blocks-literal-ref)::after {
+  background-color: #fff;
+}
+.blocks-lang-rust
+  :is(.blocks-parameter, .blocks-field, .blocks-let, .blocks-const):has(
+    > [data-slot="type"] > .blocks-type > .blocks-literal-refmut
+  )
+  > :is([data-slot="name"], .blocks-operator)::before,
+.blocks-lang-rust
+  [data-slot="ret"]
+  > .blocks-type:has(> .blocks-literal-refmut)::after {
+  box-shadow: inset 0 0 0 1px #fff;
+}
+.blocks-lang-rust
+  .blocks-parameter:has(> .blocks-literal-refmut)
+  > .blocks-literal-refmut::before {
+  box-shadow: inset 0 0 0 1px #fff;
+}
+/* (a self parameter is a leaf: its dot is the first thing in it) */
+.blocks-lang-rust .blocks-parameter > .blocks-literal::before {
+  content: "";
+  display: inline-block;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border-radius: 50%;
+  border: 2px solid var(--rs-pin, #9ca3af);
+  background-color: var(--rs-pin, #9ca3af);
+  vertical-align: middle;
+}
+/* Result<T, E>: two output pins, the success (green) above the error (red) */
+.blocks-lang-rust
+  [data-slot="ret"]
+  > .blocks-type:has(> .blocks-literal-result)::after {
+  width: 10px;
+  height: 24px;
+  margin: 0 -5px 0 6px;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  background-image:
+    radial-gradient(circle 5px at 5px 5px, #10b981 96%, transparent 100%),
+    radial-gradient(circle 5px at 5px 19px, #ef4444 96%, transparent 100%);
+  box-shadow: none;
+}
+.blocks-lang-rust
+  [data-slot="ret"]
+  > .blocks-type:has(> .blocks-literal-result) {
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+}
+/* pins: `name : type` in a row */
+.blocks-lang-rust
+  .blocks-node:is(.blocks-parameter, .blocks-field, .blocks-variant) {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background-color: transparent;
+  padding: 0 2px;
+}
+.blocks-lang-rust
+  :is(
+    .blocks-parameter,
+    .blocks-field,
+    .blocks-variant,
+    .blocks-let,
+    .blocks-const
+  )
+  > :is([data-slot="name"], [data-slot="pattern"])
+  > .blocks-value {
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--rs-ink);
+  font-weight: 600;
+  padding: 0 1px;
+}
+.blocks-lang-rust
+  :is(.blocks-parameter, .blocks-field, .blocks-variant)
+  > .blocks-operator.blocks-modifier {
+  border: 0;
+  font-weight: normal;
+  color: #94a3b8;
+}
+/* `let`: a labelled pin row */
+.blocks-lang-rust :is(.blocks-let, .blocks-const) {
+  background-color: #fff;
+  border-color: var(--rs-hair);
+  padding: 1px 6px 1px 4px;
+}
+.blocks-lang-rust :is(.blocks-let, .blocks-const) > .blocks-operator {
+  border-left: 0;
+  padding: 0 4px 0 0;
+  font-weight: 600;
+  color: #64748b;
+}
+.blocks-lang-rust
+  :is(.blocks-let, .blocks-const)
+  > .blocks-operator.blocks-modifier {
+  padding: 0 4px 0 0;
+}
+/* ---- nodes: a function, a type definition, an impl, a trait, a module ----
+   One line of header (the keyword, the name, the generics), then a row of inputs | body | outputs, then the where-clause. The lines are the
+   lines of a wrapping flex row: `::after` is the break after the header. */
+.blocks-lang-rust
+  .blocks-node:is(
+    .blocks-function,
+    .blocks-type-definition,
+    .blocks-impl,
+    .blocks-trait,
+    .blocks-module
+  ):not(.blocks-collapsed) {
+  --rs-head-c: var(--rs-head);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  align-content: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0;
+  border: 1px solid var(--rs-hair);
+  border-radius: 8px;
+  background-color: #fff;
+  box-shadow:
+    inset 0 var(--rs-head-h) 0 var(--rs-head-c),
+    0 1px 2px rgba(15, 23, 42, 0.08);
+}
+.blocks-lang-rust .blocks-function {
+  --rs-head: #8c3b12;
+}
+.blocks-lang-rust .blocks-type-definition {
+  --rs-head: #5b3a8e;
+}
+.blocks-lang-rust .blocks-impl {
+  --rs-head: #3f4b5e;
+}
+.blocks-lang-rust .blocks-trait {
+  --rs-head: #0f6b63;
+}
+.blocks-lang-rust .blocks-module {
+  --rs-head: #475569;
+}
+.blocks-lang-rust
+  :is(
+    .blocks-function,
+    .blocks-type-definition,
+    .blocks-impl,
+    .blocks-trait,
+    .blocks-module
+  ):not(.blocks-collapsed)::after {
+  content: "";
+  order: 1;
+  flex: 0 0 100%;
+  height: 0;
+}
+/* the header's pieces: one line, white on the bar */
+.blocks-lang-rust
+  :is(
+    .blocks-function,
+    .blocks-type-definition,
+    .blocks-impl,
+    .blocks-trait,
+    .blocks-module
+  ):not(.blocks-collapsed)
+  > :is(
+    .blocks-operator,
+    [data-slot="name"],
+    [data-slot="generics"],
+    [data-slot="tuple"],
+    [data-slot="type"],
+    [data-slot="trait"],
+    [data-slot="bounds"],
+    [data-slot="abi"]
+  ) {
+  order: 0;
+  display: flex;
+  align-items: center;
+  height: var(--rs-head-h);
+  color: #fff;
+  white-space: nowrap;
+  margin: 0;
+}
+.blocks-lang-rust
+  :is(
+    .blocks-function,
+    .blocks-type-definition,
+    .blocks-impl,
+    .blocks-trait,
+    .blocks-module
+  ):not(.blocks-collapsed)
+  > .blocks-operator {
+  border-left: 0;
+  padding: 0 4px 0 10px;
+  color: #fff;
+  text-transform: none;
+}
+.blocks-lang-rust
+  :is(
+    .blocks-function,
+    .blocks-type-definition,
+    .blocks-impl,
+    .blocks-trait,
+    .blocks-module
+  ):not(.blocks-collapsed)
+  > .blocks-operator.blocks-modifier {
+  padding: 0 0 0 10px;
+  font-weight: normal;
+  opacity: 0.8;
+}
+.blocks-lang-rust
+  :is(
+    .blocks-function,
+    .blocks-type-definition,
+    .blocks-impl,
+    .blocks-trait,
+    .blocks-module
+  ):not(.blocks-collapsed)
+  > .blocks-operator.blocks-modifier
+  + .blocks-operator {
+  padding-left: 4px;
+}
+.blocks-lang-rust
+  :is(
+    .blocks-function,
+    .blocks-type-definition,
+    .blocks-impl,
+    .blocks-trait,
+    .blocks-module
+  ):not(.blocks-collapsed)
+  > :is(
+    [data-slot="name"],
+    [data-slot="generics"],
+    [data-slot="tuple"],
+    [data-slot="type"],
+    [data-slot="trait"],
+    [data-slot="bounds"],
+    [data-slot="abi"]
+  )
+  .blocks-node {
+  margin-block: 0;
+  border-color: transparent;
+  background-color: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+.blocks-lang-rust
+  :is(
+    .blocks-function,
+    .blocks-type-definition,
+    .blocks-impl,
+    .blocks-trait,
+    .blocks-module
+  ):not(.blocks-collapsed)
+  > :is(
+    [data-slot="name"],
+    [data-slot="generics"],
+    [data-slot="tuple"],
+    [data-slot="type"],
+    [data-slot="trait"],
+    [data-slot="bounds"],
+    [data-slot="abi"]
+  )
+  .blocks-literal {
+  color: #fff;
+}
+.blocks-lang-rust
+  :is(
+    .blocks-function,
+    .blocks-type-definition,
+    .blocks-impl,
+    .blocks-trait,
+    .blocks-module
+  ):not(.blocks-collapsed)
+  > [data-slot="name"]
+  .blocks-node {
+  font-weight: 700;
+  background-color: transparent;
+}
+.blocks-lang-rust
+  :is(
+    .blocks-function,
+    .blocks-type-definition,
+    .blocks-impl,
+    .blocks-trait,
+    .blocks-module
+  ):not(.blocks-collapsed)
+  > .blocks-glue {
+  display: none;
+}
+.blocks-lang-rust
+  :is(.blocks-type-definition, .blocks-impl, .blocks-trait, .blocks-module):not(
+    .blocks-collapsed
+  )
+  > .blocks-glue.blocks-glue {
+  display: flex;
+  height: var(--rs-head-h);
+  align-items: center;
+  color: rgba(255, 255, 255, 0.75);
+}
+/* (the header's empty slots keep their gap, a place to drop on: it is white on the bar) */
+.blocks-lang-rust
+  :is(
+    .blocks-function,
+    .blocks-type-definition,
+    .blocks-impl,
+    .blocks-trait,
+    .blocks-module
+  ):not(.blocks-collapsed)
+  > .blocks-args
+  > .blocks-gap {
+  height: 1.1em;
+}
+/* the inputs: the pins on the left edge */
+.blocks-lang-rust
+  .blocks-function:not(.blocks-collapsed)
+  > [data-slot="params"] {
+  order: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 3px 10px 3px 0;
+  min-width: 14px;
+}
+.blocks-lang-rust
+  .blocks-function:not(.blocks-collapsed)
+  > [data-slot="params"]
+  > .blocks-parameter {
+  margin: 0 0 0 -5px;
+}
+.blocks-lang-rust
+  .blocks-function:not(.blocks-collapsed)
+  > [data-slot="params"]
+  > .blocks-gap {
+  align-self: stretch;
+  width: auto;
+  height: 4px;
+}
+.blocks-lang-rust
+  .blocks-function:not(.blocks-collapsed)
+  > [data-slot="params"]
+  > .blocks-gap:hover::after {
+  top: -2px;
+  bottom: -2px;
+}
+/* (the pins are in a column, with no commas between them) */
+.blocks-lang-rust
+  .blocks-function:not(.blocks-collapsed)
+  > [data-slot="params"]
+  > .blocks-node::after,
+.blocks-lang-rust
+  .blocks-type-definition
+  > [data-slot="fields"]
+  > .blocks-item-list
+  > .blocks-args
+  > .blocks-node::after {
+  content: none;
+}
+/* the outputs: on the right edge */
+.blocks-lang-rust .blocks-function:not(.blocks-collapsed) > [data-slot="ret"] {
+  order: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 3px 0 3px 10px;
+  min-width: 14px;
+  margin-left: auto;
+}
+.blocks-lang-rust
+  .blocks-function:not(.blocks-collapsed)
+  > [data-slot="ret"]
+  > .blocks-type {
+  margin: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+}
+.blocks-lang-rust
+  .blocks-function:not(.blocks-collapsed)
+  > [data-slot="ret"]
+  > .blocks-gap {
+  align-self: stretch;
+  width: auto;
+  height: 4px;
+}
+/* the where-clause, once there is one: a strip along the foot */
+.blocks-lang-rust
+  :is(
+    .blocks-function,
+    .blocks-type-definition,
+    .blocks-impl,
+    .blocks-trait
+  ):not(.blocks-collapsed)
+  > [data-slot="where"]:has(> .blocks-node) {
+  order: 6;
+  flex: 0 0 100%;
+  border-top: 1px dashed var(--rs-hair);
+  padding: 2px 10px;
+  color: #64748b;
+}
+.blocks-lang-rust
+  :is(
+    .blocks-function,
+    .blocks-type-definition,
+    .blocks-impl,
+    .blocks-trait
+  ):not(.blocks-collapsed)
+  > [data-slot="where"]:not(:has(> .blocks-node)) {
+  order: 0;
+  height: var(--rs-head-h);
+  display: flex;
+  align-items: center;
+}
+/* the body, in the middle */
+.blocks-lang-rust .blocks-function:not(.blocks-collapsed) > [data-slot="body"] {
+  order: 3;
+  flex: 1 1 auto;
+  min-width: 8em;
+  display: block;
+}
+.blocks-lang-rust
+  :is(.blocks-type-definition, .blocks-impl, .blocks-trait, .blocks-module):not(
+    .blocks-collapsed
+  )
+  > [data-slot="fields"],
+.blocks-lang-rust
+  :is(.blocks-type-definition, .blocks-impl, .blocks-trait, .blocks-module):not(
+    .blocks-collapsed
+  )
+  > [data-slot="variants"],
+.blocks-lang-rust
+  :is(.blocks-type-definition, .blocks-impl, .blocks-trait, .blocks-module):not(
+    .blocks-collapsed
+  )
+  > [data-slot="body"] {
+  order: 3;
+  flex: 1 1 auto;
+  min-width: 100%;
+  display: block;
+}
+.blocks-lang-rust .blocks-function > [data-slot="body"] > .blocks-block {
+  margin: 0;
+  padding: 4px 8px;
+  border: 0;
+  border-left: 1px dotted var(--rs-hair);
+  border-right: 1px dotted var(--rs-hair);
+  min-height: 1.6em;
+}
+.blocks-lang-rust
+  .blocks-function
+  > [data-slot="body"]
+  > .blocks-block:only-child {
+  border: 0;
+}
+/* a function with no body (in a trait): the inputs and outputs only */
+.blocks-lang-rust
+  .blocks-function:not(.blocks-collapsed):not(:has(> [data-slot="body"]))
+  > [data-slot="ret"] {
+  margin-left: auto;
+}
+/* ---- a type definition: its fields are pins, one to a row, on the left edge ---- */
+.blocks-lang-rust
+  .blocks-type-definition
+  > [data-slot="fields"]
+  > .blocks-item-list,
+.blocks-lang-rust
+  .blocks-type-definition
+  > [data-slot="variants"]
+  > .blocks-item-list {
+  display: block;
+  border: 0;
+  background-color: transparent;
+  padding: 3px 10px 3px 0;
+}
+.blocks-lang-rust
+  .blocks-type-definition
+  > [data-slot="fields"]
+  > .blocks-item-list
+  > .blocks-args,
+.blocks-lang-rust
+  .blocks-type-definition
+  > [data-slot="variants"]
+  > .blocks-item-list
+  > .blocks-args {
+  margin-left: 0;
+}
+.blocks-lang-rust
+  .blocks-item-list
+  > .blocks-args
+  > :is(.blocks-field, .blocks-variant) {
+  display: flex;
+  margin: 0 0 0 -5px;
+}
+.blocks-lang-rust .blocks-variant {
+  --rs-pin: #8b5cf6;
+}
+.blocks-lang-rust .blocks-variant > [data-slot="name"] > .blocks-value {
+  font-weight: 700;
+}
+.blocks-lang-rust .blocks-variant > [data-slot="data"] {
+  display: inline-flex;
+  align-items: flex-start;
+  margin-left: 4px;
+}
+.blocks-lang-rust .blocks-variant > [data-slot="data"] > .blocks-item-list {
+  display: block;
+  border: 0;
+  background-color: transparent;
+  padding: 0;
+}
+.blocks-lang-rust
+  .blocks-variant
+  > [data-slot="data"]
+  > .blocks-item-list
+  > .blocks-args {
+  margin-left: 0;
+}
+.blocks-lang-rust .blocks-variant > [data-slot="data"] .blocks-field {
+  margin: 0;
+}
+/* the fields of a struct in the table's body are in a column of their own */
+/* ---- an impl or a trait is a rack: its methods are nodes bolted between two rails ---- */
+.blocks-lang-rust
+  :is(.blocks-impl, .blocks-trait, .blocks-module)
+  > [data-slot="body"]
+  > .blocks-block {
+  margin: 0;
+  padding: 6px 12px;
+  border: 0;
+  border-left: 8px double #aab4c3;
+  border-right: 8px double #aab4c3;
+  border-radius: 0 0 7px 7px;
+  background-color: #f1f4f8;
+  min-height: 1.6em;
+}
+.blocks-lang-rust
+  :is(.blocks-impl, .blocks-trait, .blocks-module)
+  > [data-slot="body"]
+  > .blocks-block
+  > .blocks-args
+  > .blocks-node {
+  margin-block: 4px;
+}
+/* ---- collapsed: the header bar and an ellipsis ---- */
+.blocks-lang-rust
+  :is(
+    .blocks-function,
+    .blocks-type-definition,
+    .blocks-impl,
+    .blocks-trait,
+    .blocks-module
+  ).blocks-collapsed {
+  border: 1px solid var(--rs-hair);
+  border-radius: 8px;
+  background-color: var(--rs-head);
+  color: #fff;
+  padding: 0 10px 0 0;
+}
+.blocks-lang-rust
+  :is(
+    .blocks-function,
+    .blocks-type-definition,
+    .blocks-impl,
+    .blocks-trait,
+    .blocks-module
+  ).blocks-collapsed
+  > .blocks-operator {
+  border-left: 0;
+  padding-left: 10px;
+  color: #fff;
+}
+.blocks-lang-rust
+  :is(
+    .blocks-function,
+    .blocks-type-definition,
+    .blocks-impl,
+    .blocks-trait,
+    .blocks-module
+  ).blocks-collapsed::after {
+  color: #fff;
+}
+.blocks-lang-rust
+  :is(
+    .blocks-function,
+    .blocks-type-definition,
+    .blocks-impl,
+    .blocks-trait,
+    .blocks-module
+  ).blocks-collapsed
+  > [data-slot="name"] {
+  display: inline;
+  color: #fff;
+}
+.blocks-lang-rust
+  :is(
+    .blocks-function,
+    .blocks-type-definition,
+    .blocks-impl,
+    .blocks-trait,
+    .blocks-module
+  ).blocks-collapsed
+  > [data-slot="name"]
+  .blocks-node {
+  background-color: transparent;
+  border-color: transparent;
+  color: #fff;
+  font-weight: 700;
+}
+.blocks-lang-rust
+  :is(
+    .blocks-function,
+    .blocks-type-definition,
+    .blocks-impl,
+    .blocks-trait,
+    .blocks-module
+  ).blocks-collapsed
+  > [data-slot="name"]
+  .blocks-literal {
+  color: #fff;
+}
+
+/* ---- control flow: a hairline card with a green stripe; the body keeps its dotted rail ---- */
+.blocks-lang-rust
+  :is(
+    .blocks-if,
+    .blocks-while,
+    .blocks-loop,
+    .blocks-for,
+    .blocks-block-expression
+  ):not(.blocks-collapsed) {
+  border: 1px solid #cfe3d8;
+  border-left: 4px solid #2e9e6b;
+  border-radius: 4px 7px 7px 4px;
+  background-color: #fbfefc;
+}
+.blocks-lang-rust
+  :is(
+    .blocks-if,
+    .blocks-while,
+    .blocks-loop,
+    .blocks-for,
+    .blocks-block-expression
+  )
+  > .blocks-operator {
+  border-left: 0;
+  padding-left: 2px;
+  color: #1d6b49;
+}
+.blocks-lang-rust .blocks-block {
+  border-left-color: #d5dbe5;
+  border-left-style: dotted;
+}
+/* ---- match: a table of pattern -> result rows ---- */
+.blocks-lang-rust .blocks-node.blocks-match:not(.blocks-collapsed) {
+  display: inline-block;
+  padding: 0;
+  border: 1px solid var(--rs-hair);
+  border-radius: 8px;
+  background-color: #fff;
+  box-shadow:
+    inset 0 var(--rs-head-h) 0 #1d6b49,
+    0 1px 2px rgba(15, 23, 42, 0.08);
+}
+.blocks-lang-rust .blocks-match > .blocks-operator {
+  border-left: 0;
+  padding: 0 4px 0 10px;
+  height: var(--rs-head-h);
+  line-height: var(--rs-head-h);
+  color: #fff;
+}
+.blocks-lang-rust .blocks-match > [data-slot="value"] > .blocks-node {
+  margin-block: 0;
+  vertical-align: middle;
+}
+.blocks-lang-rust .blocks-match > [data-slot="arms"] {
+  display: block;
+}
+.blocks-lang-rust .blocks-match > [data-slot="arms"] > .blocks-item-list {
+  display: block;
+  border: 0;
+  background-color: transparent;
+  padding: 0;
+  margin: 0;
+}
+.blocks-lang-rust
+  .blocks-match
+  > [data-slot="arms"]
+  > .blocks-item-list
+  > .blocks-args {
+  display: block;
+  margin: 0;
+}
+.blocks-lang-rust
+  .blocks-match
+  > [data-slot="arms"]
+  > .blocks-item-list
+  > .blocks-args
+  > .blocks-node {
+  width: auto;
+  margin: 0;
+}
+.blocks-lang-rust
+  .blocks-match
+  > [data-slot="arms"]
+  > .blocks-item-list
+  > .blocks-args
+  > .blocks-gap {
+  height: 2px;
+}
+.blocks-lang-rust .blocks-node.blocks-arm {
+  display: flex;
+  align-items: center;
+  border: 0;
+  border-top: 1px solid #e5e9f0;
+  border-radius: 0;
+  background-color: transparent;
+  padding: 2px 10px;
+}
+.blocks-lang-rust .blocks-arm > [data-slot="pattern"] {
+  flex: 0 0 auto;
+  min-width: 7em;
+}
+.blocks-lang-rust .blocks-arm > [data-slot="pattern"] > .blocks-node {
+  border-color: transparent;
+  font-weight: 600;
+}
+.blocks-lang-rust .blocks-arm > [data-slot="guard"] {
+  flex: 0 0 auto;
+}
+.blocks-lang-rust .blocks-arm > .blocks-glue {
+  font-size: 0;
+  margin: 0 6px;
+}
+.blocks-lang-rust .blocks-arm > .blocks-glue::after {
+  content: "\2192";
+  font-size: 1rem;
+  color: #1d6b49;
+}
+.blocks-lang-rust .blocks-arm > [data-slot="value"] {
+  flex: 1 1 auto;
+}
+.blocks-lang-rust .blocks-match.blocks-collapsed {
+  background-color: #1d6b49;
+  border: 1px solid var(--rs-hair);
+  color: #fff;
+  padding: 0 10px 0 0;
+}
+.blocks-lang-rust .blocks-match.blocks-collapsed > .blocks-operator {
+  border-left: 0;
+  padding-left: 10px;
+  color: #fff;
+}
+.blocks-lang-rust .blocks-match.blocks-collapsed::after {
+  color: #fff;
+}
+.blocks-lang-rust .blocks-guard {
+  border: 0;
+  background-color: transparent;
+  color: #64748b;
+}
+/* ---- closures: a small node, params as pins between pipes ---- */
+.blocks-lang-rust .blocks-closure:not(.blocks-collapsed) {
+  border: 1px solid #e3c9a8;
+  border-radius: 12px;
+  background-color: #fff8ee;
+  padding: 0 8px;
+}
+.blocks-lang-rust .blocks-closure > .blocks-operator {
+  border-left: 0;
+  color: #8c3b12;
+}
+.blocks-lang-rust .blocks-closure > .blocks-glue {
+  color: #8c3b12;
+}
+/* ---- an attribute and the item it belongs to: the attribute is a small tag above the node ---- */
+.blocks-lang-rust .blocks-attributed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border: 0;
+  background-color: transparent;
+  padding: 0;
+}
+.blocks-lang-rust .blocks-attributed > [data-slot="attributes"] {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 2px 6px;
+}
+.blocks-lang-rust .blocks-attributed > [data-slot="attributes"] > .blocks-node {
+  border: 0;
+  background-color: #eef1f6;
+  color: #64748b;
+  font-size: 0.85em;
+}
+.blocks-lang-rust .blocks-attributed > [data-slot="item"] {
+  display: block;
+}
+/* ---- small nodes: use, type alias, module declaration ---- */
+.blocks-lang-rust :is(.blocks-import, .blocks-type-alias) {
+  border-radius: 6px;
+  background-color: #fff;
+}
+.blocks-lang-rust :is(.blocks-import, .blocks-type-alias) > .blocks-operator {
+  border-left-color: #8c3b12;
+  color: #64748b;
+}
+.blocks-lang-rust .blocks-return > .blocks-operator,
+.blocks-lang-rust .blocks-jump > .blocks-operator {
+  border-left-color: #e5484d;
+}
+.blocks-lang-rust .blocks-return {
+  background-color: #fff;
 }
