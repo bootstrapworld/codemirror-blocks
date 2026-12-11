@@ -2118,6 +2118,9 @@ export function createBlockEditor(
         rootErrs.forEach(
           (e, i) => (errEnd[i] = Math.max(e[1], errEnd[i - 1] ?? -1))
         );
+        // (a root that is or was broken is built whole: how the parser recovers can change the reading of text far from the error, with no
+        // error in it, a Go call `a.b(c)` as a conversion to the type `a.b`)
+        if (rootErrs.length || hasError(o.node)) cur = null;
       };
       const inner = (c: InnerCand): BNode | null => {
         if (
