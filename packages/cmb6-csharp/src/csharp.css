@@ -1,0 +1,163 @@
+/* ---- C#: bodies in a column; the words and signs the blocks do not hold are drawn ---- */
+.blocks-lang-csharp
+  :is(
+    .blocks-method,
+    .blocks-type-definition,
+    .blocks-lambda,
+    .blocks-property,
+    .blocks-accessor
+  ) {
+  border-color: #b8860b;
+  background: #fdf6e3;
+}
+.blocks-lang-csharp
+  :is(
+    .blocks-declare,
+    .blocks-field,
+    .blocks-variable,
+    .blocks-assign,
+    .blocks-update,
+    .blocks-parameter
+  ) {
+  border-color: #8a7fbf;
+  background: #f3f0fb;
+}
+.blocks-lang-csharp
+  :is(
+    .blocks-if,
+    .blocks-switch,
+    .blocks-case,
+    .blocks-rule,
+    .blocks-while,
+    .blocks-do,
+    .blocks-for,
+    .blocks-try,
+    .blocks-catch,
+    .blocks-finally
+  ) {
+  border-color: #4a9a5c;
+  background: #edf8f0;
+}
+.blocks-lang-csharp
+  :is(
+    .blocks-call,
+    .blocks-new,
+    .blocks-binary,
+    .blocks-unary,
+    .blocks-paren,
+    .blocks-cast
+  ) {
+  border-color: #5b7fbf;
+  background: #eef3fb;
+}
+.blocks-lang-csharp
+  :is(
+    .blocks-block,
+    .blocks-classbody,
+    .blocks-namespacebody,
+    .blocks-arms,
+    .blocks-switchbody
+  )
+  > .blocks-args {
+  display: block;
+  margin-left: 0.6em;
+}
+.blocks-lang-csharp
+  :is(
+    .blocks-block,
+    .blocks-classbody,
+    .blocks-namespacebody,
+    .blocks-arms,
+    .blocks-switchbody
+  )
+  > .blocks-args
+  > .blocks-node {
+  display: block;
+  width: fit-content;
+  margin-block: 2px;
+}
+.blocks-lang-csharp
+  :is(
+    .blocks-block,
+    .blocks-classbody,
+    .blocks-namespacebody,
+    .blocks-arms,
+    .blocks-switchbody
+  )
+  > .blocks-args
+  > .blocks-gap {
+  display: block;
+  width: auto;
+  height: 3px;
+}
+/* (a body starts a line of its own, under what declares it) */
+.blocks-lang-csharp
+  :is(.blocks-type-definition, .blocks-method)
+  > [data-slot="body"] {
+  display: block;
+}
+/* (a declaration has no keyword of its own to head it: the word is drawn before the name) */
+.blocks-lang-csharp .blocks-type-definition > [data-slot="name"]::before {
+  content: "class ";
+}
+.blocks-lang-csharp
+  .blocks-type-definition:has(> [data-slot="body"] > .blocks-enumbody)
+  > [data-slot="name"]::before {
+  content: "enum ";
+}
+.blocks-lang-csharp :is(.blocks-method) > [data-slot="params"]::before {
+  content: "(";
+}
+.blocks-lang-csharp :is(.blocks-method) > [data-slot="params"]::after {
+  content: ")";
+}
+.blocks-lang-csharp
+  :is(.blocks-call, .blocks-new)
+  > [data-slot="args"]::before {
+  content: "(";
+}
+.blocks-lang-csharp :is(.blocks-call, .blocks-new) > [data-slot="args"]::after {
+  content: ")";
+}
+.blocks-lang-csharp
+  .blocks-call
+  > [data-slot="object"]:has(> .blocks-node)::after {
+  content: ".";
+}
+.blocks-lang-csharp .blocks-index > [data-slot="index"]::before,
+.blocks-lang-csharp .blocks-dimension::before {
+  content: "[";
+}
+.blocks-lang-csharp .blocks-index > [data-slot="index"]::after,
+.blocks-lang-csharp .blocks-dimension::after {
+  content: "]";
+}
+/* (`(int)x` has its type first; `x as T` writes `as`, drawn by the editor) */
+.blocks-lang-csharp .blocks-cast > [data-slot="type"]:first-child::before {
+  content: "(";
+}
+.blocks-lang-csharp .blocks-cast > [data-slot="type"]:first-child::after {
+  content: ")";
+}
+.blocks-lang-csharp .blocks-case::after {
+  content: ":";
+}
+.blocks-lang-csharp .blocks-case:not(:has(> [data-slot="values"]))::after {
+  content: "";
+}
+.blocks-lang-csharp .blocks-call > [data-slot="types"]:has(> .blocks-node) {
+  margin-inline: 0;
+}
+.blocks-lang-csharp
+  :is(
+    [data-slot="args"],
+    [data-slot="params"],
+    [data-slot="elements"],
+    [data-slot="vars"],
+    [data-slot="constants"],
+    [data-slot="types"],
+    [data-slot="index"]
+  )
+  > .blocks-node:not(:nth-last-child(2))::after {
+  content: ",";
+}

@@ -1,0 +1,725 @@
+// C# for blocks: a subset of C#, built on the grammar of @lezer/java 1.1.3 (MIT, Marijn Haverbeke and others; see LICENSE).
+// `npm run grammar` writes parser.ts and parser.terms.ts. What it leaves out is in ../README.md.
+
+@precedence {
+  cast
+  update @left
+  unaryPlus @left
+  negate @left
+  range
+  times @left
+  plus @left
+  shift @left
+  compare @left
+  equals @left
+  bitAnd @left
+  bitXor @left
+  bitOr @left
+  and @left
+  or @left
+  coalesce @right
+  ternary @right
+  assign @right
+  array @right
+  new @right
+  else @right
+  scope @left
+  typeArgs
+}
+
+@top Program {
+  statement*
+}
+
+literal {
+  IntegerLiteral |
+  FloatingPointLiteral |
+  @specialize[@name=BooleanLiteral]<identifier, "true" | "false"> |
+  CharacterLiteral |
+  StringLiteral |
+  InterpolatedString |
+  kw<"null">
+}
+
+expression[@isGroup=Expression] {
+  AssignmentExpression |
+  BinaryExpression |
+  IsExpression |
+  AsExpression |
+  LambdaExpression |
+  TernaryExpression |
+  UpdateExpression |
+  baseExpression |
+  UnaryExpression |
+  AwaitExpression |
+  CastExpression |
+  ThrowExpression
+}
+
+CastExpression {
+  "(" type ")" !cast expression
+}
+
+AssignmentExpression {
+  (Identifier | FieldAccess | ArrayAccess)
+  !assign (AssignOp | "=") expression
+}
+
+BinaryExpression {
+  expression !equals op<Compare, "==" | "!="> expression |
+  expression !compare (op<Compare, ">=" | "<="> | CompareOp { "<" | ">" }) expression |
+  expression !and op<Logic, "&&"> expression |
+  expression !or op<Logic, "||"> expression |
+  expression !coalesce op<Logic, "??"> expression |
+  expression !bitAnd BitOp { "&" } expression |
+  expression !bitOr op<Bit, "|"> expression |
+  expression !bitXor op<Bit, "^"> expression |
+  expression !plus op<Arith, "+" | "-"> expression |
+  expression !times times expression |
+  expression !times op<Arith, "%"> expression |
+  expression !shift op<Bit, "<<"> expression |
+  expression !shift ShiftOp expression
+}
+
+// (two tokens, so that the `>>` closing `List<List<int>>` is not a shift)
+ShiftOp[@name=BitOp] { ">" ">" }
+
+IsExpression {
+  expression !compare kw<"is"> NotPattern? (type Definition? | ConstantPattern)
+}
+
+NotPattern { ckw<"not"> }
+
+ConstantPattern {
+  IntegerLiteral |
+  StringLiteral |
+  CharacterLiteral |
+  @specialize[@name=BooleanLiteral]<identifier, "true" | "false"> |
+  kw<"null">
+}
+
+AsExpression {
+  expression !compare kw<"as"> type
+}
+
+LambdaExpression {
+  (kw<"async"> ~async)? (Definition | FormalParameters | InferredParameters) "=>" (expression | Block)
+}
+
+InferredParameters {
+  "(" commaSep1<Definition ~identifier> ")"
+}
+
+TernaryExpression {
+  expression !ternary op<Logic, "?"> expression ":" expression
+}
+
+UnaryExpression {
+  op<Arith, "+" | "-"> !unaryPlus expression |
+  (op<Logic, "!"> | op<Bit, "~">) !negate expression
+}
+
+AwaitExpression {
+  kw<"await"> !negate expression
+}
+
+ThrowExpression {
+  kw<"throw"> !assign expression
+}
+
+UpdateExpression {
+  expression !update op<Update, "--" | "++"> |
+  op<Update, "--" | "++"> !update expression
+}
+
+baseExpression {
+  literal |
+  kw<"this"> |
+  kw<"base"> |
+  Identifier ~identifier |
+  ParenthesizedExpression |
+  ObjectCreationExpression |
+  ArrayCreationExpression |
+  FieldAccess |
+  ArrayAccess |
+  MethodInvocation |
+  TypeofExpression |
+  DefaultExpression |
+  SwitchExpression
+}
+
+TypeofExpression {
+  kw<"typeof"> "(" type ")"
+}
+
+DefaultExpression {
+  kw<"default"> ("(" type ")")?
+}
+
+SwitchExpression {
+  baseExpression kw<"switch"> SwitchExpressionBody
+}
+
+SwitchExpressionBody {
+  "{" commaSepTrailing<SwitchArm> "}"
+}
+
+SwitchArm {
+  SwitchPattern SwitchGuard? "=>" expression
+}
+
+SwitchPattern {
+  ConstantPattern | FieldAccess | Identifier | CompareOp { "<" | ">" } IntegerLiteral | op<Compare, ">=" | "<="> IntegerLiteral
+}
+
+ArrayCreationExpression {
+  kw<"new"> simpleType
+  (ArrayDimension (Dimension)* ArrayInitializer? | Dimension+ ArrayInitializer) |
+  kw<"new"> Dimension ArrayInitializer
+}
+
+ArrayDimension[@name=Dimension] {
+  !array "[" commaSep1<expression> "]"
+}
+
+ParenthesizedExpression {
+  "(" expression ")"
+}
+
+ObjectCreationExpression {
+  kw<"new"> simpleType !new (ArgumentList ArrayInitializer? | ArrayInitializer) |
+  kw<"new"> ArgumentList ArrayInitializer?
+}
+
+FieldAccess {
+  (baseExpression | PrimitiveType) ("." | "?.") Identifier ~identifier
+}
+
+ArrayAccess {
+  baseExpression "[" commaSep1<expression> "]"
+}
+
+MethodName { Identifier ~identifier }
+
+MethodInvocation {
+  (MethodName |
+   (baseExpression | PrimitiveType) ("." | "?.") MethodName)
+  TypeArguments? ArgumentList
+}
+
+ArgumentList {
+  "(" commaSep<argument> ")"
+}
+
+argument {
+  expression | RefArgument | NamedArgument
+}
+
+RefArgument {
+  kw<"ref"> expression |
+  kw<"in"> expression |
+  kw<"out"> (expression | (type | ckw<"var">) Definition)
+}
+
+NamedArgument {
+  Identifier ":" expression
+}
+
+TypeArguments {
+  "<" commaSep1<type> ">"
+}
+
+Dimension {
+  !array "[" ","* "]"
+}
+
+statement[@isGroup=Statement] {
+  declaration |
+  ExpressionStatement |
+  LabeledStatement |
+  IfStatement |
+  WhileStatement |
+  ForStatement |
+  ForEachStatement |
+  Block |
+  ";" |
+  SwitchStatement |
+  DoStatement |
+  BreakStatement |
+  ContinueStatement |
+  ReturnStatement |
+  YieldStatement |
+  LockStatement |
+  UsingStatement |
+  LocalVariableDeclaration |
+  MethodDeclaration |
+  ThrowStatement |
+  TryStatement
+}
+
+Block {
+  "{" statement* "}"
+}
+
+ExpressionStatement {
+  expression ";"
+}
+
+LabeledStatement {
+  Label ":" statement
+}
+
+Label { identifier }
+
+SwitchStatement {
+  kw<"switch"> ParenthesizedExpression SwitchBlock
+}
+
+SwitchBlock {
+  "{" (SwitchLabel | statement)* "}"
+}
+
+SwitchLabel {
+  kw<"case"> (expression | TypePattern) SwitchGuard? ":" |
+  kw<"default"> ":"
+}
+
+SwitchGuard {
+  ckw<"when"> expression
+}
+
+TypePattern {
+  type Definition
+}
+
+DoStatement {
+  kw<"do"> statement kw<"while"> ParenthesizedExpression ";"
+}
+
+BreakStatement {
+  kw<"break"> ";"
+}
+
+ContinueStatement {
+  kw<"continue"> ";"
+}
+
+ReturnStatement {
+  kw<"return"> expression? ";"
+}
+
+YieldStatement {
+  ckw<"yield"> (kw<"return"> expression | kw<"break">) ";"
+}
+
+LockStatement {
+  kw<"lock"> ParenthesizedExpression statement
+}
+
+UsingStatement {
+  kw<"using"> ResourceSpecification statement
+}
+
+ResourceSpecification {
+  "(" (Resource | expression) ")"
+}
+
+Resource {
+  (ckw<"var"> | type) VariableDeclarator
+}
+
+ThrowStatement {
+  kw<"throw"> expression? ";"
+}
+
+TryStatement {
+  kw<"try"> Block CatchClause* FinallyClause?
+}
+
+CatchClause {
+  !else kw<"catch"> CatchDeclaration? CatchFilter? Block
+}
+
+CatchDeclaration {
+  "(" CatchType Definition? ")"
+}
+
+CatchType {
+  type
+}
+
+CatchFilter {
+  ckw<"when"> ParenthesizedExpression
+}
+
+FinallyClause {
+  kw<"finally"> Block
+}
+
+IfStatement {
+  kw<"if"> ParenthesizedExpression statement (!else kw<"else"> statement)?
+}
+
+WhileStatement {
+  kw<"while"> ParenthesizedExpression statement
+}
+
+ForStatement {
+  kw<"for">
+  ForSpec {
+    "(" (LocalVariableDeclaration | commaSep<expression> ";") expression? ";" commaSep<expression> ")"
+  }
+  statement
+}
+
+ForEachStatement {
+  kw<"foreach">
+  ForSpec {
+    "(" (type | ckw<"var">) Definition kw<"in"> expression ")"
+  }
+  statement
+}
+
+AttributeList {
+  "[" (ckw<"assembly"> ":")? commaSep1<Attribute> "]"
+}
+
+Attribute {
+  name AttributeArgumentList?
+}
+
+AttributeArgumentList {
+  "(" commaSep<expression | NamedArgument> ")"
+}
+
+declaration {
+  UsingDirective |
+  NamespaceDeclaration |
+  ClassDeclaration |
+  StructDeclaration |
+  InterfaceDeclaration |
+  EnumDeclaration |
+  DelegateDeclaration
+}
+
+UsingDirective {
+  kw<"using"> kw<"static">? (Definition "=")? name ";"
+}
+
+NamespaceDeclaration {
+  kw<"namespace"> name (NamespaceBody | ";")
+}
+
+NamespaceBody {
+  "{" statement* "}"
+}
+
+EnumDeclaration {
+  Modifiers? kw<"enum"> Definition BaseList? EnumBody
+}
+
+EnumBody {
+  "{" commaSepTrailing<EnumConstant> "}"
+}
+
+EnumConstant {
+  AttributeList* Definition ("=" expression)?
+}
+
+ClassDeclaration {
+  Modifiers? kw<"class"> Definition TypeParameters? BaseList? WhereClause* ClassBody
+}
+
+StructDeclaration {
+  Modifiers? kw<"struct"> Definition TypeParameters? BaseList? WhereClause* ClassBody
+}
+
+InterfaceDeclaration {
+  Modifiers? kw<"interface"> Definition TypeParameters? BaseList? WhereClause* ClassBody
+}
+
+DelegateDeclaration {
+  Modifiers? kw<"delegate"> type Definition TypeParameters? FormalParameters WhereClause* ";"
+}
+
+Modifiers {
+  AttributeList+ modifier* ~annotations |
+  modifier+ ~annotations
+}
+
+modifier {
+  kw<"public"> | kw<"protected"> | kw<"private"> | kw<"internal"> | kw<"abstract"> | kw<"static"> | kw<"sealed"> |
+  kw<"virtual"> | kw<"override"> | kw<"readonly"> | kw<"const"> | kw<"extern"> | kw<"volatile"> | kw<"unsafe"> |
+  kw<"async"> ~async | kw<"partial"> | kw<"event">
+}
+
+TypeParameters {
+  "<" commaSep1<TypeParameter> ">"
+}
+
+TypeParameter {
+  Definition
+}
+
+BaseList {
+  ":" commaSep1<type>
+}
+
+WhereClause {
+  ckw<"where"> TypeName ":" commaSep1<constraint>
+}
+
+constraint {
+  type | kw<"class"> | kw<"struct"> | kw<"new"> "(" ")"
+}
+
+ClassBody {
+  "{" classBodyDeclaration* "}"
+}
+
+classBodyDeclaration {
+  FieldDeclaration |
+  MethodDeclaration |
+  PropertyDeclaration |
+  ConstructorDeclaration |
+  ClassDeclaration |
+  StructDeclaration |
+  InterfaceDeclaration |
+  EnumDeclaration |
+  DelegateDeclaration |
+  ";"
+}
+
+ConstructorDeclaration {
+  Modifiers? Definition FormalParameters ConstructorInitializer? (Block | ArrowBody ";")
+}
+
+ConstructorInitializer {
+  ":" (kw<"this"> | kw<"base">) ArgumentList
+}
+
+name {
+  Identifier |
+  ScopedIdentifier
+}
+
+ScopedIdentifier {
+  name "." Identifier
+}
+
+FieldDeclaration {
+  Modifiers? type commaSep1<VariableDeclarator> ";"
+}
+
+PropertyDeclaration {
+  Modifiers? type Definition (AccessorList (("=" variableInitializer) ";")? | ArrowBody ";")
+}
+
+ArrowBody {
+  "=>" expression
+}
+
+AccessorList {
+  "{" Accessor+ "}"
+}
+
+Accessor {
+  Modifiers? AccessorKeyword (Block | ArrowBody ";" | ";")
+}
+
+AccessorKeyword {
+  ckw<"get"> | ckw<"set"> | ckw<"init"> | ckw<"add"> | ckw<"remove">
+}
+
+VariableDeclarator {
+  Definition ("=" variableInitializer)?
+}
+
+variableInitializer {
+  expression |
+  ArrayInitializer
+}
+
+ArrayInitializer {
+  "{" commaSepTrailing<variableInitializer> "}"
+}
+
+type[@isGroup=Type] {
+  simpleType |
+  ArrayType |
+  NullableType
+}
+
+simpleType {
+  PrimitiveType |
+  TypeName |
+  ScopedTypeName |
+  GenericType
+}
+
+PrimitiveType {
+  @specialize<identifier, "void" | "byte" | "sbyte" | "short" | "ushort" | "int" | "uint" | "long" | "ulong" | "char" | "float" | "double" | "decimal" | "bool" | "string" | "object">
+}
+
+NullableType {
+  (simpleType | ArrayType) !array op<Logic, "?">
+}
+
+TypeName {
+  ~annotations (
+    capitalIdentifier ~identifier |
+    [@dynamicPrecedence=-1] { identifier ~identifier }
+  )
+}
+
+Identifier {
+  identifier ~identifier |
+  [@dynamicPrecedence=-1] { capitalIdentifier ~identifier }
+}
+
+Definition {
+  identifier ~identifier |
+  capitalIdentifier ~identifier
+}
+
+ScopedTypeName {
+  (TypeName | ScopedTypeName | GenericType) !scope "." TypeName
+}
+
+GenericType[@dynamicPrecedence=1] {
+  (TypeName | ScopedTypeName) !typeArgs TypeArguments
+}
+
+ArrayType {
+  (simpleType | NullableType) !array Dimension+
+}
+
+MethodDeclaration {
+  Modifiers? type Definition TypeParameters? FormalParameters WhereClause* (Block | ArrowBody ";" | ";")
+}
+
+FormalParameters {
+  "(" commaSep<FormalParameter> ")"
+}
+
+FormalParameter {
+  Modifiers? ParameterModifier? type Definition ("=" expression)?
+}
+
+ParameterModifier {
+  kw<"ref"> | kw<"out"> | kw<"in"> | kw<"params"> | kw<"this">
+}
+
+LocalVariableDeclaration {
+  Modifiers? (ckw<"var"> | type) commaSep1<VariableDeclarator> ";"
+}
+
+kw<term> { @specialize[@name={term}]<identifier, term> }
+
+ckw<term> { @extend[@name={term}]<identifier, term> }
+
+commaSep<expr> { (expr ("," expr)*)? }
+
+commaSep1<expr> { expr ("," expr)* }
+
+commaSepTrailing<expr> { (expr ("," expr?)*)? }
+
+@skip { LineComment | BlockComment | Directive | whitespace }
+
+@tokens {
+  whitespace {
+    @whitespace+
+  }
+
+  digits {
+    $[0-9]+ ("_"+ $[0-9]+)*
+  }
+
+  hexDigits {
+    $[A-Fa-f0-9]+ ("_" $[A-Fa-f0-9]+)*
+  }
+
+  intSuffix { $[uUlL] $[lLuU]? }
+
+  IntegerLiteral {
+    (digits |
+     ("0x" | "0X") hexDigits |
+     ("0b" | "0B") $[01]+ ("_" $[01]+)*)
+    intSuffix?
+  }
+
+  exponent {
+    $[eE] ("-" | "+")? digits
+  }
+
+  floatSuffix {
+    $[fFdDmM]
+  }
+
+  FloatingPointLiteral {
+    digits ("." digits exponent? floatSuffix? | exponent floatSuffix? | floatSuffix) |
+    "." digits exponent? floatSuffix?
+  }
+
+  @precedence { FloatingPointLiteral, IntegerLiteral }
+
+  CharacterLiteral[isolate] {
+    "'" (![\\'\n] | "\\" ![\n] ![\\'\n]*) "'"
+  }
+
+  StringLiteral[isolate] {
+    "\"" (![\\"\n] | "\\" ![\n])* "\"" |
+    "@\"" (!["] | "\"\"")* "\""
+  }
+
+  // (one block, edited as text: what the braces hold is not looked into)
+  holeString { "\"" (![\\"\n] | "\\" ![\n])* "\"" }
+  hole { "{" (![{}"\n] | holeString)* "}" }
+
+  InterpolatedString[isolate] {
+    "$\"" (![\\"\n{}] | "\\" ![\n] | "{{" | "}}" | hole)* "\"" |
+    ("$@\"" | "@$\"") (!["{}] | "\"\"" | "{{" | "}}" | hole)* "\""
+  }
+
+  identifierChar { @asciiLetter | @digit | $[_\u{a1}-\u{10ffff}] }
+
+  identifier { "@"? $[a-z_\u{a1}-\u{10ffff}] identifierChar* }
+
+  @precedence { whitespace, identifier }
+
+  capitalIdentifier { "@"? $[A-Z] identifierChar* }
+
+  AssignOp {
+    ("+" | "-" | "*" | "/" | "&" | "|" | "^" | "%" | "<<" | ">>" | "??") "="
+  }
+
+  op[@name={name} "Op"]<name, body> { body }
+
+  times[@name=ArithOp] { "*" | "/" }
+
+  LineComment[isolate] {
+    "//" ![\n]*
+  }
+
+  BlockComment[isolate] { "/*" blockCommentRest }
+
+  blockCommentRest { ![*] blockCommentRest | "*" blockCommentAfterStar }
+
+  blockCommentAfterStar { "/" | "*" blockCommentAfterStar | ![/*] blockCommentRest }
+
+  // (#region, #if and the like: a line of its own, kept like a comment)
+  Directive[isolate] {
+    "#" ![\n]*
+  }
+
+  @precedence { LineComment, times }
+  @precedence { BlockComment, times }
+
+  "="[@name=AssignOp]
+
+  "{" "}" "(" ")" "[" "]" "." "?." "," ";" ":" "=>"
+}
+
+@external propSource csharpHighlighting from "./highlight"
+
+@detectDelim

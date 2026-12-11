@@ -196,6 +196,7 @@ const PARSERS: Record<Lang, string> = {
   json: "@lezer/json",
   java: "@lezer/java",
   cpp: "@lezer/cpp",
+  csharp: "@bootstrapworld/cmb6-csharp",
 };
 function parsesClean(lang: Lang, text: string): boolean {
   try {
@@ -203,9 +204,11 @@ function parsesClean(lang: Lang, text: string): boolean {
       parser?: unknown;
       weschemeParser?: unknown;
       pyretParser?: unknown;
+      csharpParser?: unknown;
     };
     const { parser } = {
-      parser: mod.weschemeParser ?? mod.pyretParser ?? mod.parser,
+      parser:
+        mod.weschemeParser ?? mod.pyretParser ?? mod.csharpParser ?? mod.parser,
     } as {
       parser: { parse(s: string): import("@lezer/common").Tree };
     };

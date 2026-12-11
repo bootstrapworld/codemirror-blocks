@@ -22,6 +22,8 @@ export default tseslint.config(
       "packages/cmb6-sql/src/parser.terms.ts",
       "packages/cmb6-go/src/parser.ts",
       "packages/cmb6-go/src/parser.terms.ts",
+      "packages/cmb6-csharp/src/parser.ts",
+      "packages/cmb6-csharp/src/parser.terms.ts",
     ],
   },
   js.configs.recommended,
