@@ -246,6 +246,8 @@ const FOLDY: Record<string, string> = {
   rust: "fn f(a: i32) {\n    if a > 0 {\n        g(a);\n    }\n    h(a)\n}\nfn k() {}",
   cpp: "int f(int a) {\n    if (a > 0) {\n        g(a);\n    }\n    return h(a);\n}\nvoid k() {}",
   css: "@media print {\n  a {\n    b: c;\n    d: f(g);\n  }\n}\nk { l: 1 }\nm {\n  n: 2 3;\n}",
+  csharp:
+    "class A {\n    void F(int a) {\n        if (a > 0) {\n            G(a);\n        }\n        H(a);\n    }\n}\nclass B {}",
   go: "func f(a int) int {\n\tif a > 0 {\n\t\tg(a)\n\t}\n\treturn h(a)\n}\nfunc k() {}",
 };
 const rk = (r: { from: number; to: number }): string => `${r.from}-${r.to}`;
