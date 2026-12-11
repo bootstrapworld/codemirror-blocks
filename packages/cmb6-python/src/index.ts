@@ -7,6 +7,7 @@ import {
   BlockTable,
   lineSeparator,
   statementsCss,
+  snapCss,
 } from "@bootstrapworld/cm6-blocks";
 
 const leaf = (kind: string, label: string): BlockRow => ({
@@ -39,7 +40,7 @@ export const pythonTable: BlockTable = {
     tripleQuotes: true,
     stringPrefix: /[rbfuRBFU]/,
   },
-  css: statementsCss,
+  css: statementsCss + snapCss("python"),
   nodes: {
     Number: { ...leaf("literal", "number"), dataType: "number" },
     String: { ...leaf("literal", "string"), dataType: "string" },
