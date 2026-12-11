@@ -1,0 +1,24 @@
+/** @jest-environment jsdom */
+import { createBlockEditor } from "../../cm6-blocks/src/lezer-view";
+import { withLocales } from "../../cm6-blocks/src/lezer";
+import { spanishEditor } from "../../cm6-blocks/src/locales/es";
+import { luaEs, luaParser, luaTable } from "../src";
+
+test("lua in Spanish says its blocks in Spanish", () => {
+  const parent = document.createElement("div");
+  document.body.appendChild(parent);
+  const ed = createBlockEditor(parent, "local x = 1\n", {
+    parser: luaParser as never,
+    table: withLocales(luaTable, { es: luaEs }),
+    editorLocales: { es: spanishEditor },
+  });
+  const said = (): string => ed.language.describe(ed.roots()[0]);
+  expect(said()).toBe("local x, set to 1");
+  expect(ed.setLocale("es")).toBe(true);
+  expect(said()).toBe("local x, con valor 1");
+  // every row the locale names is a row of the table, and every row of the table is named
+  expect(Object.keys(luaEs.nodes ?? {}).sort()).toEqual(
+    Object.keys(luaTable.nodes).sort()
+  );
+  ed.destroy();
+});

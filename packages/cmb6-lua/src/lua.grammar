@@ -1,0 +1,232 @@
+// Lua 5.1 with what Roblox's Luau adds that students write: compound assignment, `continue`, type annotations, type aliases,
+// backtick strings, `if` expressions. Written for this package (not copied from another grammar).
+// `npm run grammar` writes parser.ts and parser.terms.ts from this file.
+//
+// Left out: `goto` and labels, `<const>` attributes and the bit operators of Lua 5.3+ (Luau has none of them). A `{...}` inside a
+// backtick string is part of the string's text. A statement that starts with `(` and follows another is read, as Lua reads it, as a
+// call of what comes before.
+
+@precedence {
+  call,
+  assert,
+  power @right,
+  unary,
+  times @left,
+  plus @left,
+  concat @right,
+  compare @left,
+  and @left,
+  or @left,
+  ifexp
+}
+
+// (a long comment that is never closed: the table calls it an error)
+@top Chunk { statements OpenComment? }
+
+@skip { space | LineComment | BlockComment }
+
+// (`return` ends its block)
+statements { (statement | ";")* (ReturnStatement ";"*)? }
+
+// (any prefix expression is read as a statement or a target, and the table calls the ones that Lua does not allow an error)
+statement {
+  Assignment |
+  CompoundAssignment |
+  prefix |
+  LocalDeclaration |
+  LocalFunction |
+  FunctionDeclaration |
+  IfStatement |
+  WhileStatement |
+  RepeatStatement |
+  NumericFor |
+  GenericFor |
+  DoStatement |
+  BreakStatement |
+  ContinueStatement |
+  TypeAlias
+}
+
+prefix {
+  Identifier |
+  MemberExpression |
+  IndexExpression |
+  CallExpression |
+  MethodCall |
+  ParenthesizedExpression
+}
+
+Assignment { prefix ("," prefix)* "=" commaList<expression> }
+CompoundAssignment { prefix CompoundOp expression }
+
+LocalDeclaration { kw<"local"> commaList<binding> ("=" commaList<expression>)? }
+LocalFunction { kw<"local"> kw<"function"> DefName funcBody }
+FunctionDeclaration { kw<"function"> FunctionName funcBody }
+FunctionName { identifier ("." identifier)* (":" identifier)? }
+
+funcBody { Generics? ParamList ReturnType? Block }
+ParamList { "(" (param ("," param)*)? ")" }
+param { binding | VarArg }
+VarArg { "..." (":" Type)? }
+binding { DefName | TypedName }
+TypedName { DefName ":" Type }
+ReturnType { ":" (Type | TypePack) }
+// (the body of a function, with the `end` that closes it. A body has to hold the comments at its start and end, which would else be
+// outside it: `bodyStart` is empty and starts the body at its first comment, and a comment that only a closing word follows is a
+// `TailComment`, a part of the body and not skipped, tokens.ts)
+Block { bodyStart? statements kw<"end"> }
+
+IfStatement { kw<"if"> expression ThenBlock ElseifClause* ElseBlock? kw<"end"> }
+ThenBlock { kw<"then"> statements TailComment* }
+ElseifClause { kw<"elseif"> expression ThenBlock }
+ElseBlock { kw<"else"> statements TailComment* }
+
+WhileStatement { kw<"while"> expression DoBlock }
+DoBlock { kw<"do"> statements kw<"end"> }
+DoStatement { DoBlock }
+
+RepeatStatement { RepeatBlock kw<"until"> expression }
+RepeatBlock { kw<"repeat"> statements TailComment* }
+
+NumericFor { kw<"for"> binding "=" expression "," expression ("," expression)? DoBlock }
+GenericFor { kw<"for"> commaList<binding> kw<"in"> commaList<expression> DoBlock }
+
+BreakStatement { kw<"break"> }
+ContinueStatement { ckw<"continue"> }
+ReturnStatement { kw<"return"> commaList<expression>? }
+
+TypeAlias { ckw<"export">? ckw<"type"> DefName Generics? "=" Type }
+
+expression {
+  Number |
+  String |
+  LongString |
+  InterpString |
+  Boolean |
+  Nil |
+  VarArgExpression |
+  prefix |
+  FunctionExpression |
+  TableConstructor |
+  BinaryExpression |
+  UnaryExpression |
+  CastExpression |
+  IfExpression
+}
+
+VarArgExpression { "..." }
+
+MemberExpression { prefix "." FieldName }
+IndexExpression { prefix !call "[" expression "]" }
+CallExpression { prefix Arguments }
+MethodCall { prefix ":" FieldName Arguments }
+Arguments {
+  !call "(" commaList<expression>? ")" |
+  !call TableConstructor |
+  !call String |
+  !call LongString
+}
+
+ParenthesizedExpression { "(" expression ")" }
+FunctionExpression { kw<"function"> funcBody }
+
+TableConstructor { "{" (field (fieldSep field)* fieldSep?)? "}" }
+fieldSep { "," | ";" }
+field { expression | NamedField | KeyedField }
+NamedField { FieldName "=" expression }
+KeyedField { "[" expression "]" "=" expression }
+
+BinaryExpression {
+  expression !power ArithOp<"^"> expression |
+  expression !times ArithOp<"*" | "/" | "//" | "%"> expression |
+  expression !plus ArithOp<"+" | "-"> expression |
+  expression !concat ConcatOp<".."> expression |
+  expression !compare CompareOp<"<" | ">" | CompareSign> expression |
+  expression !and LogicOp<kw<"and">> expression |
+  expression !or LogicOp<kw<"or">> expression
+}
+UnaryExpression { (LogicOp<kw<"not">> | ArithOp<"-"> | LengthOp<"#">) !unary expression }
+CastExpression { expression !assert "::" Type }
+IfExpression { kw<"if"> expression kw<"then"> expression ElseifExpression* kw<"else"> !ifexp expression }
+ElseifExpression { kw<"elseif"> expression kw<"then"> expression }
+
+ArithOp<signs> { signs }
+ConcatOp<signs> { signs }
+LogicOp<word> { word }
+CompareOp<signs> { signs }
+LengthOp<sign> { sign }
+
+Identifier { identifier }
+DefName { identifier }
+FieldName { identifier }
+
+// types: one block each, edited as text, so only their extent matters
+Type { unionType }
+unionType { ("|" | "&")? optionalType (!call ("|" | "&") optionalType)* }
+optionalType { simpleType (!call "?")* }
+simpleType {
+  kw<"nil"> |
+  String |
+  boolean |
+  typeReference |
+  tableType |
+  functionType
+}
+boolean { @specialize<identifier, "true" | "false"> }
+typeReference {
+  identifier ("." identifier)? (!call TypeArgs)? |
+  typeofType
+}
+typeofType { ckw<"typeof"> "(" expression ")" }
+TypeArgs { "<" commaList<Type | TypePack | "..." Type>? ">" }
+tableType { "{" (typeField (fieldSep typeField)* fieldSep?)? "}" }
+typeField {
+  Type |
+  identifier ":" Type |
+  "[" Type "]" ":" Type
+}
+functionType { Generics? TypePack "->" (Type | TypePack) }
+TypePack { "(" (typeItem ("," typeItem)*)? ")" }
+typeItem { Type | identifier ":" Type | "..." Type? }
+Generics { "<" commaList<identifier "..."?> ">" }
+
+commaList<item> { item ("," item)* }
+
+kw<term> { @specialize[@name={term}]<identifier, term> }
+// (a word only where it can stand: `type(x)` is a call, `local continue = 1` a name)
+ckw<term> { @extend[@name={term}]<identifier, term> }
+
+Boolean { @specialize<identifier, "true" | "false"> }
+Nil { kw<"nil"> }
+
+@external tokens long from "./tokens" { LongString, BlockComment, OpenComment, bodyStart, TailComment }
+
+@tokens {
+  space { @whitespace+ }
+  LineComment { "--" ![\n]* }
+
+  letter { @asciiLetter | $[_\u{c0}-\u{167f}\u{3040}-\u{d7ff}] }
+  identifier { letter (letter | @digit)* }
+
+  digits { @digit (@digit | "_")* }
+  hex { $[0-9a-fA-F_]+ }
+  exponent { $[eE] $[+\-]? digits }
+  Number {
+    "0" $[xX] hex |
+    "0" $[bB] $[01_]+ |
+    digits ("." (@digit | "_")*)? exponent? |
+    "." digits exponent?
+  }
+
+  String { '"' (![\\"\n] | "\\" _)* '"' | "'" (![\\'\n] | "\\" _)* "'" }
+  InterpString { "`" (![\\`\n] | "\\" _)* "`" }
+
+  CompoundOp { "+=" | "-=" | "*=" | "/=" | "//=" | "%=" | "^=" | "..=" }
+  CompareSign { "==" | "~=" | "<=" | ">=" }
+
+  @precedence { LineComment, "-" }
+  @precedence { Number, "..." , "..", "." }
+  "(" ")" "[" "]" "{" "}" "," ";" ":" "::" "." ".." "..." "->" "=" "+" "-" "*" "/" "//" "%" "^" "#" "?" "|" "&" "<" ">"
+}
+
+@detectDelim

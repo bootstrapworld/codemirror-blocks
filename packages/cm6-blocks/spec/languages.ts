@@ -15,6 +15,7 @@ import { java } from "../../cmb6-java/spec/language";
 import { go } from "../../cmb6-go/spec/language";
 import { cpp } from "../../cmb6-cpp/spec/language";
 import { csharp } from "../../cmb6-csharp/spec/language";
+import { lua } from "../../cmb6-lua/spec/language";
 import type { LanguageEntry } from "./language-entry";
 
 export const LANGUAGES: LanguageEntry[] = [
@@ -33,6 +34,7 @@ export const LANGUAGES: LanguageEntry[] = [
   go,
   cpp,
   csharp,
+  lua,
 ];
 /** one record per language, keyed by its id */
 export const perLanguage = <T>(
