@@ -1,26 +1,277 @@
-/* ---- SQL: a statement's clauses and a table's columns in a column; the commas the blocks do not hold are drawn ---- */
+/* ---- SQL: a query form ----
+   One clause per row. The keyword (SELECT, FROM, WHERE, GROUP BY, ORDER BY, JOIN ... ON) is a coloured tile of fixed width in the gutter on
+   the left, its content is in a bordered panel on the right; columns and conditions are chips. A JOIN joins two table cards with the ON
+   condition between them. The other statements (INSERT, UPDATE, DELETE, CREATE TABLE) are a form with a title row. Everything is under
+   `.blocks-lang-sql`: the sheets of the languages a page has used stay on it. (The colour of a clause is read from the start of its
+   spoken label, in English and in Spanish.) */
+
+/* ---- the form: a query is a column of rows ---- */
+.blocks-lang-sql .blocks-query.blocks-node {
+  display: block;
+  box-sizing: border-box;
+  width: fit-content;
+  margin: 0 4px 12px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.blocks-lang-sql
+  :is(.blocks-query, .blocks-insert, .blocks-update, .blocks-delete)
+  > .blocks-args:is([data-slot="clauses"], [data-slot="source"]) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.blocks-lang-sql
+  :is(.blocks-query, .blocks-insert, .blocks-update, .blocks-delete)
+  > .blocks-args:is([data-slot="clauses"], [data-slot="source"])
+  > .blocks-gap {
+  display: block;
+  width: auto;
+  height: 6px;
+  border-radius: 0;
+}
+
+/* the words of a clause or of a CASE (the keywords that are not tiles) */
+.blocks-lang-sql .blocks-operator {
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  color: #8a5a00;
+}
+
+/* ---- a clause: the tile and the panel ---- */
+.blocks-lang-sql :is(.blocks-clause, .blocks-join).blocks-node {
+  --tile: #3b6fd9;
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  min-height: 32px;
+  margin: 0;
+  padding: 4px 10px 4px 122px;
+  border: 1px solid #c5d0e2;
+  border-radius: 7px;
+  background: #fff;
+  line-height: 22px;
+}
+.blocks-lang-sql .blocks-clause:is([aria-label^="from"], [aria-label^="de "]) {
+  --tile: #2a9d8f;
+}
+.blocks-lang-sql
+  .blocks-clause:is(
+    [aria-label^="where"],
+    [aria-label^="having"],
+    [aria-label^="donde"],
+    [aria-label^="con "]
+  ) {
+  --tile: #d98a1f;
+}
+.blocks-lang-sql
+  .blocks-clause:is(
+    [aria-label^="group"],
+    [aria-label^="order"],
+    [aria-label^="agrupar"],
+    [aria-label^="ordenar"]
+  ) {
+  --tile: #8e6bbf;
+}
+.blocks-lang-sql
+  .blocks-clause:is(
+    [aria-label^="limit"],
+    [aria-label^="values"],
+    [aria-label^="set"],
+    [aria-label^="l\00edmite"],
+    [aria-label^="valores"],
+    [aria-label^="asignar"]
+  ) {
+  --tile: #6b7a90;
+}
+.blocks-lang-sql .blocks-join.blocks-node {
+  --tile: #e0683a;
+  border-color: #efc5b3;
+}
+/* the keyword: a tile of fixed width that fills the left edge of the row */
+.blocks-lang-sql :is(.blocks-clause, .blocks-join) > .blocks-operator {
+  position: absolute;
+  left: -1px;
+  top: -1px;
+  bottom: -1px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  width: 110px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px 0 0 7px;
+  background: var(--tile);
+  color: #fff;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+/* ---- the other statements: a title row and the rows of their clauses under it ---- */
 .blocks-lang-sql
   :is(
-    .blocks-query,
     .blocks-insert,
     .blocks-update,
     .blocks-delete,
     .blocks-create-table,
-    .blocks-drop-table,
-    .blocks-subquery
-  ) {
-  border-color: #b8860b;
-  background: #fdf6e3;
-}
-.blocks-lang-sql :is(.blocks-clause, .blocks-join) {
-  border-color: #4a9a5c;
-  background: #edf8f0;
+    .blocks-drop-table
+  ).blocks-node {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: 124px repeat(5, max-content) minmax(0, 1fr);
+  grid-template-rows: 34px auto;
+  align-items: center;
+  box-sizing: border-box;
+  width: fit-content;
+  margin: 0 4px 12px 0;
+  padding: 0;
+  border: 1px solid #c5d0e2;
+  border-radius: 8px;
+  background: #fff;
 }
 .blocks-lang-sql
-  :is(.blocks-assignment, .blocks-column, .blocks-alias, .blocks-order) {
-  border-color: #8a7fbf;
-  background: #f3f0fb;
+  :is(
+    .blocks-insert,
+    .blocks-update,
+    .blocks-delete,
+    .blocks-create-table,
+    .blocks-drop-table
+  )
+  > .blocks-operator {
+  grid-row: 1;
+  grid-column: 1;
+  box-sizing: border-box;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  margin: -1px 0 -1px -1px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px 0 0 8px;
+  background: #34415e;
+  color: #fff;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.04em;
 }
+.blocks-lang-sql
+  :is(
+    :is(.blocks-insert, .blocks-update, .blocks-delete)
+      > .blocks-slot[data-slot="table"],
+    .blocks-insert > .blocks-args[data-slot="columns"],
+    :is(.blocks-create-table, .blocks-drop-table)
+      > :is(.blocks-args[data-slot="option"], .blocks-slot[data-slot="name"])
+  ) {
+  grid-row: 1;
+  margin: 0 4px;
+}
+.blocks-lang-sql
+  :is(.blocks-insert, .blocks-update, .blocks-delete)
+  > .blocks-args:is([data-slot="clauses"], [data-slot="source"]),
+.blocks-lang-sql .blocks-create-table > .blocks-args[data-slot="columns"] {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  margin: 0 8px 8px;
+}
+/* (the columns of a table are rows under the title) */
+.blocks-lang-sql .blocks-create-table > .blocks-args[data-slot="columns"] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  border: 1px solid #dde5f1;
+  border-radius: 6px;
+}
+.blocks-lang-sql
+  .blocks-create-table
+  > .blocks-args[data-slot="columns"]
+  > .blocks-gap {
+  display: block;
+  width: auto;
+  height: 0;
+}
+.blocks-lang-sql
+  .blocks-create-table
+  > .blocks-args[data-slot="columns"]
+  > .blocks-gap:hover::after,
+.blocks-lang-sql
+  .blocks-create-table
+  > .blocks-args[data-slot="columns"]
+  > .blocks-gap-active::after {
+  left: 0;
+  right: 0;
+  top: -5px;
+  bottom: -5px;
+}
+/* a column of a table: a row, its type a tag, its constraints small pills */
+.blocks-lang-sql
+  .blocks-create-table
+  > .blocks-args[data-slot="columns"]
+  > .blocks-node {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 3px 10px;
+  border: 0;
+  border-top: 1px solid #e8eef7;
+  border-radius: 0;
+  background: none;
+}
+.blocks-lang-sql
+  .blocks-create-table
+  > .blocks-args[data-slot="columns"]
+  > .blocks-gap:first-child
+  + .blocks-node {
+  border-top: 0;
+}
+.blocks-lang-sql .blocks-column > .blocks-slot[data-slot="name"] {
+  min-width: 7em;
+  font-weight: 700;
+  color: #1d3a6b;
+}
+.blocks-lang-sql .blocks-column .blocks-type.blocks-node {
+  border: 0;
+  border-radius: 4px;
+  background: #34415e;
+  color: #fff;
+  font-size: 11px;
+}
+.blocks-lang-sql .blocks-column .blocks-constraint.blocks-node {
+  border: 1px solid #e6c9a0;
+  background: #fff6e6;
+  color: #7a5614;
+  font-size: 11px;
+}
+
+/* ---- chips: columns, names, conditions ---- */
+.blocks-lang-sql .blocks-literal.blocks-value,
+.blocks-lang-sql .blocks-type.blocks-value,
+.blocks-lang-sql .blocks-keyword.blocks-value,
+.blocks-lang-sql .blocks-constraint.blocks-value {
+  margin: 1px 3px;
+  padding: 0 8px;
+  border: 1px solid #cfdaf0;
+  border-radius: 12px;
+  background: #eef3fb;
+  color: #1d3a6b;
+}
+.blocks-lang-sql .blocks-literal-string {
+  color: #a8412f;
+}
+.blocks-lang-sql .blocks-literal-number {
+  color: #17703c;
+}
+.blocks-lang-sql .blocks-keyword.blocks-value {
+  border-color: #d8cbea;
+  background: #f3eefb;
+  color: #5b3d8f;
+  font-size: 11px;
+}
+/* a condition: an amber chip */
 .blocks-lang-sql
   :is(
     .blocks-binary,
@@ -28,65 +279,117 @@
     .blocks-test,
     .blocks-between,
     .blocks-not,
-    .blocks-paren,
     .blocks-exists,
+    .blocks-paren
+  ).blocks-node {
+  margin: 1px 3px;
+  padding: 0 8px;
+  border: 1px solid #efd9ad;
+  border-radius: 12px;
+  background: #fff7e8;
+}
+/* (a condition in a condition is not a chip of its own) */
+.blocks-lang-sql
+  :is(
+    .blocks-binary,
+    .blocks-unary,
+    .blocks-test,
+    .blocks-between,
+    .blocks-not,
+    .blocks-exists,
+    .blocks-paren
+  )
+  :is(
+    .blocks-binary,
+    .blocks-unary,
+    .blocks-test,
+    .blocks-between,
+    .blocks-not,
+    .blocks-exists,
+    .blocks-paren
+  ).blocks-node {
+  border-color: #f2e4c4;
+  background: rgba(255, 255, 255, 0.55);
+}
+.blocks-lang-sql
+  :is(
     .blocks-call,
-    .blocks-case,
-    .blocks-when,
-    .blocks-else,
-    .blocks-row
-  ) {
-  border-color: #5b7fbf;
+    .blocks-alias,
+    .blocks-order,
+    .blocks-assignment
+  ).blocks-node {
+  margin: 1px 3px;
+  padding: 0 8px;
+  border: 1px solid #cfdaf0;
+  border-radius: 12px;
   background: #eef3fb;
 }
-.blocks-lang-sql
-  :is(
-    [data-slot="clauses"],
-    [data-slot="source"],
-    [data-slot="whens"],
-    .blocks-create-table > [data-slot="columns"]
-  ) {
-  display: block;
-  margin-left: 0.6em;
+.blocks-lang-sql .blocks-glue {
+  margin: 0 4px;
+  color: #6b7a90;
+  font-weight: 700;
+  font-size: 12px;
 }
+
+/* ---- a table is a card (the tables of FROM, the table a statement is about) ---- */
 .blocks-lang-sql
   :is(
-    [data-slot="clauses"],
-    [data-slot="source"],
-    [data-slot="whens"],
-    .blocks-create-table > [data-slot="columns"]
+    .blocks-clause:is([aria-label^="from"], [aria-label^="de "]) > .blocks-args,
+    .blocks-join > .blocks-slot[data-slot="table"],
+    :is(.blocks-insert, .blocks-update, .blocks-delete)
+      > .blocks-slot[data-slot="table"]
   )
   > .blocks-node {
-  display: block;
-  width: fit-content;
-  margin-block: 2px;
+  margin: 1px 3px;
+  padding: 0 10px 0 24px;
+  border: 1px solid #8fc4be;
+  border-radius: 5px;
+  background:
+    linear-gradient(#2a9d8f, #2a9d8f) 7px 50% / 11px 3px no-repeat,
+    linear-gradient(#a7d8d3, #a7d8d3) 7px 50% / 11px 9px no-repeat,
+    #f0faf8;
+  color: #16615a;
+  font-weight: 600;
 }
-.blocks-lang-sql
-  :is(
-    [data-slot="clauses"],
-    [data-slot="source"],
-    [data-slot="whens"],
-    .blocks-create-table > [data-slot="columns"]
-  )
-  > .blocks-gap {
-  display: block;
-  width: auto;
-  height: 3px;
+/* the join is a bridge: the table, the ON, the condition, with a line through them */
+.blocks-lang-sql .blocks-join > .blocks-glue {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 2px;
+  color: #c24f22;
 }
-.blocks-lang-sql
-  :is(
-    [data-slot="columns"],
-    [data-slot="tables"],
-    [data-slot="items"],
-    [data-slot="rows"],
-    [data-slot="values"],
-    [data-slot="assignments"],
-    [data-slot="args"]
-  )
-  > .blocks-node:not(:nth-last-child(2))::after {
-  content: ",";
+.blocks-lang-sql .blocks-join > .blocks-glue::before,
+.blocks-lang-sql .blocks-join > .blocks-glue::after {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 2px;
+  margin: 0 4px;
+  background: #e0683a;
+}
+
+/* ---- CASE: a card with a row for each WHEN ---- */
+.blocks-lang-sql .blocks-case.blocks-node {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid #e3c9a0;
+  border-radius: 8px;
+  background: #fffaf0;
 }
 .blocks-lang-sql .blocks-case::after {
   content: "END";
   font-weight: bold;
+}
+.blocks-lang-sql .blocks-case.blocks-collapsed::after {
+  content: " \2026";
+}
+/* a subquery: a form of its own, dashed */
+.blocks-lang-sql .blocks-subquery.blocks-node {
+  display: inline-block;
+  vertical-align: top;
+  margin: 2px 3px;
+  padding: 4px;
+  border: 1px dashed #9bb0d3;
+  border-radius: 8px;
+  background: #f8fafd;
 }
