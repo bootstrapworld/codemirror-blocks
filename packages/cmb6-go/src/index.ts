@@ -43,6 +43,39 @@ const typeNodes = [
   "UnderlyingType",
 ];
 
+/**
+ * The type families (the colour of a pin in the stylesheet): a type block carries the family as its text's class (`blocks-literal-int`, ...).
+ * The name of a type is one row per family (`TypeInt`, ...), picked by `kindOf` from its text, so that the stylesheet can tell `int` from
+ * `string` without reading text; the other kinds of type have a family of their own by what they are (`*T`, `[]T`, `chan T`).
+ */
+export const typeFamilies: Record<string, string> = {
+  TypeInt: "int",
+  TypeFloat: "float",
+  TypeString: "string",
+  TypeBool: "bool",
+  TypeError: "error",
+  TypeUser: "user",
+};
+/** the family row (a key of `typeFamilies`) of the name of a type: `int` is `TypeInt`, `error` `TypeError`, `Server` `TypeUser` */
+function typeFamily(text: string): string {
+  if (/^(?:u?int(?:8|16|32|64)?|uintptr|byte|rune)$/.test(text))
+    return "TypeInt";
+  if (/^(?:float(?:32|64)|complex(?:64|128))$/.test(text)) return "TypeFloat";
+  if (text === "string") return "TypeString";
+  if (text === "bool") return "TypeBool";
+  if (/(?:^|\.)[Ee]rror$/.test(text)) return "TypeError";
+  return "TypeUser";
+}
+const familyOfType: Record<string, string> = {
+  PointerType: "ref",
+  SliceType: "collection",
+  ArrayType: "collection",
+  MapType: "collection",
+  ChannelType: "chan",
+  FunctionType: "func",
+};
+const typeTakes = [...typeNodes, ...Object.keys(typeFamilies)];
+
 /** a keyword and the one thing it is said of: `go f()`, `defer f()` */
 const keyworded = (
   keyword: string,
@@ -64,7 +97,7 @@ const spec = (kind: string, label: string, keyword?: string): BlockRow => ({
   describe: `${label} \${names}[?type:, a \${type}][?value:, set to \${value}]`,
   slots: [
     list("names", ["DefName"]),
-    list("type", [...typeNodes, "StructType", "InterfaceType"]),
+    list("type", [...typeTakes, "StructType", "InterfaceType"]),
     { ...list("value", "*"), before: " = " },
   ],
 });
@@ -81,7 +114,7 @@ const group = (keyword: string, label: string): BlockRow => ({
 /** the parameters and the result of a function */
 const signature = [
   list("params", ["Parameter"]),
-  { ...list("ret", ["Results", ...typeNodes]), before: " " },
+  { ...list("ret", ["Results", ...typeTakes]), before: " " },
 ];
 
 const jump = (keyword: string, label = keyword): BlockRow => ({
@@ -144,6 +177,18 @@ export const goTable: BlockTable = {
     FieldName: { ...leaf("literal", "field name"), dataType: "symbol" },
     LabelName: leaf("literal", "label name"),
     ...rows(typeNodes, leaf("type", "type")),
+    ...Object.fromEntries(
+      Object.entries(typeFamilies).map(([k, family]) => [
+        k,
+        { ...leaf("type", "type"), dataType: family },
+      ])
+    ),
+    ...Object.fromEntries(
+      Object.entries(familyOfType).map(([k, family]) => [
+        k,
+        { ...leaf("type", "type"), dataType: family },
+      ])
+    ),
     TypeParams: leaf("type", "type parameters"),
     TypeArgs: leaf("type", "type arguments"),
     ArithOp: leaf("operator", "operator"),
@@ -269,7 +314,7 @@ export const goTable: BlockTable = {
       kind: "type-set",
       label: "type set",
       describe: "one of ${types}",
-      slots: [list("types", [...typeNodes, "StructType", "InterfaceType"])],
+      slots: [list("types", [...typeTakes, "StructType", "InterfaceType"])],
     },
 
     FunctionDecl: {
@@ -609,11 +654,13 @@ export const goTable: BlockTable = {
     header: " ",
     roots: "\n",
   },
-  kindOf: (n: SyntaxNode) => {
+  kindOf: (n: SyntaxNode, text: string) => {
     // (a declaration with no parentheses is ONE block: its spec is looked through)
     const single = (decl: string) =>
       n.parent?.name === decl ? "Declared" : undefined;
     switch (n.name) {
+      case "TypeName":
+        return typeFamily(text.slice(n.from, n.to));
       case "ImportDecl":
         return hasChild(n, "SpecList") ? "ImportGroup" : undefined;
       // (the parentheses of a group are the group's own: its declarations are its blocks)
