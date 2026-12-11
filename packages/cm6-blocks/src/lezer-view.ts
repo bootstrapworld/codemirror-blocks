@@ -1144,7 +1144,10 @@ export function createBlockEditor(
       retryCheckLater(true);
       return;
     }
-    if (!takeRepairToken()) {
+    // (a draw of the gutter again asks nothing of the page, no measure, and cannot start a loop: it takes no token, which only bound the
+    // re-measures. A collapse of everything in a long document changes the heights over and over as the blocks are drawn, each time leaving the
+    // gutter behind: with the tokens gone, the gutter stayed wrong for a second after the last change. Soak seed 225, C++)
+    if (heightsOld && !takeRepairToken()) {
       hstats.capped++;
       if (heightsOld) hstats.cappedStale++;
       retryCheckLater(false, REPAIR_REFILL_MS);
