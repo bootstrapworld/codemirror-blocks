@@ -84,8 +84,12 @@ const method = (body: boolean): BlockRow => ({
   ],
 });
 
-const typeDeclaration = (keyword: string, label: string): BlockRow => ({
-  kind: "type-definition",
+const typeDeclaration = (
+  keyword: string,
+  label: string,
+  kind = "type-definition"
+): BlockRow => ({
+  kind,
   label,
   describe: `${MODS}${keyword} \${name}[?bases:, \${bases.describe}]: \${body.describe}`,
   slots: [
@@ -187,10 +191,7 @@ export const csharpTable: BlockTable = {
       describe: "using [?alias:${alias} as ]${name}",
       slots: [
         list("alias", ["Definition"]),
-        {
-          ...one("name", ["Identifier", "ScopedIdentifier"]),
-          before: " = ",
-        },
+        one("name", ["Identifier", "ScopedIdentifier"]),
       ],
     },
     NamespaceDeclaration: {
@@ -210,8 +211,12 @@ export const csharpTable: BlockTable = {
       "declarations"
     ),
     ClassDeclaration: typeDeclaration("class", "class"),
-    StructDeclaration: typeDeclaration("struct", "struct"),
-    InterfaceDeclaration: typeDeclaration("interface", "interface"),
+    StructDeclaration: typeDeclaration("struct", "struct", "struct-definition"),
+    InterfaceDeclaration: typeDeclaration(
+      "interface",
+      "interface",
+      "interface-definition"
+    ),
     EnumDeclaration: {
       kind: "type-definition",
       label: "enum",
@@ -430,8 +435,8 @@ export const csharpTable: BlockTable = {
     Resource: {
       kind: "variable",
       label: "resource",
-      describe: "resource ${type} ${vars.describe}",
-      slots: [type(), one("vars", ["VariableDeclarator"])],
+      describe: "resource ${type} ${var.describe}",
+      slots: [type(), one("var", ["VariableDeclarator"])],
     },
     LabeledStatement: {
       kind: "labeled",
@@ -453,8 +458,8 @@ export const csharpTable: BlockTable = {
       "case",
       "case ${values.and}[?guard:, when ${guard}]",
       [
-        { ...list("guard", ["SwitchGuard"]), before: " when " },
         { ...list("values", "*"), required: true },
+        { ...list("guard", ["SwitchGuard"]), before: " when " },
       ]
     ),
     DefaultLabel: { ...leaf("case", "default case"), describe: "default" },

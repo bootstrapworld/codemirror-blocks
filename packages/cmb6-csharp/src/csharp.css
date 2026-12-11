@@ -3,6 +3,8 @@
   :is(
     .blocks-method,
     .blocks-type-definition,
+    .blocks-struct-definition,
+    .blocks-interface-definition,
     .blocks-lambda,
     .blocks-property,
     .blocks-accessor
@@ -92,7 +94,12 @@
 }
 /* (a body starts a line of its own, under what declares it) */
 .blocks-lang-csharp
-  :is(.blocks-type-definition, .blocks-method)
+  :is(
+    .blocks-type-definition,
+    .blocks-struct-definition,
+    .blocks-interface-definition,
+    .blocks-method
+  )
   > [data-slot="body"] {
   display: block;
 }
@@ -160,4 +167,19 @@
   )
   > .blocks-node:not(:nth-last-child(2))::after {
   content: ",";
+}
+.blocks-lang-csharp .blocks-struct-definition > [data-slot="name"]::before {
+  content: "struct ";
+}
+.blocks-lang-csharp .blocks-interface-definition > [data-slot="name"]::before {
+  content: "interface ";
+}
+/* (`using V = A.B`: the `=` only where there is an alias) */
+.blocks-lang-csharp
+  .blocks-import
+  > [data-slot="alias"]:has(> .blocks-node)::after {
+  content: " =";
+}
+.blocks-lang-csharp .blocks-argument > [data-slot="name"]::after {
+  content: ":";
 }

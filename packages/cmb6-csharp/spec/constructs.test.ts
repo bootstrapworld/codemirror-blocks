@@ -61,7 +61,7 @@ test.each([
   ["x = a?.b ?? c;", "statement(assign(x | = | binary(member(a | b) | ?? c)))"],
   [
     "switch (x) { case 1: break; case Enemy e when e.up: break; default: break; }",
-    "switch(x | switchbody(case( | 1) jump case(member(e | up) | pattern(Enemy | e)) jump default: jump))",
+    "switch(x | switchbody(case(1 | ) jump case(pattern(Enemy | e) | member(e | up)) jump default: jump))",
   ],
   [
     "var s = x switch { 1 => a, _ => b };",

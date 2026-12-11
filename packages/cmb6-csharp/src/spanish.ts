@@ -147,7 +147,7 @@ export const csharpEs: Locale = {
       "instrucción using",
       "usando ${resource}: ${body.describe}"
     ),
-    Resource: L("recurso", "recurso ${type} ${vars.describe}"),
+    Resource: L("recurso", "recurso ${type} ${var.describe}"),
     LabeledStatement: L(
       "instrucción con etiqueta",
       "etiqueta ${label}: ${body.describe}"
