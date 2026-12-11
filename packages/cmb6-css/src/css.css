@@ -1,54 +1,324 @@
-/* ---- CSS: rules and at-rules with their contents in a column; the signs the blocks do not hold are drawn ---- */
-.blocks-lang-css .blocks-rule,
-.blocks-lang-css .blocks-frame {
-  border-color: #4a9a5c;
-  background: #edf8f0;
-}
-.blocks-lang-css .blocks-at-rule {
-  border-color: #b8860b;
-  background: #fdf6e3;
-}
-.blocks-lang-css .blocks-declaration,
-.blocks-lang-css .blocks-comma-declaration {
-  border-color: #8a7fbf;
-  background: #f3f0fb;
-}
-.blocks-lang-css .blocks-call,
-.blocks-lang-css .blocks-comma-call,
-.blocks-lang-css .blocks-binary,
-.blocks-lang-css .blocks-paren {
-  border-color: #5b7fbf;
-  background: #eef3fb;
-}
-.blocks-lang-css .blocks-group {
-  border-style: dashed;
-}
-.blocks-lang-css .blocks-args[data-slot="body"] {
-  display: block;
-  margin-left: 1.4em;
-}
-.blocks-lang-css .blocks-args[data-slot="body"] > .blocks-node {
-  display: block;
+/* ---- CSS: style cards ----
+   A rule is a card: its selectors are a pink sticker on top, its declarations are rows (the property in muted words on the left, the values
+   on the right). An at-rule (@media, @keyframes ...) is a card with a violet sticker, and the cards of its rules inside. Colours have a
+   swatch, lengths a ruler, `margin` and `padding` a box, `border-radius` a corner. Everything is under `.blocks-lang-css`: the sheets of
+   the languages a page has used stay on it. */
+
+/* ---- the card ---- */
+.blocks-lang-css .blocks-rule.blocks-node,
+.blocks-lang-css .blocks-frame.blocks-node {
+  --sticker: #e8559a;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  box-sizing: border-box;
   width: fit-content;
-  margin-block: 2px;
+  min-width: 170px;
+  margin: 0 4px 10px 0;
+  padding: 0;
+  border: 1px solid #ecc6d8;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(120, 40, 80, 0.16);
 }
-.blocks-lang-css .blocks-args[data-slot="body"] > .blocks-gap {
+.blocks-lang-css .blocks-frame.blocks-node {
+  --sticker: #e6884a;
+  border-color: #f0d2bb;
+}
+.blocks-lang-css .blocks-at-rule.blocks-node {
+  --sticker: #8e6bbf;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: repeat(7, max-content) minmax(0, 1fr);
+  grid-template-rows: 30px auto;
+  box-sizing: border-box;
+  width: fit-content;
+  min-width: 170px;
+  margin: 0 4px 10px 0;
+  padding: 0;
+  border: 1px solid #d8cbea;
+  border-radius: 10px;
+  background:
+    linear-gradient(var(--sticker), var(--sticker)) 0 0 / 100% 30px no-repeat,
+    #fff;
+  box-shadow: 0 1px 4px rgba(70, 40, 120, 0.16);
+}
+/* the cards that are in an at-rule */
+.blocks-lang-css
+  .blocks-args[data-slot="body"]
+  > :is(.blocks-rule, .blocks-frame, .blocks-at-rule).blocks-node {
+  margin: 8px 8px 0;
+}
+
+/* ---- the sticker: the selectors of a rule ---- */
+.blocks-lang-css
+  :is(.blocks-rule, .blocks-frame)
+  > .blocks-args[data-slot="selectors"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 9px 9px 0 0;
+  background: var(--sticker);
+  color: #fff;
+  font-weight: 700;
+}
+.blocks-lang-css .blocks-selector.blocks-node {
+  margin: 2px 3px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+.blocks-lang-css
+  :is([data-slot="selectors"], [data-slot="query"])
+  > .blocks-node:not(:nth-last-child(2))::after {
+  content: ",";
+}
+/* the sticker of an at-rule: the words after its name are pieces of the same band */
+.blocks-lang-css
+  .blocks-at-rule
+  > :not(.blocks-comment):not(.blocks-args[data-slot="body"]) {
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 30px;
+  margin: 0;
+  padding: 0 4px;
+  color: #fff;
+  font-weight: 700;
+}
+.blocks-lang-css
+  .blocks-at-rule
+  > :not(.blocks-comment):not(.blocks-args[data-slot="body"]):first-child {
+  padding-left: 10px;
+}
+.blocks-lang-css .blocks-at-rule > .blocks-operator {
+  padding-right: 4px;
+}
+.blocks-lang-css .blocks-at-rule .blocks-query.blocks-node,
+.blocks-lang-css .blocks-at-rule .blocks-keyword.blocks-node,
+.blocks-lang-css .blocks-at-rule > .blocks-slot > .blocks-node {
+  margin: 0 3px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+/* ---- the rows: the declarations ---- */
+.blocks-lang-css .blocks-args[data-slot="body"] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.blocks-lang-css .blocks-at-rule > .blocks-args[data-slot="body"] {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  padding-bottom: 8px;
+}
+.blocks-lang-css .blocks-args[data-slot="body"] > .blocks-gap.blocks-gap {
   display: block;
   width: auto;
-  height: 3px;
+  height: 0;
+  margin: 0;
+  border-radius: 0;
+}
+.blocks-lang-css .blocks-args[data-slot="body"] > .blocks-gap:hover::after,
+.blocks-lang-css .blocks-args[data-slot="body"] > .blocks-gap-active::after,
+.blocks-lang-css.blocks-dragging
+  .blocks-args[data-slot="body"]
+  > .blocks-gap::after {
+  left: 0;
+  right: 0;
+  top: -5px;
+  bottom: -5px;
+}
+.blocks-lang-css .blocks-declaration.blocks-node,
+.blocks-lang-css .blocks-comma-declaration.blocks-node {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 3px 10px;
+  border: 0;
+  border-top: 1px solid #f3e6ed;
+  border-radius: 0;
+  background: none;
+}
+.blocks-lang-css
+  .blocks-args[data-slot="body"]
+  > .blocks-declaration:last-of-type,
+.blocks-lang-css
+  .blocks-args[data-slot="body"]
+  > .blocks-comma-declaration:last-of-type {
+  border-radius: 0 0 9px 9px;
+}
+/* the property: muted words, a column of their own */
+.blocks-lang-css
+  :is(.blocks-declaration, .blocks-comma-declaration)
+  > .blocks-slot[data-slot="property"] {
+  flex: 0 0 auto;
+  min-width: 9em;
+}
+.blocks-lang-css
+  :is(.blocks-declaration, .blocks-comma-declaration)
+  > .blocks-slot[data-slot="property"]
+  > .blocks-node {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #8c7a86;
+  font-weight: 400;
 }
 .blocks-lang-css
   :is(.blocks-declaration, .blocks-comma-declaration)
   > [data-slot="property"]::after {
-  content: ":";
-  margin-right: 4px;
+  content: none;
+}
+/* the values: chips */
+.blocks-lang-css
+  :is(.blocks-declaration, .blocks-comma-declaration)
+  > .blocks-args[data-slot="value"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.blocks-lang-css .blocks-declaration .blocks-value.blocks-node,
+.blocks-lang-css .blocks-comma-declaration .blocks-value.blocks-node {
+  margin: 1px 3px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: #f5f1f8;
+  color: #3a2d4a;
+  font-weight: 600;
+}
+.blocks-lang-css .blocks-keyword.blocks-value.blocks-node {
+  background: #fde8e6;
+  color: #b3342b;
+}
+.blocks-lang-css .blocks-literal-string {
+  color: #a8412f;
+}
+.blocks-lang-css .blocks-literal-number {
+  color: #17703c;
 }
 .blocks-lang-css
-  :is([data-slot="selectors"], [data-slot="query"])
-  > .blocks-node:not(:nth-last-child(2))::after,
+  :is(
+    .blocks-call,
+    .blocks-comma-call,
+    .blocks-binary,
+    .blocks-paren,
+    .blocks-group
+  ).blocks-node {
+  margin: 1px 3px;
+  padding: 0 6px;
+  border: 1px solid #e4daee;
+  border-radius: 12px;
+  background: #fbf9fd;
+}
+.blocks-lang-css .blocks-group.blocks-node {
+  border-style: dashed;
+}
+.blocks-lang-css .blocks-operator {
+  margin: 0;
+  padding: 0 3px;
+  border: 0;
+  color: #8c7a86;
+}
+.blocks-lang-css .blocks-at-rule > .blocks-operator {
+  color: #fff;
+}
+.blocks-lang-css .blocks-glue {
+  color: #8c7a86;
+}
 .blocks-lang-css
   :is(.blocks-comma-declaration, .blocks-comma-call)
   > .blocks-args
   > .blocks-node:not(:nth-last-child(2))::after {
   content: ",";
+}
+
+/* ---- the little pictures: a swatch for a colour, a ruler for a length, a box for margin and padding, a corner for border-radius ---- */
+.blocks-lang-css .blocks-value[aria-label*=" color"] > .blocks-literal::before {
+  content: "";
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 5px;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  border-radius: 3px;
+  vertical-align: -1px;
+  background: conic-gradient(
+    #f0556a,
+    #f4c542,
+    #4fc08d,
+    #4a9be8,
+    #a572e8,
+    #f0556a
+  );
+}
+.blocks-lang-css .blocks-literal-number::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 8px;
+  margin-right: 5px;
+  vertical-align: -1px;
+  border-bottom: 1px solid #8c7a86;
+  background: repeating-linear-gradient(
+      90deg,
+      #8c7a86 0 1px,
+      transparent 1px 3px
+    )
+    0 100% / 100% 5px no-repeat;
+}
+.blocks-lang-css
+  .blocks-declaration
+  > .blocks-slot[data-slot="property"]
+  > :is(
+    [aria-label^="margin,"],
+    [aria-label^="margin-"],
+    [aria-label^="padding,"],
+    [aria-label^="padding-"]
+  )
+  > .blocks-literal::before {
+  content: "";
+  display: inline-block;
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
+  margin-right: 6px;
+  vertical-align: -2px;
+  border: 1px solid #b693a8;
+  background: linear-gradient(#b693a8, #b693a8) center / 5px 5px no-repeat;
+}
+.blocks-lang-css
+  .blocks-declaration
+  > .blocks-slot[data-slot="property"]
+  > :is([aria-label^="margin,"], [aria-label^="margin-"])
+  > .blocks-literal::before {
+  border-style: dashed;
+}
+.blocks-lang-css
+  .blocks-declaration
+  > .blocks-slot[data-slot="property"]
+  > [aria-label*="radius,"]
+  > .blocks-literal::before {
+  content: "";
+  display: inline-block;
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
+  margin-right: 6px;
+  vertical-align: -2px;
+  border: 2px solid #b693a8;
+  border-right: 0;
+  border-bottom: 0;
+  border-top-left-radius: 9px;
 }
