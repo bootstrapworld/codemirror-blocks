@@ -1,0 +1,422 @@
+/* ---- the stack look (Python, Lua): coloured bricks that interlock, like Snap! and Scratch ----
+   One sheet for both languages: `snapCss(lang)` (index.ts) makes the sheet of one of them, so that every rule is under
+   `.blocks-lang-<lang>` (the sheets of the languages a page has used stay on it). In this file:
+     `SNAP`          is the language,
+     `.snap-stack`   a place a statement can stand in (a line of its own, a body, a decorated definition, a dragged copy),
+     `.snap-c`       the blocks that are C-shaped (a header, a body in a bar, a foot), `.snap-hat` the ones with a hat on top,
+     `.snap-band`    the middle bars of a C (elif, else), `.snap-body` the parts of a C that hold its stack,
+     `.snap-box`     the lists that are a stack.
+
+   How the bricks fit (flat colours; no clip-path, so that the focus ring, the comment popup and the drop targets are not cut):
+   a brick is drawn from background layers. Its top 5px hold a TAB (a small trapezoid, 14px from the left); its bottom 5px hold the NOTCH
+   that the tab of the brick under it fills. A brick has margin-bottom -5px, so the one under it starts 5px higher and its tab lies in that notch (and the top of a brick is the top of its line: the line number is beside it). A C-shaped block is a
+   row-wrapping flex box: the header (its words and slots, each a piece of one coloured band), a bar down its left side, the body (a stack,
+   inside the bar) and a foot (the ::after). `--c` is the colour of a block. */
+
+/* ---- the colours: what a block does ---- */
+.blocks-lang-SNAP .snap-stack > .blocks-node {
+  --c: #7a8699; /* anything else */
+}
+.blocks-lang-SNAP
+  .snap-stack
+  > :is(
+    .blocks-assign,
+    .blocks-declare,
+    .blocks-return,
+    .blocks-raise,
+    .blocks-delete,
+    .blocks-assert,
+    .blocks-yield,
+    .blocks-scope,
+    .blocks-await
+  ) {
+  --c: #d6567a; /* assignments and returns */
+}
+.blocks-lang-SNAP
+  .snap-stack
+  > :is(.blocks-call, .blocks-statement, .blocks-decorator) {
+  --c: #4a6cd4; /* calls */
+}
+.blocks-lang-SNAP
+  .snap-stack
+  > :is(.blocks-call, .blocks-statement)[aria-label*="print"] {
+  --c: #8a5ad0; /* output */
+}
+.blocks-lang-SNAP
+  .snap-stack
+  > :is(
+    .blocks-import,
+    .blocks-type-definition,
+    .blocks-function,
+    .blocks-class,
+    .blocks-closure
+  ) {
+  --c: #3f9e7f; /* setup and definitions */
+}
+.blocks-lang-SNAP
+  .snap-stack
+  > :is(
+    .blocks-if,
+    .blocks-for,
+    .blocks-while,
+    .blocks-with,
+    .blocks-try,
+    .blocks-do,
+    .blocks-repeat
+  ),
+.blocks-lang-SNAP .snap-band.blocks-node {
+  --c: #d9a23a; /* control */
+}
+
+/* ---- a brick: one statement ---- */
+.blocks-lang-SNAP .snap-stack > .blocks-node:not(.blocks-comment) {
+  --tab:
+    linear-gradient(var(--c), var(--c)) 18px 0 / 16px 5px no-repeat,
+    linear-gradient(to top left, var(--c) 45%, #0000 55%) 14px 0 / 4px 5px
+      no-repeat,
+    linear-gradient(to top right, var(--c) 45%, #0000 55%) 34px 0 / 4px 5px
+      no-repeat;
+  --notch:
+    linear-gradient(var(--c), var(--c)) 0 100% / 14px 5px no-repeat,
+    linear-gradient(to bottom right, var(--c) 45%, #0000 55%) 14px 100% / 4px
+      5px no-repeat,
+    linear-gradient(to bottom left, var(--c) 45%, #0000 55%) 34px 100% / 4px 5px
+      no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 100% / calc(100% - 38px) 5px
+      no-repeat;
+  --fill: linear-gradient(var(--c), var(--c)) 0 5px / 100% calc(100% - 10px)
+    no-repeat;
+  display: block;
+  box-sizing: border-box;
+  width: fit-content;
+  min-width: 56px;
+  margin: 0 0 -5px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 0;
+  background: var(--tab), var(--notch), var(--fill);
+  color: #fff;
+  font-weight: 700;
+  line-height: 20px;
+}
+/* a selected block is lighter (its outline is the core's; the `background` above would have taken the core's tint) */
+.blocks-lang-SNAP .blocks-selected {
+  filter: brightness(1.18) saturate(1.1);
+}
+.blocks-lang-SNAP .blocks-collapsed::after {
+  color: #fff;
+}
+/* a decorated definition is a column of its decorators and the definition, not a brick */
+.blocks-lang-SNAP .snap-stack > .blocks-decorated {
+  display: block;
+  min-width: 0;
+  margin-bottom: 0;
+  padding: 0;
+  background: none;
+}
+
+/* ---- the places between bricks take no room: a gap has no height, its hot area is the seam of two bricks (5px: where one brick's
+   tab lies in the notch of the other) ---- */
+.blocks-lang-SNAP .snap-box[data-slot] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.blocks-lang-SNAP .snap-box > .blocks-gap.blocks-gap {
+  display: block;
+  align-self: stretch;
+  width: auto;
+  height: 0;
+  margin: 0;
+  border-radius: 0;
+}
+.blocks-lang-SNAP .snap-box > .blocks-gap:hover::after,
+.blocks-lang-SNAP .snap-box > .blocks-gap-active::after,
+.blocks-lang-SNAP.blocks-dragging .snap-box > .blocks-gap::after {
+  left: 0;
+  right: 0;
+  top: -1px;
+  bottom: -6px;
+}
+.blocks-lang-SNAP .snap-box > .blocks-gap:first-child:hover::after,
+.blocks-lang-SNAP .snap-box > .blocks-gap:first-child.blocks-gap-active::after,
+.blocks-lang-SNAP.blocks-dragging .snap-box > .blocks-gap:first-child::after {
+  top: -6px;
+  bottom: -1px;
+}
+.blocks-lang-SNAP .snap-box > .blocks-gap:hover::after,
+.blocks-lang-SNAP .snap-box > .blocks-gap-active::after {
+  background: rgba(26, 115, 232, 0.6);
+}
+/* the wrappers of a body (a Python `Body`, a Lua `Block`) are only the place where the stack stands */
+.blocks-lang-SNAP
+  .blocks-slot:is([data-slot="body"], [data-slot="then"])
+  > :is(.blocks-body, .blocks-block) {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* ---- a C-shaped block: if, for, while, with, try, do, repeat; with a hat: def, class, an event handler ---- */
+.blocks-lang-SNAP .snap-stack > .snap-c.blocks-node:not(.blocks-collapsed) {
+  --bar: linear-gradient(var(--c), var(--c)) 0 5px / 14px calc(100% - 5px)
+    no-repeat;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: repeat(11, max-content) minmax(0, 1fr);
+  padding: 5px 0 0 14px;
+  background: var(--tab), var(--bar);
+}
+.blocks-lang-SNAP .snap-stack > .snap-hat.blocks-node:not(.blocks-collapsed) {
+  --hat: radial-gradient(
+      ellipse 46px 13px at 46px 18px,
+      var(--c) 98%,
+      #0000 100%
+    )
+    0 0 / 92px 18px no-repeat;
+  --bar: linear-gradient(var(--c), var(--c)) 0 18px / 14px calc(100% - 18px)
+    no-repeat;
+  padding-top: 18px;
+  background: var(--hat), var(--bar);
+}
+/* a middle bar (elif, else): as a C without its own top and foot; it lies over the bar of the C that holds it */
+.blocks-lang-SNAP .snap-band.blocks-node {
+  --tab-in:
+    linear-gradient(var(--c), var(--c)) 32px 0 / 16px 5px no-repeat,
+    linear-gradient(to top left, var(--c) 45%, #0000 55%) 28px 0 / 4px 5px
+      no-repeat,
+    linear-gradient(to top right, var(--c) 45%, #0000 55%) 48px 0 / 4px 5px
+      no-repeat;
+  --bar: linear-gradient(var(--c), var(--c)) 0 5px / 14px calc(100% - 5px)
+    no-repeat;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: repeat(11, max-content) minmax(0, 1fr);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 5px 0 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: var(--tab-in), var(--bar);
+  color: #fff;
+  font-weight: 700;
+  line-height: 20px;
+}
+.blocks-lang-SNAP
+  .snap-c
+  > .blocks-args:is(
+    [data-slot="rest"],
+    [data-slot="elifs"],
+    [data-slot="else"]
+  ) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-left: -14px;
+}
+.blocks-lang-SNAP
+  .snap-c
+  > .blocks-args:is([data-slot="rest"], [data-slot="elifs"], [data-slot="else"])
+  > .blocks-gap {
+  align-self: stretch;
+  width: auto;
+  height: 0;
+}
+/* the header: the words and slots that come before the body, each a piece of one band; the first one holds the notch */
+.blocks-lang-SNAP
+  :is(.snap-stack > .snap-c, .snap-band):not(.blocks-collapsed)
+  > :not(.blocks-comment):not(.snap-body) {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  margin: 0;
+  grid-row: 1;
+  padding: 3px 3px 8px;
+  background: var(--c);
+  line-height: 20px;
+  white-space: nowrap;
+}
+.blocks-lang-SNAP
+  :is(.snap-stack > .snap-c, .snap-band):not(.blocks-collapsed)
+  > :not(.blocks-comment):not(.snap-body):first-child {
+  min-width: 56px;
+  padding-left: 10px;
+  background:
+    linear-gradient(var(--c), var(--c)) 0 100% / 14px 5px no-repeat,
+    linear-gradient(to bottom right, var(--c) 45%, #0000 55%) 14px 100% / 4px
+      5px no-repeat,
+    linear-gradient(to bottom left, var(--c) 45%, #0000 55%) 34px 100% / 4px 5px
+      no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 100% / calc(100% - 38px) 5px
+      no-repeat,
+    linear-gradient(var(--c), var(--c)) 0 0 / 100% calc(100% - 5px) no-repeat;
+}
+/* the body (a stack in the bar), the lists of bars: rows of their own, under the header, as wide as the block */
+.blocks-lang-SNAP
+  :is(.snap-stack > .snap-c, .snap-band):not(.blocks-collapsed)
+  > .snap-body {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin-top: -5px;
+}
+.blocks-lang-SNAP
+  :is(.snap-stack > .snap-c, .snap-band):not(.blocks-collapsed)
+  > .blocks-args:is([data-slot="rest"], [data-slot="elifs"]) {
+  grid-row: 3;
+  margin-top: 0;
+}
+.blocks-lang-SNAP
+  :is(.snap-stack > .snap-c, .snap-band):not(.blocks-collapsed)
+  > .blocks-args[data-slot="else"] {
+  grid-row: 4;
+  margin-top: 0;
+}
+/* the foot (and, in Lua, the `end` in it) */
+.blocks-lang-SNAP .snap-stack > .snap-c:not(.blocks-collapsed)::after {
+  content: var(--foot-label, "");
+  grid-row: 5;
+  grid-column: 1;
+  box-sizing: border-box;
+  width: 96px;
+  height: 24px;
+  padding: 5px 0 0 10px;
+  background:
+    linear-gradient(to bottom right, var(--c) 45%, #0000 55%) 0 100% / 4px 5px
+      no-repeat,
+    linear-gradient(to bottom left, var(--c) 45%, #0000 55%) 20px 100% / 4px 5px
+      no-repeat,
+    linear-gradient(var(--c), var(--c)) 24px 100% / 72px 5px no-repeat,
+    linear-gradient(var(--c), var(--c)) 0 5px / 100% calc(100% - 10px) no-repeat,
+    var(--tab);
+  font-size: 12px;
+  line-height: 14px;
+}
+
+/* ---- what is inside a block: words, values and expressions ---- */
+.blocks-lang-SNAP .blocks-node {
+  border: 0;
+  border-radius: 11px;
+  margin: 0 2px;
+  padding: 0 7px;
+  background: rgba(255, 255, 255, 0.28);
+  color: #fff;
+  font-weight: 700;
+}
+.blocks-lang-SNAP .blocks-value {
+  background: #fff;
+  color: #1f2433;
+  font-weight: 600;
+}
+.blocks-lang-SNAP .blocks-operator.blocks-value {
+  padding: 0 2px;
+  background: none;
+  color: inherit;
+  font-weight: 800;
+}
+.blocks-lang-SNAP .blocks-operator {
+  margin: 0;
+  padding: 0 5px;
+  border: 0;
+}
+.blocks-lang-SNAP .blocks-glue {
+  margin: 0 4px;
+  color: inherit;
+}
+/* (a statement that is only an expression: the call in it is not a pill in a brick) */
+.blocks-lang-SNAP .blocks-statement > .blocks-slot > .blocks-node {
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+/* the comment that has a line of its own */
+.blocks-lang-SNAP .snap-stack > .blocks-comment.blocks-node {
+  min-width: 0;
+  margin: 0 0 0 4px;
+  padding: 2px 4px;
+  background: none;
+  color: #6a7a6a;
+  font-style: italic;
+  font-weight: 400;
+}
+
+/* ---- Lua's own shapes: the words that open a body are in the block's header; `repeat ... until`; `do ... end` ---- */
+.blocks-lang-SNAP
+  :is(.blocks-if, .blocks-for, .blocks-while, .blocks-elseif)
+  > .blocks-slot
+  > .blocks-block
+  > .blocks-operator {
+  display: none;
+}
+.blocks-lang-SNAP
+  :is(.blocks-repeat, .blocks-do):not(.blocks-collapsed)
+  > .blocks-slot[data-slot="body"]
+  > .blocks-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.blocks-lang-SNAP
+  :is(.blocks-repeat, .blocks-do):not(.blocks-collapsed)
+  > .blocks-slot[data-slot="body"]
+  > .blocks-block
+  > .blocks-operator {
+  box-sizing: border-box;
+  min-width: 56px;
+  margin: 0;
+  padding: 3px 3px 8px 10px;
+  background:
+    linear-gradient(var(--c), var(--c)) 0 100% / 14px 5px no-repeat,
+    linear-gradient(to bottom right, var(--c) 45%, #0000 55%) 14px 100% / 4px
+      5px no-repeat,
+    linear-gradient(to bottom left, var(--c) 45%, #0000 55%) 34px 100% / 4px 5px
+      no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 100% / calc(100% - 38px) 5px
+      no-repeat,
+    linear-gradient(var(--c), var(--c)) 0 0 / 100% calc(100% - 5px) no-repeat;
+}
+/* (the `until` row is the bottom bar of a repeat: it holds the notch, and there is no foot) */
+.blocks-lang-SNAP
+  .snap-stack
+  > .blocks-repeat.blocks-node:not(.blocks-collapsed)
+  > :is(.blocks-glue, .blocks-slot[data-slot="test"]) {
+  grid-row: 3;
+}
+.blocks-lang-SNAP
+  .snap-stack
+  > .blocks-repeat.blocks-node:not(.blocks-collapsed)
+  > .blocks-glue {
+  min-width: 56px;
+  padding-left: 10px;
+  background:
+    linear-gradient(var(--c), var(--c)) 0 100% / 14px 5px no-repeat,
+    linear-gradient(to bottom right, var(--c) 45%, #0000 55%) 14px 100% / 4px
+      5px no-repeat,
+    linear-gradient(to bottom left, var(--c) 45%, #0000 55%) 34px 100% / 4px 5px
+      no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 100% / calc(100% - 38px) 5px
+      no-repeat,
+    linear-gradient(var(--c), var(--c)) 0 0 / 100% calc(100% - 5px) no-repeat;
+}
+.blocks-lang-SNAP
+  .snap-stack
+  > .blocks-repeat.blocks-node:not(.blocks-collapsed)::after {
+  display: none;
+}
+/* an f-string: a string pill whose text pieces are gaps that hold words, and whose holes are pills */
+.blocks-lang-SNAP .blocks-template {
+  background: #fff;
+  color: #a31515;
+  font-weight: 600;
+}
+.blocks-lang-SNAP .blocks-piece {
+  width: auto;
+  height: auto;
+  white-space: pre;
+}
+.blocks-lang-SNAP .blocks-template .blocks-value {
+  background: #e4e8f4;
+  color: #1f2433;
+}

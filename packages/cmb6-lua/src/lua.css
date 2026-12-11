@@ -1,45 +1,17 @@
 /* ---- Lua: bodies and clauses in a column; the signs and `end`s the blocks do not hold are drawn ----
    (the words a block or slot has in front of it, `then`, `do`, `=`, `.`, `until`, are drawn by the editor) */
-.blocks-lang-lua
-  :is(.blocks-function, .blocks-closure, .blocks-type-definition) {
-  border-color: #b8860b;
-  background: #fdf6e3;
-}
-.blocks-lang-lua
-  :is(.blocks-declare, .blocks-assign, .blocks-field-value, .blocks-typed) {
-  border-color: #8a7fbf;
-  background: #f3f0fb;
+.blocks-lang-lua {
+  --foot-label: "end"; /* (the foot of a C-shaped block, in the stack look) */
 }
 .blocks-lang-lua
   :is(
     .blocks-if,
-    .blocks-elseif,
     .blocks-while,
-    .blocks-repeat,
     .blocks-for,
-    .blocks-do
-  ) {
-  border-color: #4a9a5c;
-  background: #edf8f0;
-}
-.blocks-lang-lua
-  :is(
-    .blocks-call,
-    .blocks-binary,
-    .blocks-unary,
-    .blocks-paren,
-    .blocks-cast,
-    .blocks-if-value
-  ) {
-  border-color: #5b7fbf;
-  background: #eef3fb;
-}
-.blocks-lang-lua .blocks-if > :is([data-slot="elifs"], [data-slot="else"]),
-.blocks-lang-lua .blocks-if > :is([data-slot="elifs"], [data-slot="else"]) > * {
-  display: block;
-}
-.blocks-lang-lua :is(.blocks-if, .blocks-while, .blocks-for, .blocks-do)::after,
-.blocks-lang-lua :is(.blocks-function, .blocks-closure)::after {
+    .blocks-do,
+    .blocks-function,
+    .blocks-closure
+  ):not(.blocks-collapsed)::after {
   content: "end";
   font-weight: bold;
 }

@@ -52,9 +52,31 @@ export { explainError, refusal } from "./explain";
 export { explainBrackets } from "./explain";
 import schemeCssText from "./css/scheme.css";
 import statementsCssText from "./css/statements.css";
+import snapCssText from "./css/snap.css";
 /** the look of the Schemes, and the look of the statement languages (JavaScript, Python, Pyret), as CSS text */
 export const schemeCss: string = schemeCssText;
 export const statementsCss: string = statementsCssText;
+
+const HAS_CLOSURE =
+  ".blocks-call:where(:has(> .blocks-args > .blocks-closure))";
+const SNAP_PLACES: Record<string, string> = {
+  stack: `:where(.cm-line, .blocks-drag-preview, .blocks-args[data-slot="body"], .blocks-decorated > .blocks-slot[data-slot="definition"], .blocks-decorated > .blocks-args[data-slot="decorators"], ${HAS_CLOSURE} > .blocks-args[data-slot="args"])`,
+  box: `:where(.blocks-args[data-slot="body"], .blocks-args[data-slot="decorators"], .blocks-decorated > .blocks-slot[data-slot="definition"], ${HAS_CLOSURE} > .blocks-args[data-slot="args"])`,
+  c: `:where(.blocks-if, .blocks-for, .blocks-while, .blocks-with, .blocks-try, .blocks-do, .blocks-repeat, .blocks-function, .blocks-class, .blocks-closure, ${HAS_CLOSURE})`,
+  hat: `:where(.blocks-function, .blocks-class, .blocks-closure, ${HAS_CLOSURE})`,
+  band: `:where(.blocks-branch, .blocks-elseif, .blocks-args[data-slot="else"] > .blocks-block)`,
+  body: `:where(.blocks-slot[data-slot="body"], .blocks-slot[data-slot="then"], .blocks-args[data-slot="body"], .blocks-args[data-slot="rest"], .blocks-args[data-slot="elifs"], .blocks-args[data-slot="else"], .blocks-args[data-slot="args"])`,
+};
+/**
+ * The stack look (coloured bricks that interlock: Python, Lua) as the sheet of the language `lang`: every rule is under
+ * `.blocks-lang-<lang>`, and the places the sheet names (`.snap-c` ...) are spelled out. Put it after `statementsCss` in the table's `css`.
+ */
+export function snapCss(lang: string): string {
+  // (String(): Playwright's loader turns a .css import into a stub object, and e2e only needs it not to throw)
+  return String(snapCssText)
+    .replace(/\.blocks-lang-SNAP/g, `.blocks-lang-${lang}`)
+    .replace(/\.snap-(\w+)/g, (m, k: string) => SNAP_PLACES[k] ?? m);
+}
 
 export { spanishEditor, spanishMessages } from "./locales/es";
 export { spanishTableWords } from "./locales/words-es";

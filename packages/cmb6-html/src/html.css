@@ -1,33 +1,264 @@
-/* ---- HTML: the head of an element is its name and attributes, its children are a column below ---- */
+/* ---- HTML: element boxes with a tag tab ----
+   Each element is a rounded box; its tag name is a coloured tab on the top-left border, its attributes are small pills beside the tab, and
+   its children are a column inside. The box is tinted, and the tint goes round four colours with the depth of nesting (blue, teal, coral,
+   violet). Everything is under `.blocks-lang-html`: the sheets of the languages a page has used stay on it. */
+
+/* ---- the tints: the depth of an element, by how many elements it is in ---- */
 .blocks-lang-html .blocks-element,
 .blocks-lang-html .blocks-void {
-  border-color: #4f86b5;
-  background: #eef5fb;
+  --tone: #3b82c4;
+  --tint: #eaf3fb;
 }
-.blocks-lang-html .blocks-attribute {
-  border-color: #8a7fbf;
-  background: #f3f0fb;
-}
-.blocks-lang-html .blocks-element > .blocks-args[data-slot="body"] {
-  display: block;
-  margin: 2px 0 2px 1.4em;
+.blocks-lang-html .blocks-element :is(.blocks-element, .blocks-void) {
+  --tone: #2a9d8f;
+  --tint: #e5f5f2;
 }
 .blocks-lang-html
   .blocks-element
+  .blocks-element
+  :is(.blocks-element, .blocks-void) {
+  --tone: #e0684b;
+  --tint: #fdeee9;
+}
+.blocks-lang-html
+  .blocks-element
+  .blocks-element
+  .blocks-element
+  :is(.blocks-element, .blocks-void) {
+  --tone: #8e6bbf;
+  --tint: #f1ecf9;
+}
+.blocks-lang-html
+  .blocks-element
+  .blocks-element
+  .blocks-element
+  .blocks-element
+  :is(.blocks-element, .blocks-void) {
+  --tone: #3b82c4;
+  --tint: #eaf3fb;
+}
+.blocks-lang-html
+  .blocks-element
+  .blocks-element
+  .blocks-element
+  .blocks-element
+  .blocks-element
+  :is(.blocks-element, .blocks-void) {
+  --tone: #2a9d8f;
+  --tint: #e5f5f2;
+}
+.blocks-lang-html
+  .blocks-element
+  .blocks-element
+  .blocks-element
+  .blocks-element
+  .blocks-element
+  .blocks-element
+  :is(.blocks-element, .blocks-void) {
+  --tone: #e0684b;
+  --tint: #fdeee9;
+}
+.blocks-lang-html
+  .blocks-element
+  .blocks-element
+  .blocks-element
+  .blocks-element
+  .blocks-element
+  .blocks-element
+  .blocks-element
+  :is(.blocks-element, .blocks-void) {
+  --tone: #8e6bbf;
+  --tint: #f1ecf9;
+}
+
+/* ---- the box: the tab and the attributes in a row on its top edge, the children under them ---- */
+.blocks-lang-html .blocks-element.blocks-node,
+.blocks-lang-html .blocks-void.blocks-node {
+  display: grid;
+  grid-template-columns: max-content max-content minmax(0, 1fr);
+  box-sizing: border-box;
+  width: fit-content;
+  min-width: 72px;
+  min-height: 24px;
+  margin: 0 0 14px;
+  padding: 0 8px 6px;
+  border: 2px solid var(--tone);
+  border-radius: 10px;
+  background: var(--tint);
+}
+/* (the tab and the pills stand half out of the box: the row they are in takes only what is left in it) */
+.blocks-lang-html
+  :is(.blocks-element, .blocks-void)
+  > .blocks-slot[data-slot="name"],
+.blocks-lang-html
+  :is(.blocks-element, .blocks-void)
+  > .blocks-args[data-slot="attributes"] {
+  grid-row: 1;
+  align-self: start;
+  height: 22px;
+  margin-top: -13px;
+}
+.blocks-lang-html
+  :is(.blocks-element, .blocks-void)
+  > .blocks-slot[data-slot="name"] {
+  display: flex;
+  align-items: center;
+  margin-left: -4px;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: var(--tone);
+  color: #fff;
+  font-weight: 700;
+}
+/* the name inside the tab is only its words */
+.blocks-lang-html
+  :is(.blocks-element, .blocks-void)
+  > .blocks-slot[data-slot="name"]
+  > .blocks-node {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.blocks-lang-html
+  :is(.blocks-element, .blocks-void)
+  > .blocks-args[data-slot="attributes"] {
+  display: flex;
+  align-items: center;
+  margin-left: 6px;
+}
+/* an attribute: a small pill, its name in the tone of the box */
+.blocks-lang-html .blocks-attribute.blocks-node {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 18px;
+  margin: 0 3px;
+  padding: 0 8px;
+  border: 1px solid var(--tone);
+  border-radius: 9px;
+  background: #fff;
+  font-size: 11px;
+}
+.blocks-lang-html
+  .blocks-attribute
+  > .blocks-slot[data-slot="name"]
+  > .blocks-node,
+.blocks-lang-html
+  .blocks-attribute
+  > .blocks-args[data-slot="value"]
+  > .blocks-node {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.blocks-lang-html
+  .blocks-attribute
+  > .blocks-slot[data-slot="name"]
+  > .blocks-node {
+  color: var(--tone);
+  font-weight: 700;
+}
+.blocks-lang-html .blocks-attribute > .blocks-glue {
+  margin: 0 2px;
+  color: #999;
+}
+/* the children: a column, with room over each for the tab it has */
+.blocks-lang-html
+  :is(.blocks-element, .blocks-void)
+  > .blocks-args[data-slot="body"] {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.blocks-lang-html
+  :is(.blocks-element, .blocks-void)
   > .blocks-args[data-slot="body"]
   > .blocks-node {
-  display: block;
-  width: fit-content;
+  margin: 14px 0 0;
 }
 .blocks-lang-html
   .blocks-element
   > .blocks-args[data-slot="body"]
-  > .blocks-gap {
+  > .blocks-gap.blocks-gap {
   display: block;
+  align-self: stretch;
   width: auto;
-  height: 3px;
+  height: 0;
+  margin: 0;
+}
+.blocks-lang-html
+  .blocks-element
+  > .blocks-args[data-slot="body"]
+  > .blocks-gap:hover::after,
+.blocks-lang-html
+  .blocks-element
+  > .blocks-args[data-slot="body"]
+  > .blocks-gap-active::after,
+.blocks-lang-html.blocks-dragging
+  .blocks-element
+  > .blocks-args[data-slot="body"]
+  > .blocks-gap::after {
+  left: 0;
+  right: 0;
+  top: -3px;
+  bottom: -12px;
+}
+.blocks-lang-html
+  .blocks-element
+  > .blocks-args[data-slot="body"]
+  > .blocks-gap:last-child:hover::after,
+.blocks-lang-html
+  .blocks-element
+  > .blocks-args[data-slot="body"]
+  > .blocks-gap:last-child.blocks-gap-active::after,
+.blocks-lang-html.blocks-dragging
+  .blocks-element
+  > .blocks-args[data-slot="body"]
+  > .blocks-gap:last-child::after {
+  top: -8px;
+  bottom: -3px;
+}
+/* (the first row of the editor has a tab that stands above its box) */
+.cm-editor.blocks-lang-html .cm-content {
+  padding-top: 18px;
+}
+
+/* ---- text: a small light chip ---- */
+.blocks-lang-html .blocks-literal.blocks-value,
+.blocks-lang-html .blocks-comment.blocks-value {
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #333;
+}
+.blocks-lang-html
+  :is(.blocks-element, .blocks-void)
+  > .blocks-args[data-slot="body"]
+  > .blocks-value {
+  margin-top: 6px;
 }
 /* (a text block keeps its line breaks) */
 .blocks-lang-html .blocks-text {
   white-space: pre-wrap;
+}
+/* the doctype and the comments at the top, in the room a box would have */
+.blocks-lang-html .cm-line > .blocks-value.blocks-node {
+  margin-bottom: 14px;
+  color: #667;
+}
+
+/* ---- collapsed: the tab and an ellipsis ---- */
+.blocks-lang-html
+  :is(.blocks-element, .blocks-void).blocks-collapsed
+  > .blocks-slot[data-slot="name"] {
+  display: flex;
+}
+.blocks-lang-html :is(.blocks-element, .blocks-void).blocks-collapsed::after {
+  grid-row: 2;
+  grid-column: 1 / -1;
 }

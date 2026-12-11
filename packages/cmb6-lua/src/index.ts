@@ -5,6 +5,7 @@ import {
   lezerLanguage,
   lineSeparator,
   statementsCss,
+  snapCss,
   type BlockRow,
   type BlockTable,
 } from "@bootstrapworld/cm6-blocks";
@@ -103,7 +104,7 @@ export const luaTable: BlockTable = {
     /^[\w.[\]]+$/.test(text.slice(from, to).trim())
       ? "This is a value, not a statement: call it with ( ), or store it with local name = ..."
       : undefined,
-  css: statementsCss + luaCss,
+  css: statementsCss + snapCss("lua") + luaCss,
   nodes: {
     Number: { ...leaf("literal", "number"), dataType: "number" },
     String: { ...leaf("literal", "string"), dataType: "string" },
