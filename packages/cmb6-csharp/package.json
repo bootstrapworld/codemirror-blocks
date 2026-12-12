@@ -15,7 +15,7 @@
   "dependencies": {
     "@lezer/common": "^1.5.5",
     "@lezer/highlight": "^1.0.0",
-    "@lezer/lr": "^1.4.0"
+    "@lezer/lr": "^1.4.13"
   },
   "devDependencies": {
     "@lezer/generator": "^1.8.1"
