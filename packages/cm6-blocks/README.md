@@ -17,6 +17,7 @@ From the repository root:
 npm install
 npm run serve -w @bootstrapworld/cm6-blocks   # demo page on http://localhost:8177
                                               # (add ?showSpeech to see what a screen reader is given)
+npm run serve:hoc -w @bootstrapworld/cm6-blocks  # hour-of-code playground on the same port
 npm run build -w @bootstrapworld/cm6-blocks   # minified bundles in demo/
 ```
 
@@ -25,6 +26,14 @@ language of `spec/languages.ts`), the mode button (text, structured, blocks), a 
 templates to drag into the program, and a help dialog (Shift-Ctrl-/).
 `demo/scheme-only.ts`, `javascript-only.ts` and `python-only.ts` are entries
 for one language, to measure what a single-language build weighs.
+
+The hour-of-code playground (`demo/hour-of-code.ts`, `demo/hour-of-code.html`)
+is a guided sequence of small programs, with the work of each step kept while
+the person moves between steps. It uses a limited table over the Scheme parser:
+only calls, if, definitions and the three kinds of literal are in its toolbar,
+so a beginner sees a small language rather than every block. Its steps, checks
+and the limited table are in `demo/hour-of-code-activities.ts`, which the tests
+in `spec/hour-of-code.test.ts` exercise on their own.
 
 ## Using the editor
 

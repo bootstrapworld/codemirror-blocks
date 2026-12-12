@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Hour of Code: blocks</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 0;
+        min-height: 100vh;
+        color: #1b1b1b;
+        background: #f4f6fb;
+      }
+      header {
+        padding: 14px 22px;
+        background: #fff;
+        border-bottom: 1px solid #d7dceb;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 18px;
+        align-items: baseline;
+      }
+      header h1 {
+        font-size: 20px;
+        margin: 0;
+      }
+      header p {
+        margin: 0;
+        color: #556;
+        font-size: 14px;
+      }
+      header a {
+        margin-left: auto;
+        color: #244f9c;
+        font-size: 13px;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+        gap: 18px;
+        padding: 18px;
+        max-width: 1300px;
+        margin: 0 auto;
+        min-height: calc(100vh - 70px);
+      }
+      aside {
+        background: #fff;
+        border: 1px solid #d7dceb;
+        border-radius: 12px;
+        padding: 14px;
+        align-self: start;
+      }
+      aside h2 {
+        font-size: 13px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #556;
+        margin: 0 0 8px;
+      }
+      #steps {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      #steps button {
+        width: 100%;
+        text-align: left;
+        border: 0;
+        background: none;
+        border-radius: 8px;
+        padding: 8px 10px;
+        font: inherit;
+        font-size: 14px;
+        cursor: pointer;
+        color: #243;
+      }
+      #steps button:hover {
+        background: #eef1fa;
+      }
+      #steps button[aria-current="step"] {
+        background: #244f9c;
+        color: #fff;
+      }
+      .panel {
+        background: #fff;
+        border: 1px solid #d7dceb;
+        border-radius: 12px;
+        padding: 16px 18px;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 540px;
+      }
+      .head {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        align-items: baseline;
+      }
+      .head h2 {
+        margin: 0;
+        font-size: 19px;
+      }
+      #progress {
+        color: #556;
+        font-size: 13px;
+      }
+      #prompt {
+        margin: 8px 0 12px;
+        max-width: 60ch;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .actions button {
+        font: inherit;
+        font-size: 14px;
+        border-radius: 8px;
+        border: 1px solid #244f9c;
+        background: #fff;
+        color: #244f9c;
+        padding: 6px 12px;
+        cursor: pointer;
+      }
+      .actions button:hover:not(:disabled) {
+        background: #eef1fa;
+      }
+      .actions button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .actions button.primary {
+        background: #244f9c;
+        color: #fff;
+      }
+      .actions button.primary:hover {
+        background: #1c3d7c;
+      }
+      #hint {
+        margin: 0 0 10px;
+        padding: 8px 10px;
+        border-radius: 8px;
+        background: #fff8e1;
+        border: 1px solid #f0d48a;
+        max-width: 60ch;
+      }
+      #feedback {
+        min-height: 22px;
+        margin-bottom: 10px;
+        font-size: 14px;
+      }
+      #feedback.ok {
+        color: #17663a;
+      }
+      #feedback.problem {
+        color: #a3261b;
+      }
+      .toolbar-pane {
+        border: 1px solid #e1e5ef;
+        border-radius: 10px 10px 0 0;
+        border-bottom: 0;
+      }
+      #templates {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 8px 10px;
+        min-height: 44px;
+        background: #fafbff;
+        border-radius: 10px 10px 0 0;
+      }
+      #templates::before {
+        content: "Blocks you can add:";
+        color: #556;
+        font-size: 13px;
+        margin-right: 4px;
+      }
+      .template {
+        font: inherit;
+        font-size: 13px;
+        border: 1px solid #9aa8c8;
+        background: #fff;
+        color: #1b2b50;
+        border-radius: 999px;
+        padding: 3px 10px;
+        cursor: pointer;
+      }
+      .template:hover {
+        background: #eef1fa;
+      }
+      #editor {
+        flex: 1;
+        min-height: 340px;
+        overflow: auto;
+        border: 1px solid #e1e5ef;
+        border-radius: 0 0 10px 10px;
+        background: #fff;
+        padding: 4px 0;
+      }
+      #editor .cm-editor {
+        height: 100%;
+      }
+      #editor .cm-scroller {
+        overflow: auto;
+        font-family: monospace;
+        line-height: 1.5;
+      }
+      @media (max-width: 760px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+        aside {
+          order: 2;
+        }
+        .panel {
+          min-height: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Hour of Code: blocks</h1>
+      <p>Build small programs one block at a time.</p>
+      <a href="index.html">The full editor demo</a>
+    </header>
+    <main>
+      <aside>
+        <h2>Steps</h2>
+        <ol id="steps"></ol>
+      </aside>
+      <section class="panel">
+        <div class="head">
+          <h2 id="stepTitle"></h2>
+          <span id="progress"></span>
+        </div>
+        <p id="prompt"></p>
+        <div class="actions">
+          <button type="button" id="previous">Previous</button>
+          <button type="button" id="next">Next</button>
+          <button type="button" id="hintButton">Show a hint</button>
+          <button type="button" id="check" class="primary">
+            Check my work
+          </button>
+        </div>
+        <p id="hint" hidden></p>
+        <p id="feedback" role="status" aria-live="polite"></p>
+        <div class="toolbar-pane">
+          <div id="templates" aria-label="blocks you can add"></div>
+        </div>
+        <div id="editor"></div>
+      </section>
+    </main>
+    <script src="hour-of-code.js"></script>
+  </body>
+</html>
