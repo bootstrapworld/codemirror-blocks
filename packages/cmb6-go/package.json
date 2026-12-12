@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@lezer/common": "^1.5.5",
-    "@lezer/lr": "^1.4.0",
+    "@lezer/lr": "^1.4.13",
     "@lezer/highlight": "^1.0.0"
   },
   "devDependencies": {

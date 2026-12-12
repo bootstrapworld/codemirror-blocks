@@ -29,6 +29,6 @@
     "@codemirror/view": "^6.43.15",
     "@lezer/common": "^1.5.5",
     "@lezer/generator": "^1.8.1",
-    "@lezer/lr": "^1.4.12"
+    "@lezer/lr": "^1.4.13"
   }
 }
