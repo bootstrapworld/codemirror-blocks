@@ -27,8 +27,8 @@ it("soak seed 206576: an undo that makes Lezer read a loop's body over the state
       { fromA: at, toA: old.length, fromB: at, toB: at },
     ])
   );
-  // (the fault is Lezer's: if a newer Lezer reads this right, the test no longer shows anything)
-  expect(incremental.toString()).not.toBe(fresh.toString());
+  // (the fault was Lezer's; @lezer/common 1.5.7 reads this right, so only the editor's own checks below are left)
+  expect(incremental.toString()).toBe(fresh.toString());
 
   const ed = createBlockEditor(host(), old, {
     ...LANGS.python.opts,
@@ -61,8 +61,8 @@ it("soak seed 400160: a statement after the change that Lezer reads over what fo
       { fromA: at, toA: at, fromB: at, toB: at + PASTE_400160.length },
     ])
   );
-  // (the fault is Lezer's: if a newer Lezer reads this right, the test no longer shows anything)
-  expect(incremental.toString()).not.toBe(pythonParser.parse(doc).toString());
+  // (the fault was Lezer's; @lezer/common 1.5.7 reads this right, so only the editor's own checks below are left)
+  expect(incremental.toString()).toBe(pythonParser.parse(doc).toString());
 
   const ed = createBlockEditor(host(), old, {
     ...LANGS.python.opts,
