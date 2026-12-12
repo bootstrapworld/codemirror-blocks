@@ -37,6 +37,7 @@ npm run typecheck        # TypeScript, strict
 npm run format:check     # Prettier; `npx prettier --write .` fixes
 npm run test:e2e         # Playwright, in Chromium (first: npx playwright install chromium)
 npm run serve -w @bootstrapworld/cm6-blocks   # the demo page, http://localhost:8177
+npm run serve:hoc -w @bootstrapworld/cm6-blocks  # the hour-of-code playground, same port
 ```
 
 `npm test -- --coverage` writes a coverage report to `.coverage/`.
