@@ -6,6 +6,29 @@ const NAMES = ["a", "b", "total", "item", "x"];
 const FNS = ["f", "g", "run", "step"];
 const TYPES = ["i32", "u8", "String", "Vec<i32>", "&str", "(i32, bool)"];
 
+// (forms of the constructs sample that the generator below does not make)
+const RARE_TOP = [
+  "use std::collections::{HashMap, HashSet as Set};",
+  "use super::*;",
+  "use crate::shapes::Shape;",
+  "static mut COUNT: u32 = 0;",
+  "type Table<T> = HashMap<String, T>;",
+  "pub(crate) struct Pair(i32, pub String);",
+  "trait Area: Clone {\n    fn area(&self) -> f64;\n}",
+  "fn longest<'a>(a: &'a str, b: &'a str) -> &'a str {\n    a\n}",
+  "async fn fetch(url: &str) -> Result<String, Error> {\n    let body = get(url).await?;\n    Ok(body)\n}",
+];
+const RARE_STATEMENTS = [
+  "'outer: for (i, s) in items.iter().enumerate() {\n    break 'outer;\n}",
+  "let q = Point { x: 5, ..origin };",
+  "let grid = [[0u8; 4]; 2];",
+  "let v: Vec<_> = (0..N).map(|n| n * n).collect();",
+  "unsafe {\n    COUNT += 1;\n}",
+  "if let Shape::Rect { w, h } = s {\n    total += w * h;\n}",
+  "match *self {\n    Shape::Rect { w, .. } => w,\n    Shape::Circle(_) => 0.0,\n    _ => (a + b) * 2.0,\n}",
+  "let x = async { get().await };",
+];
+
 export const soak: SoakLanguage = {
   snippets: [
     "x",
@@ -114,6 +137,7 @@ export const soak: SoakLanguage = {
     };
     const indent = (lines: string[]): string[] => lines.map((l) => "    " + l);
     const statement = (d: number): string[] => {
+      if (rnd() < 0.08) return pick(rnd, RARE_STATEMENTS).split("\n");
       const r = rnd();
       if (r < 0.2)
         return [
@@ -157,6 +181,7 @@ export const soak: SoakLanguage = {
       return out;
     };
     const top = (): string[] => {
+      if (rnd() < 0.15) return pick(rnd, RARE_TOP).split("\n");
       const r = rnd();
       if (r < 0.1)
         return [

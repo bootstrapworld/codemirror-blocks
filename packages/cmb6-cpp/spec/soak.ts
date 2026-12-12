@@ -6,6 +6,25 @@ const NAMES = ["a", "b", "total", "item", "x"];
 const FNS = ["f", "g", "run", "step"];
 const TYPES = ["int", "double", "string", "vector<int>", "std::string", "auto"];
 
+// (forms of the constructs sample that the generator below does not make)
+const RARE_TOP = [
+  "/* a tour of the forms */",
+  "#ifndef QUIET\n#endif",
+  "typedef unsigned long long Big;",
+  "class Shape {\npublic:\n    virtual ~Shape() {}\n    static int count;\n    friend std::ostream& operator<<(std::ostream& os, const Shape& s);\n};",
+  "class Square : public Shape {\npublic:\n    double area() const override { return side; }\n};",
+];
+const RARE_STATEMENTS = [
+  "bool done = false;",
+  'std::cout << x << "\\n";',
+  "for (int i = 0; i < 3; ++i) {\n    if (i == 1) continue;\n}",
+  "b = sizeof(int);",
+  "b = (int) PI;",
+  "int* many = new int[LIMIT];",
+  "delete[] many;",
+  "/* note */",
+];
+
 export const soak: SoakLanguage = {
   snippets: [
     "x",
@@ -123,6 +142,7 @@ export const soak: SoakLanguage = {
     };
     const indent = (lines: string[]): string[] => lines.map((l) => "    " + l);
     const statement = (d: number): string[] => {
+      if (rnd() < 0.09) return pick(rnd, RARE_STATEMENTS).split("\n");
       const r = rnd();
       if (r < 0.18)
         return [
@@ -187,6 +207,7 @@ export const soak: SoakLanguage = {
       return out;
     };
     const top = (): string[] => {
+      if (rnd() < 0.14) return pick(rnd, RARE_TOP).split("\n");
       const r = rnd();
       if (r < 0.08)
         return ["struct P {", ...indent(["int x;", type() + " y = 0;"]), "};"];

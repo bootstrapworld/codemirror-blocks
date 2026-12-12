@@ -14,6 +14,27 @@ const TYPES = [
   "List<List<String>>",
 ];
 
+// (forms of the constructs sample that the generator below does not make)
+const RARE_TOP = [
+  "/** a tour of the forms */\npublic interface Shape extends Comparable<Shape> {\n    int SIDES = 4;\n    double area();\n}",
+  "/* note */",
+];
+const RARE_MEMBERS = [
+  "protected static final int LIMIT = 8, OTHER[] = {1, 2};",
+  "static {\n    init();\n}",
+  "public P(int x, String... rest) {\n    super();\n    this.x = x;\n}",
+];
+const RARE_STATEMENTS = [
+  "try (Scanner in = new Scanner(file)) {\n    in.next();\n} catch (IOException | RuntimeException e) {\n    throw e;\n}",
+  "names.sort((p, q) -> p.compareTo(q));",
+  "names.forEach(System.out::println);",
+  "if (o instanceof String t && t.length() > 0) {\n    total++;\n}",
+  'assert t != null : "no text";',
+  "outer: for (;;) {\n    break outer;\n}",
+  "synchronized (this) {\n    x += 1;\n}",
+  "/* note */",
+];
+
 export const soak: SoakLanguage = {
   snippets: [
     "x",
@@ -129,6 +150,7 @@ export const soak: SoakLanguage = {
     /** a value that can stand where a condition or an argument does */
     const value = (d: number) => expr(d).replace(/^v -> .*/, "x");
     const statement = (d: number): string[] => {
+      if (rnd() < 0.09) return pick(rnd, RARE_STATEMENTS).split("\n");
       const r = rnd();
       if (r < 0.2)
         return [
@@ -200,6 +222,7 @@ export const soak: SoakLanguage = {
       return out;
     };
     const member = (): string[] => {
+      if (rnd() < 0.12) return pick(rnd, RARE_MEMBERS).split("\n");
       const r = rnd();
       const mod = () => pick(rnd, ["", "public ", "private ", "static "]);
       if (r < 0.25)
@@ -230,6 +253,7 @@ export const soak: SoakLanguage = {
       return out;
     };
     const top = (): string[] => {
+      if (rnd() < 0.1) return pick(rnd, RARE_TOP).split("\n");
       const r = rnd();
       if (r < 0.1) return ["import java.util.ArrayList;"];
       if (r < 0.18) return ["enum E {", ...indent(["A,", "B;"]), "}"];
@@ -240,7 +264,8 @@ export const soak: SoakLanguage = {
         "}",
       ];
     };
-    const out: string[] = [];
+    // (a package comes before everything else)
+    const out: string[] = rnd() < 0.15 ? ["package school.demo;", ""] : [];
     for (let i = int(rnd, 1, 4); i > 0; i--) {
       if (rnd() < 0.2) out.push(`// ${pick(rnd, ["note", "TODO", "a b c"])}`);
       out.push(...top());

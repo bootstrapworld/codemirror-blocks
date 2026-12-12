@@ -16,6 +16,40 @@ const TYPES = [
   "List<List<string>>",
 ];
 
+// (forms of the constructs sample that the generator below does not make)
+const RARE_TOP = [
+  "/* a tour of the forms */",
+  "using System.Collections.Generic;",
+  "using static System.Math;",
+  "using Vec = UnityEngine.Vector3;",
+  "namespace School.Demo\n{\n    public struct Point\n    {\n        public int x;\n    }\n}",
+  "delegate void Handler(int code);",
+];
+const RARE_MEMBERS = [
+  "public const int Limit = 8;",
+  "public static event Action<int> Scored;",
+  "public Base(int x) : base()\n{\n    Score = x;\n}",
+  "#region methods\nvoid F() {}\n#endregion",
+  "public virtual double Area() => 0.0;",
+  'public override string ToString()\n{\n    return $"{Name}: {Score:N0}";\n}',
+  "async Task Wait(int ms = 100, params int[] rest)\n{\n    await Task.Delay(ms);\n}",
+  "void Run(ref int count)\n{\n    count++;\n}",
+];
+const RARE_STATEMENTS = [
+  "switch (s)\n{\n    case State.Jump when count > 1:\n        break;\n    case Enemy e:\n        break;\n}",
+  'var word = count switch\n{\n    1 => "one",\n    _ => "many",\n};',
+  "Check(out var r, ref count, retry: true);",
+  "try\n{\n    Close();\n}\ncatch (ArgumentException e) when (count > 0)\n{\n    throw;\n}",
+  "using (var reader = new StreamReader(path))\n{\n    reader.ReadLine();\n}",
+  "lock (this)\n{\n    count++;\n}",
+  "list.Sort((p, q) => p.CompareTo(q));",
+  "var kind = typeof(Rigidbody);",
+  "var zero = default(int);",
+  "bool ok = o is not null && o is Player p;",
+  'word ??= "none";',
+  "/* note */",
+];
+
 export const soak: SoakLanguage = {
   snippets: [
     "x",
@@ -131,8 +165,8 @@ export const soak: SoakLanguage = {
       if (r < 0.88) return `!${name()}`;
       if (r < 0.9) return `(int)${name()}`;
       if (r < 0.91) return `v => v + ${atom()}`;
-      if (r < 0.93) return `${name()} is Enemy`;
-      if (r < 0.94) return `${name()} as Enemy`;
+      if (r < 0.93) return `(${name()} is Enemy)`;
+      if (r < 0.94) return `(${name()} as Enemy)`;
       if (r < 0.97) return `${name()} ? ${atom()} : ${atom()}`;
       return `GetComponent<Rigidbody>()`;
     };
@@ -140,6 +174,7 @@ export const soak: SoakLanguage = {
     /** a value that can stand where a condition or an argument does */
     const value = (d: number) => expr(d).replace(/^v => .*/, "x");
     const statement = (d: number): string[] => {
+      if (rnd() < 0.12) return pick(rnd, RARE_STATEMENTS).split("\n");
       const r = rnd();
       if (r < 0.2)
         return [
@@ -204,6 +239,7 @@ export const soak: SoakLanguage = {
       return out;
     };
     const member = (): string[] => {
+      if (rnd() < 0.18) return pick(rnd, RARE_MEMBERS).split("\n");
       const r = rnd();
       const mod = () =>
         pick(rnd, ["", "public ", "private ", "static ", "[SerializeField] "]);
@@ -234,6 +270,7 @@ export const soak: SoakLanguage = {
       return out;
     };
     const top = (): string[] => {
+      if (rnd() < 0.15) return pick(rnd, RARE_TOP).split("\n");
       const r = rnd();
       if (r < 0.1) return ["using UnityEngine;"];
       if (r < 0.18) return ["enum E {", ...indent(["A,", "B,"]), "}"];

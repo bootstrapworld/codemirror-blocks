@@ -16,6 +16,22 @@ const TYPES = [
   "error",
 ];
 
+// (forms of the constructs sample that the generator below does not make)
+const RARE_TOP = [
+  "type Named interface {\n\tfmt.Stringer\n}",
+  "type Table = map[string]int",
+  "type Number interface {\n	~int | ~float64\n}",
+  "func Sum[T Number](values ...T) (total T, err error) {\n	for _, v := range values {\n		total += v\n	}\n	return\n}",
+  "type Rect struct {\n	W, H float64\n	*Rect\n}",
+];
+const RARE_STATEMENTS = [
+  "for {\n	continue\n}",
+  "outer:\nfor x > 0 {\n	break outer\n}",
+  "switch x {\ncase 3, 4:\n	fallthrough\ndefault:\n	break\n}",
+  "goto done",
+  "names = append(names, names...)",
+];
+
 export const soak: SoakLanguage = {
   snippets: [
     "x",
@@ -133,6 +149,7 @@ export const soak: SoakLanguage = {
       `${name()} ${pick(rnd, ["<", ">", "==", "!="])} ${atom()}`;
     const indent = (lines: string[]): string[] => lines.map((l) => "\t" + l);
     const statement = (d: number): string[] => {
+      if (rnd() < 0.08) return pick(rnd, RARE_STATEMENTS).split("\n");
       const r = rnd();
       if (r < 0.12) return [`${name()} := ${expr(2)}`];
       if (r < 0.17)
@@ -188,6 +205,7 @@ export const soak: SoakLanguage = {
       return out;
     };
     const top = (): string[] => {
+      if (rnd() < 0.12) return pick(rnd, RARE_TOP).split("\n");
       const r = rnd();
       if (r < 0.08)
         return ["type P struct {", ...indent(["x int", "y " + type()]), "}"];
