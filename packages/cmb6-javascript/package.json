@@ -13,6 +13,6 @@
   },
   "dependencies": {
     "@lezer/javascript": "^1.5.7",
-    "@lezer/common": "^1.5.5"
+    "@lezer/common": "^1.5.7"
   }
 }

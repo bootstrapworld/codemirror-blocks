@@ -13,6 +13,6 @@
   },
   "dependencies": {
     "cm6-lezer-scheme-common-lang": "^0.1.2",
-    "@lezer/common": "^1.5.5"
+    "@lezer/common": "^1.5.7"
   }
 }

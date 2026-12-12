@@ -12,6 +12,6 @@
     "@bootstrapworld/cm6-blocks": "*"
   },
   "dependencies": {
-    "@lezer/common": "^1.5.5"
+    "@lezer/common": "^1.5.7"
   }
 }
