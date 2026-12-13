@@ -45,7 +45,7 @@
   [data-slot="clauses"]
   > .blocks-node:not(:nth-last-child(2))::after,
 .blocks-lang-go
-  :is(.blocks-if, .blocks-switch)
+  :is(.blocks-if, .blocks-switch, .blocks-error-check)
   > [data-slot="init"]
   > .blocks-node::after {
   content: ";";
@@ -1018,4 +1018,52 @@
 }
 .blocks-lang-go .blocks-return {
   background-color: #fff;
+}
+/* ---- `if err != nil { return ... }`: a thin red rail, on one line where it fits; its pieces are blocks like any other ---- */
+.blocks-lang-go .blocks-node.blocks-error-check:not(.blocks-collapsed) {
+  display: inline-block;
+  border: 0;
+  border-left: 3px solid var(--go-error);
+  border-bottom: 2px solid var(--go-error);
+  border-radius: 0 0 0 6px;
+  background-color: #fdf0f0;
+  padding: 0 6px 0 4px;
+  font-size: 0.86em;
+  /* (a long one wraps: the function around it does not stretch) */
+  max-width: 38em;
+  white-space: normal;
+}
+.blocks-lang-go
+  .blocks-error-check:not(.blocks-collapsed)
+  :is([data-slot="then"], .blocks-block, .blocks-args, .blocks-slot) {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+}
+.blocks-lang-go
+  .blocks-node.blocks-error-check:not(.blocks-collapsed)
+  [data-slot="then"]
+  .blocks-args
+  > .blocks-node.blocks-node {
+  display: inline-block;
+  width: auto;
+  margin: 0;
+}
+.blocks-lang-go
+  .blocks-node.blocks-error-check:not(.blocks-collapsed)
+  [data-slot="then"]
+  .blocks-args
+  > .blocks-gap.blocks-gap {
+  display: inline-block;
+  width: 4px;
+  height: 1em;
+}
+.blocks-lang-go
+  .blocks-error-check:not(.blocks-collapsed)
+  > [data-slot="then"]::before {
+  content: "→";
+  color: var(--go-error);
+  margin: 0 2px 0 6px;
 }

@@ -30,6 +30,9 @@ const RARE_STATEMENTS = [
   "switch x {\ncase 3, 4:\n	fallthrough\ndefault:\n	break\n}",
   "goto done",
   "names = append(names, names...)",
+  // (an error check: drawn as a rail, and an ordinary `if` again once it does more)
+  "if err != nil {\n	return err\n}",
+  "if err := run(); err != nil {\n	return 0, err\n}",
 ];
 
 export const soak: SoakLanguage = {

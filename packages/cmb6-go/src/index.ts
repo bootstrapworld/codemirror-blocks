@@ -48,6 +48,23 @@ const typeNodes = [
  * The name of a type is one row per family (`TypeInt`, ...), picked by `kindOf` from its text, so that the stylesheet can tell `int` from
  * `string` without reading text; the other kinds of type have a family of their own by what they are (`*T`, `[]T`, `chan T`).
  */
+/** an `if` that does nothing but hand an error on: no `else`, and one `return` on one line (with no braces deeper than one) */
+const errorCheck =
+  /^if\s+(?:[^{};\n]*;\s*)?\w*[eE]rr\w*\s*!=\s*nil\s*\{\s*return\b(?:[^{}\n]|\{[^{}\n]*\})*\n?\s*\}$/;
+
+const ifRow: BlockRow = {
+  kind: "if",
+  label: "if",
+  keyword: "if",
+  describe: "if[?init: ${init.describe}, then] ${test}[?else:, with an else]",
+  slots: [
+    list("init", ["@before:;"]),
+    one("test", "*"),
+    one("then", ["Block#0"]),
+    { ...list("else", ["@after:else"]), before: " else " },
+  ],
+};
+
 export const typeFamilies: Record<string, string> = {
   TypeInt: "int",
   TypeFloat: "float",
@@ -529,19 +546,9 @@ export const goTable: BlockTable = {
       slots: [one("key", ["Key"]), { ...one("value", "*"), before: ": " }],
     },
 
-    IfStatement: {
-      kind: "if",
-      label: "if",
-      keyword: "if",
-      describe:
-        "if[?init: ${init.describe}, then] ${test}[?else:, with an else]",
-      slots: [
-        list("init", ["@before:;"]),
-        one("test", "*"),
-        one("then", ["Block#0"]),
-        { ...list("else", ["@after:else"]), before: " else " },
-      ],
-    },
+    IfStatement: ifRow,
+    // (`if err != nil { return ... }`: see `kindOf`)
+    ErrorCheck: { ...ifRow, kind: "error-check", label: "error check" },
     ForStatement: {
       kind: "for",
       label: "for loop",
@@ -659,6 +666,10 @@ export const goTable: BlockTable = {
     const single = (decl: string) =>
       n.parent?.name === decl ? "Declared" : undefined;
     switch (n.name) {
+      case "IfStatement":
+        return errorCheck.test(text.slice(n.from, n.to))
+          ? "ErrorCheck"
+          : undefined;
       case "TypeName":
         return typeFamily(text.slice(n.from, n.to));
       case "ImportDecl":

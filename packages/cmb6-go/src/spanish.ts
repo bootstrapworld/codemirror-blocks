@@ -177,6 +177,10 @@ export const goEs: Locale = {
       "si",
       "si[?init: ${init.describe}, entonces] ${test}[?else:, con un si no]"
     ),
+    ErrorCheck: L(
+      "revisión de error",
+      "si[?init: ${init.describe}, entonces] ${test}[?else:, con un si no]"
+    ),
     ForStatement: L(
       "bucle for",
       "bucle[?header: para ${header.describe}]: ${body.describe}"
