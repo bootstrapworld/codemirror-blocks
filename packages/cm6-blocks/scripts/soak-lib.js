@@ -154,6 +154,7 @@ function addHeights(total, seed, h) {
     "gutterSyncs",
     "outOfView",
     "giveUps",
+    "privateFailures",
   ])
     total[k] = (total[k] ?? 0) + (h[k] ?? 0);
   if ((h.repairs ?? 0) > (total.maxRepairs ?? 0)) {
@@ -461,7 +462,7 @@ function summarize(progress, distinct, known = []) {
       ``,
       `- ${hh.checks} checks, ${hh.staleCalls} reads of the heights (${hh.staleMs.toFixed(0)} ms in all), ${hh.staleTrue} found them stale`,
       `- ${hh.repairs} repairs (most in one sequence: ${hh.maxRepairs ?? 0}${hh.maxRepairsSeed !== undefined ? `, seed ${hh.maxRepairsSeed}` : ""}), ${hh.remeasures} re-measures in all`,
-      `- false positives (a repair that changed no height): ${hh.falsePositives}; repairs after which the page was still stale: ${hh.stillStale} (healed within 1 s: ${hh.stillStaleHealed ?? 0}, never healed: ${hh.stillStaleNever ?? 0}); refused by the cap of two: ${hh.capped} (${hh.cappedStale} of them with stale heights); gutter redraws: ${hh.gutterSyncs}; checks skipped with the editor out of view: ${hh.outOfView ?? 0}; CodeMirror measure loops that gave up: ${hh.giveUps ?? 0}`
+      `- false positives (a repair that changed no height): ${hh.falsePositives}; repairs after which the page was still stale: ${hh.stillStale} (healed within 1 s: ${hh.stillStaleHealed ?? 0}, never healed: ${hh.stillStaleNever ?? 0}); refused by the cap of two: ${hh.capped} (${hh.cappedStale} of them with stale heights); gutter redraws: ${hh.gutterSyncs}; checks skipped with the editor out of view: ${hh.outOfView ?? 0}; CodeMirror measure loops that gave up: ${hh.giveUps ?? 0}; heights CodeMirror's private height map refused: ${hh.privateFailures ?? 0}`
     );
     if (hh.slow)
       lines.push(

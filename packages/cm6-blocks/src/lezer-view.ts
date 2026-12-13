@@ -228,6 +228,8 @@ export interface HeightStats {
    * most of the soak's stale readings and nearly all of its repairs, none of which changed a height (doc/experiments/cm6-height-measurement.md)
    */
   outOfView: number;
+  /** CodeMirror's private height map refused a height given to it (`measuredHeights`): a CodeMirror whose internals changed (6.44 did) */
+  privateFailures: number;
 }
 
 /** the id of a block, and the place it had (one step per level, from the program): what is held across an edit instead of the node */
@@ -704,6 +706,22 @@ const isTop = (n: BNode): boolean =>
 const drawn = (n: BNode): boolean =>
   n.kind !== "error" &&
   !((n as BlockNode).t === (n as BlockNode).f && isTop(n));
+/**
+ * What CodeMirror's private `HeightMap.updateHeight` takes as measured heights (its `MeasuredHeights`): the heights of the lines from `from`
+ * on, taken one by one. 6.44 added `hasGap` (a line that crosses a gap is still an estimate): none here, every height is the page's.
+ * `spec/height-map-private.test.ts` runs the call against the CodeMirror installed, so that a change of this private shape fails a test.
+ */
+export function measuredHeights(from: number, heights: number[]) {
+  return {
+    from,
+    heights,
+    index: 0,
+    get more() {
+      return this.index < this.heights.length;
+    },
+    hasGap: () => false,
+  };
+}
 const widgetNode = (d: Decoration): BNode => (d.spec.widget as RootWidget).node;
 const count = (n: BNode): number => {
   let c = 0;
@@ -804,6 +822,7 @@ export function createBlockEditor(
     gutterSyncs: 0,
     gapFixes: 0,
     outOfView: 0,
+    privateFailures: 0,
   };
   /**
    * `refresh` also has CodeMirror measure its line height and character width again ("refresh" is its own flag for it): after a zoom or a
@@ -948,19 +967,17 @@ export function createBlockEditor(
       const b = view.lineBlockAt(pos);
       const h = el.getBoundingClientRect().height / (view.scaleY || 1);
       if (b.height === 0 || !(h > 0) || Math.abs(h - b.height) <= 1) continue;
-      const m = {
-        from: pos,
-        heights: [h],
-        index: 0,
-        get more() {
-          return this.index < this.heights.length;
-        },
-      };
       try {
-        vs.heightMap.updateHeight(vs.heightOracle, 0, false, m);
+        vs.heightMap.updateHeight(
+          vs.heightOracle,
+          0,
+          false,
+          measuredHeights(pos, [h])
+        );
         fed = true;
       } catch (_) {
-        // (a CodeMirror whose height map is not this one: the line stays as it was)
+        // (a CodeMirror whose height map is not this one: the line stays as it was, and the soak sees the count)
+        hstats.privateFailures++;
       }
     }
     return fed;
