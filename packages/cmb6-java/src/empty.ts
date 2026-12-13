@@ -41,10 +41,9 @@ export function emptyChange(
         return o.kind === "constant" ? at(start, `(${snippet})`) : undefined;
       }
       // (the header of a `for (;;)` takes it before its first `;`)
-      return at(
-        slot.name === "parts" ? open + 1 : code.indexOf(")", open),
-        snippet
-      );
+      // (and a `(` that is never closed, in text that does not parse, takes it right after itself)
+      const close = code.indexOf(")", open);
+      return at(slot.name === "parts" || close < 0 ? open + 1 : close, snippet);
     }
     case "modifiers":
       return at(o.from, snippet + " ");

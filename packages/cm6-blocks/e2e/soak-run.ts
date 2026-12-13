@@ -1405,7 +1405,8 @@ export async function runChromium(
                   probeAfter.roots,
                   probeBefore.rootsShareLine,
                   probeBefore.problem !== null ||
-                    asiHazard(seq.language, before.text, after.text)
+                    asiHazard(seq.language, before.text, after.text),
+                  probeBefore.statementsShareLine
                 )
               ) {
                 let d = 0;

@@ -12,7 +12,9 @@ export function sameAtoms(
   rootsB: number,
   shared: boolean,
   /** text that glues or parts when it is moved (`asiHazard`, a program that does not parse): only the words are held to the move */
-  loose = false
+  loose = false,
+  /** statements of one block shared a line: they may go one to a line (the count of top-level blocks stays as it was) */
+  split = false
 ): boolean {
   const atoms = (t: string): string =>
     t
@@ -29,7 +31,7 @@ export function sameAtoms(
   return (
     atoms(a) === atoms(b) &&
     (lines(a) === lines(b) ||
-      (shared && lines(b) > lines(a)) ||
+      ((shared || split) && lines(b) > lines(a)) ||
       texty(a) === texty(b)) &&
     (shared ? rootsB <= rootsA : rootsB === rootsA)
   );

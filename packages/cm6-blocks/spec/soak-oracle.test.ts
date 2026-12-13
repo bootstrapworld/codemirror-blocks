@@ -21,6 +21,15 @@ describe("sameAtoms", () => {
   });
 });
 
+test("statements of one block that shared a line may go one to a line", () => {
+  const before = "fn f() {\n    x;    1.5}\n";
+  const after = "fn f() {\n    1.5;\n    x;}\n";
+  expect(sameAtoms(before, after, 1, 1, false)).toBe(false);
+  expect(sameAtoms(before, after, 1, 1, false, false, true)).toBe(true);
+  // (the number of top-level blocks is still held to the move)
+  expect(sameAtoms(before, after, 1, 2, false, false, true)).toBe(false);
+});
+
 describe("asiHazard", () => {
   test.each([
     ["javascript", "a\n[1]\n", true],

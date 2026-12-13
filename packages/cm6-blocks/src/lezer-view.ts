@@ -2057,7 +2057,16 @@ export function createBlockEditor(
         if (v.errs.length && !errs.length) {
           firstChange = 0;
           lastError = s.length;
-        }
+        } else if (
+          // (mended in part: one of the old errors is gone while others stay, so the same can happen to the text after the change)
+          v.errs.some(
+            (e) =>
+              !merged.has(
+                tr.changes.mapPos(e[0], 1) + ":" + tr.changes.mapPos(e[1], -1)
+              )
+          )
+        )
+          lastError = s.length;
       }
       // an error of the new tree in an old root before the first change: the old node cannot be kept, it is not what the tree gives
       const errBefore = (from: number, to: number): boolean => {

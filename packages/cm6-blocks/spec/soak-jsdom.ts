@@ -520,7 +520,8 @@ export function runJsdom(
             probeBefore.rootsShareLine,
             // (a program that does not parse is read in pieces, and a move puts other pieces together: words glue or part)
             probeBefore.problem !== null ||
-              asiHazard(seq.language, before.text, after.text)
+              asiHazard(seq.language, before.text, after.text),
+            probeBefore.statementsShareLine
           )
         ) {
           {

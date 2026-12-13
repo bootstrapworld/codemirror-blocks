@@ -10,6 +10,8 @@ export type KeysProbe = {
   roots: number;
   /** two top-level blocks share a line */
   rootsShareLine: boolean;
+  /** two statements of one block share a line (`x; 1`): a move may put them one to a line */
+  statementsShareLine: boolean;
   /** the texts of the leaves, sorted */
   leaves: string;
   /** the texts of the comments, sorted: a move never loses, copies or edits one */
@@ -32,7 +34,15 @@ export function keysProbe(ed: EditorInternals, structured: boolean): KeysProbe {
   const leaves: string[] = [];
   const comments: string[] = [];
   const seen = new Set<string>();
+  const lineOf = (p: number): number => view.state.doc.lineAt(p).number;
+  let statementsShareLine = false;
   const visit = (n: BNode): void => {
+    for (const sl of n.slots) {
+      if (!ed.options.table.statementSlots?.includes(sl.name)) continue;
+      const at = sl.nodes.map(range);
+      if (at.some((r, i) => i && r && lineOf(r.from) === lineOf(at[i - 1]!.to)))
+        statementsShareLine = true;
+    }
     if (n.kind !== "program" && n.kind !== "error") {
       const r = range(n);
       // (once per place in the text: a block tree may hold one comment under more than one block)
@@ -54,7 +64,6 @@ export function keysProbe(ed: EditorInternals, structured: boolean): KeysProbe {
   const rs = roots
     .map(range)
     .filter((r): r is { from: number; to: number } => !!r && r.to > r.from);
-  const lineOf = (p: number): number => view.state.doc.lineAt(p).number;
   return {
     // (comments are not counted: Python gives the comments after a block's last statement to the outside, so a move that puts a statement
     // above them turns them into top-level comments; the comments are checked as texts, by `comments`)
@@ -69,6 +78,7 @@ export function keysProbe(ed: EditorInternals, structured: boolean): KeysProbe {
     rootsShareLine: rs.some(
       (r, i) => i > 0 && lineOf(r.from) === lineOf(rs[i - 1].to)
     ),
+    statementsShareLine,
     leaves: leaves.sort().join("\u0001"),
     comments: comments.sort().join("\u0001"),
     damaged: st.errorCount(view.state) > 0,

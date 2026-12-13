@@ -3249,3 +3249,100 @@ it('soak seed 12673: keys after keys: structured mode on "…", moveUp Alt-PageU
     })
   ).toBeNull();
 }, 120_000);
+
+it("soak seed 10204: an undo that mends one error while another stays: the blocks after it are read again (a Rust `if x {}` kept as the struct value `x {}`)", () => {
+  expect(
+    runJsdom({
+      engine: "jsdom",
+      seed: 10204,
+      language: "rust",
+      code: 'fn f(a: Vec<i32>) {\n    let item = P { x: run(true, "s3", "s5"), y: 39 };\n    for total in 0..3 {\n        if 1.5 {\n            let mut total = &b;\n            // note\n        }\n        total += 18;\n        match a {\n            0 => &a,\n            1 | 2 => {\n                f(a);\n                a += (Vec::new(), true);\n            }\n            _ => self.n,\n        }\n    }\n    self.n - total\n}\n',
+      steps: [
+        {
+          op: "insertTemplate",
+          t: 0.30233597196638584,
+          a: 0.051004413049668074,
+        },
+        {
+          op: "pasteMulti",
+          a: 0.7856612014584243,
+          text: "42\nfn g() {}",
+          accept: true,
+        },
+        {
+          op: "replaceWithTexts",
+          a: 0.21488650143146515,
+          texts: ["let y = 1;", "if a { b() }"],
+        },
+        {
+          op: "replaceWithTexts",
+          a: 0.5241387425921857,
+          texts: ["a + b"],
+        },
+        {
+          op: "insertTemplate",
+          t: 0.31278412137180567,
+          a: 0.9090291624888778,
+        },
+        {
+          op: "insertText",
+          a: 0.5503476886078715,
+          b: 0.293099399888888,
+          text: "f(1)",
+        },
+        {
+          op: "undoRun",
+          n: 4,
+          redo: false,
+        },
+      ],
+      motion: "full",
+      editor: {
+        lineNumbers: false,
+        lineWrapping: false,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: true,
+        activityLimit: null,
+      },
+    })
+  ).toBeNull();
+}, 120_000);
+
+it("soak seed 15272: text inserted into the empty parameters of a `(` that is never closed (Java lambda)", () => {
+  expect(
+    runJsdom({
+      engine: "jsdom",
+      seed: 15272,
+      language: "java",
+      code: "",
+      steps: [
+        {
+          op: "textEdit",
+          a: 0.4631477103102952,
+          len: 1,
+          w: "(",
+        },
+        {
+          op: "insertText",
+          a: 0.9746578282210976,
+          b: 0.11090132337994874,
+          text: '"s"\n42',
+        },
+      ],
+      motion: "reduced",
+      editor: {
+        lineNumbers: false,
+        lineWrapping: false,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: false,
+        activityLimit: null,
+      },
+    })
+  ).toBeNull();
+}, 120_000);
