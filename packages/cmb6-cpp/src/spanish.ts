@@ -42,6 +42,10 @@ export const cppEs: Locale = {
     OperatorCast: L("operador de conversión"),
     ...rows(
       [
+        // (the type-family rows that stand in for a type)
+        "TypeNumber",
+        "TypeString",
+        "TypeBool",
         "PrimitiveType",
         "TypeIdentifier",
         "ScopedTypeIdentifier",

@@ -82,15 +82,15 @@
    (Only background-color is set on blocks, so that the selection's tint, a background-image, stays.)
    The family of a type is the class of its text (`blocks-literal-int`, ...): the table's `kindOf` gives each type name its family row. */
 .blocks-lang-go {
-  --go-int: #3b82f6;
-  --go-float: #06b6d4;
-  --go-string: #f59e0b;
-  --go-bool: #ec4899;
-  --go-collection: #8b5cf6;
-  --go-ref: #64748b;
-  --go-chan: #14b8a6;
-  --go-func: #d946ef;
-  --go-user: #10b981;
+  --go-int: #1d4ed8;
+  --go-float: #1d4ed8;
+  --go-string: #146c2e;
+  --go-bool: #800000;
+  --go-collection: #6d28d9;
+  --go-ref: #475569;
+  --go-chan: #854d0e;
+  --go-func: #a21caf;
+  --go-user: #0f766e;
   --go-error: #e5484d;
   --go-hair: #c9d8dd;
   --go-ink: #14313a;
@@ -148,38 +148,35 @@
   ) {
   --go-acc: #7c5cbf;
 }
-.blocks-lang-go .blocks-literal-number {
-  color: #0b6b0b;
-}
 .blocks-lang-go .blocks-glue {
   color: #8fa9b2;
 }
 .blocks-lang-go .blocks-literal-int {
-  color: var(--go-int, #3b82f6);
+  color: var(--go-int, #1d4ed8);
 }
 .blocks-lang-go .blocks-literal-float {
-  color: var(--go-float, #06b6d4);
+  color: var(--go-float, #1d4ed8);
 }
 .blocks-lang-go .blocks-literal-string {
-  color: var(--go-string, #f59e0b);
+  color: var(--go-string, #146c2e);
 }
 .blocks-lang-go .blocks-literal-bool {
-  color: var(--go-bool, #ec4899);
+  color: var(--go-bool, #800000);
 }
 .blocks-lang-go .blocks-literal-collection {
-  color: var(--go-collection, #8b5cf6);
+  color: var(--go-collection, #6d28d9);
 }
 .blocks-lang-go .blocks-literal-ref {
-  color: var(--go-ref, #64748b);
+  color: var(--go-ref, #475569);
 }
 .blocks-lang-go .blocks-literal-chan {
-  color: var(--go-chan, #14b8a6);
+  color: var(--go-chan, #854d0e);
 }
 .blocks-lang-go .blocks-literal-func {
-  color: var(--go-func, #d946ef);
+  color: var(--go-func, #a21caf);
 }
 .blocks-lang-go .blocks-literal-user {
-  color: var(--go-user, #10b981);
+  color: var(--go-user, #0f766e);
 }
 .blocks-lang-go .blocks-literal-error {
   color: var(--go-error, #e5484d);
@@ -271,7 +268,11 @@
 .blocks-lang-go
   :is(.blocks-declare, .blocks-const):not(
     :has(> [data-slot="type"] > .blocks-type)
-  ):has(> [data-slot="value"] > .blocks-value > .blocks-literal-string) {
+  ):has(
+    > [data-slot="value"]
+      > .blocks-value
+      > :is(.blocks-literal-string, .blocks-literal-character)
+  ) {
   --go-pin: var(--go-string);
 }
 .blocks-lang-go

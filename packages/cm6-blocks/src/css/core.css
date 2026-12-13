@@ -47,6 +47,15 @@
   border-radius: 2px;
   background: transparent;
 }
+/* a gap that holds a piece of the text (the words of a template string, between its holes) is as wide as what it holds */
+.blocks-gap.blocks-piece {
+  width: auto;
+  min-width: 4px;
+  height: auto;
+  min-height: 1.2em;
+  white-space: pre;
+  color: #146c2e;
+}
 /* (the pointer over a gap shows it wider WITHOUT changing the layout: the extra width is a pseudo-element out of the flow. A gap that
    grew would move its neighbours, and the line's wrap point, away from the pointer, which un-hovers it, which shrinks it, which moves them
    back: a layout that flips every frame under a pointer lying still) */
@@ -72,11 +81,18 @@
 .blocks-blank::before {
   content: "";
 }
-.blocks-literal-string {
-  color: #a31515;
-}
+/* one colour for each family of value and type: blue numbers, green strings and characters, maroon booleans (WCAG AA on a light
+   block). A type block in a family has the class of its family too. (`char`: Scheme's characters.) */
 .blocks-literal-number {
-  color: #0b6b0b;
+  color: #1d4ed8;
+}
+.blocks-literal-string,
+.blocks-literal-character,
+.blocks-literal-char {
+  color: #146c2e;
+}
+.blocks-literal-boolean {
+  color: #800000;
 }
 
 /* ---- the edit box (Enter on a leaf, a click on a gap, Ctrl-] / Ctrl-[) ---- */

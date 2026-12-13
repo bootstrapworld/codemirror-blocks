@@ -109,6 +109,17 @@
   color: #fff;
 }
 
+/* (a number or a string in a sticker is on a white pill, where its family's colour can be read) */
+.blocks-lang-css
+  .blocks-args[data-slot="selectors"]
+  .blocks-node:has(> :is(.blocks-literal-string, .blocks-literal-number)),
+.blocks-lang-css
+  .blocks-at-rule
+  > :not(.blocks-comment):not(.blocks-args[data-slot="body"])
+  .blocks-node:has(> :is(.blocks-literal-string, .blocks-literal-number)) {
+  background: #fff;
+}
+
 /* ---- the rows: the declarations ---- */
 .blocks-lang-css .blocks-args[data-slot="body"] {
   display: flex;
@@ -201,12 +212,6 @@
 .blocks-lang-css .blocks-keyword.blocks-value.blocks-node {
   background: #fde8e6;
   color: #b3342b;
-}
-.blocks-lang-css .blocks-literal-string {
-  color: #a8412f;
-}
-.blocks-lang-css .blocks-literal-number {
-  color: #17703c;
 }
 .blocks-lang-css
   :is(

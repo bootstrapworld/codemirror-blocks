@@ -48,7 +48,24 @@ const ANN = [
   "AnnRecord",
   "AnnTuple",
   "AnnPred",
+  // (the type-family rows that stand in for `AnnName` and `AnnDot`)
+  "AnnNumber",
+  "AnnString",
+  "AnnBoolean",
 ];
+/** the family row of the name of an annotation (`N.Number` by its last part); undefined: it is in none */
+function annFamily(name: string): string | undefined {
+  const last = name.slice(name.lastIndexOf(".") + 1).trim();
+  if (
+    /^(?:Number|Exactnum|Roughnum|Num(?:Integer|Rational|Positive|Negative|NonNegative|NonPositive))$/.test(
+      last
+    )
+  )
+    return "AnnNumber";
+  if (last === "String") return "AnnString";
+  if (last === "Boolean") return "AnnBoolean";
+  return undefined;
+}
 const ann = (name = "ann", before?: string) => ({
   ...list(name, ANN),
   ...(before ? { before } : {}),
@@ -115,6 +132,10 @@ export const pyretTable: BlockTable = {
     Ref: leaf("keyword", "ref"),
     AnnName: leaf("annotation", "annotation"),
     AnnDot: leaf("annotation", "annotation"),
+    // (a number, a string or a boolean is coloured as its values are: `kindOf`)
+    AnnNumber: leaf("annotation", "annotation", "number"),
+    AnnString: leaf("annotation", "annotation", "string"),
+    AnnBoolean: leaf("annotation", "annotation", "boolean"),
     LineComment: { ...leaf("comment", "comment"), topLevelOnly: true },
     BlockComment: { ...leaf("comment", "comment"), topLevelOnly: true },
 
@@ -719,6 +740,10 @@ export const pyretTable: BlockTable = {
     types: ", ",
     roots: "\n",
   },
+  kindOf: (n, text) =>
+    n.name === "AnnName" || n.name === "AnnDot"
+      ? annFamily(text.slice(n.from, n.to))
+      : undefined,
   statementSlots: ["body", "roots"],
   explain: explainPyret,
   separatorFor: lineSeparator(),

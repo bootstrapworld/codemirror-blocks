@@ -39,7 +39,32 @@ const typeNodes = [
   "NullableType",
   "var",
 ];
-const type = () => one("type", typeNodes);
+/**
+ * The type families (the colour of a type in the stylesheet): a type block of a number, a string or a boolean carries it as its text's
+ * class (`blocks-literal-number`, ...), the class a value of that type has. Each is a row of its own, picked by `kindOf` from the text.
+ */
+export const typeFamilies: Record<string, string> = {
+  TypeNumber: "number",
+  TypeString: "string",
+  TypeBool: "boolean",
+};
+/** the nodes a slot for a type takes: the parser's, and the family rows that stand in for them */
+const typeTakes = [...typeNodes, ...Object.keys(typeFamilies)];
+/** the family row (a key of `typeFamilies`) of the text of a type; undefined: it is in none */
+function typeFamily(type: string): string | undefined {
+  // (`System.Int32` is `Int32`, and `int?` is an `int` that may be null)
+  const name = type.replace(/^(?:global::)?System\./, "").replace(/\s*\?$/, "");
+  if (
+    /^(?:s?byte|u?short|u?int|u?long|n[u]?int|float|double|decimal|S?Byte|U?Int(?:16|32|64|Ptr)|Single|Double|Decimal)$/.test(
+      name
+    )
+  )
+    return "TypeNumber";
+  if (/^(?:char|string|Char|String)$/.test(name)) return "TypeString";
+  if (/^(?:bool|Boolean)$/.test(name)) return "TypeBool";
+  return undefined;
+}
+const type = () => one("type", typeTakes);
 /** the attributes and modifiers before a declaration are one block, edited as text */
 const modifiers = list("modifiers", ["Modifiers"]);
 const MODS = "[?modifiers:${modifiers} ]";
@@ -169,6 +194,12 @@ export const csharpTable: BlockTable = {
     },
     Label: leaf("literal", "label"),
     ...rows(typeNodes, leaf("type", "type")),
+    ...Object.fromEntries(
+      Object.entries(typeFamilies).map(([k, family]) => [
+        k,
+        { ...leaf("type", "type"), dataType: family },
+      ])
+    ),
     CatchType: leaf("type", "exception type"),
     TypeArguments: leaf("type", "type arguments"),
     TypeParameters: leaf("type", "type parameters"),
@@ -565,7 +596,7 @@ export const csharpTable: BlockTable = {
         one("value", ["#0"]),
         list("not", ["NotPattern"]),
         {
-          ...one("type", [...typeNodes, "ConstantPattern"]),
+          ...one("type", [...typeTakes, "ConstantPattern"]),
           before: " is ",
         },
         list("name", ["Definition"]),
@@ -633,7 +664,7 @@ export const csharpTable: BlockTable = {
       label: "reference argument",
       keyword: "$first",
       describe: "${keyword}[?type: ${type}] ${value}",
-      slots: [list("type", typeNodes), { ...one("value", []), take: "*" }],
+      slots: [list("type", typeTakes), { ...one("value", []), take: "*" }],
     },
     NamedArgument: {
       kind: "argument",
@@ -659,7 +690,7 @@ export const csharpTable: BlockTable = {
       "new",
       "new object[?type: ${type}] with ${args.length|argument|arguments}[?init:, set up with ${init.describe}]",
       [
-        list("type", typeNodes),
+        list("type", typeTakes),
         list("args", ["ArgumentList"]),
         list("init", ["ArrayInitializer"]),
       ]
@@ -670,7 +701,7 @@ export const csharpTable: BlockTable = {
       "new",
       "new array[?type: of ${type}][?dims:, ${dims.describe}][?init:, ${init.describe}]",
       [
-        list("type", typeNodes),
+        list("type", typeTakes),
         list("dims", ["Dimension"]),
         list("init", ["ArrayInitializer"]),
       ]
@@ -707,6 +738,11 @@ export const csharpTable: BlockTable = {
   attach: ({ comment }) => (comment.value?.startsWith("#") ? null : "default"),
   kindOf: (n: SyntaxNode, text: string) => {
     switch (n.name) {
+      case "PrimitiveType":
+      case "TypeName":
+      case "ScopedTypeName":
+      case "NullableType":
+        return typeFamily(text.slice(n.from, n.to));
       // (the parentheses of `if (x)` are the statement's own: the condition is the block in the slot)
       case "ParenthesizedExpression":
         return n.parent &&

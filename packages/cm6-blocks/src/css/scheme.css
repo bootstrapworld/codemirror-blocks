@@ -132,10 +132,10 @@
   color: steelblue;
 }
 .blocks-lang-scheme .blocks-literal-number {
-  color: blue;
+  color: #1d4ed8;
 }
 .blocks-lang-scheme .blocks-literal-string {
-  color: green;
+  color: #146c2e;
   white-space: pre;
   display: inline-block;
   overflow: hidden;
@@ -143,11 +143,11 @@
   max-width: 200px;
 }
 .blocks-lang-scheme .blocks-literal-boolean {
-  color: darkred;
+  color: #800000;
 }
 .blocks-lang-scheme .blocks-literal-char {
-  color: inherit;
-} /* (the existing editor's rule is for `-char`, and its class is `-character`: so its characters are black) */
+  color: #146c2e;
+}
 .blocks-lang-scheme .blocks-literal-other {
   color: inherit;
 }
@@ -162,6 +162,18 @@
 }
 .blocks-lang-scheme .blocks-operator .blocks-literal-symbol {
   font-weight: bold;
+}
+
+/* a value in the head of a block, on its black strip: the same families, light enough to read there */
+.blocks-lang-scheme .blocks-operator > .blocks-value > .blocks-literal-number {
+  color: #8ab4ff;
+}
+.blocks-lang-scheme .blocks-operator > .blocks-value > .blocks-literal-string,
+.blocks-lang-scheme .blocks-operator > .blocks-value > .blocks-literal-char {
+  color: #6fd58c;
+}
+.blocks-lang-scheme .blocks-operator > .blocks-value > .blocks-literal-boolean {
+  color: #ff9d9d;
 }
 
 /* the places where a block can be dropped or typed in: always drawn, dotted */
