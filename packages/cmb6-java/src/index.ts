@@ -41,7 +41,32 @@ const typeNodes = [
   "void",
   "var",
 ];
-const type = () => one("type", typeNodes);
+/**
+ * The type families (the colour of a type in the stylesheet): a type block of a number, a string or a boolean carries it as its text's
+ * class (`blocks-literal-number`, ...), the class a value of that type has. Each is a row of its own, picked by `kindOf` from the text.
+ */
+export const typeFamilies: Record<string, string> = {
+  TypeNumber: "number",
+  TypeString: "string",
+  TypeBool: "boolean",
+};
+/** the nodes a slot for a type takes: the parser's, and the family rows that stand in for them */
+const typeTakes = [...typeNodes, ...Object.keys(typeFamilies)];
+/** the family row (a key of `typeFamilies`) of the text of a type; undefined: it is in none */
+function typeFamily(type: string): string | undefined {
+  // (`java.lang.String` is `String`)
+  const name = type.replace(/^java\.(?:lang|math)\./, "");
+  if (
+    /^(?:byte|short|int|long|float|double|Byte|Short|Integer|Long|Float|Double|Number|BigInteger|BigDecimal)$/.test(
+      name
+    )
+  )
+    return "TypeNumber";
+  if (/^(?:char|Character|String)$/.test(name)) return "TypeString";
+  if (/^(?:boolean|Boolean)$/.test(name)) return "TypeBool";
+  return undefined;
+}
+const type = () => one("type", typeTakes);
 /** the modifiers and annotations before a declaration are one block, edited as text */
 const modifiers = list("modifiers", ["Modifiers"]);
 const MODS = "[?modifiers:${modifiers} ]";
@@ -165,6 +190,12 @@ export const javaTable: BlockTable = {
     Label: leaf("literal", "label"),
     ClassLiteral: leaf("literal", "class literal"),
     ...rows(typeNodes, leaf("type", "type")),
+    ...Object.fromEntries(
+      Object.entries(typeFamilies).map(([k, family]) => [
+        k,
+        { ...leaf("type", "type"), dataType: family },
+      ])
+    ),
     CatchType: leaf("type", "exception type"),
     Wildcard: leaf("type", "wildcard"),
     TypeArguments: leaf("type", "type arguments"),
@@ -475,7 +506,7 @@ export const javaTable: BlockTable = {
       label: "resource",
       describe: "resource ${name}[?value:, set to ${value}]",
       slots: [
-        list("type", typeNodes),
+        list("type", typeTakes),
         one("name", ["Definition", "#0"]),
         { ...list("value", ["@after:AssignOp"]), before: " = " },
       ],
@@ -546,7 +577,7 @@ export const javaTable: BlockTable = {
       slots: [
         one("value", ["#0"]),
         {
-          ...one("type", [...typeNodes, "TypePattern"]),
+          ...one("type", [...typeTakes, "TypePattern"]),
           before: " instanceof ",
         },
       ],
@@ -663,6 +694,10 @@ export const javaTable: BlockTable = {
   emptyChange,
   kindOf: (n: SyntaxNode, text: string) => {
     switch (n.name) {
+      case "PrimitiveType":
+      case "TypeName":
+      case "ScopedTypeName":
+        return typeFamily(text.slice(n.from, n.to));
       // (the parentheses of `if (x)` are the statement's own: the condition is the block in the slot)
       case "ParenthesizedExpression":
         return n.parent &&

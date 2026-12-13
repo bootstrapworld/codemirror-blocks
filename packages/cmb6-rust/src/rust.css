@@ -53,15 +53,15 @@
    blocks are: nothing is drawn between separate nodes. (Only background-color is set on blocks, so that the selection's tint, a background-image, stays.)
    The family of a type is the class of its text (`blocks-literal-int`, ...): the table's `kindOf` gives each type block its family row. */
 .blocks-lang-rust {
-  --rs-int: #3b82f6;
-  --rs-float: #06b6d4;
-  --rs-string: #f59e0b;
-  --rs-bool: #ec4899;
-  --rs-collection: #8b5cf6;
-  --rs-ref: #64748b;
-  --rs-user: #10b981;
+  --rs-int: #1d4ed8;
+  --rs-float: #1d4ed8;
+  --rs-string: #146c2e;
+  --rs-bool: #800000;
+  --rs-collection: #6d28d9;
+  --rs-ref: #475569;
+  --rs-user: #0f766e;
   --rs-result: #ef4444;
-  --rs-option: #f97316;
+  --rs-option: #c2410c;
   --rs-hair: #cdd3dd;
   --rs-ink: #1f2937;
   --rs-head: #8c3b12;
@@ -121,9 +121,6 @@
   ) {
   --rs-acc: #7c5cbf;
 }
-.blocks-lang-rust .blocks-literal-number {
-  color: #0b6b0b;
-}
 .blocks-lang-rust .blocks-pattern {
   background-color: #fdf8ec;
 }
@@ -135,34 +132,34 @@
   color: #94a3b8;
 }
 .blocks-lang-rust .blocks-literal-int {
-  color: var(--rs-int, #3b82f6);
+  color: var(--rs-int, #1d4ed8);
 }
 .blocks-lang-rust .blocks-literal-float {
-  color: var(--rs-float, #06b6d4);
+  color: var(--rs-float, #1d4ed8);
 }
 .blocks-lang-rust .blocks-literal-string {
-  color: var(--rs-string, #f59e0b);
+  color: var(--rs-string, #146c2e);
 }
 .blocks-lang-rust .blocks-literal-bool {
-  color: var(--rs-bool, #ec4899);
+  color: var(--rs-bool, #800000);
 }
 .blocks-lang-rust .blocks-literal-collection {
-  color: var(--rs-collection, #8b5cf6);
+  color: var(--rs-collection, #6d28d9);
 }
 .blocks-lang-rust .blocks-literal-ref {
-  color: var(--rs-ref, #64748b);
+  color: var(--rs-ref, #475569);
 }
 .blocks-lang-rust .blocks-literal-refmut {
-  color: var(--rs-ref, #64748b);
+  color: var(--rs-ref, #475569);
 }
 .blocks-lang-rust .blocks-literal-user {
-  color: var(--rs-user, #10b981);
+  color: var(--rs-user, #0f766e);
 }
 .blocks-lang-rust .blocks-literal-result {
   color: var(--rs-result, #ef4444);
 }
 .blocks-lang-rust .blocks-literal-option {
-  color: var(--rs-option, #f97316);
+  color: var(--rs-option, #c2410c);
 }
 .blocks-lang-rust .blocks-type {
   border-color: transparent;

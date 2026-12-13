@@ -41,6 +41,10 @@ export const javaEs: Locale = {
     ClassLiteral: L("literal de clase"),
     ...rows(
       [
+        // (the type-family rows that stand in for a type)
+        "TypeNumber",
+        "TypeString",
+        "TypeBool",
         "PrimitiveType",
         "TypeName",
         "ScopedTypeName",

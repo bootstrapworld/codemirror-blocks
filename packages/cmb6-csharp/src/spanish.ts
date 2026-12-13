@@ -40,6 +40,10 @@ export const csharpEs: Locale = {
     Label: L("etiqueta"),
     ...rows(
       [
+        // (the type-family rows that stand in for a type)
+        "TypeNumber",
+        "TypeString",
+        "TypeBool",
         "PrimitiveType",
         "TypeName",
         "ScopedTypeName",

@@ -72,11 +72,18 @@
 .blocks-blank::before {
   content: "";
 }
-.blocks-literal-string {
-  color: #a31515;
-}
+/* one colour for each family of value and type: blue numbers, green strings and characters, maroon booleans (WCAG AA on a light
+   block). A type block in a family has the class of its family too. (`char`: Scheme's characters.) */
 .blocks-literal-number {
-  color: #0b6b0b;
+  color: #1d4ed8;
+}
+.blocks-literal-string,
+.blocks-literal-character,
+.blocks-literal-char {
+  color: #146c2e;
+}
+.blocks-literal-boolean {
+  color: #800000;
 }
 
 /* ---- the edit box (Enter on a leaf, a click on a gap, Ctrl-] / Ctrl-[) ---- */

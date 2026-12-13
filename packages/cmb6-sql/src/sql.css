@@ -259,12 +259,6 @@
   background: #eef3fb;
   color: #1d3a6b;
 }
-.blocks-lang-sql .blocks-literal-string {
-  color: #a8412f;
-}
-.blocks-lang-sql .blocks-literal-number {
-  color: #17703c;
-}
 .blocks-lang-sql .blocks-keyword.blocks-value {
   border-color: #d8cbea;
   background: #f3eefb;

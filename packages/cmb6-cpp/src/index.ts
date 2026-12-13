@@ -43,6 +43,40 @@ const typeNodes = [
   "TypeDescriptor",
   "TypeRef",
 ];
+/**
+ * The type families (the colour of a type in the stylesheet): a type block of a number, a string or a boolean carries it as its text's
+ * class (`blocks-literal-number`, ...), the class a value of that type has. Each is a row of its own, picked by `kindOf` from the text.
+ */
+export const typeFamilies: Record<string, string> = {
+  TypeNumber: "number",
+  TypeString: "string",
+  TypeBool: "boolean",
+};
+/** the nodes a slot for a type takes: the parser's, and the family rows that stand in for them */
+const typeTakes = [...typeNodes, ...Object.keys(typeFamilies)];
+/** the family row (a key of `typeFamilies`) of the text of a type; undefined: it is in none */
+function typeFamily(type: string): string | undefined {
+  // (`std::string` is `string`)
+  const name = type.replace(/^(?:::)?std::/, "").replace(/\s+/g, " ");
+  if (name === "bool") return "TypeBool";
+  // (`char` is a character; `signed char` and `unsigned char` are small numbers)
+  if (
+    /^(?:char|wchar_t|char(?:8|16|32)_t|(?:w|u8|u16|u32)?string(?:_view)?)$/.test(
+      name
+    )
+  )
+    return "TypeString";
+  if (
+    /^(?:(?:signed|unsigned|short|long) ?)*(?:int|char|float|double)?$/.test(
+      name
+    ) ||
+    /^(?:u?int(?:_fast|_least)?(?:8|16|32|64)_t|u?int(?:max|ptr)_t|s?size_t|ptrdiff_t)$/.test(
+      name
+    )
+  )
+    return "TypeNumber";
+  return undefined;
+}
 const nameNodes = [
   "Identifier",
   "FieldIdentifier",
@@ -87,7 +121,7 @@ const fn = (body: boolean, sign: "" | "&" | "*"): BlockRow => {
       "ExplicitFunctionSpecifier",
     ],
     slots: [
-      list("ret", typeNodes),
+      list("ret", typeTakes),
       one("name", nameNodes),
       list("params", [
         "ParameterDeclaration",
@@ -118,7 +152,12 @@ const classRow = (keyword: string, es: string): BlockRow => ({
   keyword,
   describe: `${es} \${name}[?base:, \${base}] with \${body.describe}`,
   slots: [
-    one("name", ["TypeIdentifier", "TemplateType", "ScopedTypeIdentifier"]),
+    one("name", [
+      "TypeIdentifier",
+      "TemplateType",
+      "ScopedTypeIdentifier",
+      ...Object.keys(typeFamilies),
+    ]),
     list("final", ["VirtualSpecifier"]),
     list("base", ["BaseClassClause"]),
     one("body", ["FieldDeclarationList"]),
@@ -132,8 +171,15 @@ const enumRow = (keyword: string): BlockRow => ({
   keyword,
   describe: "enum[?name: ${name}] with ${values.describe}",
   slots: [
-    list("name", ["TypeIdentifier"]),
-    { ...list("type", ["PrimitiveType", "SizedTypeSpecifier"]), before: " : " },
+    list("name", ["TypeIdentifier", ...Object.keys(typeFamilies)]),
+    {
+      ...list("type", [
+        "PrimitiveType",
+        "SizedTypeSpecifier",
+        ...Object.keys(typeFamilies),
+      ]),
+      before: " : ",
+    },
     one("values", ["EnumeratorList"]),
   ],
 });
@@ -267,6 +313,12 @@ export const cppTable: BlockTable = {
     OperatorName: leaf("literal", "operator name"),
     OperatorCast: leaf("literal", "conversion operator"),
     ...rows(typeNodes, leaf("type", "type")),
+    ...Object.fromEntries(
+      Object.entries(typeFamilies).map(([k, family]) => [
+        k,
+        { ...leaf("type", "type"), dataType: family },
+      ])
+    ),
     ...rows(declarators, leaf("declarator", "name")),
     ArithOp: leaf("operator", "operator"),
     CompareOp: leaf("operator", "operator"),
@@ -838,11 +890,15 @@ export const cppTable: BlockTable = {
         const d = n.parent?.parent?.parent;
         return d?.name === "Declaration" && madeWith(d) ? "OwnArg" : undefined;
       }
+      case "PrimitiveType":
+      case "SizedTypeSpecifier":
+      case "ScopedTypeIdentifier":
+        return typeFamily(text.slice(n.from, n.to));
       case "TypeIdentifier": {
         const d = n.parent?.parent?.parent?.parent;
         return d?.name === "Declaration" && madeWith(d)
           ? "Identifier"
-          : undefined;
+          : typeFamily(text.slice(n.from, n.to));
       }
       case "ClassSpecifier":
       case "StructSpecifier":
