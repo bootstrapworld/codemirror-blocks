@@ -136,3 +136,58 @@ for (const [name, lieMs, healed] of [
     }
   });
 }
+
+// An editor that is not in view is not measured by CodeMirror (by design), so its lines always disagree with the heights it holds: the check
+// skips it (`outOfView`) instead of repairing what no repair can change. The soak found most of its stale readings there (an editor 0 px high
+// below a narrow zoomed window: doc/experiments/cm6-height-measurement.md). Brought back into view, the same disagreement is repaired.
+test("the height check skips an editor that is out of view", async ({
+  page,
+}) => {
+  await page.goto("/index.html?lang=scheme");
+  await page.waitForFunction(() => !!(window as any).demo);
+  await page.evaluate(() => {
+    (window as any).demo.show("(f 1 2)\n(g 3)\n(h 4)\n");
+  });
+  await page.waitForTimeout(300);
+  const stats = () =>
+    page.evaluate(() => (window as any).demo.ed.heightStats());
+  // (a spacer above the page pushes the editor below the window)
+  await page.evaluate(() => {
+    const s = document.createElement("div");
+    s.id = "spacer";
+    s.style.height = "5000px";
+    document.body.prepend(s);
+    window.scrollTo(0, 0);
+  });
+  await expect
+    .poll(() => page.evaluate(() => (window as any).demo.ed.view.inView))
+    .toBe(false);
+  const before = await stats();
+  await page.evaluate(() => {
+    const w = window as any;
+    const v = w.demo.ed.view;
+    const real = v.lineBlockAt.bind(v);
+    v.lineBlockAt = (pos: number) => {
+      const b = real(pos);
+      return Object.create(b, { height: { value: b.height + 20 } });
+    };
+    v.dispatch({ changes: { from: 0, insert: " " } });
+  });
+  await expect
+    .poll(async () => (await stats()).outOfView)
+    .toBeGreaterThan(before.outOfView);
+  await page.waitForTimeout(500);
+  const out = await stats();
+  expect(out.repairs).toBe(before.repairs);
+  expect(out.stillStale).toBe(before.stillStale);
+  // back in view: the same disagreement is found and repaired
+  await page.evaluate(() => {
+    document.getElementById("spacer")!.remove();
+    window.scrollTo(0, 0);
+    const v = (window as any).demo.ed.view;
+    v.dispatch({ changes: { from: 0, insert: " " } });
+  });
+  await expect
+    .poll(async () => (await stats()).repairs, { timeout: 5000 })
+    .toBeGreaterThan(out.repairs);
+});

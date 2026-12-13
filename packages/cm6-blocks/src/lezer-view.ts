@@ -211,7 +211,7 @@ export interface HeightStats {
   falsePositives: number;
   /** repairs after which `heightsStale` still said stale (the repair did not help) */
   stillStale: number;
-  /** of the `stillStale` ones, those where the page was no longer stale 1 s after (a lag, e.g. a window resize at a high devicePixelRatio) and those where it still was */
+  /** of the `stillStale` ones, those where the page was no longer stale 1 s after (a lag) and those where it still was */
   stillStaleHealed: number;
   stillStaleNever: number;
   /** checks that found something to repair (stale heights, or a gutter that disagrees with the lines) and did not, because `gutterRepairs` had reached its cap of 2 */
@@ -222,6 +222,12 @@ export interface HeightStats {
   gutterSyncs: number;
   /** spacers for the lines CodeMirror does not draw that were set to the height of the lines they stand for */
   gapFixes: number;
+  /**
+   * checks skipped because the editor is not in view (`view.inView`): CodeMirror measures nothing then, by design, so the page's lines
+   * always disagree with its heights. Before this guard such an editor (0 px high, below a narrow zoomed window whose toolbar fills it) made
+   * most of the soak's stale readings and nearly all of its repairs, none of which changed a height (doc/experiments/cm6-height-measurement.md)
+   */
+  outOfView: number;
 }
 
 /** the id of a block, and the place it had (one step per level, from the program): what is held across an edit instead of the node */
@@ -797,6 +803,7 @@ export function createBlockEditor(
     cappedStale: 0,
     gutterSyncs: 0,
     gapFixes: 0,
+    outOfView: 0,
   };
   /**
    * `refresh` also has CodeMirror measure its line height and character width again ("refresh" is its own flag for it): after a zoom or a
@@ -1083,7 +1090,8 @@ export function createBlockEditor(
         key: repairedKey,
         read: () => ({
           same: heightSignature() === before,
-          stale: heightsStaleUntimed(),
+          // (an editor that went out of view since the repair: CodeMirror stopped measuring it, which says nothing of the repair)
+          stale: view.inView && heightsStaleUntimed(),
         }),
         write: ({ same, stale }) => {
           if (gone) return;
@@ -1146,13 +1154,20 @@ export function createBlockEditor(
       if (gone) return;
       view.requestMeasure({
         key: gutterKey,
-        read: () => heightsStale(),
+        read: () => view.inView && heightsStale(),
         write: (heightsOld) => runGutterCheck(heightsOld),
       });
     });
   };
   const runGutterCheck = (heightsOld: boolean): void => {
     if (gone) return;
+    // (an editor nobody can see is not measured by CodeMirror: nothing to compare, nothing a repair could change. It is checked again when
+    // it comes back: a resize, a scroll or an update that moves the viewport or the heights calls the check)
+    if (!view.inView) {
+      hstats.outOfView++;
+      gutterRepairs = 0;
+      return;
+    }
     hstats.checks++;
     feedUnmeasured();
     if (fixGaps()) hstats.gapFixes++;
