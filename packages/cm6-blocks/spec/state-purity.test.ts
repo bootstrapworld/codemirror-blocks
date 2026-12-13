@@ -140,17 +140,22 @@ describe.each(Object.keys(LANGS))("id index of every state (%s)", (name) => {
     const ed = make(name, L.start.join("\n"));
     const seen: EditorState[] = [ed.view.state];
     const everId = new Set<number>();
+    // (plain comparisons, asserted once: this runs for millions of nodes and ids, and an `expect` for each was most of the file's time)
+    const wrong: string[] = [];
     const agree = (st: EditorState): void => {
       const truth = new Map<number, unknown>();
       for (const r of treeOf(ed, st))
         walk(r, (n) => {
-          expect(truth.has(n.id)).toBe(false); // (ids are unique)
+          if (truth.has(n.id)) wrong.push(`id ${n.id} is used twice`);
           truth.set(n.id, n);
           everId.add(n.id);
         });
-      for (const [id, n] of truth) expect(nodeInState(ed, st, id)).toBe(n);
+      for (const [id, n] of truth)
+        if (nodeInState(ed, st, id) !== n)
+          wrong.push(`id ${id} is not found as its node`);
       for (const id of everId)
-        if (!truth.has(id)) expect(nodeInState(ed, st, id)).toBeNull();
+        if (!truth.has(id) && nodeInState(ed, st, id) !== null)
+          wrong.push(`id ${id} is found in a state that does not have it`);
     };
     for (let i = 0; i < 40; i++) {
       const st = ed.view.state;
@@ -172,6 +177,7 @@ describe.each(Object.keys(LANGS))("id index of every state (%s)", (name) => {
       if (i % 5 === 4) for (const s of seen) agree(s);
     }
     for (const s of seen) agree(s);
+    expect(wrong.slice(0, 10)).toEqual([]);
     // (the rank of a root always says where it is: the map of a state's roots, the fallback, was never needed)
     expect(ed.stats().indexStatesBuilt).toBe(0);
     expect(checkBlockEditor(ed)).toEqual([]);
