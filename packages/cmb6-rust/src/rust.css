@@ -310,25 +310,32 @@
   background-color: var(--rs-pin, #9ca3af);
   vertical-align: middle;
 }
-/* Result<T, E>: two output pins, the success (green) above the error (red) */
+/* Result<T, E>: two output pins, the success (green) above the error (red), each with its name */
 .blocks-lang-rust
   [data-slot="ret"]
   > .blocks-type:has(> .blocks-literal-result)::after {
-  width: 10px;
-  height: 24px;
+  content: "Ok\A Err";
+  white-space: pre;
+  width: auto;
+  height: 28px;
   margin: 0 -5px 0 6px;
+  padding-left: 14px;
   border: 0;
   border-radius: 0;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: left;
   background-color: transparent;
   background-image:
-    radial-gradient(circle 5px at 5px 5px, #10b981 96%, transparent 100%),
-    radial-gradient(circle 5px at 5px 19px, #ef4444 96%, transparent 100%);
+    radial-gradient(circle 5px at 5px 7px, #10b981 96%, transparent 100%),
+    radial-gradient(circle 5px at 5px 21px, #ef4444 96%, transparent 100%);
   box-shadow: none;
 }
 .blocks-lang-rust
   [data-slot="ret"]
   > .blocks-type:has(> .blocks-literal-result) {
-  min-height: 24px;
+  min-height: 28px;
   display: flex;
   align-items: center;
 }
