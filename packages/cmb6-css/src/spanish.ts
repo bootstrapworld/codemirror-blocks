@@ -50,6 +50,7 @@ export const cssEs: Locale = {
     NumberLiteral: L("número"),
     StringLiteral: L("cadena"),
     ColorLiteral: L("color"),
+    ColorName: L("color"),
     CallLiteral: L("dirección"),
     Callee: L("nombre de función"),
     KeyframeName: L("nombre de animación"),

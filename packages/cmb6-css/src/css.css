@@ -245,7 +245,7 @@
 }
 
 /* ---- the little pictures: a swatch for a colour, a ruler for a length, a box for margin and padding, a corner for border-radius ---- */
-.blocks-lang-css .blocks-value[aria-label*=" color"] > .blocks-literal::before {
+.blocks-lang-css .blocks-value > .blocks-literal-color::before {
   content: "";
   display: inline-block;
   width: 11px;
@@ -254,14 +254,7 @@
   border: 1px solid rgba(0, 0, 0, 0.25);
   border-radius: 3px;
   vertical-align: -1px;
-  background: conic-gradient(
-    #f0556a,
-    #f4c542,
-    #4fc08d,
-    #4a9be8,
-    #a572e8,
-    #f0556a
-  );
+  background: var(--blocks-color, transparent);
 }
 .blocks-lang-css .blocks-literal-number::before {
   content: "";

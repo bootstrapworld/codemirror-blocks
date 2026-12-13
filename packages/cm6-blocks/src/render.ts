@@ -67,6 +67,7 @@ function counts(n: BNode, top: boolean): boolean {
     n.kind !== "comment" && !(top && (n.kind === "error" || n.to === n.from))
   );
 }
+const COLOR = /^(#[\da-f]{3,8}|[a-z]+)$/i;
 const isGap = (el: Element): boolean => el.classList.contains("blocks-gap");
 function drawnIn(slot: Slot): BNode[] {
   const top = slot.owner.kind === "program";
@@ -663,6 +664,9 @@ export class Renderer {
       );
       text.textContent = node.value ?? "";
       el.appendChild(text);
+      // (a colour is given to the stylesheet, to show: only a `#hex` or a bare word, which can ask for nothing from outside, as `url()` would)
+      if (node.dataType === "color" && COLOR.test(node.value ?? ""))
+        el.style.setProperty("--blocks-color", node.value!);
       // (a comment block collapses like the old editor's: only its emoji stays)
       if (node.kind === "comment") {
         el.setAttribute("aria-expanded", "true");

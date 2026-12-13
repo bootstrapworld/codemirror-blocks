@@ -2,6 +2,7 @@
 import { parser } from "@lezer/css";
 import type { SyntaxNode } from "@lezer/common";
 import cssCss from "./css.css";
+import { namedColors } from "./colors";
 import {
   lezerLanguage,
   BlockRow,
@@ -97,7 +98,9 @@ export const cssTable: BlockTable = {
     VariableName: { ...leaf("literal", "variable"), dataType: "symbol" },
     NumberLiteral: { ...leaf("literal", "number"), dataType: "number" },
     StringLiteral: { ...leaf("literal", "string"), dataType: "string" },
-    ColorLiteral: { ...leaf("literal", "color"), dataType: "other" },
+    ColorLiteral: { ...leaf("literal", "color"), dataType: "color" },
+    // (`red`: see `kindOf`)
+    ColorName: { ...leaf("literal", "color"), dataType: "color" },
     CallLiteral: { ...leaf("literal", "address"), dataType: "string" },
     Callee: { ...leaf("literal", "function name"), dataType: "symbol" },
     KeyframeName: { ...leaf("literal", "animation name"), dataType: "symbol" },
@@ -230,12 +233,15 @@ export const cssTable: BlockTable = {
     parts: " ",
     roots: "\n",
   },
-  kindOf: (n: SyntaxNode) =>
-    n.name === "Declaration" && n.getChild(",")
-      ? "ListDeclaration"
-      : n.name === "CallExpression" && n.getChild("ArgList")?.getChild(",")
-        ? "ListCall"
-        : undefined,
+  kindOf: (n: SyntaxNode, text: string) =>
+    n.name === "ValueName" &&
+    namedColors.has(text.slice(n.from, n.to).toLowerCase())
+      ? "ColorName"
+      : n.name === "Declaration" && n.getChild(",")
+        ? "ListDeclaration"
+        : n.name === "CallExpression" && n.getChild("ArgList")?.getChild(",")
+          ? "ListCall"
+          : undefined,
   separatorFor: (slot, text) => {
     if (
       (slot.owner.kind === "comma-declaration" && slot.name === "value") ||
