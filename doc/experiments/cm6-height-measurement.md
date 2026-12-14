@@ -553,12 +553,45 @@ soak (seed 1, 1,800 sequences per engine):
 
 Jest: 3,772 passed. Browser suite: 436 passed.
 
-**Still open.** Seed 1123 (JavaScript, a scroll at step 12) gives up in Chromium after the fixes, 3 times in 3 on replay, and did not
-before: the estimates changed, so which long scrolls miss changed too. For one to two frames 10 of the 19 drawn lines lie outside the
-viewport; no line number is off. Seed 439 in WebKit ("Measure loop restarted" after an unfold) does not give up on replay, before or after.
-The estimates still miss by 1.1 to 1.3 times at the median, and any long jump into roots never drawn can still run the loop out. Two
-ideas left untried: learn the fit per kind of root (a comment, a definition, a statement) or by depth, and send a jump far into the
-document through `scrollIntoView` with a measured target rather than setting `scrollTop`.
+**Two more causes, found from the give-ups left** (seeds 1123 and 1202):
+
+3. **The model outlived the layout it learned** (seed 1123, JavaScript). The sequence resized the editor narrow with wrapping on, and the
+   model learned one-line roots of up to 520 px there, at a line height of 14. When the editor was made wider (line height 19.5, which
+   rebuilt CodeMirror's map), every root it had not drawn was estimated from those: 95 px where they measure about 34. Separately, an
+   estimate reaches CodeMirror only when it builds a line, so the roots it built before anything was measured kept that first guess.
+   The model now records the layout it learned at (the line height, and the width in steps of 5% when lines wrap). On a change it forgets
+   what it learned, and every root CodeMirror does not draw gets a new estimate (`seed`): at once, then again when the fit has 4 roots
+   and 16. That runs in a task of its own (`setTimeout`). Done inside the ResizeObserver callback, the seed's scroll changed the watched
+   elements before the observer had delivered, and Chromium logged "ResizeObserver loop completed with undelivered notifications".
+4. **CodeMirror dropped the drag's classes** (seed 1202, CSS, a long press). This is a bug a user can see. A drag puts
+   `blocks-dragging` and `blocks-touch-drag` on `.cm-editor` with `classList`. When CodeMirror's own classes change, as when the editor takes
+   the focus, it writes the whole `class` attribute again, and ours went. So the gaps a finger's drag grows to 44 px shrank back 23 ms after
+   they grew, with the finger still down. The roots changed height twice in that time, 3 times their height and back, and the measure loop
+   ran out. The classes now also come through `EditorView.editorAttributes`, as a function that keeps those the editor has when CodeMirror
+   writes (`lezer-view.ts`). A new test in `e2e/touch.e2e.ts` focuses the editor in the middle of a finger's drag: it fails without this and
+   passes with it. Two smaller guards came with it. Heights measured during a drag are not learned. When a finger's drag ends, the roots
+   CodeMirror does not draw get their estimates again (`ed.reseedHeights`, from `clearDrag` and `tdone`): it measured the lines it drew at
+   the grown size, and kept those heights for the ones it no longer draws.
+
+Every seed that gave up (479, 545, 546, 1123, 1202, 1270, 1536, 1741) replays without a give-up in Chromium and in WebKit, 1202 three
+times in 3. The same soak (seed 1, 1,800 sequences per engine), from the first fixes to all of them:
+
+|                     | Chromium, first fixes | Chromium, all | WebKit, first fixes | WebKit, all |
+| ------------------- | --------------------- | ------------- | ------------------- | ----------- |
+| failures            | 0                     | 0             | 0                   | 0           |
+| give-ups            | 1                     | 1             | 0                   | 0           |
+| heights found stale | 2                     | 2             | 2                   | 2           |
+| gutter redraws      | 605                   | 607           | 617                 | 611         |
+| refused by the cap  | 469                   | 478           | 506                 | 512         |
+
+(A run between these, with the fix for 1123 but not for 1202, gave up twice in Chromium, on 1202 and 1741, and never in WebKit.) Jest:
+3,772 passed. Browser suite: 437 passed.
+
+**Still open.** Seed 1741 (HTML, a text edit at step 13) gave up in Chromium in the last two soaks, and never on replay: in every replay,
+in both engines, each loop settled within its rounds. It depends on timing, and none of the four causes above applies to the one run
+traced. Seed 439 in WebKit ("Measure loop restarted" after an unfold) is the same. The estimates still miss by 1.1 to 1.3 times at the
+median, and a long jump into roots never drawn can still run the loop out. Two ideas left untried: learn the fit per kind of root (a
+comment, a definition, a statement), and make a far jump with `scrollIntoView` to a measured target rather than by setting `scrollTop`.
 
 ## Reproducing
 
