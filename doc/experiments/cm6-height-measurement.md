@@ -476,6 +476,90 @@ times, so it was replaced. `mustMeasureContent` → a plain `requestMeasure()`: 
 viewport with no element after a measure loop gave up), 6 in 6 on replay with that change alone. The flag stays. CodeMirror 6.44 sets
 it itself when its observer sees the content change (`processRecords`), but not for every change our blocks make.
 
+## The measure loop's give-ups (2026-12-14)
+
+The soak still saw CodeMirror's measure loop give up ("Viewport failed to stabilize") about 4 times in 1,800 sequences per engine. A
+give-up is a `console.warn`, no failure, so the soak only counted them. It now writes each one to `giveups.jsonl` with the seed, the step
+and the whole sequence, which `e2e/soak-run.ts` can replay. Each give-up below was replayed with every round of the loop logged (the
+viewport before and after, the heights that changed, and what started the loop).
+
+| Seed | Engine              | Language           | Step                         | What started the loop                                                                        |
+| ---- | ------------------- | ------------------ | ---------------------------- | -------------------------------------------------------------------------------------------- |
+| 479  | Chromium            | WeScheme, wrapping | 5, collapse all (Ctrl-Alt-[) | `collapseAll` → `seed` → `lineBlockAtHeight`, a measure forced in the middle of the collapse |
+| 545  | Chromium            | SQL, wrapping      | 4, a scroll                  | the scroll                                                                                   |
+| 546  | Chromium and WebKit | WeScheme           | 7, Space                     | the scroll that follows                                                                      |
+| 1270 | Chromium and WebKit | Python             | 5, copy and paste into a gap | the scroll to the pasted block                                                               |
+| 1536 | WebKit              | CSS                | 15, move up                  | the scroll that follows                                                                      |
+| 439  | WebKit              | WeScheme           | 11, first block, then unfold | "Measure loop restarted"; does not give up on replay, in either build                        |
+
+**Two causes, both ours.**
+
+1. **The collapse measured before it seeded** (seed 479). `seed` read the line at the top of the scroller with `view.lineBlockAtHeight`.
+   That call measures first whenever a measure is pending, and the collapse's is. So CodeMirror measured right after the collapse,
+   before `seed` had given the roots it does not draw their collapsed heights. Every new viewport held roots at their old, expanded height
+   (459 px where they now measure 28). It found the truth one viewport at a time and ran out after 7 rounds. The line is now read from the
+   lines CodeMirror last laid out (`view.viewportLineBlocks`), which measures nothing, so the seed comes first.
+2. **The estimates of roots not yet drawn were 2 to 3.5 times too high** (seeds 545, 546, 1270 and 1536: a long scroll, by the user or by
+   the editor bringing a block into view). Each new strip of the document was nothing like its estimate (114 px where it measured
+   33; 191 where it measured 24, 0 or 276). CodeMirror moved the viewport after each strip and ran out of rounds. These are our own
+   `estimatedHeight`s, from the model in `heights.ts`, and the model had two faults:
+   - **A line can hold more than one root**: a comment after a statement, or statements CodeMirror draws on one line. `learn` gave each root
+     the whole line's height. That is right for the root's own estimate, because CodeMirror takes the highest widget on a line, but it
+     skewed the ratio of height to source lines. In seed 1270 a one-line, 7-character root was learned at 1,157 px, the ratio came out at
+     5.3 where single roots give 1.7 to 3, and every root not yet drawn was estimated 3 times too high. Shared lines are now left out of
+     the fit.
+   - **Source lines are the wrong unit in WeScheme and SQL.** A one-line root of many blocks stacks them: a 228-character WeScheme line
+     of 59 blocks is 784 px tall. Measured roots, each counted once, from the demo samples and soak programs (1,000 px wide, no wrapping):
+
+     | Language   | Roots | Source lines × mean ratio (before)        | Source lines × a + blocks × b (now) |
+     | ---------- | ----- | ----------------------------------------- | ----------------------------------- |
+     | WeScheme   | 546   | 2.63× off (median), 68% off by 2× or more | 1.29×, 16%                          |
+     | SQL        | 222   | 1.82×, 48%                                | 1.24×, 7%                           |
+     | Scheme     | 117   | 1.26×, 0%                                 | 1.17×, 0%                           |
+     | JavaScript | 85    | 1.12×, 0%                                 | 1.12×, 0%                           |
+     | Python     | 56    | 1.04×, 2%                                 | 1.11×, 2%                           |
+
+     The estimate is now a least-squares fit of the height on the source lines (times the line height) and the blocks, without a constant,
+     kept as five running sums. It falls back to the source lines alone until 4 roots are measured, or if the fit gives a negative weight.
+     The block count is cached per node (`WeakMap`: an edited root is a new node).
+
+**What a user sees.** A give-up drops the update of the loop's last round. Each give-up was replayed with the page read when the warning
+came, one frame later, and two frames later:
+
+| Seed | Engine           | When the warning comes                                                            | One frame later          | Two frames later   |
+| ---- | ---------------- | --------------------------------------------------------------------------------- | ------------------------ | ------------------ |
+| 479  | Chromium         | 25 lines drawn of the 29 in CodeMirror's viewport; 3 line numbers off their lines | all drawn, numbers right | the same           |
+| 545  | Chromium         | 16 lines drawn, 8 of them outside the viewport                                    | the same                 | drawn again, right |
+| 546  | Chromium, WebKit | 11 line numbers off their lines                                                   | the same                 | numbers right      |
+| 1270 | Chromium         | 12 lines drawn, 5 in the viewport; 11 line numbers off                            | the same                 | drawn again, right |
+| 1536 | WebKit           | nothing wrong found                                                               | nothing                  | nothing            |
+
+So a user can see a flicker: for one or two frames (17 to 33 ms) line numbers sit beside the wrong blocks, or part of the strip on screen
+is missing. Then CodeMirror's next measure, and the gutter check for the numbers, set it right. Nothing stays wrong: the soak's invariants,
+read once the step has settled, never failed on a give-up. In WebKit, seeds 479 and 545 did not give up on replay, and 546 gave up as in Chromium, with
+the same glitch.
+
+**After the fixes** (the anchor read, shared lines left out of the fit, the two-term fit): every give-up that replays is gone.
+Seeds 479, 545, 546 and 1270 replay 2 times in 2 in Chromium without one, 546 and 1270 likewise in WebKit, and 1536 in WebKit. The same
+soak (seed 1, 1,800 sequences per engine):
+
+|                     | Chromium before | Chromium after | WebKit before | WebKit after |
+| ------------------- | --------------- | -------------- | ------------- | ------------ |
+| failures            | 0               | 0              | 0             | 0            |
+| give-ups            | 4               | 1              | 4             | 0            |
+| heights found stale | 1               | 2              | 1             | 2            |
+| gutter redraws      | 612             | 605            | 613           | 617          |
+| refused by the cap  | 469             | 469            | 516           | 506          |
+
+Jest: 3,772 passed. Browser suite: 436 passed.
+
+**Still open.** Seed 1123 (JavaScript, a scroll at step 12) gives up in Chromium after the fixes, 3 times in 3 on replay, and did not
+before: the estimates changed, so which long scrolls miss changed too. For one to two frames 10 of the 19 drawn lines lie outside the
+viewport; no line number is off. Seed 439 in WebKit ("Measure loop restarted" after an unfold) does not give up on replay, before or after.
+The estimates still miss by 1.1 to 1.3 times at the median, and any long jump into roots never drawn can still run the loop out. Two
+ideas left untried: learn the fit per kind of root (a comment, a definition, a statement) or by depth, and send a jump far into the
+document through `scrollIntoView` with a measured target rather than setting `scrollTop`.
+
 ## Reproducing
 
 - Probes: `node doc/experiments/cm6-height-measurement/probeN.cjs [chromium|webkit]` with `NODE_PATH=node_modules` and the demo served on
