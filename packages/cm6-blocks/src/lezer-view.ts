@@ -32,7 +32,6 @@ import {
   Transaction,
 } from "@codemirror/state";
 import {
-  BlockType,
   Decoration,
   DecorationSet,
   EditorView,
@@ -77,6 +76,8 @@ import {
   cloneTree,
 } from "./lezer";
 import { Renderer } from "./render";
+import { createHeights, type HeightStats } from "./heights";
+export type { HeightStats } from "./heights";
 import { RootWidget } from "./view";
 import { attachInteraction } from "./interact";
 import type { Search } from "./search";
@@ -190,46 +191,6 @@ export interface InternalOptions extends BlockEditorOptions {
    * from a fresh one, and a small document costs little (about 0.35 ms per KB). Default 10000; 0 always parses incrementally (for testing).
    */
   freshParseBelow?: number;
-}
-
-/**
- * What the height check did (`ed.heightStats()`), to watch it in the soak for false positives and for cost. Plain counters: nothing is
- * measured or read for them beyond what the check does anyway, except the clock around `heightsStale` (its own cost is the point).
- */
-export interface HeightStats {
-  /** checks that ran (calls within one frame, and calls while a check is pending, make one) */
-  checks: number;
-  /** `heightsStale` calls, and how many of them said the page's lines are not the heights CodeMirror holds */
-  staleCalls: number;
-  staleTrue: number;
-  /** milliseconds spent inside `heightsStale` in all (the page's layout is read there) */
-  staleMs: number;
-  /** `remeasureHeights` calls from anywhere (a collapse, an edit box, the check) and those made by the check itself */
-  remeasures: number;
-  repairs: number;
-  /** repairs after which the line heights CodeMirror holds were the same (nothing changed: the check had cried wolf) */
-  falsePositives: number;
-  /** repairs after which `heightsStale` still said stale (the repair did not help) */
-  stillStale: number;
-  /** of the `stillStale` ones, those where the page was no longer stale 1 s after (a lag) and those where it still was */
-  stillStaleHealed: number;
-  stillStaleNever: number;
-  /** checks that found something to repair (stale heights, or a gutter that disagrees with the lines) and did not, because `gutterRepairs` had reached its cap of 2 */
-  capped: number;
-  /** of those, the ones where the heights were stale (a repair `remeasureHeights` should have made) */
-  cappedStale: number;
-  /** gutter redraws (`syncGutters`) the check made, when only the numbers disagreed with the lines */
-  gutterSyncs: number;
-  /** spacers for the lines CodeMirror does not draw that were set to the height of the lines they stand for */
-  gapFixes: number;
-  /**
-   * checks skipped because the editor is not in view (`view.inView`): CodeMirror measures nothing then, by design, so the page's lines
-   * always disagree with its heights. Before this guard such an editor (0 px high, below a narrow zoomed window whose toolbar fills it) made
-   * most of the soak's stale readings and nearly all of its repairs, none of which changed a height (doc/experiments/cm6-height-measurement.md)
-   */
-  outOfView: number;
-  /** CodeMirror's private height map was not the shape `heights.seed` marks (a CodeMirror whose internals changed): the line keeps its old height */
-  privateFailures: number;
 }
 
 /** the id of a block, and the place it had (one step per level, from the program): what is held across an edit instead of the node */
@@ -789,502 +750,15 @@ export function createBlockEditor(
   const language = lezerLanguage(parser, table);
   const renderer = new Renderer(language);
   renderer.slotOf = (n) => slotOfN(n);
-  /** a block's height changed without a document change (collapse, expand): CodeMirror re-reads the line heights only when its content's height changed or a redraw happened, and the editor box has a fixed height, so it is told (`mustMeasureContent`, the flag its own redraw sets) or the gutter's line numbers keep the old heights */
-  const hstats: HeightStats = {
-    checks: 0,
-    staleCalls: 0,
-    staleTrue: 0,
-    staleMs: 0,
-    remeasures: 0,
-    repairs: 0,
-    falsePositives: 0,
-    stillStale: 0,
-    stillStaleHealed: 0,
-    stillStaleNever: 0,
-    capped: 0,
-    cappedStale: 0,
-    gutterSyncs: 0,
-    gapFixes: 0,
-    outOfView: 0,
-    privateFailures: 0,
-  };
-  /**
-   * `refresh` also has CodeMirror measure its line height and character width again ("refresh" is its own flag for it): after a zoom or a
-   * window of another width those can be the old ones (soak seed 200: a zoom of 4, the heights it held for wrapped lines were those of
-   * unwrapped ones, whatever the plain re-read of the lines found) and every height it estimates comes from them.
-   */
-  const remeasureHeights = (refresh = false): void => {
-    hstats.remeasures++;
-    (
-      view as unknown as { viewState: { mustMeasureContent: unknown } }
-    ).viewState.mustMeasureContent = refresh ? "refresh" : true;
-    view.requestMeasure();
-  };
-  /**
-   * Runs `fn` once the update or measure that is in progress is over (a microtask, or the next frame when one is still going on). A
-   * `dispatch` is refused while CodeMirror updates, and so is a `requestMeasure` from inside its measure loop in effect: a loop that gives up
-   * (six rounds) drops the requests it holds without scheduling another measure, so a request made in its last round may never run.
-   */
-  const afterMeasure = (fn: () => void): void => {
-    queueMicrotask(() => {
-      if (gone) return;
-      if ((view as unknown as { updateState: number }).updateState !== 0) {
-        if (typeof requestAnimationFrame !== "undefined")
-          requestAnimationFrame(() => {
-            if (!gone) fn();
-          });
-        return;
-      }
-      fn();
-    });
-  };
-  /**
-   * After an edit the heights are read again two frames later: one frame of its own, then a measure round of CodeMirror's (a keyed
-   * `requestMeasure`, so that the request comes after the round's own update and one is pending at most), whose write asks for the re-read
-   * once that round is over. A block that a drop or a removal moved is, for a frame, laid out without the space of something that comes back
-   * (a gap under the mouse): CodeMirror measures that frame, and the observer of the roots may not report the size that follows (the soak:
-   * a number of the gutter 20 px off until the next edit).
-   * STILL NEEDED (checked with it switched off, the observer of 67a0b839 kept: a 10-minute Chromium soak over seeds 1 to 1420 failed on seed 1252, the
-   * very sequence this was added for, with 0 failures in 1422 sequences with it on).
-   */
-  let laterPending = false;
-  const laterKey = {};
-  const remeasureLater = (): void => {
-    if (laterPending || typeof requestAnimationFrame === "undefined") return;
-    laterPending = true;
-    requestAnimationFrame(() => {
-      laterPending = false;
-      if (gone) return;
-      view.requestMeasure({
-        key: laterKey,
-        read: () => null,
-        write: () => afterMeasure(() => remeasureHeights()),
-      });
-    });
-  };
-  /**
-   * CodeMirror's measure loop gives up after six rounds ("Measure loop restarted more than 5 times"): a collapse of everything in a long
-   * document shrinks the content by thousands of pixels, and each round re-reads only the lines it draws. The last round's heights are
-   * kept but its update is dropped, so the gutter keeps the heights of the round before (line numbers 4 to 8 px off their blocks, and more
-   * further down, until the next scroll; soak seeds 3832, 4489, 3034, 3443). After an update that moved the viewport or the heights the
-   * numbers are compared with the lines two frames later, and when they disagree the gutter is drawn again from the heights CodeMirror
-   * holds (its own `syncGutters`, which only an update that reports a height change calls; a read of the heights from scratch finds
-   * nothing new to report, as the heights are right). One try per disagreement.
-   */
-  let gutterRepairs = 0;
-  /**
-   * A page whose layout never settles (a hover that changes the line it is over, so that the pointer is over it only every other frame: soak
-   * seed 7000562, 412 repairs in one sequence) is found stale again after every repair, and a clean check in between resets the cap of two.
-   * The repairs are paid from a bucket that holds `REPAIR_BURST` and gets one back every `REPAIR_REFILL_MS`: a few repairs in a row (a long
-   * collapse, a drop) are never refused, a loop is held to about one a second, and its next look is a second away.
-   */
-  const REPAIR_BURST = 6;
-  const REPAIR_REFILL_MS = 1000;
-  let repairTokens = REPAIR_BURST;
-  let repairTokensAt = 0;
-  const takeRepairToken = (): boolean => {
-    const now = performance.now();
-    repairTokens = Math.min(
-      REPAIR_BURST,
-      repairTokens + (now - repairTokensAt) / REPAIR_REFILL_MS
-    );
-    repairTokensAt = now;
-    if (repairTokens < 1) return false;
-    repairTokens--;
-    return true;
-  };
-  const gutterStale = (): boolean => {
-    const els = view.dom.querySelectorAll(".cm-lineNumbers .cm-gutterElement");
-    for (const e of Array.from(els) as HTMLElement[]) {
-      const n = Number(e.textContent);
-      if (!(n >= 1 && n <= view.state.doc.lines)) continue;
-      const h = parseFloat(e.style.height);
-      if (!(h >= 0)) continue;
-      const b = view.lineBlockAt(view.state.doc.line(n).from);
-      if (Math.abs(b.height - h) > 1) return true;
-    }
-    return false;
-  };
-  /**
-   * CodeMirror's own heights of the lines it draws are older than the page: a line is taller than the height CodeMirror holds for it (a
-   * block laid out again after a drop, with nothing that told the measure loop: soak seed 9057, `lineWrapping` on, a gutter 5 px off
-   * for every line below the block, the numbers and the lines each drawn from a different height until the next scroll).
-   */
-  const viewportsOf = (): { from: number; to: number }[] =>
-    (
-      view as unknown as {
-        viewState: { viewports?: { from: number; to: number }[] };
-      }
-    ).viewState.viewports ?? [view.viewport];
-  const heightsStale = (): boolean => {
-    const t0 = performance.now();
-    const r = heightsStaleUntimed();
-    hstats.staleCalls++;
-    hstats.staleMs += performance.now() - t0;
-    if (r) hstats.staleTrue++;
-    return r;
-  };
-  const heightsStaleUntimed = (): boolean => {
-    const vps = viewportsOf();
-    for (const el of Array.from(
-      view.contentDOM.querySelectorAll(":scope > .cm-line")
-    ) as HTMLElement[]) {
-      let pos: number;
-      try {
-        pos = view.posAtDOM(el, 0);
-      } catch (_) {
-        continue;
-      }
-      // (a line that no viewport holds is not one the heights of the viewports say anything about: CodeMirror 6.44 measures it itself)
-      if (!vps.some((v) => pos >= v.from && pos <= v.to)) continue;
-      const b = view.lineBlockAt(pos);
-      if (b.height === 0) continue;
-      if (Math.abs(el.getBoundingClientRect().height - b.height) > 1)
-        return true;
-    }
-    return false;
-  };
-  /**
-   * The spacers CodeMirror puts for the lines it does not draw (`.cm-gap`) are as high as its height map says the lines they stand for are,
-   * read line by line (the bottom of the last line before the next drawn line minus the top of the first). For lines it has not measured the
-   * map's estimate for a single line and the estimate for the range disagree by a pixel or two (soak seed 6000: a zoom of 0.64 and a window
-   * of another width, a spacer 2 px higher than the top of the line it ends at), so every drawn line sits that far below the place its
-   * number is put (the number comes from the top of the line's block). Where a spacer is not as high as the next drawn line's top says,
-   * it is set to that: CodeMirror leaves a spacer alone while its own height value does not change, and the next check puts it right again
-   * after one that does.
-   */
-  const fixGaps = (): boolean => {
-    const vp = (
-      view as unknown as {
-        viewState: { viewports: { from: number; to: number }[] };
-      }
-    ).viewState.viewports;
-    if (!vp || vp.length < 1) return false;
-    const gaps = Array.from(
-      view.contentDOM.querySelectorAll(":scope > .cm-gap")
-    ) as HTMLElement[];
-    if (!gaps.length) return false;
-    const doc = view.state.doc;
-    // (the gaps are in document order: before the first viewport, between viewports, after the last)
-    const want: number[] = [];
-    let pos = 0;
-    for (let i = 0; i <= vp.length; i++) {
-      const next = i < vp.length ? vp[i] : null;
-      const end = next ? next.from - 1 : doc.length;
-      if (end > pos) {
-        const top = view.lineBlockAt(pos).top;
-        // (the line CodeMirror draws after the gap may start before the viewport does: a widget that began above it. The gap ends where
-        // that line's own place does, or every line below it sits that far below its number: soak seed 13104990)
-        let upTo = next ? next.from : end;
-        const sib = gaps[want.length]?.nextElementSibling;
-        if (next && sib) {
-          try {
-            const at = view.posAtDOM(sib, 0);
-            if (at >= pos && at < upTo) upTo = at;
-          } catch (_) {
-            /* (not a place in the document: the viewport's start stands) */
-          }
-        }
-        want.push(
-          (next ? view.lineBlockAt(upTo).top : view.lineBlockAt(end).bottom) -
-            top
-        );
-      }
-      if (!next) break;
-      pos = next.to + 1;
-    }
-    if (want.length !== gaps.length) return false;
-    let off = false;
-    gaps.forEach((g, i) => {
-      const h = want[i] / (view.scaleY || 1);
-      if (Math.abs(parseFloat(g.style.height) - h) > 0.5) {
-        off = true;
-        g.style.height = h + "px";
-      }
-    });
-    return off;
-  };
-  /**
-   * The gutters' own minimum height is the height of the content, and CodeMirror sets it only in an update that reports a change of
-   * geometry. A measure that changes the content's height without one (a collapse of everything at a page zoom of 1.75, soak seed 74987:
-   * 3190 px against 3250) leaves it lower than the lines, and the gutter's flex column then shrinks every number a little, so that they drift
-   * off their lines more and more down the page; the numbers' own heights are right. It is set to the content's height when it is not.
-   */
-  const fixGutterMin = (): boolean => {
-    let off = false;
-    for (const g of Array.from(
-      view.dom.querySelectorAll(".cm-gutters")
-    ) as HTMLElement[]) {
-      const min = parseFloat(g.style.minHeight);
-      const want = view.contentHeight / (view.scaleY || 1);
-      if (!(Math.abs(min - want) > 0.5)) continue;
-      g.style.minHeight = want + "px";
-      off = true;
-    }
-    return off;
-  };
-  /** the heights CodeMirror holds for the lines it draws (read only after a repair, which is rare) */
-  const heightSignature = (): string =>
-    view.contentHeight +
-    ":" +
-    view.viewportLineBlocks.map((b) => b.height).join(",");
-  /**
-   * Two frames after a repair (one of its own, then a measure round of CodeMirror's, keyed): did it change anything (else the check cried
-   * wolf), and is the page still not what CodeMirror holds. Both are reads, taken in the round's read phase; the write only counts.
-   */
-  const repairedKey = {};
-  const afterRepair = (before: string): void => {
-    if (typeof requestAnimationFrame === "undefined") return;
-    requestAnimationFrame(() => {
-      if (gone) return;
-      view.requestMeasure({
-        key: repairedKey,
-        read: () => ({
-          same: heightSignature() === before,
-          // (an editor that went out of view since the repair: CodeMirror stopped measuring it, which says nothing of the repair)
-          stale: view.inView && heightsStaleUntimed(),
-        }),
-        write: ({ same, stale }) => {
-          if (gone) return;
-          if (same) hstats.falsePositives++;
-          if (stale) {
-            hstats.stillStale++;
-            judgeLater();
-            // (the page did not settle in two frames, e.g. a zoom still being applied: look again, the cap bounds the tries)
-            retryCheckLater();
-          }
-        },
-      });
-    });
-  };
-  /**
-   * The judgement of the `stillStale` cases: one timer of 1 s, and a count of the cases waiting for it. When it fires the page is read once
-   * (a read only, it starts no repair) and all the waiting cases are counted as healed or as never healed by that one answer; a case that
-   * comes while the timer runs is judged by it too (so its wait is under 1 s), the next one after it starts a new timer.
-   */
-  let pendingJudge = 0;
-  let judgeTimer: ReturnType<typeof setTimeout> | null = null;
-  const judgeLater = (): void => {
-    pendingJudge++;
-    if (judgeTimer !== null || typeof setTimeout === "undefined") return;
-    judgeTimer = setTimeout(() => {
-      judgeTimer = null;
-      if (gone) return;
-      const n = pendingJudge;
-      pendingJudge = 0;
-      if (heightsStaleUntimed()) hstats.stillStaleNever += n;
-      else hstats.stillStaleHealed += n;
-    }, 1000);
-  };
-  /** a later check, after a quiet moment: used where a repair left the page stale and where the cap refused one (the cap is reset first) */
-  let retryTimer: ReturnType<typeof setTimeout> | null = null;
-  /* (a timer, not a measure round: what is waited for is time, 400 ms or the next token of the bucket, and no round comes for that) */
-  const retryCheckLater = (resetCap = false, delay = 400): void => {
-    if (retryTimer !== null || typeof setTimeout === "undefined") return;
-    retryTimer = setTimeout(() => {
-      retryTimer = null;
-      if (gone) return;
-      if (resetCap) gutterRepairs = 0;
-      checkGutterLater();
-    }, delay);
-  };
-  /**
-   * The check itself, two frames after the call (one of its own, then a measure round of CodeMirror's, keyed so that a check is pending at
-   * most once). The read phase holds what is a read of the lines (are the heights CodeMirror holds older than the page); the write phase,
-   * which comes after the round's own update of the page, fixes what needs no update (the gaps, the minimum height of the gutters) and compares the gutter's numbers with the lines; a repair that asks CodeMirror for an update
-   * or a measure is made when the round is over (`afterMeasure`).
-   */
-  let gutterFrame = false;
-  const gutterKey = {};
-  const checkGutterLater = (): void => {
-    if (gutterFrame || typeof requestAnimationFrame === "undefined") return;
-    gutterFrame = true;
-    requestAnimationFrame(() => {
-      gutterFrame = false;
-      if (gone) return;
-      view.requestMeasure({
-        key: gutterKey,
-        read: () => view.inView && heightsStale(),
-        write: (heightsOld) => runGutterCheck(heightsOld),
-      });
-    });
-  };
-  const runGutterCheck = (heightsOld: boolean): void => {
-    if (gone) return;
-    // (an editor nobody can see is not measured by CodeMirror: nothing to compare, nothing a repair could change. It is checked again when
-    // it comes back: a resize, a scroll or an update that moves the viewport or the heights calls the check)
-    if (!view.inView) {
-      hstats.outOfView++;
-      gutterRepairs = 0;
-      return;
-    }
-    hstats.checks++;
-    if (fixGaps()) hstats.gapFixes++;
-    if (fixGutterMin()) hstats.gapFixes++;
-    if (!heightsOld && !gutterStale()) {
-      gutterRepairs = 0;
-      return;
-    }
-    if (gutterRepairs++ >= 2) {
-      hstats.capped++;
-      if (heightsOld) hstats.cappedStale++;
-      retryCheckLater(true);
-      return;
-    }
-    // (a draw of the gutter again asks nothing of the page, no measure, and cannot start a loop: it takes no token, which only bound the
-    // re-measures. A collapse of everything in a long document changes the heights over and over as the blocks are drawn, each time leaving the
-    // gutter behind: with the tokens gone, the gutter stayed wrong for a second after the last change. Soak seed 225, C++)
-    if (heightsOld && !takeRepairToken()) {
-      hstats.capped++;
-      if (heightsOld) hstats.cappedStale++;
-      retryCheckLater(false, REPAIR_REFILL_MS);
-      return;
-    }
-    if (heightsOld) {
-      hstats.repairs++;
-      const before = heightSignature();
-      afterMeasure(() => {
-        remeasureHeights(true);
-        afterRepair(before);
-      });
-      return;
-    }
-    hstats.gutterSyncs++;
-    afterMeasure(() => {
-      const plugins = (
-        view as unknown as {
-          plugins?: {
-            value?: { gutters?: unknown; syncGutters?: unknown };
-          }[];
-        }
-      ).plugins;
-      const gutterView = plugins
-        ?.map((p) => p.value)
-        .find((v) => v && v.gutters && typeof v.syncGutters === "function");
-      (
-        gutterView as { syncGutters(d: boolean): void } | undefined
-      )?.syncGutters(false);
-    });
-  };
-  /**
-   * The lines CodeMirror draws are those of its viewport. A scroll in a long document whose content changes height under it (a window a few
-   * lines high, blocks that grow once they are drawn) can end the measure loop in the round that moves the viewport, with the update that
-   * draws it dropped: the viewport is new, the page still shows the old lines, and the roots that the viewport holds have their elements
-   * out of the page (soak seed 604247). A root of the viewport that has no element, or one outside the page, a moment after the editor went
-   * quiet, is the sign (seed 4303813: a collapse of everything moved the viewport and the roots it took in were never drawn); an update of nothing draws the viewport again. One try per scroll or update.
-   */
-  let drawnFrame = false;
-  const drawnKey = {};
-  /** a root of the viewport that has no element, or one outside the page (a read of the roots and of the page) */
-  const rootUndrawn = (): boolean => {
-    if (!isBlockMode()) return false;
-    const vp = view.viewport;
-    const rs = liveValue().roots;
-    let lo = 0;
-    let hi = rs.length;
-    while (lo < hi) {
-      const m = (lo + hi) >> 1;
-      if (rs[m].from >= vp.from) hi = m;
-      else lo = m + 1;
-    }
-    for (let k = lo; k < rs.length && rs[k].to <= vp.to; k++) {
-      const r = rs[k];
-      if (!drawn(r)) continue;
-      if (!renderer.has(r) || !renderer.element(r).isConnected) return true;
-    }
-    return false;
-  };
-  /**
-   * The wait is a frame of its own and then a measure round of CodeMirror's (keyed): the read phase finds the root, and when one is
-   * undrawn the update of nothing is made once the round is over (a dispatch is refused inside it).
-   */
-  const checkDrawnLater = (): void => {
-    if (drawnFrame || typeof requestAnimationFrame === "undefined") return;
-    drawnFrame = true;
-    requestAnimationFrame(() => {
-      drawnFrame = false;
-      if (gone) return;
-      view.requestMeasure({
-        key: drawnKey,
-        read: rootUndrawn,
-        write: (undrawn) => {
-          if (undrawn) afterMeasure(() => view.dispatch({}));
-        },
-      });
-    });
-  };
-  /**
-   * The same failure, caught at once. CodeMirror's measure loop gives up after six rounds ("Viewport failed to stabilize": soak seed 8705528,
-   * a collapse of everything in a long document, the blocks changing height as they are drawn) and leaves the viewport new and the lines of
-   * the old one on the page; nothing draws them until the next change, and CodeMirror's own mouse selection (a press on the text, a drag
-   * of a block) asks it for the position under the pointer in the meantime: `posAtCoords` finds no line for the block the height map
-   * puts there ("Cannot read properties of null (reading 'length')" in `scanTile`). The check above waits two frames; this one runs as
-   * soon as the update that ended in it has finished, and draws again if a line of the
-   * viewport is not on the page. At most a few tries in a row (a viewport that never settles is CodeMirror's to settle).
-   */
-  let redraws = 0;
-  let redrawReset: ReturnType<typeof requestAnimationFrame> | null = null;
-  const redrawIfUndrawn = (measured: boolean): void => {
-    const redraw = (): void => {
-      if (gone || redraws >= 4 || !isBlockMode() || !viewportUndrawn()) return;
-      redraws++;
-      if (redrawReset === null && typeof requestAnimationFrame !== "undefined")
-        redrawReset = requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            redrawReset = null;
-            redraws = 0;
-          })
-        );
-      view.dispatch({});
-    };
-    // (after a measure, at once: CodeMirror measures inside its own `posAtCoords`, which goes on to read the page as soon as the measure
-    // returns, so a microtask comes too late: Pyret soak seed 10121, a long press. Not for the update of a transaction, whose dispatch has
-    // more to do after it)
-    if (
-      measured &&
-      (view as unknown as { updateState: number }).updateState === 0
-    )
-      redraw();
-    else if (typeof queueMicrotask !== "undefined") queueMicrotask(redraw);
-  };
-  /**
-   * true when the page has not drawn what the viewport holds: a line of text of the viewport has no line on the page (the case that
-   * `posAtCoords` throws on, also when other lines of the viewport are drawn: Pyret soak seed 10121), or the page has lines and none of
-   * them is one that the viewport holds
-   */
-  const viewportUndrawn = (): boolean => {
-    // (CodeMirror's own lookup, as `posAtCoords` makes it; not public)
-    const dv = (
-      view as unknown as {
-        docView?: { lineAt?(pos: number, side: number): unknown };
-      }
-    ).docView;
-    if (
-      dv?.lineAt &&
-      view.viewportLineBlocks.some(
-        (b) =>
-          b.type === BlockType.Text &&
-          !dv.lineAt!(b.from, 2) &&
-          !dv.lineAt!(b.from, -2)
-      )
-    )
-      return true;
-    const vp = view.viewport;
-    let any = false;
-    for (const el of Array.from(
-      view.contentDOM.querySelectorAll(":scope > .cm-line")
-    )) {
-      let pos: number;
-      try {
-        pos = view.posAtDOM(el, 0);
-      } catch (_) {
-        continue;
-      }
-      any = true;
-      if (pos >= vp.from && pos <= vp.to) return false;
-    }
-    return any && view.state.doc.length > 0;
-  };
+  const heights = createHeights({
+    gone: () => gone,
+    isBlockMode: () => isBlockMode(),
+    roots: () => liveValue().roots,
+    byId: (id) => byId(id),
+    drawn,
+    isTop,
+    renderer,
+  });
   /** the tree of the state the editor was made with, until it has a view */
   let created: LState | null = null;
   const liveValue = (): LState =>
@@ -2641,11 +2115,7 @@ export function createBlockEditor(
       if (u.docChanged && mouseHeld) endMouseSelection();
       marks();
       keepFocusOnScroll();
-      if (u.heightChanged || u.viewportChanged) checkGutterLater();
-      if (u.viewportChanged) {
-        checkDrawnLater();
-        redrawIfUndrawn(!u.transactions.length);
-      }
+      if (u.heightChanged || u.viewportChanged) heights.checkLater();
     }),
     // typing or pasting at the top level (no block under the change) is held in a pending box, not written: nothing half-typed
     // reaches the document or the undo history
@@ -3819,9 +3289,8 @@ export function createBlockEditor(
     });
     if (on && editedAsText) clearHistory();
     // (the mode changes the lines' heights; a measure that follows without an update that says so leaves the gutter on the old ones)
-    gutterRepairs = 0;
-    remeasureHeights();
-    checkGutterLater();
+    heights.remeasure();
+    heights.checkAfresh();
     // (edits made as text may have brought a comment next to a block that stayed drawn)
     if (on) renderer.refreshComments(true);
     if (inEditor && !on) view.focus();
@@ -4241,7 +3710,7 @@ export function createBlockEditor(
     },
     commentOf: (n) => commentOf(n),
     isAttachedComment: (n) => isAttached(n),
-    remeasureHeights,
+    remeasureHeights: () => heights.remeasure(),
     commentHost(n) {
       if (commentOf(n)) return n; // (a block that has a comment already is where it is edited, wherever it stands on its line)
       let c = n;
@@ -4309,7 +3778,7 @@ export function createBlockEditor(
     collapse(node, on) {
       if (!foldable(node)) return;
       renderer.setCollapsed(node, on);
-      remeasureHeights();
+      heights.remeasure();
       // focus inside what is now hidden goes to the block that holds it
       const f = isBlockMode() ? ed.focusedNode() : null; // (in text mode no block has the focus; the reader throws)
       if (on && f && f !== node) {
@@ -4347,7 +3816,7 @@ export function createBlockEditor(
         liveValue().roots.filter((r) => changed.has(r.id)),
         holder
       );
-      remeasureHeights();
+      heights.remeasure();
       const h = holder ? byId(holder.id) : null;
       if (h) ed.focusDrawn(h);
     },
@@ -4358,7 +3827,7 @@ export function createBlockEditor(
       });
       renderer.setCollapsedMany(many, on);
       heights.seed([root], root);
-      remeasureHeights();
+      heights.remeasure();
       const f = isBlockMode() ? ed.focusedNode() : null; // (in text mode no block has the focus; the reader throws)
       if (on && f) ed.focusDrawn(root);
     },
@@ -4941,23 +4410,16 @@ export function createBlockEditor(
     },
     clearHistory,
     stats: () => ({ ...stats }),
-    heightStats: () => ({ ...hstats }),
+    heightStats: () => heights.stats(),
     destroy() {
       gone = true;
       stopWatching?.();
       notice?.remove();
       if (sayTimer) clearTimeout(sayTimer);
-      if (retryTimer !== null) clearTimeout(retryTimer);
-      retryTimer = null;
-      if (redrawReset !== null && typeof cancelAnimationFrame !== "undefined")
-        cancelAnimationFrame(redrawReset);
-      redrawReset = null;
-      if (judgeTimer !== null) clearTimeout(judgeTimer);
-      judgeTimer = null;
       unqueue();
       region.remove();
       interaction.detach();
-      heightWatch?.disconnect();
+      heights.destroy();
       sizeWatch?.disconnect();
       resizeWin?.removeEventListener("resize", onResize);
       for (const type of leaveEvents)
@@ -4967,174 +4429,6 @@ export function createBlockEditor(
     },
   };
 
-  // a line's height can change without a document change (a box opens in a block, the mouse is over a gap that grows, a block takes the focus):
-  // CodeMirror's own observer does not see it (the editor box has a fixed height, so the content's size does not change), and the gutter
-  // would keep the old heights. Each drawn root is watched.
-  let heightWatch: ResizeObserver | null = null;
-  if (typeof ResizeObserver !== "undefined") {
-    heightWatch = new ResizeObserver((entries) => {
-      if (gone) return;
-      for (const e of entries) heights.learn(e.target as HTMLElement);
-      remeasureHeights();
-    });
-    renderer.watch = (el) => heightWatch?.observe(el);
-    renderer.unwatch = (el) => heightWatch?.unobserve(el);
-  }
-  /**
-   * The heights of the roots, for CodeMirror's height map (doc/experiments/cm6-height-measurement.md). A root is one line to CodeMirror, and a
-   * line it has not drawn is estimated from its text: one line of text for a root, 5 to 6 times too low on average. Its measure loop then finds
-   * the truth a viewport at a time, and a collapse of everything in a long document makes it give up ("Viewport failed to stabilize": the
-   * update of its last round is dropped). So each root says how high it is (`RootWidget.estimatedHeight`): the last height measured for
-   * it in that collapse state, else its source lines times the ratio learned from the roots measured so far.
-   * An estimate reaches the map only when a line is built again (a text change, or a refresh after a zoom). A collapse or an expand changes no
-   * text, and CodeMirror keeps a line's old height through a decoration change of the same length (`HeightMapText.replace`; reproduced in plain
-   * CodeMirror, still so in 6.44.3), so the lines of the roots it has not drawn are marked in its map as needing an estimate again (`seed`,
-   * private fields) and the line at the top of the scroller is kept where it was. Without the marking the estimates are off too: alone they
-   * made things worse (the drawn roots right, the others stale).
-   */
-  const heights = (() => {
-    const vsOf = () =>
-      (view as unknown as { viewState?: { heightMap?: unknown } }).viewState;
-    /** the last height of each root's line, by id and collapse state (px, unscaled) */
-    const known = new Map<string, number>();
-    // (running sums of height / (source lines x line height), for roots never drawn, and of the heights of collapsed roots)
-    let ratioSum = 0;
-    let ratioN = 0;
-    let foldSum = 0;
-    let foldN = 0;
-    const keyOf = (n: BNode): string =>
-      n.id + (renderer.isCollapsed(n) ? "c" : "");
-    const linesOf = (n: BNode): number => {
-      const d = view.state.doc;
-      const a = Math.min(n.from, d.length);
-      return (
-        d.lineAt(Math.min(Math.max(n.to, a), d.length)).number -
-        d.lineAt(a).number +
-        1
-      );
-    };
-    const usable = (): boolean => !!vsOf()?.heightMap;
-    /** the height of a root's line as it is now (collapsed or not) */
-    const estimate = (node: BNode): number => {
-      // (while the view is made, CodeMirror's own estimate: it measures the line height on its first look and builds the map again then)
-      if (!view || !usable()) return -1;
-      // (CodeMirror also asks the widgets of decorations it is comparing, whose node can be a copy from a state that is gone: the root is
-      // looked up by id in the current state, whose positions are the ones of the text being measured)
-      const n = byId(node.id);
-      const k = known.get(keyOf(n ?? node));
-      if (k !== undefined) return k;
-      if (!n) return -1;
-      const lh = view.defaultLineHeight;
-      if (renderer.isCollapsed(n)) return foldN ? foldSum / foldN : lh * 1.5;
-      return Math.max(lh, linesOf(n) * lh * (ratioN ? ratioSum / ratioN : 2));
-    };
-    /** a root's element changed size: the height of its line is what CodeMirror will hold for it when it is not drawn */
-    const learn = (el: HTMLElement): void => {
-      if (!view || !el.isConnected) return;
-      const line = el.closest(".cm-line");
-      const id = Number(el.getAttribute("data-id"));
-      if (!line || !(id >= 0)) return;
-      const n = byId(id);
-      if (!n || !isTop(n)) return;
-      const h = line.getBoundingClientRect().height / (view.scaleY || 1);
-      if (!(h > 0)) return;
-      // (ids of blocks that left the tree are dropped now and then, so that a long session does not keep them all)
-      if (known.size > 4 * (liveValue().roots.length + 64))
-        for (const k of Array.from(known.keys()))
-          if (!byId(parseInt(k, 10))) known.delete(k);
-      known.set(keyOf(n), h);
-      if (renderer.isCollapsed(n)) {
-        foldSum += h;
-        foldN++;
-      } else {
-        ratioSum += h / (linesOf(n) * view.defaultLineHeight);
-        ratioN++;
-      }
-    };
-    /** the map's node of the line at `pos`: its branches hold a left part, maybe a line break, and a right part (CodeMirror's own layout) */
-    type HNode = {
-      left?: HNode;
-      right?: HNode;
-      length: number;
-      break?: number;
-      outdated: boolean;
-      widgetHeight?: number;
-    };
-    const nodeAt = (map: HNode, pos: number): HNode => {
-      let n = map;
-      let off = 0;
-      while (n.left && n.right) {
-        const rs = off + n.left.length + (n.break ?? 0);
-        if (pos < rs) n = n.left;
-        else {
-          off = rs;
-          n = n.right;
-        }
-      }
-      return n;
-    };
-    /**
-     * After a collapse or an expand (`changed`: the roots whose height it changes): the roots CodeMirror does not draw get their new heights
-     * from CodeMirror itself. A collapse replaces no decoration (a root's widget is the same widget: `RootWidget.eq`), so CodeMirror's map
-     * keeps each line as it was, with the widget height it had when it was made. Each such line's node is given the root's estimate as its
-     * widget height and marked out of date; the measure that the collapse asks for anyway (`remeasureHeights`) estimates such a node again
-     * from its widget height, which is a change of heights in CodeMirror's own cycle: it draws the spacers for the lines it does not draw,
-     * and the line numbers and its viewport from them. (Written into the map directly, the heights came outside that cycle, and each of
-     * those had to be made again by hand: soak seeds 1076 and 663, the numbers off their blocks by up to 58 px.)
-     * A line is then put back where it was on the screen (CodeMirror's own anchor does not hold through this: the probe kept the top
-     * line in 14 of 72 collapses, 43 with this): the line of `keep` (the block the action is about, which takes the focus), kept within
-     * the scroller, else the top line. (Anchored on the top line always, a collapse of everything scrolled back to it after the focus had
-     * brought the focused root into view, and the root left the page: e2e/ported/collapse-all-focus)
-     */
-    const seed = (changed: Iterable<BNode>, keep?: BNode | null): void => {
-      const vs = vsOf();
-      if (!vs || !vs.heightMap || !isBlockMode()) return;
-      const d = view.state.doc;
-      // (where things are before the measure moves them)
-      const sd = view.scrollDOM;
-      const atTop = Math.max(
-        0,
-        sd.getBoundingClientRect().top - view.documentTop
-      );
-      const k = keep ? byId(keep.id) : null;
-      const anchor = k
-        ? view.lineBlockAt(d.lineAt(k.from).from)
-        : view.lineBlockAtHeight(atTop);
-      // (how far below the scroller's top the anchor's line is to be: where it is now; a kept block is kept in the upper half of the scroller)
-      const below = k
-        ? Math.min(Math.max(anchor.top - atTop, 0), sd.clientHeight / 2)
-        : anchor.top - atTop;
-      let marked = false;
-      for (const r0 of changed) {
-        const r = byId(r0.id);
-        if (!r || !drawn(r)) continue;
-        if (renderer.has(r) && renderer.element(r).isConnected) continue; // (drawn: CodeMirror measures it)
-        const h = estimate(r);
-        if (!(h > 0)) continue;
-        const n = nodeAt(vs.heightMap as HNode, d.lineAt(r.from).from);
-        if (!("widgetHeight" in n)) {
-          // (a map that is not laid out this way: CodeMirror's own estimates stand, and the soak sees the count)
-          hstats.privateFailures++;
-          return;
-        }
-        n.widgetHeight = h;
-        n.outdated = true;
-        marked = true;
-      }
-      // (after the measure that takes the new heights; a dispatch is refused while CodeMirror updates)
-      if (marked && (sd.scrollTop > 0 || k))
-        afterMeasure(() =>
-          view.dispatch({
-            effects: EditorView.scrollIntoView(anchor.from, {
-              y: "start",
-              yMargin: below,
-            }),
-          })
-        );
-    };
-    return { estimate, learn, seed };
-  })();
-  renderer.estimate = heights.estimate;
   /** what the block editor needs of a state, beside the page's own extensions (`userComp`) */
   const ownExtensions = (): Extension[] => [
     historyComp.of(history()),
@@ -5162,7 +4456,7 @@ export function createBlockEditor(
     EditorView.updateListener.of((u) => {
       renderer.paintMarks(u.startState, u.state);
       if (u.heightChanged || u.viewportChanged || u.geometryChanged)
-        checkGutterLater();
+        heights.checkLater();
     }),
   ];
   view = new EditorView({
@@ -5193,9 +4487,6 @@ export function createBlockEditor(
           ),
           userEvent: "select.undo",
         });
-      // (a line next to a changed range that CodeMirror estimates again, and whose block did not change size, is not told about by the
-      // observer of the roots: its height is read again once the page is laid out)
-      if (isBlockMode() && snap) remeasureLater();
       const histTarget = historyTarget(trs);
       if (pendingCells.length) queueMicrotask(settleHistoryFocus);
       // what undo and redo say they undid or redid: the words of the edit ("changed 22"), kept in two stacks in step with the history
@@ -5252,6 +4543,7 @@ export function createBlockEditor(
       }
     },
   });
+  heights.attach(view);
   created = null; // (the editor has a view: the state it was made with is let go)
   createdText = null;
   renderer.attach({
@@ -5378,20 +4670,13 @@ export function createBlockEditor(
       view.dom,
       type,
       () => {
-        gutterRepairs = 0;
-        checkGutterLater();
+        heights.checkAfresh();
       },
       true
     );
   // a window resize or a page zoom wraps lines differently (a wrapped line gets taller or shorter) without any editor update: the heights
   // are read again and compared with the page, with a second look after the browser has settled
-  const onResize = (): void => {
-    if (gone) return;
-    gutterRepairs = 0;
-    remeasureHeights(true);
-    checkGutterLater();
-    retryCheckLater(true);
-  };
+  const onResize = (): void => heights.afterResize();
   const resizeWin = view.dom.ownerDocument.defaultView;
   resizeWin?.addEventListener("resize", onResize);
   let sizeWatch: ResizeObserver | null = null;
@@ -5587,8 +4872,8 @@ export function createBlockEditor(
       renderer.refreshComments(true);
       marks();
     }
-    remeasureHeights();
-    checkGutterLater();
+    heights.remeasure();
+    heights.checkLater();
   };
   Object.assign(ed, { setState });
   // (CodeMirror's `focus` and `hasFocus` are of its text; a block that has the focus is the editor's focus too)
@@ -5706,7 +4991,6 @@ export function createBlockEditor(
     }
   };
   listen(view.scrollDOM, "scroll", placePopup);
-  listen(view.scrollDOM, "scroll", checkDrawnLater);
   listen(view.dom, "focusin", ((e: FocusEvent) => {
     const n = renderer.nodeOf(e.target as Element);
     // focus came to a block that holds the one that had it (Left, Up, a click on the parent): its reader may not read an ancestor's label, so it is said
