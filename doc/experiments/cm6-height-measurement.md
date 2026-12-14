@@ -370,6 +370,50 @@ But it changes what a root is to CodeMirror: no `.cm-line` (every `:scope > .cm-
 
 The frame waits themselves: the A/B of 2026-12-07 and section 5 say they cost little and avoid repairs. Keep them until A has shown which detectors still fire.
 
+## Built (2026-12-13)
+
+The guard, F1 and A were built on this branch, in that order. The soak runs are all 1,800 Chromium sequences on the same seeds
+(`--batches 300 --field-min 0 --fresh --seed 1`), against soak A of section 6.
+
+|                             | soak A        | `inView` guard | + 6.44.3 | + height model |
+| --------------------------- | ------------- | -------------- | -------- | -------------- |
+| failures                    | 0             | 0              | 0        | 0              |
+| stale readings              | 54            | **0**          | 0        | 1              |
+| repairs (changed nothing)   | 18 (16)       | **0**          | 0        | 1 (0)          |
+| checks skipped, out of view |               | 408            | 421      | 406            |
+| measure loops that gave up  | (not counted) | (not counted)  | 10       | **4**          |
+
+- **The guard** (`9ab334d8`). Every stale reading and every repair in that soak came from an editor out of view. The repair path is
+  nearly idle now: what is left for it to do is the gutter, which is synced, not repaired.
+- **The give-up counter** (`45d7dbf9`). The soak runner counts CodeMirror's `console.warn` give-ups (`giveUps`).
+- **6.44.3** (`b9042baa`). It does not change collapse-all: the probe gave up 14 times in 72 calls, as on 6.43.15, in the same Scheme
+  cases. It did break something silently. 6.44 added `hasGap` to the private `MeasuredHeights`, so `feedUnmeasured`'s object made the
+  call throw, and its `catch` hid that. The browser suite and the soak passed regardless. Fixed in `643b625e`:
+  - one helper builds the object;
+  - a refusal is counted (`privateFailures`);
+  - a jest test makes the real call (`spec/height-map-private.test.ts`), with a root that spans lines. A one-line widget is not in
+    the map, and a plain-text gap never calls `hasGap`.
+- **The height model** (`cfa8e213`). The spike's way of seeding (heights written into the map with `updateHeight`) failed in the soak
+  in three ways, all from writing outside CodeMirror's update cycle:
+  1. Written after the collapse's transaction, or when the collapse changed nothing, the map moved under spacers that no update drew
+     again (seed 1076).
+  2. Written before it, the update saw no change of the total height. So it did not make its viewport lines again, and `lineBlockAt`
+     and the gutter answered from old tops (seed 663, 24 px).
+  3. Anchored on the top line, the scroll put back after the focus had brought the focused root into view took the root off the page
+     (`e2e/ported/collapse-all-focus`).
+
+  What was built does no writing of heights. A collapse replaces no decoration (`RootWidget.eq` is by id), so CodeMirror keeps each
+  line's node with the widget height it had when it was made. For each root whose height the collapse changes and that is not drawn,
+  the node gets the estimate as `widgetHeight` and is marked `outdated`. The measure the collapse asks for anyway estimates it again
+  from that, as a change of heights inside CodeMirror's own cycle, which draws everything else from it. The anchor stays, on the
+  focused block when there is one.
+
+  Probe (72 calls per engine): 14 give-ups → 0 in Chromium and WebKit, 4.07 → 3.36 rounds, no number off its block, top line kept in
+  43 (Chromium) and 35 (WebKit) of 72. `e2e/height-model` fails without the model in Scheme and passes with it.
+
+Still private: `widgetHeight` and `outdated` on the map's nodes and the branch layout `nodeAt` walks. `privateFailures` counts a node
+that is not laid out that way, and the soak shows it. The 4 give-ups left were not looked at.
+
 ## Reproducing
 
 - Probes: `node doc/experiments/cm6-height-measurement/probeN.cjs [chromium|webkit]` with `NODE_PATH=node_modules` and the demo served on
