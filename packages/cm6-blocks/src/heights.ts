@@ -341,10 +341,20 @@ export function createHeights(host: HeightHost) {
   // CodeMirror's own observer does not see it (the editor box has a fixed height, so the content's size does not change), and the gutter
   // would keep the old heights. Each drawn root is watched.
   let heightWatch: ResizeObserver | null = null;
+  let reseedTimer: ReturnType<typeof setTimeout> | null = null;
   if (typeof ResizeObserver !== "undefined") {
     heightWatch = new ResizeObserver((entries) => {
       if (host.gone()) return;
       for (const e of entries) model.learn(e.target as HTMLElement);
+      // (in a task of its own: the seed's scroll, made inside this callback, changed the watched elements before the observer had delivered
+      // its notes, "ResizeObserver loop completed with undelivered notifications", soak seed 1123)
+      if (model.takeReseed() && reseedTimer === null)
+        reseedTimer = setTimeout(() => {
+          reseedTimer = null;
+          if (host.gone() || !view) return;
+          model.seed(host.roots());
+          remeasureHeights();
+        }, 0);
       remeasureHeights();
     });
     renderer.watch = (el) => heightWatch?.observe(el);
@@ -378,6 +388,31 @@ export function createHeights(host: HeightHost) {
     let sLY = 0;
     let sNY = 0;
     let fitN = 0;
+    // (what the heights learned so far were measured at: the line height, and the width when lines wrap. Learned at another, they are
+    // forgotten: soak seed 1123 resized the editor narrow with wrapping on, learned one-line roots of 500 px there, and when it was made wider
+    // every root CodeMirror had not drawn was estimated from them, 95 px where they measure about 34: a scroll into them gave up)
+    let geometry: string | null = null;
+    const geometryOf = (): string =>
+      view.defaultLineHeight +
+      "/" +
+      (view.lineWrapping
+        ? Math.round(
+            Math.log(Math.max(view.contentDOM.clientWidth, 1)) / Math.log(1.05)
+          )
+        : "-");
+    // (an estimate reaches CodeMirror only when it builds a line: those it built before anything was measured keep the first guess. Once the
+    // fit has 4 roots, and again at 16, and at once when the layout changed, every root it has not drawn is given the new estimate (`seed`))
+    let reseedAt = 4;
+    let reseed = false;
+    const forget = (): void => {
+      known.clear();
+      sLL = sLN = sNN = sLY = sNY = 0;
+      fitN = 0;
+      foldSum = foldN = 0;
+      reseedAt = 4;
+      // (and the estimates CodeMirror holds now are of the old layout: even the source lines alone are nearer)
+      reseed = true;
+    };
     const blockCount = new WeakMap<BNode, number>();
     const blocksOf = (n: BNode): number => {
       let c = blockCount.get(n);
@@ -434,12 +469,21 @@ export function createHeights(host: HeightHost) {
       if (!line || !(id >= 0)) return;
       const n = byId(id);
       if (!n || !isTop(n)) return;
+      // (not during a drag: a finger's drag grows every gap and hole to a size a finger can hit, the roots 3 times their height, and the roots
+      // not drawn were estimated from that once it was over: a scroll into them gave up, soak seed 1202. They are learned again when the
+      // drag ends and they shrink back)
+      if (el.closest(".blocks-dragging")) return;
       const h = line.getBoundingClientRect().height / (view.scaleY || 1);
       if (!(h > 0)) return;
       // (ids of blocks that left the tree are dropped now and then, so that a long session does not keep them all)
       if (known.size > 4 * (host.roots().length + 64))
         for (const k of Array.from(known.keys()))
           if (!byId(parseInt(k, 10))) known.delete(k);
+      const g = geometryOf();
+      if (g !== geometry) {
+        if (geometry !== null) forget();
+        geometry = g;
+      }
       known.set(keyOf(n), h);
       // (a line can hold more than one root: a comment after a statement, statements CodeMirror draws on one line. Its height is the whole
       // line's, right for each root's own estimate (CodeMirror takes the highest widget of a line) but not for the fit, which it pulled
@@ -458,6 +502,10 @@ export function createHeights(host: HeightHost) {
         sLY += l * h;
         sNY += b * h;
         fitN++;
+        if (fitN === reseedAt) {
+          reseedAt = reseedAt === 4 ? 16 : Infinity;
+          reseed = true;
+        }
       }
     };
     /** the map's node of the line at `pos`: its branches hold a left part, maybe a line break, and a right part (CodeMirror's own layout) */
@@ -547,7 +595,13 @@ export function createHeights(host: HeightHost) {
           })
         );
     };
-    return { estimate, learn, seed };
+    /** the estimates have changed enough that the roots not drawn are to be given them again (once: the flag is cleared) */
+    const takeReseed = (): boolean => {
+      const r = reseed;
+      reseed = false;
+      return r;
+    };
+    return { estimate, learn, seed, takeReseed };
   })();
   renderer.estimate = model.estimate;
   return {
@@ -578,6 +632,8 @@ export function createHeights(host: HeightHost) {
     destroy(): void {
       if (retryTimer !== null) clearTimeout(retryTimer);
       retryTimer = null;
+      if (reseedTimer !== null) clearTimeout(reseedTimer);
+      reseedTimer = null;
       if (judgeTimer !== null) clearTimeout(judgeTimer);
       judgeTimer = null;
       heightWatch?.disconnect();
