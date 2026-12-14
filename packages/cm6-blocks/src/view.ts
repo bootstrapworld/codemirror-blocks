@@ -143,6 +143,10 @@ export class RootWidget extends WidgetType {
   ignoreEvent(): boolean {
     return true;
   }
+  /** what CodeMirror's height map holds for this root while it is not drawn: without it a root counts as one line of text, 5 to 6 times too low */
+  get estimatedHeight(): number {
+    return this.renderer.estimate ? this.renderer.estimate(this.node) : -1;
+  }
   destroy(dom: HTMLElement): void {
     /* the renderer owns the element. CodeMirror builds the new widget of the same node (which takes the same element, and watches it) before it
        destroys the old one: the element is let go only if it is not in the page when the update is over */
