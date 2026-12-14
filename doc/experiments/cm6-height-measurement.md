@@ -440,6 +440,37 @@ reads the lines in it, and what it finds sets off more checks. A frame is the ch
 A request made during CodeMirror's measure loop (our update listener runs inside it) adds a round to that loop. That is a second reason
 not to call `requestMeasure` straight from the listener.
 
+### Six more workarounds removed; the height code moved to `src/heights.ts`
+
+Each workaround written for 6.43 was switched off in a copy of the demo and run against the soak-regressions, height, line-number and
+collapse tests (98), on 6.44.3 and on 6.43.15. All passed with any one of them off, on both versions. The only failure was seed 4800132 on
+6.43.15, which was `feedUnmeasured`'s. So the recorded sequences no longer reproduce what these workarounds were added for, on either
+version: the tests are no evidence either way, and the soak had to decide.
+
+| Soak (1,800 sequences per engine, same seeds)      | Chromium                                            | WebKit                                                                   |
+| -------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------ |
+| all seven off (the six below and the gutter check) | 0 failures                                          | 1 failure: seed 546, line numbers 66 px off after a measure loop gave up |
+| the six off, the gutter check on                   | 0 failures; stale heights found 1 time (baseline 1) | 0 failures; stale heights found 3 times (baseline 2)                     |
+
+Seed 546 failed 3 in 3 replays with the gutter check off and passed 3 in 3 with it on. Removed: the "refresh" re-measure after a resize
+(6.44.0 fixed "the editor could miss changes in its width"), `fixGaps`, `fixGutterMin`, `remeasureLater` (marked "STILL NEEDED" on 6.43),
+`checkDrawnLater` and `redrawIfUndrawn` with the private `docView.lineAt`. `lezer-view.ts` lost 250 lines and 8 of its 15
+`requestAnimationFrame` calls.
+
+The rest of the height code (counters, re-measure, gutter check, estimate model, the observer of drawn roots) moved to `src/heights.ts`
+(`createHeights(host)`); `lezer-view.ts` reaches it through `remeasure`, `checkLater`, `checkAfresh`, `afterResize`, `seed`, `attach`
+and `destroy`.
+
+Private CodeMirror state still used, all but one in `heights.ts`:
+
+| What                                         | Where                                                       | Why                                                                                  | Way out                                                                   |
+| -------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `updateState`                                | `afterMeasure`, `interact.ts`, one place in `lezer-view.ts` | not dispatching inside an update                                                     | none public                                                               |
+| `viewState.mustMeasureContent`               | `remeasure`                                                 | re-read the line heights after a change CodeMirror cannot see                        | not tried: whether `requestMeasure()` alone is enough on 6.44             |
+| `viewState.viewports`                        | `heightsStale`                                              | compare only the lines CodeMirror measures (the selection's extra viewport included) | not tried: `view.viewport` alone                                          |
+| the gutter plugin's `syncGutters`            | the gutter check's redraw                                   | the gutter after a measure loop gave up (seed 546)                                   | an upstream report: a loop that gives up leaves the gutter on old heights |
+| height-map nodes' `widgetHeight`, `outdated` | `seed`                                                      | estimates of undrawn roots after a collapse                                          | upstream: `HeightMapText.replace` keeps the old height                    |
+
 ## Reproducing
 
 - Probes: `node doc/experiments/cm6-height-measurement/probeN.cjs [chromium|webkit]` with `NODE_PATH=node_modules` and the demo served on
