@@ -471,6 +471,11 @@ Private CodeMirror state still used, all but one in `heights.ts`:
 | the gutter plugin's `syncGutters`            | the gutter check's redraw                                   | the gutter after a measure loop gave up (seed 546)                                   | an upstream report: a loop that gives up leaves the gutter on old heights |
 | height-map nodes' `widgetHeight`, `outdated` | `seed`                                                      | estimates of undrawn roots after a collapse                                          | upstream: `HeightMapText.replace` keeps the old height                    |
 
+**Tried 2026-12-14.** `viewState.viewports` → `view.viewport`: 0 failures in 1,800 sequences per engine, stale heights found 0 and 1
+times, so it was replaced. `mustMeasureContent` → a plain `requestMeasure()`: 2 failures in Chromium (seeds 545 and 1270, roots in the
+viewport with no element after a measure loop gave up), 6 in 6 on replay with that change alone. The flag stays. CodeMirror 6.44 sets
+it itself when its observer sees the content change (`processRecords`), but not for every change our blocks make.
+
 ## Reproducing
 
 - Probes: `node doc/experiments/cm6-height-measurement/probeN.cjs [chromium|webkit]` with `NODE_PATH=node_modules` and the demo served on
