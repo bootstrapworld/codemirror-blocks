@@ -84,6 +84,9 @@ export function createHeights(host: HeightHost) {
     outOfView: 0,
     privateFailures: 0,
   };
+  // (the private flag stays. CodeMirror 6.44 sets it itself when its observer sees the content's DOM change, but a plain `requestMeasure`
+  // without it was tried (2026-12-14): soak seeds 545 and 1270 (Chromium) failed 6 in 6, roots in the viewport with no element after a
+  // measure loop gave up)
   const remeasureHeights = (): void => {
     hstats.remeasures++;
     (
@@ -157,12 +160,9 @@ export function createHeights(host: HeightHost) {
    * block laid out again after a drop, with nothing that told the measure loop: soak seed 9057, `lineWrapping` on, a gutter 5 px off
    * for every line below the block, the numbers and the lines each drawn from a different height until the next scroll).
    */
-  const viewportsOf = (): { from: number; to: number }[] =>
-    (
-      view as unknown as {
-        viewState: { viewports?: { from: number; to: number }[] };
-      }
-    ).viewState.viewports ?? [view.viewport];
+  // (the main viewport only: lines CodeMirror draws for a far selection are not compared. Its private list of viewports was used until
+  // 2026-12-14; without it, 0 failures in 1,800 sequences per engine, and as many stale heights found)
+  const viewportsOf = (): { from: number; to: number }[] => [view.viewport];
   const heightsStale = (): boolean => {
     const t0 = performance.now();
     const r = heightsStaleUntimed();
