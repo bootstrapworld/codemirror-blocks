@@ -86,6 +86,8 @@ export class Renderer {
   /** a root's element is drawn / taken out of the page: the editor watches its height (see `heightWatch` in lezer-view.ts) */
   watch?: (el: HTMLElement) => void;
   unwatch?: (el: HTMLElement) => void;
+  /** the height CodeMirror should assume for a root it has not drawn (`RootWidget.estimatedHeight`; see `heights` in lezer-view.ts), -1 for its own */
+  estimate?: (node: BNode) => number;
   /** the element of a drawn block, by the block's id (a block that an edit copies keeps its id, and its element) */
   private els = new Map<number, HTMLElement>();
   /** the node each element was built for (the editor's own renderer asks its store for the current one instead) */

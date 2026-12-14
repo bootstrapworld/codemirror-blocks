@@ -211,7 +211,7 @@ export interface HeightStats {
   falsePositives: number;
   /** repairs after which `heightsStale` still said stale (the repair did not help) */
   stillStale: number;
-  /** of the `stillStale` ones, those where the page was no longer stale 1 s after (a lag, e.g. a window resize at a high devicePixelRatio) and those where it still was */
+  /** of the `stillStale` ones, those where the page was no longer stale 1 s after (a lag) and those where it still was */
   stillStaleHealed: number;
   stillStaleNever: number;
   /** checks that found something to repair (stale heights, or a gutter that disagrees with the lines) and did not, because `gutterRepairs` had reached its cap of 2 */
@@ -222,6 +222,14 @@ export interface HeightStats {
   gutterSyncs: number;
   /** spacers for the lines CodeMirror does not draw that were set to the height of the lines they stand for */
   gapFixes: number;
+  /**
+   * checks skipped because the editor is not in view (`view.inView`): CodeMirror measures nothing then, by design, so the page's lines
+   * always disagree with its heights. Before this guard such an editor (0 px high, below a narrow zoomed window whose toolbar fills it) made
+   * most of the soak's stale readings and nearly all of its repairs, none of which changed a height (doc/experiments/cm6-height-measurement.md)
+   */
+  outOfView: number;
+  /** CodeMirror's private height map refused a height given to it (`measuredHeights`): a CodeMirror whose internals changed (6.44 did) */
+  privateFailures: number;
 }
 
 /** the id of a block, and the place it had (one step per level, from the program): what is held across an edit instead of the node */
@@ -698,6 +706,22 @@ const isTop = (n: BNode): boolean =>
 const drawn = (n: BNode): boolean =>
   n.kind !== "error" &&
   !((n as BlockNode).t === (n as BlockNode).f && isTop(n));
+/**
+ * What CodeMirror's private `HeightMap.updateHeight` takes as measured heights (its `MeasuredHeights`): the heights of the lines from `from`
+ * on, taken one by one. 6.44 added `hasGap` (a line that crosses a gap is still an estimate): none here, every height is the page's.
+ * `spec/height-map-private.test.ts` runs the call against the CodeMirror installed, so that a change of this private shape fails a test.
+ */
+export function measuredHeights(from: number, heights: number[]) {
+  return {
+    from,
+    heights,
+    index: 0,
+    get more() {
+      return this.index < this.heights.length;
+    },
+    hasGap: () => false,
+  };
+}
 const widgetNode = (d: Decoration): BNode => (d.spec.widget as RootWidget).node;
 const count = (n: BNode): number => {
   let c = 0;
@@ -797,6 +821,8 @@ export function createBlockEditor(
     cappedStale: 0,
     gutterSyncs: 0,
     gapFixes: 0,
+    outOfView: 0,
+    privateFailures: 0,
   };
   /**
    * `refresh` also has CodeMirror measure its line height and character width again ("refresh" is its own flag for it): after a zoom or a
@@ -941,19 +967,17 @@ export function createBlockEditor(
       const b = view.lineBlockAt(pos);
       const h = el.getBoundingClientRect().height / (view.scaleY || 1);
       if (b.height === 0 || !(h > 0) || Math.abs(h - b.height) <= 1) continue;
-      const m = {
-        from: pos,
-        heights: [h],
-        index: 0,
-        get more() {
-          return this.index < this.heights.length;
-        },
-      };
       try {
-        vs.heightMap.updateHeight(vs.heightOracle, 0, false, m);
+        vs.heightMap.updateHeight(
+          vs.heightOracle,
+          0,
+          false,
+          measuredHeights(pos, [h])
+        );
         fed = true;
       } catch (_) {
-        // (a CodeMirror whose height map is not this one: the line stays as it was)
+        // (a CodeMirror whose height map is not this one: the line stays as it was, and the soak sees the count)
+        hstats.privateFailures++;
       }
     }
     return fed;
@@ -1083,7 +1107,8 @@ export function createBlockEditor(
         key: repairedKey,
         read: () => ({
           same: heightSignature() === before,
-          stale: heightsStaleUntimed(),
+          // (an editor that went out of view since the repair: CodeMirror stopped measuring it, which says nothing of the repair)
+          stale: view.inView && heightsStaleUntimed(),
         }),
         write: ({ same, stale }) => {
           if (gone) return;
@@ -1146,13 +1171,20 @@ export function createBlockEditor(
       if (gone) return;
       view.requestMeasure({
         key: gutterKey,
-        read: () => heightsStale(),
+        read: () => view.inView && heightsStale(),
         write: (heightsOld) => runGutterCheck(heightsOld),
       });
     });
   };
   const runGutterCheck = (heightsOld: boolean): void => {
     if (gone) return;
+    // (an editor nobody can see is not measured by CodeMirror: nothing to compare, nothing a repair could change. It is checked again when
+    // it comes back: a resize, a scroll or an update that moves the viewport or the heights calls the check)
+    if (!view.inView) {
+      hstats.outOfView++;
+      gutterRepairs = 0;
+      return;
+    }
     hstats.checks++;
     feedUnmeasured();
     if (fixGaps()) hstats.gapFixes++;
@@ -4369,7 +4401,20 @@ export function createBlockEditor(
       let holder: BNode | null = null;
       for (let c: BNode | null = f; c; c = parentOfN(c))
         if (foldable(c)) holder = c;
+      // (the roots whose height this changes: those that hold a block whose collapse changes)
+      const changed = new Set<number>();
+      for (const n of every)
+        if (renderer.isCollapsed(n) !== on) {
+          // (up to the root: the program above it is no root)
+          let r: BNode | null = n;
+          while (r && !isTop(r)) r = parentOfN(r);
+          if (r) changed.add(r.id);
+        }
       renderer.setCollapsedMany(every, on);
+      heights.seed(
+        liveValue().roots.filter((r) => changed.has(r.id)),
+        holder
+      );
       remeasureHeights();
       const h = holder ? byId(holder.id) : null;
       if (h) ed.focusDrawn(h);
@@ -4380,6 +4425,7 @@ export function createBlockEditor(
         if (foldable(n)) many.push(n);
       });
       renderer.setCollapsedMany(many, on);
+      heights.seed([root], root);
       remeasureHeights();
       const f = isBlockMode() ? ed.focusedNode() : null; // (in text mode no block has the focus; the reader throws)
       if (on && f) ed.focusDrawn(root);
@@ -4994,12 +5040,169 @@ export function createBlockEditor(
   // would keep the old heights. Each drawn root is watched.
   let heightWatch: ResizeObserver | null = null;
   if (typeof ResizeObserver !== "undefined") {
-    heightWatch = new ResizeObserver(() => {
-      if (!gone) remeasureHeights();
+    heightWatch = new ResizeObserver((entries) => {
+      if (gone) return;
+      for (const e of entries) heights.learn(e.target as HTMLElement);
+      remeasureHeights();
     });
     renderer.watch = (el) => heightWatch?.observe(el);
     renderer.unwatch = (el) => heightWatch?.unobserve(el);
   }
+  /**
+   * The heights of the roots, for CodeMirror's height map (doc/experiments/cm6-height-measurement.md). A root is one line to CodeMirror, and a
+   * line it has not drawn is estimated from its text: one line of text for a root, 5 to 6 times too low on average. Its measure loop then finds
+   * the truth a viewport at a time, and a collapse of everything in a long document makes it give up ("Viewport failed to stabilize": the
+   * update of its last round is dropped). So each root says how high it is (`RootWidget.estimatedHeight`): the last height measured for
+   * it in that collapse state, else its source lines times the ratio learned from the roots measured so far.
+   * An estimate reaches the map only when a line is built again (a text change, or a refresh after a zoom). A collapse or an expand changes no
+   * text, and CodeMirror keeps a line's old height through a decoration change of the same length (`HeightMapText.replace`; reproduced in plain
+   * CodeMirror, still so in 6.44.3), so the heights of the roots it has not drawn are written into its map then (`seed`), with the same private
+   * call `feedUnmeasured` makes, and the line at the top of the scroller is kept where it was. Without that call the estimates are off too:
+   * alone they made things worse (the drawn roots right, the others stale).
+   */
+  const heights = (() => {
+    const vsOf = () =>
+      (view as unknown as { viewState?: { heightMap?: unknown } }).viewState;
+    /** the last height of each root's line, by id and collapse state (px, unscaled) */
+    const known = new Map<string, number>();
+    // (running sums of height / (source lines x line height), for roots never drawn, and of the heights of collapsed roots)
+    let ratioSum = 0;
+    let ratioN = 0;
+    let foldSum = 0;
+    let foldN = 0;
+    const keyOf = (n: BNode): string =>
+      n.id + (renderer.isCollapsed(n) ? "c" : "");
+    const linesOf = (n: BNode): number => {
+      const d = view.state.doc;
+      const a = Math.min(n.from, d.length);
+      return (
+        d.lineAt(Math.min(Math.max(n.to, a), d.length)).number -
+        d.lineAt(a).number +
+        1
+      );
+    };
+    const usable = (): boolean => !!vsOf()?.heightMap;
+    /** the height of a root's line as it is now (collapsed or not) */
+    const estimate = (node: BNode): number => {
+      // (while the view is made, CodeMirror's own estimate: it measures the line height on its first look and builds the map again then)
+      if (!view || !usable()) return -1;
+      // (CodeMirror also asks the widgets of decorations it is comparing, whose node can be a copy from a state that is gone: the root is
+      // looked up by id in the current state, whose positions are the ones of the text being measured)
+      const n = byId(node.id);
+      const k = known.get(keyOf(n ?? node));
+      if (k !== undefined) return k;
+      if (!n) return -1;
+      const lh = view.defaultLineHeight;
+      if (renderer.isCollapsed(n)) return foldN ? foldSum / foldN : lh * 1.5;
+      return Math.max(lh, linesOf(n) * lh * (ratioN ? ratioSum / ratioN : 2));
+    };
+    /** a root's element changed size: the height of its line is what CodeMirror will hold for it when it is not drawn */
+    const learn = (el: HTMLElement): void => {
+      if (!view || !el.isConnected) return;
+      const line = el.closest(".cm-line");
+      const id = Number(el.getAttribute("data-id"));
+      if (!line || !(id >= 0)) return;
+      const n = byId(id);
+      if (!n || !isTop(n)) return;
+      const h = line.getBoundingClientRect().height / (view.scaleY || 1);
+      if (!(h > 0)) return;
+      // (ids of blocks that left the tree are dropped now and then, so that a long session does not keep them all)
+      if (known.size > 4 * (liveValue().roots.length + 64))
+        for (const k of Array.from(known.keys()))
+          if (!byId(parseInt(k, 10))) known.delete(k);
+      known.set(keyOf(n), h);
+      if (renderer.isCollapsed(n)) {
+        foldSum += h;
+        foldN++;
+      } else {
+        ratioSum += h / (linesOf(n) * view.defaultLineHeight);
+        ratioN++;
+      }
+    };
+    /** the map's node of the line at `pos`: its branches hold a left part, maybe a line break, and a right part (CodeMirror's own layout) */
+    type HNode = {
+      left?: HNode;
+      right?: HNode;
+      length: number;
+      break?: number;
+      outdated: boolean;
+      widgetHeight?: number;
+    };
+    const nodeAt = (map: HNode, pos: number): HNode => {
+      let n = map;
+      let off = 0;
+      while (n.left && n.right) {
+        const rs = off + n.left.length + (n.break ?? 0);
+        if (pos < rs) n = n.left;
+        else {
+          off = rs;
+          n = n.right;
+        }
+      }
+      return n;
+    };
+    /**
+     * After a collapse or an expand (`changed`: the roots whose height it changes): the roots CodeMirror does not draw get their new heights
+     * from CodeMirror itself. A collapse replaces no decoration (a root's widget is the same widget: `RootWidget.eq`), so CodeMirror's map
+     * keeps each line as it was, with the widget height it had when it was made. Each such line's node is given the root's estimate as its
+     * widget height and marked out of date; the measure that the collapse asks for anyway (`remeasureHeights`) estimates such a node again
+     * from its widget height, which is a change of heights in CodeMirror's own cycle: it draws the spacers for the lines it does not draw,
+     * and the line numbers and its viewport from them. (Written into the map directly, the heights came outside that cycle, and each of
+     * those had to be made again by hand: soak seeds 1076 and 663, the numbers off their blocks by up to 58 px.)
+     * A line is then put back where it was on the screen (CodeMirror's own anchor does not hold through this: the probe kept the top
+     * line in 14 of 72 collapses, 43 with this): the line of `keep` (the block the action is about, which takes the focus), kept within
+     * the scroller, else the top line. (Anchored on the top line always, a collapse of everything scrolled back to it after the focus had
+     * brought the focused root into view, and the root left the page: e2e/ported/collapse-all-focus)
+     */
+    const seed = (changed: Iterable<BNode>, keep?: BNode | null): void => {
+      const vs = vsOf();
+      if (!vs || !vs.heightMap || !isBlockMode()) return;
+      const d = view.state.doc;
+      // (where things are before the measure moves them)
+      const sd = view.scrollDOM;
+      const atTop = Math.max(
+        0,
+        sd.getBoundingClientRect().top - view.documentTop
+      );
+      const k = keep ? byId(keep.id) : null;
+      const anchor = k
+        ? view.lineBlockAt(d.lineAt(k.from).from)
+        : view.lineBlockAtHeight(atTop);
+      // (how far below the scroller's top the anchor's line is to be: where it is now; a kept block is kept in the upper half of the scroller)
+      const below = k
+        ? Math.min(Math.max(anchor.top - atTop, 0), sd.clientHeight / 2)
+        : anchor.top - atTop;
+      let marked = false;
+      for (const r0 of changed) {
+        const r = byId(r0.id);
+        if (!r || !drawn(r)) continue;
+        if (renderer.has(r) && renderer.element(r).isConnected) continue; // (drawn: CodeMirror measures it)
+        const h = estimate(r);
+        if (!(h > 0)) continue;
+        const n = nodeAt(vs.heightMap as HNode, d.lineAt(r.from).from);
+        if (!("widgetHeight" in n)) {
+          // (a map that is not laid out this way: CodeMirror's own estimates stand, and the soak sees the count)
+          hstats.privateFailures++;
+          return;
+        }
+        n.widgetHeight = h;
+        n.outdated = true;
+        marked = true;
+      }
+      // (after the measure that takes the new heights; a dispatch is refused while CodeMirror updates)
+      if (marked && (sd.scrollTop > 0 || k))
+        afterMeasure(() =>
+          view.dispatch({
+            effects: EditorView.scrollIntoView(anchor.from, {
+              y: "start",
+              yMargin: below,
+            }),
+          })
+        );
+    };
+    return { estimate, learn, seed };
+  })();
+  renderer.estimate = heights.estimate;
   /** what the block editor needs of a state, beside the page's own extensions (`userComp`) */
   const ownExtensions = (): Extension[] => [
     historyComp.of(history()),

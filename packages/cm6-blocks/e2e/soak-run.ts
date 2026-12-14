@@ -109,9 +109,16 @@ export async function runChromium(
   page.setDefaultTimeout(actionMs);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(`uncaught: ${e.message}`));
+  // (CodeMirror's measure loop gives up with a console.warn, which is no failure: it is counted with the height check's counters)
+  let giveUps = 0;
   page.on("console", (m) => {
     if (m.type() === "error" && !/Failed to load resource/.test(m.text()))
       errors.push(`console.error: ${m.text().slice(0, 300)}`);
+    else if (
+      m.type() === "warning" &&
+      /Measure loop restarted|Viewport failed to stabilize/.test(m.text())
+    )
+      giveUps++;
   });
   let cdp: CDPSession | null = null;
   // (the options the editor is created with: a `resize` that switches line wrapping makes it again)
@@ -121,6 +128,7 @@ export async function runChromium(
       o.onHeightStats(
         await page
           .evaluate(() => (window as any).demo.ed.heightStats())
+          .then((h) => (h ? { ...h, giveUps } : h))
           .catch(() => null)
       );
     // (WebKit: after some real mouse drags (a press that starts on the text, not on a block, and ends on a gap) the page keeps working but
