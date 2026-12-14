@@ -1680,10 +1680,15 @@ export function attachInteraction(ed: EditorInternals): {
     tdrag?.ghost?.remove();
     tdrag?.mark?.classList.remove("blocks-drop-target", "blocks-drop-replace");
     showDropLine(null);
+    const grown = !!tdrag?.on && !!tdrag.touch;
     dom.classList.remove("blocks-dragging");
     dom.classList.remove("blocks-touch-drag");
     markHoles(false);
     tdrag = null;
+    // (a finger's drag grew every gap and hole, and CodeMirror measured the lines it drew at that size: those it no longer draws kept the
+    // grown heights, 3 times their own, and a scroll into them gave up (a block's drag, soak seed 1202). They are given their estimates
+    // again)
+    if (grown) ed.reseedHeights();
     doc.removeEventListener("contextmenu", noScroll, true);
     doc.removeEventListener("selectstart", noScroll, true);
     doc.removeEventListener("pointermove", tMove, true);
@@ -1846,6 +1851,7 @@ export function attachInteraction(ed: EditorInternals): {
     }
   }
   function clearDrag(): void {
+    const grown = !!drag?.on && drag.touch;
     if (!tdrag?.on) auto.stop();
     if (drag?.timer) clearTimeout(drag.timer);
     doc.removeEventListener("contextmenu", noScroll, true);
@@ -1861,6 +1867,7 @@ export function attachInteraction(ed: EditorInternals): {
     showDropLine(null);
     dom.classList.remove("blocks-dragging");
     drag = null;
+    if (grown) ed.reseedHeights(); // (as after a template's drag: see tdone)
     doc.removeEventListener("pointermove", onMove, true);
     doc.removeEventListener("pointerup", onUp, true);
     doc.removeEventListener("pointercancel", onCancel, true);

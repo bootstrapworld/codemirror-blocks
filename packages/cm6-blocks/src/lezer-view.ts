@@ -78,6 +78,8 @@ import {
 import { Renderer } from "./render";
 import { createHeights, type HeightStats } from "./heights";
 export type { HeightStats } from "./heights";
+/** the classes a drag puts on the editor (interact.ts): kept when CodeMirror writes its class attribute again */
+const DRAG_CLASSES = ["blocks-dragging", "blocks-touch-drag"];
 import { RootWidget } from "./view";
 import { attachInteraction } from "./interact";
 import type { Search } from "./search";
@@ -334,6 +336,8 @@ export interface EditorInternals extends BlockEditor {
   isAttachedComment(node: BNode): boolean;
   /** a block's height changed without a document change (an edit box opened or closed): tell CodeMirror to read the line heights again (the gutter's) */
   remeasureHeights(): void;
+  /** the roots CodeMirror does not draw are given their estimates again: after a finger's drag, whose grown gaps it measured (heights.ts `seed`) */
+  reseedHeights(): void;
   /** the block a comment written for `node` goes with: the outermost block that starts where `node` does and is first on its line */
   commentHost(node: BNode): BNode;
 
@@ -2156,6 +2160,13 @@ export function createBlockEditor(
     EditorView.editorAttributes.of({
       class: table.lang ? `blocks-lang-${table.lang}` : "",
     }),
+    // (a drag puts its classes on the editor itself (interact.ts): CodeMirror writes the whole class attribute again when its own classes
+    // change, as when the editor takes the focus, and dropped them in the middle of a finger's drag. The gaps it had grown to a finger's size
+    // shrank back 23 ms after they grew, and the line heights it had just measured were wrong twice: soak seed 1202, a long press whose
+    // measure loop gave up. The classes the editor has when CodeMirror writes are kept)
+    EditorView.editorAttributes.of((v) => ({
+      class: DRAG_CLASSES.filter((c) => v.dom.classList.contains(c)).join(" "),
+    })),
     EditorView.contentAttributes.of({
       role: "tree",
       "aria-label": "program",
@@ -3711,6 +3722,10 @@ export function createBlockEditor(
     commentOf: (n) => commentOf(n),
     isAttachedComment: (n) => isAttached(n),
     remeasureHeights: () => heights.remeasure(),
+    reseedHeights: () => {
+      heights.seed(liveValue().roots);
+      heights.remeasure();
+    },
     commentHost(n) {
       if (commentOf(n)) return n; // (a block that has a comment already is where it is edited, wherever it stands on its line)
       let c = n;
