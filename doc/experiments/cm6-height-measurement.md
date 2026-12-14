@@ -414,6 +414,32 @@ The guard, F1 and A were built on this branch, in that order. The soak runs are 
 Still private: `widgetHeight` and `outdated` on the map's nodes and the branch layout `nodeAt` walks. `privateFailures` counts a node
 that is not laid out that way, and the soak shows it. The 4 give-ups left were not looked at.
 
+### Later the same day: `feedUnmeasured` removed, frame waits kept
+
+**`feedUnmeasured` is gone.** It gave CodeMirror the heights of drawn lines that belong to no viewport (an empty line beside the
+viewport the selection keeps after an undo). CodeMirror 6.44.0 measures those lines itself ("Avoid continuing with stale height
+data…", and the `gaps` of its measured heights). With it switched off, `soak-regressions` seed 4800132 (WebKit) fails 10 in 10 on
+6.43.15 ("the line at 8418 is 19.5 px high, CodeMirror holds 25.5") and passes 10 in 10 on 6.44.3. Seed 5002643 passes 6 × 6 on 6.44.3.
+`estimatedHeight` has nothing to do with it: those lines are text, not widgets. One private call fewer: `viewState.heightMap.updateHeight`.
+
+**The frame waits stay.** `remeasureLater`, `afterRepair`, `checkGutterLater` and `checkDrawnLater` wait a frame, then a keyed
+`requestMeasure`. Two replacements were tried, on the same seeds (1,800 sequences per engine):
+
+|                                               | A: frame, then measure (kept) | B: measure at once (from a microtask) | C: a measure round that only waits, then the measure |
+| --------------------------------------------- | ----------------------------- | ------------------------------------- | ---------------------------------------------------- |
+| failures, Chromium / WebKit                   | 0 / 0                         | 0 / 0                                 | 0 / not run                                          |
+| height checks, Chromium                       | 45,815                        | 69,758                                | 70,787                                               |
+| stale reads (all repaired), Chromium / WebKit | 1 / 2                         | 18 / 16                               | 5 / –                                                |
+| refused by the cap, Chromium                  | 471                           | 897                                   | 943                                                  |
+| measure loops that gave up, Chromium          | 4                             | 4                                     | 5                                                    |
+
+B is the 2026-12-07 result again, so the out-of-view guard did not change it: the check reads before CodeMirror's own next measure
+and repairs what that measure would have put right. C keeps the timing but not the cost. A measure round is not an idle wait: CodeMirror
+reads the lines in it, and what it finds sets off more checks. A frame is the cheaper wait.
+
+A request made during CodeMirror's measure loop (our update listener runs inside it) adds a round to that loop. That is a second reason
+not to call `requestMeasure` straight from the listener.
+
 ## Reproducing
 
 - Probes: `node doc/experiments/cm6-height-measurement/probeN.cjs [chromium|webkit]` with `NODE_PATH=node_modules` and the demo served on

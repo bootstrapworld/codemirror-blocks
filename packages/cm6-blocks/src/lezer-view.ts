@@ -228,7 +228,7 @@ export interface HeightStats {
    * most of the soak's stale readings and nearly all of its repairs, none of which changed a height (doc/experiments/cm6-height-measurement.md)
    */
   outOfView: number;
-  /** CodeMirror's private height map refused a height given to it (`measuredHeights`): a CodeMirror whose internals changed (6.44 did) */
+  /** CodeMirror's private height map was not the shape `heights.seed` marks (a CodeMirror whose internals changed): the line keeps its old height */
   privateFailures: number;
 }
 
@@ -706,22 +706,6 @@ const isTop = (n: BNode): boolean =>
 const drawn = (n: BNode): boolean =>
   n.kind !== "error" &&
   !((n as BlockNode).t === (n as BlockNode).f && isTop(n));
-/**
- * What CodeMirror's private `HeightMap.updateHeight` takes as measured heights (its `MeasuredHeights`): the heights of the lines from `from`
- * on, taken one by one. 6.44 added `hasGap` (a line that crosses a gap is still an estimate): none here, every height is the page's.
- * `spec/height-map-private.test.ts` runs the call against the CodeMirror installed, so that a change of this private shape fails a test.
- */
-export function measuredHeights(from: number, heights: number[]) {
-  return {
-    from,
-    heights,
-    index: 0,
-    get more() {
-      return this.index < this.heights.length;
-    },
-    hasGap: () => false,
-  };
-}
 const widgetNode = (d: Decoration): BNode => (d.spec.widget as RootWidget).node;
 const count = (n: BNode): number => {
   let c = 0;
@@ -932,56 +916,6 @@ export function createBlockEditor(
         viewState: { viewports?: { from: number; to: number }[] };
       }
     ).viewState.viewports ?? [view.viewport];
-  /**
-   * An empty line next to the viewport the selection keeps drawn far from the scrolled one (the first line before it, the last after it:
-   * soak seeds 4800132 and 5002643, WebKit, right after an undo that put the selection there) is drawn but belongs to no viewport, and
-   * CodeMirror measures only the lines of its viewports: the height it holds for it is its estimate (an empty line is estimated taller than
-   * it is here), and no re-measure changes that until the line is scrolled to. The heights of such lines are given to its height map as
-   * a measure of those lines would (its own `MeasuredHeights`: from, the heights, and a count), and the gutter is drawn from them again.
-   */
-  const feedUnmeasured = (): boolean => {
-    const vs = (view as unknown as { viewState: unknown }).viewState as {
-      heightMap?: {
-        updateHeight(
-          o: unknown,
-          off: number,
-          force: boolean,
-          m: unknown
-        ): unknown;
-      };
-      heightOracle?: unknown;
-    };
-    if (!vs.heightMap || !vs.heightOracle) return false;
-    const vps = viewportsOf();
-    let fed = false;
-    for (const el of Array.from(
-      view.contentDOM.querySelectorAll(":scope > .cm-line")
-    ) as HTMLElement[]) {
-      let pos: number;
-      try {
-        pos = view.posAtDOM(el, 0);
-      } catch (_) {
-        continue;
-      }
-      if (vps.some((v) => pos >= v.from && pos <= v.to)) continue;
-      const b = view.lineBlockAt(pos);
-      const h = el.getBoundingClientRect().height / (view.scaleY || 1);
-      if (b.height === 0 || !(h > 0) || Math.abs(h - b.height) <= 1) continue;
-      try {
-        vs.heightMap.updateHeight(
-          vs.heightOracle,
-          0,
-          false,
-          measuredHeights(pos, [h])
-        );
-        fed = true;
-      } catch (_) {
-        // (a CodeMirror whose height map is not this one: the line stays as it was, and the soak sees the count)
-        hstats.privateFailures++;
-      }
-    }
-    return fed;
-  };
   const heightsStale = (): boolean => {
     const t0 = performance.now();
     const r = heightsStaleUntimed();
@@ -1001,7 +935,7 @@ export function createBlockEditor(
       } catch (_) {
         continue;
       }
-      // (a line that no viewport holds is not measured by CodeMirror, whatever is asked of it: `feedUnmeasured` is what sets its height)
+      // (a line that no viewport holds is not one the heights of the viewports say anything about: CodeMirror 6.44 measures it itself)
       if (!vps.some((v) => pos >= v.from && pos <= v.to)) continue;
       const b = view.lineBlockAt(pos);
       if (b.height === 0) continue;
@@ -1157,8 +1091,7 @@ export function createBlockEditor(
   /**
    * The check itself, two frames after the call (one of its own, then a measure round of CodeMirror's, keyed so that a check is pending at
    * most once). The read phase holds what is a read of the lines (are the heights CodeMirror holds older than the page); the write phase,
-   * which comes after the round's own update of the page, fixes what needs no update (the gaps, the minimum height of the gutters, the
-   * heights of the lines no viewport holds) and compares the gutter's numbers with the lines; a repair that asks CodeMirror for an update
+   * which comes after the round's own update of the page, fixes what needs no update (the gaps, the minimum height of the gutters) and compares the gutter's numbers with the lines; a repair that asks CodeMirror for an update
    * or a measure is made when the round is over (`afterMeasure`).
    */
   let gutterFrame = false;
@@ -1186,7 +1119,6 @@ export function createBlockEditor(
       return;
     }
     hstats.checks++;
-    feedUnmeasured();
     if (fixGaps()) hstats.gapFixes++;
     if (fixGutterMin()) hstats.gapFixes++;
     if (!heightsOld && !gutterStale()) {
@@ -5056,9 +4988,9 @@ export function createBlockEditor(
    * it in that collapse state, else its source lines times the ratio learned from the roots measured so far.
    * An estimate reaches the map only when a line is built again (a text change, or a refresh after a zoom). A collapse or an expand changes no
    * text, and CodeMirror keeps a line's old height through a decoration change of the same length (`HeightMapText.replace`; reproduced in plain
-   * CodeMirror, still so in 6.44.3), so the heights of the roots it has not drawn are written into its map then (`seed`), with the same private
-   * call `feedUnmeasured` makes, and the line at the top of the scroller is kept where it was. Without that call the estimates are off too:
-   * alone they made things worse (the drawn roots right, the others stale).
+   * CodeMirror, still so in 6.44.3), so the lines of the roots it has not drawn are marked in its map as needing an estimate again (`seed`,
+   * private fields) and the line at the top of the scroller is kept where it was. Without the marking the estimates are off too: alone they
+   * made things worse (the drawn roots right, the others stale).
    */
   const heights = (() => {
     const vsOf = () =>
