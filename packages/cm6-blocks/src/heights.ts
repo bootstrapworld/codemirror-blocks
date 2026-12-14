@@ -6,6 +6,7 @@
 import { EditorView } from "@codemirror/view";
 import type { Renderer } from "./render";
 import type { BNode } from "./types";
+import { walk } from "./doc";
 
 /**
  * What the height check did (`ed.heightStats()`), to watch it in the soak for false positives and for cost. Plain counters: nothing is
@@ -354,7 +355,7 @@ export function createHeights(host: HeightHost) {
    * line it has not drawn is estimated from its text: one line of text for a root, 5 to 6 times too low on average. Its measure loop then finds
    * the truth a viewport at a time, and a collapse of everything in a long document makes it give up ("Viewport failed to stabilize": the
    * update of its last round is dropped). So each root says how high it is (`RootWidget.estimatedHeight`): the last height measured for
-   * it in that collapse state, else its source lines times the ratio learned from the roots measured so far.
+   * it in that collapse state, else from its source lines and its blocks, by a fit to the roots measured so far.
    * An estimate reaches the map only when a line is built again (a text change, or a refresh after a zoom). A collapse or an expand changes no
    * text, and CodeMirror keeps a line's old height through a decoration change of the same length (`HeightMapText.replace`; reproduced in plain
    * CodeMirror, still so in 6.44.3), so the lines of the roots it has not drawn are marked in its map as needing an estimate again (`seed`,
@@ -367,8 +368,26 @@ export function createHeights(host: HeightHost) {
     /** the last height of each root's line, by id and collapse state (px, unscaled) */
     const known = new Map<string, number>();
     // (running sums of height / (source lines x line height), for roots never drawn, and of the heights of collapsed roots)
-    let ratioSum = 0;
-    let ratioN = 0;
+    // (the fit of an expanded root's height on its source lines (times the line height) and its blocks, least squares without a constant:
+    // the sums of the products of the two, and of each with the height. Source lines alone missed in WeScheme and SQL, where a one-line
+    // root of many blocks stacks them: a median miss of 2.6 and 1.8 times, against 1.3 and 1.2 with the blocks counted, and no worse in
+    // Scheme, JavaScript and Python (doc/experiments/cm6-height-measurement.md))
+    let sLL = 0;
+    let sLN = 0;
+    let sNN = 0;
+    let sLY = 0;
+    let sNY = 0;
+    let fitN = 0;
+    const blockCount = new WeakMap<BNode, number>();
+    const blocksOf = (n: BNode): number => {
+      let c = blockCount.get(n);
+      if (c === undefined) {
+        let k = 0;
+        walk(n, () => k++);
+        blockCount.set(n, (c = k));
+      }
+      return c;
+    };
     let foldSum = 0;
     let foldN = 0;
     const keyOf = (n: BNode): string =>
@@ -395,7 +414,17 @@ export function createHeights(host: HeightHost) {
       if (!n) return -1;
       const lh = view.defaultLineHeight;
       if (renderer.isCollapsed(n)) return foldN ? foldSum / foldN : lh * 1.5;
-      return Math.max(lh, linesOf(n) * lh * (ratioN ? ratioSum / ratioN : 2));
+      const l = linesOf(n) * lh;
+      const b = blocksOf(n);
+      const det = sLL * sNN - sLN * sLN;
+      if (fitN >= 4 && det > 1e-6 * sLL * sNN) {
+        const perLine = (sLY * sNN - sNY * sLN) / det;
+        const perBlock = (sNY * sLL - sLY * sLN) / det;
+        if (perLine >= 0 && perBlock >= 0)
+          return Math.max(lh, perLine * l + perBlock * b);
+      }
+      // (too few roots measured, or roots too alike to tell the two apart: the source lines alone)
+      return Math.max(lh, l * (fitN ? sLY / sLL : 2));
     };
     /** a root's element changed size: the height of its line is what CodeMirror will hold for it when it is not drawn */
     const learn = (el: HTMLElement): void => {
@@ -412,12 +441,23 @@ export function createHeights(host: HeightHost) {
         for (const k of Array.from(known.keys()))
           if (!byId(parseInt(k, 10))) known.delete(k);
       known.set(keyOf(n), h);
+      // (a line can hold more than one root: a comment after a statement, statements CodeMirror draws on one line. Its height is the whole
+      // line's, right for each root's own estimate (CodeMirror takes the highest widget of a line) but not for the fit, which it pulled
+      // 3 times too high (a ratio of 5.3 to the source lines, where the lines of one root give 1.7 to 3): the roots not yet drawn were then
+      // estimated 2 to 3.5 times too high, and a long scroll into them ran CodeMirror's measure loop out of rounds (soak seeds 545, 1270))
+      if (line.querySelectorAll(":scope > [data-id]").length > 1) return;
       if (renderer.isCollapsed(n)) {
         foldSum += h;
         foldN++;
       } else {
-        ratioSum += h / (linesOf(n) * view.defaultLineHeight);
-        ratioN++;
+        const l = linesOf(n) * view.defaultLineHeight;
+        const b = blocksOf(n);
+        sLL += l * l;
+        sLN += l * b;
+        sNN += b * b;
+        sLY += l * h;
+        sNY += b * h;
+        fitN++;
       }
     };
     /** the map's node of the line at `pos`: its branches hold a left part, maybe a line break, and a right part (CodeMirror's own layout) */
@@ -466,9 +506,15 @@ export function createHeights(host: HeightHost) {
         sd.getBoundingClientRect().top - view.documentTop
       );
       const k = keep ? byId(keep.id) : null;
+      // (the line at the top is read from the lines CodeMirror last laid out, not with `lineBlockAtHeight`: that one measures first when a
+      // measure is pending, and the collapse's is. That measure ran before the roots it had not drawn were marked, with their old, expanded
+      // heights: it found the collapsed heights a viewport at a time and gave up, "Viewport failed to stabilize" (soak seed 479))
+      const blocks = view.viewportLineBlocks;
       const anchor = k
         ? view.lineBlockAt(d.lineAt(k.from).from)
-        : view.lineBlockAtHeight(atTop);
+        : (blocks.find((b) => b.bottom > atTop) ??
+          blocks[blocks.length - 1] ??
+          view.lineBlockAt(view.viewport.from));
       // (how far below the scroller's top the anchor's line is to be: where it is now; a kept block is kept in the upper half of the scroller)
       const below = k
         ? Math.min(Math.max(anchor.top - atTop, 0), sd.clientHeight / 2)
