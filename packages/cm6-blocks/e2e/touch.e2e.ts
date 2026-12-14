@@ -109,6 +109,46 @@ test.describe("touch (JavaScript)", () => {
     expect(await text(page)).toBe(SRC);
   });
 
+  test("a finger's drag keeps its classes when the editor takes the focus in the middle of it (the gaps stay a finger's size)", async ({
+    page,
+    context,
+  }) => {
+    // (CodeMirror writes the editor's whole class attribute again when its own classes change: the drag's classes went with it, the gaps
+    // shrank back 23 ms after they grew, and the measure loop gave up on the two changes of height. Soak seed 1202)
+    await page.evaluate(() => (window as any).demo.ed.view.contentDOM.blur());
+    const cdp = await context.newCDPSession(page);
+    const three = await centre(lit(page, "3"));
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: three.x, y: three.y }],
+    });
+    await page.waitForTimeout(500); // the long press
+    const classes = () =>
+      page.evaluate(() =>
+        Array.from(
+          (window as any).demo.ed.view.dom.classList as DOMTokenList
+        ).filter((c) => /drag|focused/.test(c))
+      );
+    expect(await classes()).toEqual(
+      expect.arrayContaining(["blocks-dragging", "blocks-touch-drag"])
+    );
+    await page.evaluate(() => (window as any).demo.ed.view.focus());
+    await page.waitForTimeout(50);
+    expect(await classes()).toEqual(
+      expect.arrayContaining([
+        "cm-focused",
+        "blocks-dragging",
+        "blocks-touch-drag",
+      ])
+    );
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await page.waitForTimeout(50);
+    expect((await classes()).filter((c) => /drag/.test(c))).toEqual([]);
+  });
+
   test("a quick swipe on a block scrolls the page and does not drag", async ({
     page,
     context,

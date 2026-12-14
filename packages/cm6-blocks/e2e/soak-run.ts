@@ -117,8 +117,10 @@ export async function runChromium(
     else if (
       m.type() === "warning" &&
       /Measure loop restarted|Viewport failed to stabilize/.test(m.text())
-    )
+    ) {
       giveUps++;
+      noteGiveUp(m.text());
+    }
   });
   let cdp: CDPSession | null = null;
   // (the options the editor is created with: a `resize` that switches line wrapping makes it again)
@@ -183,6 +185,31 @@ export async function runChromium(
           lastOp: where.op,
           mouse: where.mouse,
           violation: v ? { invariant: v.invariant, step: v.step } : null,
+        }) + "\n"
+      );
+    } catch {
+      // (the note is a help; the run goes on without it)
+    }
+  };
+  /** a give-up of CodeMirror's measure loop: a line of giveups.jsonl, with the step it came in and the whole sequence (to replay it) */
+  const noteGiveUp = (message: string): void => {
+    try {
+      const job = process.env.CMB6_SOAK_JOB;
+      if (!job) return;
+      fs.appendFileSync(
+        path.join(path.dirname(job), "giveups.jsonl"),
+        JSON.stringify({
+          at: new Date().toISOString(),
+          browser: browser.browserType().name(),
+          message,
+          seed: seq.seed,
+          language: seq.language,
+          code: seq.code,
+          editor: seq.editor,
+          motion: seq.motion,
+          steps: seq.steps,
+          step: where.step,
+          op: where.op,
         }) + "\n"
       );
     } catch {
