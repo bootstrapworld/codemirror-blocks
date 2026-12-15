@@ -1,19 +1,19 @@
 /** @jest-environment jsdom */
-import { walk } from "../src/doc";
+import { walk } from "../src/model/doc";
 import {
   createBlockEditor,
   EditorInternals,
   InternalOptions,
-} from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
-import { nextBlock, prevBlock } from "../src/interact";
+} from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
+import { nextBlock, prevBlock } from "../src/input/interact";
 import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
 import {
   javascriptParser,
   javascriptTable,
 } from "@bootstrapworld/cmb6-javascript";
 import { pythonParser, pythonTable } from "@bootstrapworld/cmb6-python";
-import type { BNode } from "../src/types";
+import type { BNode } from "../src/model/types";
 
 const zeroRect = {
   x: 0,

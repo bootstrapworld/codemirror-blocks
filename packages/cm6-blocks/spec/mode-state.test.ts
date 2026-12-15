@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 /* The mode of the editor is a field of the view's state (src/mode-state.ts), changed by the `setMode` effect. */
 import { make } from "./helpers";
-import { modeField, setMode } from "../src/mode-state";
+import { modeField, setMode } from "../src/editor/mode-state";
 
 const SRC = "(a 1)\n(b 2)\n";
 

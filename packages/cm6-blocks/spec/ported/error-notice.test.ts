@@ -4,7 +4,7 @@
 // (forty-fourth round: the report form and the watcher; nothing is sent by the editor, the form shows the report to copy, and `onReport` is the way out).
 import { make } from "../helpers";
 import { allowConsoleErrors } from "../compat/global-setup";
-import { parseReportText } from "../../src/error-report";
+import { parseReportText } from "../../src/feedback/error-report";
 
 const press = (ed: ReturnType<typeof make>) =>
   ed.view.dom.dispatchEvent(

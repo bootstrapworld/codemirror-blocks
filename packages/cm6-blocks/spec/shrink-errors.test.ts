@@ -1,8 +1,8 @@
 /** @jest-environment jsdom */
 // Soak seeds 89337, 241591, 549956: Alt-- after Alt-= gives back the whole selection, an error block inside a selected block included.
-import { walk } from "../src/doc";
+import { walk } from "../src/model/doc";
 import { make } from "./helpers";
-import type { BNode } from "../src/types";
+import type { BNode } from "../src/model/types";
 
 const SRC: Record<string, string> = {
   scheme: "(define (f x) (g (h 1 #;) 2))\n(k 3)\n",

@@ -6,8 +6,8 @@
  * The documents are fixtures (spec/fixtures/escaped-js-incremental.json: name, before, edit; the edited text is derived).
  */
 import { TreeFragment } from "@lezer/common";
-import { createBlockEditor } from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
+import { createBlockEditor } from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
 import { javascriptParser } from "@bootstrapworld/cmb6-javascript";
 import { LANGS, shape } from "./steps";
 import fixtures from "./fixtures/escaped-js-incremental.json";

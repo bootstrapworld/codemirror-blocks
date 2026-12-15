@@ -1,10 +1,13 @@
 // shared by the fuzzers of the Lezer editor: the languages, a seeded random generator, and ONE random step (the fuzzer's own generator)
 import { perLanguage } from "./languages";
 import { redo, undo } from "@codemirror/commands";
-import { walk } from "../src/doc";
-import { type EditorInternals, type InternalOptions } from "../src/lezer-view";
-import { checkBlockEditor, divergences } from "../src/check";
-import type { BNode } from "../src/types";
+import { walk } from "../src/model/doc";
+import {
+  type EditorInternals,
+  type InternalOptions,
+} from "../src/editor/lezer-view";
+import { checkBlockEditor, divergences } from "../src/editor/check";
+import type { BNode } from "../src/model/types";
 
 export type Lang = {
   opts: InternalOptions;

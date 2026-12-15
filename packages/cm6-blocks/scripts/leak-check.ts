@@ -9,8 +9,8 @@
  * (spec/destroy.test.ts is the cheap regression test of the same: listeners balanced, WeakRef canaries.)
  */
 import { installDom, closeDom } from "./parse-fuzz";
-import { createBlockEditor } from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
+import { createBlockEditor } from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
 import { LANGS } from "../spec/steps";
 import { longProgram, mulberry32, type Lang } from "../spec/soak-gen";
 

@@ -5,7 +5,7 @@ import {
   hourOfCodeTable,
   scanProgram,
 } from "../demo/hour-of-code-activities";
-import { checkBlockEditor } from "../src/check";
+import { checkBlockEditor } from "../src/editor/check";
 import { make } from "./helpers";
 
 const textOf = (ed: ReturnType<typeof make>): string =>

@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { checkBlockEditor } from "../src/check";
+import { checkBlockEditor } from "../src/editor/check";
 import { make } from "./helpers";
 
 const CASES: Record<string, { text: string; comment: string; inside: string }> =

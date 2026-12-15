@@ -1,5 +1,5 @@
-import { Renderer, containsFocus } from "../src/render";
-import type { BNode, Language, Slot, TreeChange } from "../src/types";
+import { Renderer, containsFocus } from "../src/draw/render";
+import type { BNode, Language, Slot, TreeChange } from "../src/model/types";
 
 let nextId = 1;
 

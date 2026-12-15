@@ -7,9 +7,13 @@
 // (field-reports.js prints that command). Without the variable, the test checks the whole round trip on a sample.
 import * as fs from "fs";
 import { make } from "./helpers";
-import { replay } from "../src/activity";
-import { issueUrl, MAX_URL_LENGTH, REPORT_FENCE } from "../src/error-report";
-import type { ErrorReport } from "../src/error-report";
+import { replay } from "../src/feedback/activity";
+import {
+  issueUrl,
+  MAX_URL_LENGTH,
+  REPORT_FENCE,
+} from "../src/feedback/error-report";
+import type { ErrorReport } from "../src/feedback/error-report";
 const { parseIssueBody, toEntry } = require("../../../scripts/field-reports");
 
 const file = process.env.CMB_FIELD_REPLAY;

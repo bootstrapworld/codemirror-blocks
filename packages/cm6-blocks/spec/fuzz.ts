@@ -4,8 +4,8 @@ import {
   createBlockEditor,
   EditorInternals,
   InternalOptions,
-} from "../src/lezer-view";
-import { checkBlockEditor, divergences } from "../src/check";
+} from "../src/editor/lezer-view";
+import { checkBlockEditor, divergences } from "../src/editor/check";
 import { perLanguage } from "./languages";
 import { LANGS, mulberry32, randomStep } from "./steps";
 

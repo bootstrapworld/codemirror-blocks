@@ -1,9 +1,9 @@
 /** @jest-environment jsdom */
 // Focus rule (user decision 2026-11-23): when a block has the focus and an API call changes its contents, the block that replaces it (at its place) gets the focus.
 import { make } from "./helpers";
-import type { EditorInternals } from "../src/lezer-view";
-import type { BNode } from "../src/types";
-import { walk } from "../src/doc";
+import type { EditorInternals } from "../src/editor/lezer-view";
+import type { BNode } from "../src/model/types";
+import { walk } from "../src/model/doc";
 
 const SRC: Record<string, string> = {
   scheme: "(f 1 (g 2) 3)\n(h 4)\n(k 5)",

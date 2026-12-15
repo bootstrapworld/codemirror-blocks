@@ -2,7 +2,7 @@
 // PORTED from packages/codemirror-blocks/spec/summary-test.ts; see doc/experiments/cm6-direct-tree.md, ninth round and forty-fourth round.
 // forty-fourth round: describeKinds / summarizeProgram are real functions now (src/summary.ts, over `Kind`s: a type, a label, a plural, an orphan flag
 // instead of the old node objects), and the editor has them as methods (`ed.summarizeProgram()`, `ed.describeKinds(nodes)`, `ed.sayProgramSummary()`).
-import { describeKinds, summarizeProgram } from "../../src/summary";
+import { describeKinds, summarizeProgram } from "../../src/feedback/summary";
 import { make } from "../helpers";
 
 // edited: spoken words come from the language table. This editor has no summarizeProgram function: the summary is the first announcement made when

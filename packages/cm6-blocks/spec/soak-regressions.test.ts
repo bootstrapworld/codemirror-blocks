@@ -3,7 +3,7 @@
  * Regressions found by the soak runner (scripts/soak.js): each case is a shrunk sequence of steps, replayed with every invariant checked
  * after every step (spec/soak-jsdom.ts). `npm run soak -w @bootstrapworld/cm6-blocks -- --promote <seed>` prints a case.
  */
-import { createBlockEditor } from "../src/lezer-view";
+import { createBlockEditor } from "../src/editor/lezer-view";
 import { LANGS } from "./steps";
 import { runJsdom } from "./soak-jsdom";
 import type { Sequence } from "./soak-gen";

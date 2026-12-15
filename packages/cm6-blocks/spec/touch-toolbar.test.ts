@@ -1,10 +1,10 @@
 /** @jest-environment jsdom */
 /* Eighth round, step 4: a finger dragging a template out of the toolbar (the rule: a long press, then the drag; a swipe is the toolbar's). */
-import { EditorInternals } from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
-import { walk } from "../src/doc";
+import { EditorInternals } from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
+import { walk } from "../src/model/doc";
 import { make, TEXT } from "./helpers";
-import type { BNode } from "../src/types";
+import type { BNode } from "../src/model/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const text = (ed: EditorInternals) => ed.view.state.doc.toString();

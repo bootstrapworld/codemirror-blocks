@@ -39,7 +39,7 @@
 import { LANGUAGES, perLanguage } from "./languages";
 import * as fs from "fs";
 import * as path from "path";
-import { DEFAULT_KEYS } from "../src/keys";
+import { DEFAULT_KEYS } from "../src/input/keys";
 import { int, pick, type Rnd } from "./soak-random";
 export { pick, type Rnd };
 

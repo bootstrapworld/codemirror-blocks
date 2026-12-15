@@ -13,14 +13,14 @@ import { parser as pp } from "@lezer/python";
 import { schemeTable } from "@bootstrapworld/cmb6-scheme";
 import { javascriptTable } from "@bootstrapworld/cmb6-javascript";
 import { pythonTable } from "@bootstrapworld/cmb6-python";
-import { walk } from "../src/doc";
+import { walk } from "../src/model/doc";
 import {
   createBlockEditor,
   EditorInternals,
   InternalOptions,
-} from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
-import type { BNode } from "../src/types";
+} from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
+import type { BNode } from "../src/model/types";
 
 const zeroRect = {
   x: 0,

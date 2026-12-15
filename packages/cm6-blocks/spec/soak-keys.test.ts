@@ -4,7 +4,7 @@
  * shrinkable, every chord it writes is matched by the editor's own matcher with a Mac's Option values and with plain ones, and the jsdom
  * runner replays a record, and two findings of the soak (moves that glued text) are kept as regressions.
  */
-import { chordMatches, commandOf } from "../src/keys";
+import { chordMatches, commandOf } from "../src/input/keys";
 import {
   chordInit,
   chordOf,

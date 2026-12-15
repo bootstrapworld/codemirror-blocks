@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { createBlockEditor } from "../src/lezer-view";
+import { createBlockEditor } from "../src/editor/lezer-view";
 import { OPTS } from "./helpers";
 
 test("block mode: Left from a block with nothing to collapse says the parent", () => {

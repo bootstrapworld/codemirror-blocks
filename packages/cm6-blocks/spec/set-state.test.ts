@@ -3,8 +3,8 @@
 import { undo } from "@codemirror/commands";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { createBlockEditor } from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
+import { createBlockEditor } from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
 import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
 
 const make = (text: string) => {

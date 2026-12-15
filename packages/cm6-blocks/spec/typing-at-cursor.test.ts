@@ -2,7 +2,7 @@
 // Top-level typing writes the text AT the cursor when its line holds no block text (a blank line, an end of the document), as one
 // change with no added line break; next to a block on its line it stays a new root with a separator as needed.
 import { make } from "./helpers";
-import type { EditorInternals } from "../src/lezer-view";
+import type { EditorInternals } from "../src/editor/lezer-view";
 
 const A: Record<string, string> = {
   scheme: "(a)",

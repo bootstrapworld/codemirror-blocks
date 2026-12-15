@@ -1,9 +1,9 @@
 /** @jest-environment jsdom */
 /* Seventh round, step 3: the help dialog is made from the key table; every command of the table has a handler (the type says so) and a key that means it. */
-import { commandOf, KEYS, DEFAULT_KEYS, writeKey } from "../src/keys";
+import { commandOf, KEYS, DEFAULT_KEYS, writeKey } from "../src/input/keys";
 import { make } from "./helpers";
-import { walk } from "../src/doc";
-import type { BNode } from "../src/types";
+import { walk } from "../src/model/doc";
+import type { BNode } from "../src/model/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>

@@ -8,11 +8,11 @@
  */
 import { make, snapshot, snapshotIn } from "./helpers";
 import { LANGS, mulberry32 } from "./steps";
-import { inState, nodeInState, treeOf } from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
-import { walk } from "../src/doc";
+import { inState, nodeInState, treeOf } from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
+import { walk } from "../src/model/doc";
 import type { EditorState } from "@codemirror/state";
-import type { BNode } from "../src/types";
+import type { BNode } from "../src/model/types";
 
 const SRC = "(a 1)\n(b 2)\n(c 3)\n";
 

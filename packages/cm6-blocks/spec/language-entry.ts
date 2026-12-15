@@ -1,5 +1,5 @@
-import type { InternalOptions } from "../src/lezer-view";
-import type { Locale } from "../src/lezer";
+import type { InternalOptions } from "../src/editor/lezer-view";
+import type { Locale } from "../src/language/lezer";
 import type { SoakLanguage } from "./soak-language";
 
 /** what a language package tells the demo page and the fuzzers about itself (its spec/language.ts) */

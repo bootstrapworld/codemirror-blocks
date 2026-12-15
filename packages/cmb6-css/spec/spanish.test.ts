@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
-import { createBlockEditor } from "../../cm6-blocks/src/lezer-view";
-import { withLocales } from "../../cm6-blocks/src/lezer";
-import { spanishEditor } from "../../cm6-blocks/src/locales/es";
+import { createBlockEditor } from "../../cm6-blocks/src/editor/lezer-view";
+import { withLocales } from "../../cm6-blocks/src/language/lezer";
+import { spanishEditor } from "../../cm6-blocks/src/feedback/locales/es";
 import { cssEs, cssParser, cssTable } from "../src";
 
 test("css in Spanish says its blocks in Spanish", () => {

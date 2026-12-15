@@ -4,19 +4,19 @@
  */
 import { redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
 import { EditorView, lineNumbers, runScopeHandlers } from "@codemirror/view";
-import { walk } from "../src/doc";
+import { walk } from "../src/model/doc";
 import {
   createBlockEditor,
   EditorInternals,
   InternalOptions,
   structureOf,
-} from "../src/lezer-view";
-import { checkBlockEditor, divergences } from "../src/check";
-import type { BNode, Slot } from "../src/types";
+} from "../src/editor/lezer-view";
+import { checkBlockEditor, divergences } from "../src/editor/check";
+import type { BNode, Slot } from "../src/model/types";
 import { removeOracle, LANGS, shape } from "./steps";
 import { a11yProblems, focusProblem } from "./soak-dom";
-import { chordMatches, commandOf } from "../src/keys";
-import { FIX_ERRORS } from "../src/edit-guard";
+import { chordMatches, commandOf } from "../src/input/keys";
+import { FIX_ERRORS } from "../src/input/edit-guard";
 import { keysNodes, keysProbe } from "./keys-probe";
 import { asiHazard, selectionIsStructuralText, sameAtoms } from "./keys-atoms";
 import {

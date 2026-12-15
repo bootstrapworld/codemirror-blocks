@@ -4,7 +4,7 @@ import { make } from "./helpers";
 import { schemeTable, scheme } from "@bootstrapworld/cmb6-scheme";
 import { javascript } from "@bootstrapworld/cmb6-javascript";
 import { python } from "@bootstrapworld/cmb6-python";
-import { refusal, END_MESSAGE } from "../src/explain";
+import { refusal, END_MESSAGE } from "../src/language/explain";
 
 const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
   el.dispatchEvent(

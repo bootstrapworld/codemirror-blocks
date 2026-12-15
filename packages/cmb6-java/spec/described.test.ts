@@ -4,7 +4,7 @@ import {
   lezerLanguage,
   localized,
   withLocales,
-} from "../../cm6-blocks/src/lezer";
+} from "../../cm6-blocks/src/language/lezer";
 import {
   everyBlockHasASentence,
   readsAs,

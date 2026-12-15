@@ -1,8 +1,8 @@
 /** @jest-environment jsdom */
 // Eleventh round: differences 4 (undo and redo focus), 7 (removing several arguments), 9 (dialogs hide the page)
 import { redo, undo } from "@codemirror/commands";
-import { EditorInternals } from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
+import { EditorInternals } from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
 import { make } from "./helpers";
 
 const textOf = (ed: EditorInternals) => ed.view.state.doc.toString();

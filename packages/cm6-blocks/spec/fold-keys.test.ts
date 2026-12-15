@@ -1,10 +1,10 @@
 /** @jest-environment jsdom */
 /* CodeMirror's fold keys are aliases in block mode: fold / unfold the focused block, fold all / unfold all. */
-import { EditorInternals } from "../src/lezer-view";
-import { commandOf } from "../src/keys";
-import { walk } from "../src/doc";
+import { EditorInternals } from "../src/editor/lezer-view";
+import { commandOf } from "../src/input/keys";
+import { walk } from "../src/model/doc";
 import { make } from "./helpers";
-import type { BNode } from "../src/types";
+import type { BNode } from "../src/model/types";
 
 const key = (el: Element, init: KeyboardEventInit) =>
   el.dispatchEvent(

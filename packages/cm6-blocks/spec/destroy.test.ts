@@ -3,7 +3,7 @@
    can be reached) the editor and its view are collected. scripts/leak-check.ts measures the heap over many cycles. */
 import * as v8 from "node:v8";
 import * as vm from "node:vm";
-import { createBlockEditor } from "../src/lezer-view";
+import { createBlockEditor } from "../src/editor/lezer-view";
 import { OPTS, TEXT } from "./helpers";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];

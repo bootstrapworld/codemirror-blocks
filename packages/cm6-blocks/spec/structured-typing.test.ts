@@ -10,8 +10,8 @@ import { EditorView, runScopeHandlers } from "@codemirror/view";
 import { undo } from "@codemirror/commands";
 import { make } from "./helpers";
 import { mulberry32 } from "./steps";
-import { structureOf, type EditorInternals } from "../src/lezer-view";
-import { balanceOf } from "../src/structured-typing";
+import { structureOf, type EditorInternals } from "../src/editor/lezer-view";
+import { balanceOf } from "../src/input/structured-typing";
 
 const langs = ["scheme", "wescheme", "javascript", "python"] as const;
 const errs = (ed: EditorInternals): number =>

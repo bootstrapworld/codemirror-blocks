@@ -1,5 +1,5 @@
 // CSS keeps `;` between declarations, outside their blocks: moves have to carry it (soak seeds 14648 and 40387).
-import type { EditorInternals } from "../src/lezer-view";
+import type { EditorInternals } from "../src/editor/lezer-view";
 import { terminator } from "../../cmb6-css/src/semicolons";
 import { make } from "./helpers";
 

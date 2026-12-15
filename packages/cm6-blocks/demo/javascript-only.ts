@@ -1,5 +1,5 @@
 // EXPERIMENT: an entry with only the JavaScript table.
-import { createBlockEditor } from "../src/lezer-view";
+import { createBlockEditor } from "../src/editor/lezer-view";
 import {
   javascriptParser,
   javascriptTable,

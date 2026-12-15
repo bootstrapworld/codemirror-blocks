@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 // A paste that parses is committed and drawn; one that does not opens a red box holding it, with the message visible.
 import { make } from "./helpers";
-import type { EditorInternals } from "../src/lezer-view";
+import type { EditorInternals } from "../src/editor/lezer-view";
 
 const START: Record<string, string> = {
   scheme: "(f 1)\n(g 2)",

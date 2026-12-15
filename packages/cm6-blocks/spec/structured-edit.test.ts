@@ -7,10 +7,10 @@
 import { runScopeHandlers } from "@codemirror/view";
 import { undo, undoDepth, redoDepth } from "@codemirror/commands";
 import { make } from "./helpers";
-import { walk } from "../src/doc";
-import { structureOf, type EditorInternals } from "../src/lezer-view";
-import { selectedNodes } from "../src/structured-edit";
-import type { BNode } from "../src/types";
+import { walk } from "../src/model/doc";
+import { structureOf, type EditorInternals } from "../src/editor/lezer-view";
+import { selectedNodes } from "../src/input/structured-edit";
+import type { BNode } from "../src/model/types";
 
 const langs = ["scheme", "wescheme", "javascript", "python"] as const;
 type Lang = (typeof langs)[number];

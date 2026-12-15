@@ -1,8 +1,8 @@
 /** @jest-environment jsdom */
-import { createBlockEditor } from "../../cm6-blocks/src/lezer-view";
-import { checkBlockEditor } from "../../cm6-blocks/src/check";
+import { createBlockEditor } from "../../cm6-blocks/src/editor/lezer-view";
+import { checkBlockEditor } from "../../cm6-blocks/src/editor/check";
 import { explainError, refusal } from "@bootstrapworld/cm6-blocks";
-import type { BNode } from "../../cm6-blocks/src/types";
+import type { BNode } from "../../cm6-blocks/src/model/types";
 import {
   pyret,
   pyretEs,

@@ -2,7 +2,7 @@
 // Top-level typing (the old editor's quarantine): text typed or pasted where no block is goes into a pending box,
 // never into the document, until it parses.
 import { make } from "./helpers";
-import type { EditorInternals } from "../src/lezer-view";
+import type { EditorInternals } from "../src/editor/lezer-view";
 
 const START: Record<string, string> = {
   scheme: "(f 1)\n(g 2)",

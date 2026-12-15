@@ -3,8 +3,8 @@ import {
   createBlockEditor,
   EditorInternals,
   InternalOptions,
-} from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
+} from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
 
 const zeroRect = {
   x: 0,

@@ -5,7 +5,7 @@
  */
 import { redo, undo, undoDepth } from "@codemirror/commands";
 import { make } from "./helpers";
-import { mountModeToggle } from "../src/mode";
+import { mountModeToggle } from "../src/ui/mode";
 
 const SRC = "(a 1)\n(b 2)\n";
 const press = (el: Element) =>

@@ -4,8 +4,8 @@
  * document is cut down to what is needed: the fault depends on how much text there is around the edit.
  */
 import { TreeFragment } from "@lezer/common";
-import { createBlockEditor } from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
+import { createBlockEditor } from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
 import { pythonParser } from "@bootstrapworld/cmb6-python";
 import { LANGS } from "./steps";
 

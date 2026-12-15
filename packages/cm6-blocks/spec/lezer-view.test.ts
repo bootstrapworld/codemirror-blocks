@@ -1,9 +1,9 @@
 /** @jest-environment jsdom */
 import { redo, undo } from "@codemirror/commands";
-import { walk } from "../src/doc";
-import { EditorInternals } from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
-import type { BNode } from "../src/types";
+import { walk } from "../src/model/doc";
+import { EditorInternals } from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
+import type { BNode } from "../src/model/types";
 import { fuzz, make } from "./fuzz";
 import { LANGS } from "./steps";
 

@@ -6,7 +6,7 @@
  */
 import { make } from "./helpers";
 import { a11yProblems } from "./soak-dom";
-import type { BNode } from "../src/types";
+import type { BNode } from "../src/model/types";
 
 const TEXTS: Record<string, Record<string, string>> = {
   scheme: {

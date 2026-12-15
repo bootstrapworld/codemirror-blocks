@@ -5,8 +5,8 @@ import * as path from "path";
 import { execSync } from "child_process";
 import * as ts from "typescript";
 import type { Parser } from "@lezer/common";
-import { BlockTable, lezerLanguage } from "../src/lezer";
-import type { BNode } from "../src/types";
+import { BlockTable, lezerLanguage } from "../src/language/lezer";
+import type { BNode } from "../src/model/types";
 
 export const ROOT = path.resolve(__dirname, "../../..");
 

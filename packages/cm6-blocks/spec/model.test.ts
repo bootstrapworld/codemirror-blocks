@@ -12,7 +12,7 @@ import {
   settle,
   shift,
   walk,
-} from "../src/doc";
+} from "../src/model/doc";
 import {
   BNode,
   Doc,
@@ -21,7 +21,7 @@ import {
   Slot,
   TextChange,
   TreeChange,
-} from "../src/types";
+} from "../src/model/types";
 
 const L = wescheme;
 

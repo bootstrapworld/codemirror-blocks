@@ -1,4 +1,4 @@
-// Writes src/sounds.ts: the two sounds of the old editor (copied unchanged from packages/codemirror-blocks/assets/sounds) as data URLs, so that
+// Writes src/feedback/sounds.ts: the two sounds of the old editor (copied unchanged from packages/codemirror-blocks/assets/sounds) as data URLs, so that
 // importing the package needs no bundler rule for audio files. They are tiny (about 4.6 KB of base64). Run `node scripts/inline-sounds.js` after
 // changing a file in assets/sounds.
 const fs = require("fs");
@@ -15,4 +15,7 @@ export const BEEP_URL =
 export const WRAP_URL =
   "${url("wrap.mp3")}";
 `;
-fs.writeFileSync(path.join(__dirname, "..", "src", "sounds.ts"), out);
+fs.writeFileSync(
+  path.join(__dirname, "..", "src", "feedback", "sounds.ts"),
+  out
+);

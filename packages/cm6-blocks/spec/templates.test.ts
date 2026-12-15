@@ -1,10 +1,10 @@
 /** @jest-environment jsdom */
-import { walk } from "../src/doc";
-import { EditorInternals } from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
-import { hasError } from "../src/lezer";
+import { walk } from "../src/model/doc";
+import { EditorInternals } from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
+import { hasError } from "../src/language/lezer";
 import { make, OPTS } from "./helpers";
-import type { BNode } from "../src/types";
+import type { BNode } from "../src/model/types";
 
 const CONTEXTS: Record<
   string,

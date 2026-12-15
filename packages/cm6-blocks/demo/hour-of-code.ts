@@ -1,7 +1,7 @@
 // A small, guided playground for an hour of code: six steps over a limited set of Scheme blocks (hour-of-code-activities.ts).
 import { EditorView } from "@codemirror/view";
 import { schemeParser } from "@bootstrapworld/cmb6-scheme";
-import { createBlockEditor, EditorInternals } from "../src/lezer-view";
+import { createBlockEditor, EditorInternals } from "../src/editor/lezer-view";
 import {
   ACTIVITIES,
   checkActivity,

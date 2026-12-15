@@ -1,12 +1,12 @@
 /** @jest-environment jsdom */
 /* Eighth round, step 3: the activity log and replay. */
-import { createBlockEditor, EditorInternals } from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
-import { replay, applyChanges } from "../src/activity";
+import { createBlockEditor, EditorInternals } from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
+import { replay, applyChanges } from "../src/feedback/activity";
 import { LANGS, mulberry32, randomStep } from "./steps";
 import { make, OPTS, TEXT, withCalls } from "./helpers";
-import { walk } from "../src/doc";
-import type { BNode } from "../src/types";
+import { walk } from "../src/model/doc";
+import type { BNode } from "../src/model/types";
 
 const NAMES = ["scheme", "wescheme", "javascript", "python", "pyret"];
 const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>

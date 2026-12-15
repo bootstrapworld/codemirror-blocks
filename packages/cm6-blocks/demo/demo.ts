@@ -3,15 +3,15 @@ import { LANGUAGES, perLanguage } from "../spec/languages";
 import { redo, undo } from "@codemirror/commands";
 import { StateEffect, StateField } from "@codemirror/state";
 import { Decoration, EditorView, lineNumbers } from "@codemirror/view";
-import { createBlockEditor, EditorInternals } from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
+import { createBlockEditor, EditorInternals } from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
 import { keysProbe, keysNodes } from "../spec/keys-probe";
-import { mountModeToggle, ModeToggle } from "../src/mode";
-import { outlineStats } from "../src/morph";
+import { mountModeToggle, ModeToggle } from "../src/ui/mode";
+import { outlineStats } from "../src/ui/morph";
 import { mountKeyProbe } from "./key-probe";
 import { mountSpeechPanel } from "./speech-panel";
-import { spanishEditor } from "../src/locales/es";
-import { withLocales } from "../src/lezer";
+import { spanishEditor } from "../src/feedback/locales/es";
+import { withLocales } from "../src/language/lezer";
 
 const LANGS = perLanguage((l) => ({
   opts: {

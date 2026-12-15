@@ -11,10 +11,10 @@
  *   rootEdit:   ms (CPU, p50 / p95) of an edit that adds a root (`(x)` + a line break) and one that takes it out again, at the start / middle / end
  */
 import { installDom } from "./parse-fuzz";
-import { createBlockEditor } from "../src/lezer-view";
+import { createBlockEditor } from "../src/editor/lezer-view";
 import { LANGS } from "../spec/steps";
-import { walk } from "../src/doc";
-import type { BNode } from "../src/types";
+import { walk } from "../src/model/doc";
+import type { BNode } from "../src/model/types";
 
 const arg = (k: string, d: string): string => {
   const i = process.argv.indexOf(`--${k}`);

@@ -5,10 +5,10 @@
  */
 import { redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
 import { EditorSelection } from "@codemirror/state";
-import { inAnyMode, EditorInternals } from "../../src/lezer-view";
-import { contentHash } from "../../src/hash";
-import { hasError } from "../../src/lezer";
-import type { BNode } from "../../src/types";
+import { inAnyMode, EditorInternals } from "../../src/editor/lezer-view";
+import { contentHash } from "../../src/model/hash";
+import { hasError } from "../../src/language/lezer";
+import type { BNode } from "../../src/model/types";
 
 export type Pos = { line: number; ch: number };
 

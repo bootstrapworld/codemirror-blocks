@@ -1,6 +1,6 @@
 // The content and the checks of the hour-of-code playground (see hour-of-code.ts). Kept free of the DOM so the steps can be tested on their own.
 import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
-import type { BlockTable } from "../src/lezer";
+import type { BlockTable } from "../src/language/lezer";
 
 /** A small subset of Scheme, with only the blocks the activities use. */
 export const hourOfCodeTable: BlockTable = {

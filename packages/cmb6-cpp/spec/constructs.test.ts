@@ -1,10 +1,10 @@
 /** @jest-environment jsdom */
 import { parser } from "@lezer/cpp";
 import { cppParser, cppTable, cppChanges } from "../src";
-import { lezerLanguage, localized } from "../../cm6-blocks/src/lezer";
-import { createBlockEditor } from "../../cm6-blocks/src/lezer-view";
-import { checkBlockEditor } from "../../cm6-blocks/src/check";
-import type { BNode, TextChange } from "../../cm6-blocks/src/types";
+import { lezerLanguage, localized } from "../../cm6-blocks/src/language/lezer";
+import { createBlockEditor } from "../../cm6-blocks/src/editor/lezer-view";
+import { checkBlockEditor } from "../../cm6-blocks/src/editor/check";
+import type { BNode, TextChange } from "../../cm6-blocks/src/model/types";
 import { drawn } from "../../cm6-blocks/spec/draw";
 import { mulberry32 } from "../../cm6-blocks/spec/soak-gen";
 import { soak } from "./soak";

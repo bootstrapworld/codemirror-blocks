@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { createBlockEditor } from "../src/lezer-view";
+import { createBlockEditor } from "../src/editor/lezer-view";
 import { readdirSync, readFileSync } from "fs";
 import { join } from "path";
 import { redo, undo } from "@codemirror/commands";
@@ -90,7 +90,7 @@ describe("the editor's words in Spanish, with any programming language", () => {
 
   test("every sentence in the dictionary is one the editor says (a changed English sentence would leave its translation unused)", () => {
     const dir = join(__dirname, "../../cm6-blocks/src");
-    const source = readdirSync(dir)
+    const source = (readdirSync(dir, { recursive: true }) as string[])
       .filter((f) => f.endsWith(".ts"))
       .map((f) => readFileSync(join(dir, f), "utf8"))
       .join("\n");

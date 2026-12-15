@@ -3,10 +3,13 @@
  * Events are plain DOM events (no React). A press focuses what it presses, as a browser does (jsdom does not).
  */
 import { fireEvent } from "@testing-library/dom";
-import { createBlockEditor, EditorInternals } from "../../src/lezer-view";
-import { checkBlockEditor } from "../../src/check";
+import {
+  createBlockEditor,
+  EditorInternals,
+} from "../../src/editor/lezer-view";
+import { checkBlockEditor } from "../../src/editor/check";
 import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
-import { mountModeToggle } from "../../src/mode";
+import { mountModeToggle } from "../../src/ui/mode";
 import { makeAPI, ASTNode, CompatAPI } from "./api";
 import * as announcer from "./announcer";
 import * as utils from "./utils";

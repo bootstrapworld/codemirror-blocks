@@ -1,12 +1,12 @@
 /** @jest-environment jsdom */
 /* Eighth round, step 1: search, modelled on the old editor's spec/search-test.tsx and spec/searchers-test.tsx. */
 import { make } from "./helpers";
-import { walk } from "../src/doc";
-import { EditorInternals } from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
-import { queryOf } from "../src/search";
-import type { SoundEvent, SoundName } from "../src/sound";
-import type { BNode } from "../src/types";
+import { walk } from "../src/model/doc";
+import { EditorInternals } from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
+import { queryOf } from "../src/ui/search";
+import type { SoundEvent, SoundName } from "../src/feedback/sound";
+import type { BNode } from "../src/model/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const SRC: Record<string, string> = {

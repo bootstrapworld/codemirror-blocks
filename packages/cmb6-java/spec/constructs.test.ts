@@ -1,8 +1,8 @@
 /** @jest-environment jsdom */
 import { javaParser, javaTable } from "../src";
-import { lezerLanguage, localized } from "../../cm6-blocks/src/lezer";
-import { createBlockEditor } from "../../cm6-blocks/src/lezer-view";
-import type { BNode } from "../../cm6-blocks/src/types";
+import { lezerLanguage, localized } from "../../cm6-blocks/src/language/lezer";
+import { createBlockEditor } from "../../cm6-blocks/src/editor/lezer-view";
+import type { BNode } from "../../cm6-blocks/src/model/types";
 import { mulberry32 } from "../../cm6-blocks/spec/soak-gen";
 import { soak } from "./soak";
 import { java } from "./language";

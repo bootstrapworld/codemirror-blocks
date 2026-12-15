@@ -19,8 +19,8 @@ import {
   nodeAt,
   treeOf,
   type EditorInternals,
-} from "../src/lezer-view";
-import type { BNode } from "../src/types";
+} from "../src/editor/lezer-view";
+import type { BNode } from "../src/model/types";
 
 /** one line per node of the state, from the API alone; `fail` collects what disagrees with the brute force walk */
 function describeState(

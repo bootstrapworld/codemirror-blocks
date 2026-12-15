@@ -1,8 +1,8 @@
 /** @jest-environment jsdom */
 // What some blocks carry for their language's stylesheet: a colour to show, and the kind that draws a Go error check as a rail.
 import { make } from "./helpers";
-import { EditorInternals } from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
+import { EditorInternals } from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
 
 const colours = (ed: EditorInternals): [string, string][] =>
   Array.from(

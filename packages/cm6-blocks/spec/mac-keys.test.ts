@@ -5,11 +5,11 @@
  * in structured mode (the text) and in block mode (a focused block); the shared defaults are one table, so both modes do the same.
  * Playwright's `Alt+Equal` gives key "=", which is why the browser tests never saw it.
  */
-import { walk } from "../src/doc";
-import type { EditorInternals } from "../src/lezer-view";
-import { chordMatches, DEFAULT_KEYS, KEYS } from "../src/keys";
-import type { SoundEvent } from "../src/sound";
-import type { BNode } from "../src/types";
+import { walk } from "../src/model/doc";
+import type { EditorInternals } from "../src/editor/lezer-view";
+import { chordMatches, DEFAULT_KEYS, KEYS } from "../src/input/keys";
+import type { SoundEvent } from "../src/feedback/sound";
+import type { BNode } from "../src/model/types";
 import { make, TEXT } from "./helpers";
 
 const text = (ed: EditorInternals) => ed.view.state.doc.toString();

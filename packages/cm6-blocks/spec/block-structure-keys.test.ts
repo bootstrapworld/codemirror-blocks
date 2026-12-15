@@ -4,10 +4,10 @@
  * Ctrl-Alt-Left are aliases of Space, Right and Left; Alt-= (grow), Alt-- (shrink), Shift-Ctrl-Alt-Down / Up (extend by the next /
  * previous sibling) and Alt-S (select all siblings) are commands of block mode too, working on the block selection.
  */
-import { walk } from "../src/doc";
-import type { EditorInternals } from "../src/lezer-view";
+import { walk } from "../src/model/doc";
+import type { EditorInternals } from "../src/editor/lezer-view";
 import { make, TEXT } from "./helpers";
-import type { BNode } from "../src/types";
+import type { BNode } from "../src/model/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const text = (ed: EditorInternals) => ed.view.state.doc.toString();

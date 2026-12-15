@@ -1,14 +1,14 @@
 /** @jest-environment jsdom */
 // The words the editor says come from the table's `messages` (English when it has none), and a fixed sentence goes through its `phrases`.
-import { createBlockEditor } from "../src/lezer-view";
+import { createBlockEditor } from "../src/editor/lezer-view";
 import { redo, undo } from "@codemirror/commands";
 import { englishMessages, type Messages } from "../src";
 import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
-import { describeKinds, summarizeProgram } from "../src/summary";
-import { messagesOf } from "../src/messages";
-import { walk } from "../src/doc";
-import type { EditorInternals } from "../src/lezer-view";
-import type { BNode } from "../src/types";
+import { describeKinds, summarizeProgram } from "../src/feedback/summary";
+import { messagesOf } from "../src/feedback/messages";
+import { walk } from "../src/model/doc";
+import type { EditorInternals } from "../src/editor/lezer-view";
+import type { BNode } from "../src/model/types";
 
 /** a made-up language of words: every message is wrapped, so a test can tell which one was said */
 const shout: Partial<Messages> = {

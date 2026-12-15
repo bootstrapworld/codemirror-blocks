@@ -9,11 +9,15 @@
 import type { EditorState } from "@codemirror/state";
 import { make } from "./helpers";
 import { LANGS, mulberry32 } from "./steps";
-import { inState, treeOf, type EditorInternals } from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
-import { walk } from "../src/doc";
-import { sourceOf as sourceOfNode } from "../src/lezer";
-import type { BNode } from "../src/types";
+import {
+  inState,
+  treeOf,
+  type EditorInternals,
+} from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
+import { walk } from "../src/model/doc";
+import { sourceOf as sourceOfNode } from "../src/language/lezer";
+import type { BNode } from "../src/model/types";
 
 /** every node of the roots with its place in the tree, one line each: no ids, so two parses of one text give the same lines */
 function shape(ed: EditorInternals, st: EditorState): string[] {

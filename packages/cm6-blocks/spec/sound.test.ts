@@ -2,12 +2,12 @@
 /* Eighth round, step 2: sounds. The player is injected, so a test says which sound was asked for which event. */
 import * as fs from "fs";
 import * as path from "path";
-import { BEEP_URL, WRAP_URL } from "../src/sounds";
-import { browserPlayer, SoundEvent, SoundName } from "../src/sound";
+import { BEEP_URL, WRAP_URL } from "../src/feedback/sounds";
+import { browserPlayer, SoundEvent, SoundName } from "../src/feedback/sound";
 import { make, TEXT, withCalls } from "./helpers";
-import { walk } from "../src/doc";
-import type { EditorInternals } from "../src/lezer-view";
-import type { BNode } from "../src/types";
+import { walk } from "../src/model/doc";
+import type { EditorInternals } from "../src/editor/lezer-view";
+import type { BNode } from "../src/model/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python", "pyret"];
 const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>

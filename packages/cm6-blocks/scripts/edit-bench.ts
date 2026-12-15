@@ -5,7 +5,7 @@
  * Prints one JSON line: per place, the median / p95 of the CPU time (user+system, ms) of one dispatch. Runs on any version.
  */
 import { installDom } from "./parse-fuzz";
-import { createBlockEditor } from "../src/lezer-view";
+import { createBlockEditor } from "../src/editor/lezer-view";
 import { LANGS } from "../spec/steps";
 import { mulberry32 } from "../spec/soak-gen";
 

@@ -23,12 +23,12 @@ import {
   lineNumbers,
   WidgetType,
 } from "@codemirror/view";
-import { createBlockEditor, EditorInternals } from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
-import { VIEW_MEMBERS } from "../src/view-surface";
+import { createBlockEditor, EditorInternals } from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
+import { VIEW_MEMBERS } from "../src/editor/view-surface";
 import { make, OPTS } from "./helpers";
-import { walk } from "../src/doc";
-import type { BNode } from "../src/types";
+import { walk } from "../src/model/doc";
+import type { BNode } from "../src/model/types";
 
 const text = (ed: EditorInternals) => ed.view.state.doc.toString();
 const src = (ed: EditorInternals, n: BNode) =>

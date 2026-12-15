@@ -1,16 +1,16 @@
 /** @jest-environment jsdom */
 // Thirteenth round: difference 11 (content hash), cut with nothing selected, finding 13, paste over a selection, the define shape
 import { undo } from "@codemirror/commands";
-import { contentHash } from "../src/hash";
-import { keyOfNode } from "../src/lezer";
-import { walk } from "../src/doc";
-import { checkBlockEditor } from "../src/check";
+import { contentHash } from "../src/model/hash";
+import { keyOfNode } from "../src/language/lezer";
+import { walk } from "../src/model/doc";
+import { checkBlockEditor } from "../src/editor/check";
 import { LANGS, mulberry32, randomStep } from "./steps";
 import { make, TEXT } from "./helpers";
 import { undoDepth } from "@codemirror/commands";
-import type { SoundEvent, SoundName } from "../src/sound";
-import type { EditorInternals } from "../src/lezer-view";
-import type { BNode } from "../src/types";
+import type { SoundEvent, SoundName } from "../src/feedback/sound";
+import type { EditorInternals } from "../src/editor/lezer-view";
+import type { BNode } from "../src/model/types";
 
 const text = (ed: EditorInternals) => ed.view.state.doc.toString();
 const lits = (ed: EditorInternals): BNode[] => {

@@ -15,11 +15,11 @@ import {
   lezerLanguage,
   removeChange,
   LezerLanguage,
-} from "../src/lezer";
+} from "../src/language/lezer";
 import { wescheme } from "./support/wescheme/wescheme";
-import { applyText } from "../src/doc";
-import { Renderer } from "../src/render";
-import type { BNode, Slot } from "../src/types";
+import { applyText } from "../src/model/doc";
+import { Renderer } from "../src/draw/render";
+import type { BNode, Slot } from "../src/model/types";
 
 // (built here, for the editor's own view of a language, which says more than the public one)
 const scheme = lezerLanguage(schemeParser as never, schemeTable);

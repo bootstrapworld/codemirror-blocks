@@ -5,10 +5,10 @@
 import {
   createBlockEditor as create,
   type EditorInternals,
-} from "./lezer-view";
-import { checkBlockEditor as check } from "./check";
-import type { BlockEditor, BlockEditorOptions } from "./api";
-export type { BlockEditor, BlockEditorOptions, NodeRef } from "./api";
+} from "./editor/lezer-view";
+import { checkBlockEditor as check } from "./editor/check";
+import type { BlockEditor, BlockEditorOptions } from "./editor/api";
+export type { BlockEditor, BlockEditorOptions, NodeRef } from "./editor/api";
 /** a block editor in `parent` (or, CodeMirror's way, from one configuration object) */
 export const createBlockEditor: {
   (parent: HTMLElement, text: string, options: BlockEditorOptions): BlockEditor;
@@ -17,17 +17,17 @@ export const createBlockEditor: {
 /** for a language's tests: what is wrong with the drawn blocks of an editor (empty when nothing is) */
 export const checkBlockEditor = (ed: BlockEditor): string[] =>
   check(ed as EditorInternals);
-export type { ErrorReport } from "./error-report";
-export type { SoundName, SoundEvent, SoundPlayer } from "./sound";
-export { mountModeToggle, type ModeToggle } from "./mode";
-export type { Mode } from "./mode-state";
+export type { ErrorReport } from "./feedback/error-report";
+export type { SoundName, SoundEvent, SoundPlayer } from "./feedback/sound";
+export { mountModeToggle, type ModeToggle } from "./ui/mode";
+export type { Mode } from "./editor/mode-state";
 import {
   lezerLanguage as makeLanguage,
   type BlockTable as Table,
-} from "./lezer";
-import type { LezerLanguage } from "./api";
+} from "./language/lezer";
+import type { LezerLanguage } from "./editor/api";
 import type { Parser } from "@lezer/common";
-export type { LezerLanguage, LezerLanguage as Language } from "./api";
+export type { LezerLanguage, LezerLanguage as Language } from "./editor/api";
 export const lezerLanguage: (parser: Parser, table: Table) => LezerLanguage =
   makeLanguage;
 export {
@@ -39,20 +39,24 @@ export {
   type BlockTable,
   type Locale,
   type Syntax,
-} from "./lezer";
-export { englishMessages, type EditorLocale, type Messages } from "./messages";
+} from "./language/lezer";
+export {
+  englishMessages,
+  type EditorLocale,
+  type Messages,
+} from "./feedback/messages";
 export type {
   ReadonlyNode as BNode,
   ReadonlySlot as Slot,
   TextChange,
   TextSource,
-} from "./types";
-export { explainError, refusal } from "./explain";
+} from "./model/types";
+export { explainError, refusal } from "./language/explain";
 // (a language is a package of its own, such as `@bootstrapworld/cmb6-javascript`; the looks that several of them share are here)
-export { explainBrackets } from "./explain";
-import schemeCssText from "./css/scheme.css";
-import statementsCssText from "./css/statements.css";
-import snapCssText from "./css/snap.css";
+export { explainBrackets } from "./language/explain";
+import schemeCssText from "./draw/css/scheme.css";
+import statementsCssText from "./draw/css/statements.css";
+import snapCssText from "./draw/css/snap.css";
 /** the look of the Schemes, and the look of the statement languages (JavaScript, Python, Pyret), as CSS text */
 export const schemeCss: string = schemeCssText;
 export const statementsCss: string = statementsCssText;
@@ -78,5 +82,5 @@ export function snapCss(lang: string): string {
     .replace(/\.snap-(\w+)/g, (m, k: string) => SNAP_PLACES[k] ?? m);
 }
 
-export { spanishEditor, spanishMessages } from "./locales/es";
-export { spanishTableWords } from "./locales/words-es";
+export { spanishEditor, spanishMessages } from "./feedback/locales/es";
+export { spanishTableWords } from "./feedback/locales/words-es";

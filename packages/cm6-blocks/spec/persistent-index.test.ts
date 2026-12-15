@@ -1,4 +1,4 @@
-import { IdMap } from "../src/persistent-index";
+import { IdMap } from "../src/model/persistent-index";
 import { mulberry32 } from "./steps";
 
 describe("IdMap", () => {

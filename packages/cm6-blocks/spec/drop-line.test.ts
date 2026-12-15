@@ -1,4 +1,4 @@
-import { dropLineAt } from "../src/drop-line";
+import { dropLineAt } from "../src/draw/drop-line";
 
 describe("dropLineAt: where a drop on whitespace lands", () => {
   test("text before the position on its line: the block goes below it", () => {

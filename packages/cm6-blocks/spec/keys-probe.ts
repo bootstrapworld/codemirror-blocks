@@ -1,8 +1,8 @@
 // What the `keys` soak op reads from an editor, shared by the jsdom runner (spec/soak-jsdom.ts) and the browser runner (e2e/soak-run.ts, through the
 // demo page's `demo.keysProbe`) so both judge a move by the same rule: the top-level blocks, the leaves, the parse damage and the move's allowed changes.
-import { walk } from "../src/doc";
-import { EditorInternals, structureOf } from "../src/lezer-view";
-import type { BNode } from "../src/types";
+import { walk } from "../src/model/doc";
+import { EditorInternals, structureOf } from "../src/editor/lezer-view";
+import type { BNode } from "../src/model/types";
 export { sameAtoms } from "./keys-atoms";
 
 export type KeysProbe = {

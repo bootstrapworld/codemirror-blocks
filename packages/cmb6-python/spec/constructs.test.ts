@@ -3,8 +3,8 @@
 import { parser } from "@lezer/python";
 import { pythonTable } from "../src";
 import { drawn } from "../../cm6-blocks/spec/draw";
-import { EditorInternals } from "../../cm6-blocks/src/lezer-view";
-import { checkBlockEditor } from "../../cm6-blocks/src/check";
+import { EditorInternals } from "../../cm6-blocks/src/editor/lezer-view";
+import { checkBlockEditor } from "../../cm6-blocks/src/editor/check";
 
 const OPTIONS = { parser: parser as never, table: pythonTable };
 
@@ -21,7 +21,7 @@ test.each<[string, string[]]>([
 describe("paired clauses and entries (Python)", () => {
   const kinds = (ed: EditorInternals): string[] => {
     const out: string[] = [];
-    const w = (n: import("../../cm6-blocks/src/types").BNode): void => {
+    const w = (n: import("../../cm6-blocks/src/model/types").BNode): void => {
       out.push(n.kind + (n.keyword ? ":" + n.keyword : ""));
       n.slots.forEach((s) => s.nodes.forEach(w));
     };

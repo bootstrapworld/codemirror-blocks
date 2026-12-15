@@ -13,11 +13,11 @@
  *             history does this), with and without a look-up in each; the heap of the index alone
  */
 import { installDom } from "./parse-fuzz";
-import { createBlockEditor } from "../src/lezer-view";
+import { createBlockEditor } from "../src/editor/lezer-view";
 import { LANGS } from "../spec/steps";
 import { mulberry32 } from "../spec/soak-gen";
-import { walk } from "../src/doc";
-import type { BNode } from "../src/types";
+import { walk } from "../src/model/doc";
+import type { BNode } from "../src/model/types";
 
 const arg = (k: string, d: string): string => {
   const i = process.argv.indexOf(`--${k}`);
@@ -214,7 +214,7 @@ function main(): void {
   out.indexHeapAfterOneLookupKB = (h1 - h0) / 1024;
   let idMapKB: number | null = null;
   try {
-    const { IdMap } = require("../src/persistent-index");
+    const { IdMap } = require("../src/model/persistent-index");
     const g0 = heap();
     const m = IdMap.empty.batch((b: { set(k: number, v: number): void }) => {
       for (let i = 1; i <= total; i++) b.set(i, i);

@@ -1,9 +1,9 @@
 /** @jest-environment jsdom */
 /* Fifth round, step 3: Python imports are blocks (import a.b as c, from x import y as z, w). */
-import { checkBlockEditor } from "../../cm6-blocks/src/check";
-import { walk } from "../../cm6-blocks/src/doc";
+import { checkBlockEditor } from "../../cm6-blocks/src/editor/check";
+import { walk } from "../../cm6-blocks/src/model/doc";
 import { make } from "../../cm6-blocks/spec/helpers";
-import type { BNode } from "../../cm6-blocks/src/types";
+import type { BNode } from "../../cm6-blocks/src/model/types";
 
 const SRC = [
   "import os",

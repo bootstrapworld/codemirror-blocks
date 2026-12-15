@@ -1,4 +1,4 @@
-import { Starts } from "../src/persistent-starts";
+import { Starts } from "../src/model/persistent-starts";
 
 /** a seeded generator, so a failure can be run again */
 const rng = (seed: number) => () => {

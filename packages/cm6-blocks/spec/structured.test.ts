@@ -11,8 +11,8 @@ import {
   rangeOf,
   structureOf,
   type EditorInternals,
-} from "../src/lezer-view";
-import { shouldAnnounce } from "../src/structured";
+} from "../src/editor/lezer-view";
+import { shouldAnnounce } from "../src/input/structured";
 
 const langs = ["scheme", "wescheme", "javascript", "python"] as const;
 const at = (text: string, s: string, n = 0): number => {

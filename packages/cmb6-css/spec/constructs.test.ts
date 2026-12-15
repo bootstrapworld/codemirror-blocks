@@ -1,8 +1,8 @@
 /** @jest-environment jsdom */
 import { cssParser, cssTable, semicolonChanges } from "../src";
-import { lezerLanguage, localized } from "../../cm6-blocks/src/lezer";
-import { createBlockEditor } from "../../cm6-blocks/src/lezer-view";
-import type { BNode, TextChange } from "../../cm6-blocks/src/types";
+import { lezerLanguage, localized } from "../../cm6-blocks/src/language/lezer";
+import { createBlockEditor } from "../../cm6-blocks/src/editor/lezer-view";
+import type { BNode, TextChange } from "../../cm6-blocks/src/model/types";
 
 const language = lezerLanguage(cssParser as never, localized(cssTable));
 

@@ -6,8 +6,8 @@ import {
   javascriptTable,
 } from "@bootstrapworld/cmb6-javascript";
 import { pythonParser, pythonTable } from "@bootstrapworld/cmb6-python";
-import { lezerLanguage } from "../src/lezer";
-import { hasError } from "../src/lezer";
+import { lezerLanguage } from "../src/language/lezer";
+import { hasError } from "../src/language/lezer";
 
 const cases: [string, any, any, string, string][] = [
   [

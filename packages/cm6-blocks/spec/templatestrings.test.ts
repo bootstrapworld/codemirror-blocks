@@ -1,10 +1,10 @@
 /** @jest-environment jsdom */
 /* Fifth round, step 4: template strings (JavaScript) and f-strings (Python): blocks inside, the text between them drawn as pieces. */
-import { EditorInternals } from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
-import { walk } from "../src/doc";
+import { EditorInternals } from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
+import { walk } from "../src/model/doc";
 import { make } from "./helpers";
-import type { BNode } from "../src/types";
+import type { BNode } from "../src/model/types";
 
 const CASES: Record<string, { text: string; head: string }> = {
   javascript: {

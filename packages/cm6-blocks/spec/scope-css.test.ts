@@ -1,5 +1,5 @@
-import { scopeCss } from "../src/lezer-view";
-import { injectSheets } from "../src/lezer-view";
+import { scopeCss } from "../src/editor/lezer-view";
+import { injectSheets } from "../src/editor/lezer-view";
 import { statementsCss } from "../src/index";
 
 test("every selector of a sheet goes under the scope, commas inside :has() kept", () => {

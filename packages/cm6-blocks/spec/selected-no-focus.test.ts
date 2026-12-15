@@ -4,7 +4,7 @@
  * block out of the page and the keys then did nothing, silently).
  */
 import { make } from "./helpers";
-import { walk } from "../src/doc";
+import { walk } from "../src/model/doc";
 
 const key = (init: KeyboardEventInit): KeyboardEvent =>
   new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });

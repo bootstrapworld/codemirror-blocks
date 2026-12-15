@@ -4,8 +4,8 @@ import {
   createBlockEditor,
   EditorInternals,
   InternalOptions,
-} from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
+} from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
 import { OPTS } from "./helpers";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];

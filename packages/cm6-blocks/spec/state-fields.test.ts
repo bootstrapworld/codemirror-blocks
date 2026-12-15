@@ -1,8 +1,8 @@
 /** @jest-environment jsdom */
 /* Selection and collapse as CodeMirror state: two immutable id sets (src/id-state.ts), read by the renderer, changed by effects. */
-import { EditorInternals } from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
-import { walk } from "../src/doc";
+import { EditorInternals } from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
+import { walk } from "../src/model/doc";
 import {
   changeCollapsed,
   changeSelection,
@@ -10,10 +10,10 @@ import {
   selectionField,
   setCollapsed,
   setSelection,
-} from "../src/id-state";
-import { setSoundsOn, soundField } from "../src/sound-state";
+} from "../src/editor/id-state";
+import { setSoundsOn, soundField } from "../src/feedback/sound-state";
 import { make } from "./helpers";
-import type { BNode } from "../src/types";
+import type { BNode } from "../src/model/types";
 
 const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];

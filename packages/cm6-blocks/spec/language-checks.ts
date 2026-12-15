@@ -5,7 +5,7 @@ import {
   withLocales,
   type BlockTable,
   type Locale,
-} from "../src/lezer";
+} from "../src/language/lezer";
 
 /** every block with parts has a sentence of its own, in English and in Spanish: without one it is read as its label and "N slotName",
  * with the slot's English name in any language */

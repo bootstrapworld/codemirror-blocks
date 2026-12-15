@@ -2,10 +2,13 @@
 // How XML's table behaves in the editor: what is a block, what is an error, and what an edit writes.
 import { xmlParser, xmlTable } from "../src";
 import { drawn } from "../../cm6-blocks/spec/draw";
-import { type EditorInternals } from "../../cm6-blocks/src/lezer-view";
-import { checkBlockEditor } from "../../cm6-blocks/src/check";
-import { lezerLanguage, fillTemplate } from "../../cm6-blocks/src/lezer";
-import type { BNode } from "../../cm6-blocks/src/types";
+import { type EditorInternals } from "../../cm6-blocks/src/editor/lezer-view";
+import { checkBlockEditor } from "../../cm6-blocks/src/editor/check";
+import {
+  lezerLanguage,
+  fillTemplate,
+} from "../../cm6-blocks/src/language/lezer";
+import type { BNode } from "../../cm6-blocks/src/model/types";
 
 const OPTIONS = { parser: xmlParser as never, table: xmlTable };
 const language = lezerLanguage(xmlParser as never, xmlTable);

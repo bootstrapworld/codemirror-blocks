@@ -13,9 +13,9 @@
  */
 import { lexWithComments } from "./reader/lex";
 import { symbolExpr, literal } from "./reader/structures";
-import { BNode, Language, ParseError, Slot } from "../../../src/types";
+import { BNode, Language, ParseError, Slot } from "../../../src/model/types";
 
-import { makeNode } from "../../../src/node";
+import { makeNode } from "../../../src/model/node";
 
 function slotOf(node: BNode, name: string): Slot {
   return node.slots.find((s) => s.name === name) as Slot;

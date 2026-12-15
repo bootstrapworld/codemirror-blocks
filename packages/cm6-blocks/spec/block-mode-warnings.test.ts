@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 // A page that asks the editor for what differs in block mode is told so, once.
-import { createBlockEditor } from "../src/lezer-view";
+import { createBlockEditor } from "../src/editor/lezer-view";
 import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
 
 const make = () => {

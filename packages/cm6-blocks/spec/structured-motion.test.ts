@@ -8,9 +8,9 @@ import { defaultKeymap, standardKeymap } from "@codemirror/commands";
 import type { EditorState } from "@codemirror/state";
 import { make } from "./helpers";
 import { LANGS, mulberry32 } from "./steps";
-import { rangeOf, structureOf, treeOf } from "../src/lezer-view";
-import { KEYS, DEFAULT_KEYS } from "../src/keys";
-import { nextBlock, prevBlock, lastBlock } from "../src/interact";
+import { rangeOf, structureOf, treeOf } from "../src/editor/lezer-view";
+import { KEYS, DEFAULT_KEYS } from "../src/input/keys";
+import { nextBlock, prevBlock, lastBlock } from "../src/input/interact";
 import {
   MOTIONS,
   SIBLING_MOTIONS,
@@ -19,8 +19,8 @@ import {
   motionCommands,
   wholeNodes,
   type Sel,
-} from "../src/structured-motion";
-import type { BNode } from "../src/types";
+} from "../src/input/structured-motion";
+import type { BNode } from "../src/model/types";
 
 const names = Object.keys(LANGS);
 const seeds = [1, 2, 3, 4, 5];

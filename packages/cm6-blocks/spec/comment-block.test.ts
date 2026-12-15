@@ -4,7 +4,7 @@
  * order. Moving some lines of a block and leaving the rest is refused; moving the whole block (or the node it sits above) is not.
  */
 import { make } from "./helpers";
-import { FIX_ERRORS } from "../src/edit-guard";
+import { FIX_ERRORS } from "../src/input/edit-guard";
 
 const alt = (view: { contentDOM: HTMLElement }, k: string, code = k): void => {
   view.contentDOM.dispatchEvent(

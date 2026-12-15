@@ -5,10 +5,13 @@ import * as path from "path";
 import { buildParserFile } from "@lezer/generator";
 import { sqlParser, sqlTable } from "../src";
 import { drawn } from "../../cm6-blocks/spec/draw";
-import { type EditorInternals } from "../../cm6-blocks/src/lezer-view";
-import { checkBlockEditor } from "../../cm6-blocks/src/check";
-import { lezerLanguage, fillTemplate } from "../../cm6-blocks/src/lezer";
-import type { BNode } from "../../cm6-blocks/src/types";
+import { type EditorInternals } from "../../cm6-blocks/src/editor/lezer-view";
+import { checkBlockEditor } from "../../cm6-blocks/src/editor/check";
+import {
+  lezerLanguage,
+  fillTemplate,
+} from "../../cm6-blocks/src/language/lezer";
+import type { BNode } from "../../cm6-blocks/src/model/types";
 
 const OPTIONS = { parser: sqlParser as never, table: sqlTable };
 const language = lezerLanguage(sqlParser as never, sqlTable);

@@ -6,11 +6,11 @@ import {
   EditorInternals,
   InternalOptions,
   treeOf,
-} from "../src/lezer-view";
+} from "../src/editor/lezer-view";
 import type { EditorState } from "@codemirror/state";
 import { cssParser, cssTable } from "@bootstrapworld/cmb6-css";
 import { rustParser, rustTable } from "@bootstrapworld/cmb6-rust";
-import type { BNode } from "../src/types";
+import type { BNode } from "../src/model/types";
 import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
 import {
   javascriptParser,

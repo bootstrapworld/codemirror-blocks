@@ -1,9 +1,9 @@
 /** @jest-environment jsdom */
 /* Fortieth round: a Python default parameter `final=False` (also `a: int = 1`, `lambda x=1: x`) is ONE block with a name and a value. */
-import { checkBlockEditor } from "../../cm6-blocks/src/check";
-import { walk } from "../../cm6-blocks/src/doc";
+import { checkBlockEditor } from "../../cm6-blocks/src/editor/check";
+import { walk } from "../../cm6-blocks/src/model/doc";
 import { make } from "../../cm6-blocks/spec/helpers";
-import type { BNode } from "../../cm6-blocks/src/types";
+import type { BNode } from "../../cm6-blocks/src/model/types";
 
 const find = (ed: ReturnType<typeof make>, kind: string, label?: string) => {
   const out: BNode[] = [];

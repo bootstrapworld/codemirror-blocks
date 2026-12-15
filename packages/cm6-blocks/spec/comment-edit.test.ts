@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 // Shift-Ctrl-] edits the comment of the focused block: its attached comment, or itself when it is a top-level comment block.
 import { make } from "./helpers";
-import type { EditorInternals } from "../src/lezer-view";
+import type { EditorInternals } from "../src/editor/lezer-view";
 
 const MARK: Record<string, string> = {
   scheme: ";",

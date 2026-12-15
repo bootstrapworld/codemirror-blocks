@@ -1,9 +1,9 @@
 /** @jest-environment jsdom */
 // Focus follows a replaced block (user decision 2026-11-23): the edges. See spec/focus-api.test.ts for the rule itself.
 import { make } from "./helpers";
-import type { EditorInternals } from "../src/lezer-view";
-import type { BNode } from "../src/types";
-import { walk } from "../src/doc";
+import type { EditorInternals } from "../src/editor/lezer-view";
+import type { BNode } from "../src/model/types";
+import { walk } from "../src/model/doc";
 
 const SRC: Record<string, string> = {
   scheme: "(f 1 (g 2) 3)\n(h 4)\n(k 5)",

@@ -1,10 +1,10 @@
 /** @jest-environment jsdom */
 /* Seventh round, step 3: the announcements of the old editor that were missing (compared with its `say` calls). */
 import { redo, undo } from "@codemirror/commands";
-import { EditorInternals } from "../src/lezer-view";
+import { EditorInternals } from "../src/editor/lezer-view";
 import { make } from "./helpers";
-import { walk } from "../src/doc";
-import type { BNode } from "../src/types";
+import { walk } from "../src/model/doc";
+import type { BNode } from "../src/model/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const find = (ed: EditorInternals, src: string): BNode => {

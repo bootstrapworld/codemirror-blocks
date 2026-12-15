@@ -8,10 +8,10 @@
  * p95 / max per place, and the heap growth over the whole run (after gc). jsdom, no browser, so the DOM cost is jsdom's.
  */
 import { installDom } from "./parse-fuzz";
-import { createBlockEditor } from "../src/lezer-view";
+import { createBlockEditor } from "../src/editor/lezer-view";
 import { LANGS } from "../spec/steps";
 import { mulberry32 } from "../spec/soak-gen";
-import { walk } from "../src/doc";
+import { walk } from "../src/model/doc";
 
 const arg = (k: string, d: string): string => {
   const i = process.argv.indexOf(`--${k}`);

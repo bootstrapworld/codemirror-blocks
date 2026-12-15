@@ -12,8 +12,8 @@ import { parser as pp } from "@lezer/python";
 import { schemeTable } from "@bootstrapworld/cmb6-scheme";
 import { javascriptTable } from "@bootstrapworld/cmb6-javascript";
 import { pythonTable } from "@bootstrapworld/cmb6-python";
-import { createBlockEditor } from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
+import { createBlockEditor } from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
 import {
   corpora,
   emptyCoverage,
@@ -23,7 +23,7 @@ import {
   mulberry32,
   Corpus,
 } from "../scripts/corpus-lib";
-import type { BNode } from "../src/types";
+import type { BNode } from "../src/model/types";
 
 const PROFILE = process.env.CMB6_PROFILE === "1";
 const mode = PROFILE ? (process.env.CMB_CORPUS ?? "coverage") : undefined;

@@ -1,8 +1,8 @@
 /** @jest-environment jsdom */
 // Soak seeds 384871, 217504, 417176: a block moved within a comma expression (`a = 1, b = 2, c`) keeps the commas.
-import { walk } from "../src/doc";
+import { walk } from "../src/model/doc";
 import { make } from "./helpers";
-import type { BNode } from "../src/types";
+import type { BNode } from "../src/model/types";
 
 const press = (ed: ReturnType<typeof make>, code: string, n: BNode): void => {
   ed.renderer.element(n).dispatchEvent(

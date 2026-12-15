@@ -5,10 +5,10 @@
  */
 import { undoDepth, redoDepth } from "@codemirror/commands";
 import { make } from "./helpers";
-import { structureOf, type EditorInternals } from "../src/lezer-view";
-import { FIX_ERRORS } from "../src/edit-guard";
-import { walk } from "../src/doc";
-import type { BNode } from "../src/types";
+import { structureOf, type EditorInternals } from "../src/editor/lezer-view";
+import { FIX_ERRORS } from "../src/input/edit-guard";
+import { walk } from "../src/model/doc";
+import type { BNode } from "../src/model/types";
 
 const P = {
   scheme: { prog: "(f 1 (g 2) 3)\n(h 4)", junk: "\n)", g: "(g 2)", h: "(h 4)" },

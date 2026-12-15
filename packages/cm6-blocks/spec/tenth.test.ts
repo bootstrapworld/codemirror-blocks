@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 // Tenth round: the differences from the old editor that the owner asked to match (1 to 3, 5, 6)
 import { undo } from "@codemirror/commands";
-import { checkBlockEditor } from "../src/check";
+import { checkBlockEditor } from "../src/editor/check";
 import { make } from "./helpers";
 
 const textOf = (ed: ReturnType<typeof make>) => ed.view.state.doc.toString();

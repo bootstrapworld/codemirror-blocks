@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { createBlockEditor } from "../../cm6-blocks/src/lezer-view";
+import { createBlockEditor } from "../../cm6-blocks/src/editor/lezer-view";
 import { redo, undo } from "@codemirror/commands";
 import { spanishEditor } from "@bootstrapworld/cm6-blocks";
 import {

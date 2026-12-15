@@ -5,11 +5,11 @@
  * editor's own interface; the name says which old test it stands for. The old tests with no counterpart are listed in the
  * notes (nineteenth round).
  */
-import { EditorInternals } from "../src/lezer-view";
-import { checkBlockEditor } from "../src/check";
+import { EditorInternals } from "../src/editor/lezer-view";
+import { checkBlockEditor } from "../src/editor/check";
 import { make, TEXT } from "./helpers";
-import { walk } from "../src/doc";
-import type { BNode } from "../src/types";
+import { walk } from "../src/model/doc";
+import type { BNode } from "../src/model/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
 const text = (ed: EditorInternals) => ed.view.state.doc.toString();
