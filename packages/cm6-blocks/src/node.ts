@@ -1,4 +1,4 @@
-// EXPERIMENT: making nodes (kept apart from wescheme.ts so that a bundle without WeScheme does not carry its lexer).
+// EXPERIMENT: making nodes (the test reader of spec/support/wescheme makes them the same way).
 import type { BNode, Slot } from "./types";
 
 let idCounter = 0;

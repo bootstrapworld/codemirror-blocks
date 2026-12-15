@@ -11,12 +11,11 @@
  * own location is the mark's characters. Comments are not in the result (the
  * second thing `lexWithComments` returns lists them; we do not need it).
  */
-import { lexWithComments } from "./wescheme-reader/lex";
-import { symbolExpr, literal } from "./wescheme-reader/structures";
-import { BNode, Language, ParseError, Slot } from "./types";
+import { lexWithComments } from "./reader/lex";
+import { symbolExpr, literal } from "./reader/structures";
+import { BNode, Language, ParseError, Slot } from "../../../src/types";
 
-import { nextId, makeNode } from "./node";
-export { nextId, makeNode };
+import { makeNode } from "../../../src/node";
 
 function slotOf(node: BNode, name: string): Slot {
   return node.slots.find((s) => s.name === name) as Slot;
@@ -29,7 +28,6 @@ function put(node: BNode, slotName: string, child: BNode): void {
   slot.nodes.push(child);
 }
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 type Sexp = any;
 
 function isList(s: Sexp): boolean {

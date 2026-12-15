@@ -1,4 +1,4 @@
-import { wescheme } from "../src/wescheme";
+import { wescheme } from "./support/wescheme/wescheme";
 import {
   applyText,
   checkDoc,

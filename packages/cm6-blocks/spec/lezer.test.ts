@@ -16,7 +16,7 @@ import {
   removeChange,
   LezerLanguage,
 } from "../src/lezer";
-import { wescheme } from "../src/wescheme";
+import { wescheme } from "./support/wescheme/wescheme";
 import { applyText } from "../src/doc";
 import { Renderer } from "../src/render";
 import type { BNode, Slot } from "../src/types";

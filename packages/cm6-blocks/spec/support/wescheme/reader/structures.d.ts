@@ -11,7 +11,6 @@ export interface ProgramLike {
 
 export type ProgramList = Program & Program[];
 export declare class Program extends ProgramLike {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   constructor(...args: any[]);
   location: {
     startRow: number;
