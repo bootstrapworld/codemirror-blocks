@@ -57,6 +57,7 @@ import {
 } from "../feedback/sound-state";
 import { userMarks } from "../draw/user-marks";
 import { BLOCK_MODE_NOTES, forwardView, ViewSurface } from "./view-surface";
+
 import {
   BlockTable,
   fillTemplate,
@@ -179,6 +180,9 @@ export type {
   EditorInternals,
 } from "./internals";
 import type { InternalOptions, EditorInternals } from "./internals";
+
+/** the view members the editor answers itself (setState also sets up the editor's own extensions; focus and hasFocus count a block) */
+type Overridden = "setState" | "focus" | "hasFocus";
 
 /** `createBlockEditor(parent, text, options)`, or CodeMirror 6's way: `createBlockEditor({parent, doc, extensions, parser, table, ...})` */
 export function createBlockEditor(
@@ -389,7 +393,7 @@ export function createBlockEditor(
     structureHost(() => structuredHost.whole)
   );
   // structured mode only: pairs, step-over, whole-pair delete and the gesture filter (stage D); a block's edit box keeps its own rules
-  const structuredEditing = structuredTyping({
+  const structuredTypingRules = structuredTyping({
     ready: () => !!structuredHost.whole && internals.has(structuredHost.whole),
     table: () => table,
     lexical: (s, pos) =>
@@ -403,7 +407,7 @@ export function createBlockEditor(
     },
   });
   // structured mode only: delete, cut, copy, paste and move of nodes, by the editor's own edit functions (stage E)
-  const structuredEditing2 = structuredEdit({
+  const structuredNodeEdits = structuredEdit({
     ...structureHost(() => structuredHost.whole),
     ready: () => !!structuredHost.whole && internals.has(structuredHost.whole),
     editor: () => structuredHost.whole as EditorInternals,
@@ -522,7 +526,7 @@ export function createBlockEditor(
     /** the focus was in a box that is no block's (the pending box of top-level typing): where it was; an edit that removes the box gives the focus to a block there */
     boxPos?: number;
   }
-  function placeOf(node: BNode): Step[] {
+  function placeSteps(node: BNode): Step[] {
     const steps: Step[] = [];
     for (
       let c: BNode | null = node;
@@ -597,7 +601,7 @@ export function createBlockEditor(
     const all = new Set(set.map((n) => n.id));
     return set
       .filter((n) => !(parentOfN(n) && all.has(parentOfN(n)!.id)))
-      .map((n) => ({ id: n.id, place: placeOf(n) }));
+      .map((n) => ({ id: n.id, place: placeSteps(n) }));
   }
 
   function takeSnapshot(): Snap | null {
@@ -623,7 +627,7 @@ export function createBlockEditor(
     return {
       id: f ? f.id : null,
       pos: f ? f.from : 0,
-      place: f ? placeOf(f) : [],
+      place: f ? placeSteps(f) : [],
       sel,
       folded,
       boxPos,
@@ -1187,18 +1191,25 @@ export function createBlockEditor(
         ? [
             structuredExtension,
             structuredPresentation,
-            structuredEditing,
-            structuredEditing2,
+            structuredTypingRules,
+            structuredNodeEdits,
           ]
         : [];
   }
   const asMode = (m: Mode | boolean): Mode =>
     m === true ? "blocks" : m === false ? "text" : m;
 
-  // (the members of the view are added by `forwardView`, once the view exists)
-  const ed: Omit<EditorInternals, keyof ViewSurface> = {
+  // (the members of the view are added by `forwardView`, once the view exists; the three below are the editor's own: `forwardView` skips
+  // the members the editor has)
+  const ed: Omit<EditorInternals, Exclude<keyof ViewSurface, Overridden>> = {
     get view() {
       return view;
+    },
+    // `EditorView.setState`, `focus` and `hasFocus`, for the whole editor (setState, focusWhole and hasFocusWhole, below)
+    setState: (next: EditorState) => setState(next),
+    focus: () => focusWhole(),
+    get hasFocus() {
+      return hasFocusWhole();
     },
     doc,
     language,
@@ -1431,7 +1442,7 @@ export function createBlockEditor(
       let inside = currentMode() === "structured"; // (structured mode: the selection is the nodes, the caret goes to their neighbour)
       for (let c: BNode | null = f; c; c = parentOfN(c))
         if (sorted.includes(c)) inside = true;
-      const place = placeOf(node);
+      const place = placeSteps(node);
       const t = currentText();
       const inList = (n: BNode): boolean =>
         !!slotOfN(n) && slotOfN(n)!.kind !== "one" && !slotOfN(n)!.pieces;
@@ -2218,7 +2229,7 @@ export function createBlockEditor(
     errorCount: (state) =>
       lstate(structuredHost.whole as EditorInternals, state ?? view.state).errs
         .length,
-    hold: (node) => ({ id: node.id, kind: node.kind, place: placeOf(node) }),
+    hold: (node) => ({ id: node.id, kind: node.kind, place: placeSteps(node) }),
     held: (h) => byId(h.id),
     holdSlot: (slot) => ({
       ownerId: slot.owner.id,
@@ -2269,7 +2280,7 @@ export function createBlockEditor(
         const near = nearestDrawn(
           alive(node)
             ? node
-            : resolvePlace(allowStale(() => placeOf(node))).node // (a node a page gives that is gone: its own place, as it was)
+            : resolvePlace(allowStale(() => placeSteps(node))).node // (a node a page gives that is gone: its own place, as it was)
         );
         if (!near) return;
         node = near;
@@ -2607,7 +2618,7 @@ export function createBlockEditor(
    * its own extensions and gets the editor's beside them, as a new editor would; the page's earlier ones go, as in CodeMirror. The mode is
    * kept. A state saved from this editor (`ed.state`) is put back as it is.
    */
-  const setState = (next: EditorState): void => {
+  function setState(next: EditorState): void {
     if (gone) return;
     const mode = currentMode();
     if (next.field(field, false) === undefined)
@@ -2629,23 +2640,21 @@ export function createBlockEditor(
     }
     heights.remeasure();
     heights.checkLater();
-  };
-  Object.assign(ed, { setState });
+  }
   // (CodeMirror's `focus` and `hasFocus` are of its text; a block that has the focus is the editor's focus too)
-  Object.defineProperty(ed, "focus", {
-    value: () => {
-      if (isBlockMode()) ed.focusEditor();
-      // (no block to take it, or the one that had it is scrolled away: the editor still gets the focus)
-      if (!isBlockMode() || !view.dom.contains(document.activeElement))
-        view.focus();
-    },
-  });
-  Object.defineProperty(ed, "hasFocus", {
-    get: () =>
+  function focusWhole(): void {
+    if (isBlockMode()) ed.focusEditor();
+    // (no block to take it, or the one that had it is scrolled away: the editor still gets the focus)
+    if (!isBlockMode() || !view.dom.contains(document.activeElement))
+      view.focus();
+  }
+  function hasFocusWhole(): boolean {
+    return (
       view.hasFocus ||
       (view.dom.ownerDocument.hasFocus() &&
-        view.dom.contains(view.dom.ownerDocument.activeElement)),
-  });
+        view.dom.contains(view.dom.ownerDocument.activeElement))
+    );
+  }
   // (one warning for each member, for the developer of the page; `ed.view` is CodeMirror's own and says nothing)
   const warned = new Set<string>();
   const raw = forwardView(
