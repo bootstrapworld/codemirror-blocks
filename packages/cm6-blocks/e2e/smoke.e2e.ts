@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { outPath } from "./out";
 
 for (const lang of ["scheme", "javascript", "python"]) {
   test(`the demo draws blocks: ${lang}`, async ({ page }) => {
@@ -11,7 +12,7 @@ for (const lang of ["scheme", "javascript", "python"]) {
       await page.locator(".cm-content > .cm-line > .blocks-node").count()
     ).toBeGreaterThan(3);
     await page.screenshot({
-      path: `packages/cm6-blocks/e2e/screens/${lang}.png`,
+      path: outPath("screens", `${lang}.png`),
     });
     expect(errors).toEqual([]);
   });
@@ -30,7 +31,7 @@ test("screenshot: the toolbar with a template just inserted", async ({
   await page.locator('#templates button[data-template="if-else"]').click();
   await page.waitForSelector("input.blocks-edit");
   await page.screenshot({
-    path: `packages/cm6-blocks/e2e/screens/toolbar-template.png`,
+    path: outPath("screens", "toolbar-template.png"),
   });
   expect(await page.locator("input.blocks-edit").count()).toBe(1);
 });

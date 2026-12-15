@@ -1,11 +1,11 @@
 // Fourth round, step 2 in real Chromium (with layout): the cost of an edit inside ONE big root, with and without
 // node-level reuse (`reconcile: false` is the old rebuild-the-root path). The 618-line class is a JavaScript file from
 // node_modules (the largest of the corpus's sample); the Python one is a standard-library file's biggest class.
-// Writes e2e/reuse-chromium.json.
+// Writes e2e/out/reuse-chromium.json.
 import { test } from "@playwright/test";
 import * as fs from "fs";
-import * as path from "path";
 import { corpora } from "../scripts/corpus-lib";
+import { outPath } from "./out";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const results: Record<string, any> = {};
@@ -155,7 +155,7 @@ for (const [lang, label, text] of cases) {
     }
     results[label] = out;
     fs.writeFileSync(
-      path.join(__dirname, "reuse-chromium.json"),
+      outPath("reuse-chromium.json"),
       JSON.stringify(results, null, 1)
     );
     // eslint-disable-next-line no-console

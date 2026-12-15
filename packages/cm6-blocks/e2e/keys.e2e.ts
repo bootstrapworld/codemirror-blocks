@@ -1,7 +1,7 @@
-// The keyboard of step 3, exercised with real key presses in Chromium. Writes e2e/keys-results.json.
+// The keyboard of step 3, exercised with real key presses in Chromium. Writes e2e/out/keys-results.json.
 import { test } from "@playwright/test";
 import * as fs from "fs";
-import * as path from "path";
+import { outPath } from "./out";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const results: Record<string, Record<string, any>> = {};
@@ -179,7 +179,7 @@ for (const lang of Object.keys(SMALL)) {
     });
     results[lang] = r;
     fs.writeFileSync(
-      path.join(__dirname, "keys-results.json"),
+      outPath("keys-results.json"),
       JSON.stringify(results, null, 2)
     );
     // eslint-disable-next-line no-console

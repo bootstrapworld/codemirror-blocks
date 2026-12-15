@@ -1,8 +1,8 @@
 // Measurements in a real browser (Chromium) on a ~3000-line document, per language.
-// Results are printed and written to e2e/results.json.
+// Results are printed and written to e2e/out/results.json.
 import { test } from "@playwright/test";
 import * as fs from "fs";
-import * as path from "path";
+import { outPath } from "./out";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const results: Record<string, any> = {};
@@ -261,14 +261,11 @@ for (const lang of ["scheme", "javascript", "python"]) {
       return out;
     });
     results[lang] = { waitForSelectorMs: waitMs, ...r, errors };
-    fs.writeFileSync(
-      path.join(__dirname, "results.json"),
-      JSON.stringify(results, null, 2)
-    );
+    fs.writeFileSync(outPath("results.json"), JSON.stringify(results, null, 2));
     // eslint-disable-next-line no-console
     console.log(lang, JSON.stringify(r, null, 1));
     await page.screenshot({
-      path: path.join(__dirname, "screens", `${lang}.png`),
+      path: outPath("screens", `${lang}.png`),
     });
   });
 }

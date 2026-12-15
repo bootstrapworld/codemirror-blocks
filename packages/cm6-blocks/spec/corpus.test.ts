@@ -2,10 +2,9 @@
 /*
  * Real programs (step 3 of the third round). Gated: `CMB6_PROFILE=1 npx jest packages/cm6-blocks/spec/corpus`
  * measures coverage only; `CMB6_PROFILE=1 CMB_CORPUS=full` also runs the oracle on sampled files and times edits.
- * `CMB_STEP=<label>` names the row written to e2e/corpus-results.json.
+ * `CMB_STEP=<label>` names the row written to e2e/out/corpus-results.json.
  */
 import * as fs from "fs";
-import * as path from "path";
 import { parser as sp } from "cm6-lezer-scheme-common-lang";
 import { parser as jp } from "@lezer/javascript";
 import { parser as pp } from "@lezer/python";
@@ -24,6 +23,7 @@ import {
   Corpus,
 } from "../scripts/corpus-lib";
 import type { BNode } from "../src/model/types";
+import { outPath } from "../e2e/out";
 
 const PROFILE = process.env.CMB6_PROFILE === "1";
 const mode = PROFILE ? (process.env.CMB_CORPUS ?? "coverage") : undefined;
@@ -34,7 +34,7 @@ const MODES: Record<string, [any, any]> = {
   javascript: [jp, javascriptTable],
   python: [pp, pythonTable],
 };
-const OUT = path.join(__dirname, "..", "e2e", "corpus-results.json");
+const OUT = outPath("corpus-results.json");
 
 const zeroRect = {
   x: 0,
