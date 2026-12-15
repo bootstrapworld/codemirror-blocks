@@ -1,6 +1,6 @@
 // Line numbers (CodeMirror 6's own `lineNumbers()`, on in the demo): each gutter element must sit beside the first block of its line, in block mode and in text mode, for a multi-line block, a collapsed block, a comment and an open top-level edit.
 import { test, expect, Page } from "@playwright/test";
-import * as path from "path";
+import { outPath } from "./out";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const DOCS: Record<string, string> = {
@@ -71,7 +71,7 @@ for (const lang of Object.keys(DOCS)) {
     }, DOCS[lang]);
     await page.waitForTimeout(100);
     await page.screenshot({
-      path: path.join(__dirname, "screens", `linenumbers-${lang}.png`),
+      path: outPath("screens", `linenumbers-${lang}.png`),
     });
     await check(page, "blocks, multi-line");
 
@@ -92,11 +92,7 @@ for (const lang of Object.keys(DOCS)) {
     await page.waitForTimeout(100);
     await check(page, "blocks, all collapsed");
     await page.screenshot({
-      path: path.join(
-        __dirname,
-        "screens",
-        `linenumbers-${lang}-collapsed.png`
-      ),
+      path: outPath("screens", `linenumbers-${lang}-collapsed.png`),
     });
     await page.keyboard.press("Shift+ArrowRight");
     await page.waitForTimeout(100);
@@ -113,7 +109,7 @@ for (const lang of Object.keys(DOCS)) {
     await expect(page.locator(".blocks-pending .blocks-edit")).toBeFocused();
     await check(page, "blocks, pending edit box");
     await page.screenshot({
-      path: path.join(__dirname, "screens", `linenumbers-${lang}-pending.png`),
+      path: outPath("screens", `linenumbers-${lang}-pending.png`),
     });
     await page.keyboard.press("Escape");
 

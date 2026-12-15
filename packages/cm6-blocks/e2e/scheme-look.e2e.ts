@@ -1,6 +1,7 @@
 // Screenshots of this package's Scheme blocks for the look comparison with the existing editor (scheme-cm5.png: see cm5-ref.e2e.ts).
 import { test } from "@playwright/test";
 import { SAMPLE, STATES } from "./scheme-sample";
+import { outPath } from "./out";
 
 test.use({ viewport: { width: 1100, height: 1300 } });
 
@@ -22,7 +23,7 @@ async function shot(
 }
 
 test("scheme look: sample", async ({ page }) => {
-  await shot(page, SAMPLE, "packages/cm6-blocks/e2e/screens/scheme-cm6.png");
+  await shot(page, SAMPLE, outPath("screens", "scheme-cm6.png"));
 });
 // the same states as cm5-ref.cm5.ts: focused (f), selected (g, with Space), collapsed (h, with Left), a blank (k); the comment of x while it has focus; an edit box
 test("scheme look: states", async ({ page }) => {
@@ -47,7 +48,7 @@ test("scheme look: states", async ({ page }) => {
   await root("f").evaluate((e: HTMLElement) => e.focus());
   await page.waitForTimeout(700);
   await page.screenshot({
-    path: "packages/cm6-blocks/e2e/screens/scheme-states-cm6.png",
+    path: outPath("screens", "scheme-states-cm6.png"),
   });
   await page
     .locator(".cm-content > .cm-line > .blocks-define")
@@ -55,7 +56,7 @@ test("scheme look: states", async ({ page }) => {
     .evaluate((e: HTMLElement) => e.focus());
   await page.waitForTimeout(700);
   await page.screenshot({
-    path: "packages/cm6-blocks/e2e/screens/scheme-comment-cm6.png",
+    path: outPath("screens", "scheme-comment-cm6.png"),
   });
   await root("g")
     .locator(".blocks-operator .blocks-node")
@@ -64,6 +65,6 @@ test("scheme look: states", async ({ page }) => {
   await page.keyboard.press("Enter");
   await page.waitForTimeout(500);
   await page.screenshot({
-    path: "packages/cm6-blocks/e2e/screens/scheme-edit-cm6.png",
+    path: outPath("screens", "scheme-edit-cm6.png"),
   });
 });

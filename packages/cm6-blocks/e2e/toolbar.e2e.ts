@@ -1,5 +1,6 @@
 // Seventh round, step 3: drag a template out of the toolbar into the program (real mouse), in each language; Shift-Tab to the toolbar and Tab back.
 import { test, expect } from "@playwright/test";
+import { outPath } from "./out";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const SMALL: Record<string, string> = {
@@ -156,5 +157,5 @@ test("the help dialog opens with Shift-Ctrl-/ in a real browser, lists the keys,
   await page.keyboard.press("Escape");
   await expect(page.locator(".blocks-help")).toHaveCount(0);
   expect(await page.evaluate(() => document.activeElement?.id)).toBe(focused);
-  await page.screenshot({ path: "packages/cm6-blocks/e2e/screens/help.png" });
+  await page.screenshot({ path: outPath("screens", "help.png") });
 });

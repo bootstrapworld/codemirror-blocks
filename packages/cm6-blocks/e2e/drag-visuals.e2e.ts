@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { outPath } from "./out";
 
 /**
  * What a person sees while dragging a block, as in the old editor: a picture of
@@ -35,7 +36,7 @@ for (const lang of ["scheme", "javascript", "python"]) {
     expect(b.x).toBeGreaterThan(a.x + 50);
     if (lang === "scheme")
       await page.screenshot({
-        path: "packages/cm6-blocks/e2e/screens/drag-ghost-scheme.png",
+        path: outPath("screens", "drag-ghost-scheme.png"),
       });
     await page.mouse.up();
     await expect(preview).toHaveCount(0);

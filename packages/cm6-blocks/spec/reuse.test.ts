@@ -3,10 +3,9 @@
  * Node-level reuse (fourth round, step 2). Ungated tests: a touched root keeps the nodes and
  * elements that did not change. Gated measurement (`CMB6_PROFILE=1 npx jest packages/cm6-blocks/spec/reuse`):
  * the cost of an edit inside a big root with and without reconcile.ts (`reconcile: false` is the old
- * rebuild-the-root path); written to e2e/reuse-results.json.
+ * rebuild-the-root path); written to e2e/out/reuse-results.json.
  */
 import * as fs from "fs";
-import * as path from "path";
 import { parser as sp } from "cm6-lezer-scheme-common-lang";
 import { parser as jp } from "@lezer/javascript";
 import { parser as pp } from "@lezer/python";
@@ -21,6 +20,7 @@ import {
 } from "../src/lezer-view";
 import { checkBlockEditor } from "../src/check";
 import type { BNode } from "../src/types";
+import { outPath } from "../e2e/out";
 
 const zeroRect = {
   x: 0,
@@ -160,7 +160,7 @@ describe.each(Object.keys(OPTS))("node-level reuse: %s", (name) => {
 if (process.env.CMB6_PROFILE !== "1")
   test.skip("set CMB6_PROFILE=1 to run (slow; measures corpus files / reuse timing)", () => {});
 (process.env.CMB6_PROFILE === "1" ? describe : describe.skip)("measure", () => {
-  const OUT = path.join(__dirname, "..", "e2e", "reuse-results.json");
+  const OUT = outPath("reuse-results.json");
   const results: Record<string, unknown> = fs.existsSync(OUT)
     ? JSON.parse(fs.readFileSync(OUT, "utf8"))
     : {};

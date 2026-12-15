@@ -416,7 +416,7 @@ what the tables cannot do yet. Running table (evidence = a test or measurement;
 - To keep the bundle free of WeScheme's lexer, `makeNode`/`nextId` moved to
   `src/node.ts` (wescheme.ts re-exports them).
 - Evidence (opened in Chromium through Playwright, `e2e/smoke.e2e.ts`, no console
-  errors): all three languages draw blocks; screenshots in `e2e/screens/`.
+  errors): all three languages draw blocks; screenshots in `cm6-direct-tree/screens/`.
 - Bundle size, minified, ONE page with all three languages and the editor:
   **444,741 bytes (434 KB), 153,873 bytes (150 KB) gzipped**. Today: 400 KB (React), 215 KB (Preact,
   "lite"). By package (bytes in the minified output): @codemirror/view 152 K,
@@ -471,8 +471,8 @@ what the tables cannot do yet. Running table (evidence = a test or measurement;
 
 Run: `npx playwright test -c packages/cm6-blocks/e2e/playwright.config.ts` (builds the
 minified bundle, serves it on 8177, stops the server at the end). Raw numbers:
-`e2e/results.json`, `e2e/keys-results.json`; screenshots of the 3000-line documents in
-`e2e/screens/`. One run each, headless Chromium, 1100x800, this laptop: treat as
+`cm6-direct-tree/results.json`, `cm6-direct-tree/keys-results.json`; screenshots of the 3000-line documents in
+`cm6-direct-tree/screens/`. One run each, headless Chromium, 1100x800, this laptop: treat as
 orders of magnitude, not benchmarks. All of this is measurement unless marked judgement.
 
 |                                                                        | Scheme              | JavaScript         | Python              |
@@ -615,7 +615,7 @@ Same section style; running table at the end of this round. Evidence = test or m
 
 Focus is on the first argument of a call in a root in the middle of the document; "later"
 and "earlier" are the nearest roots with a list, 4 or more roots away; restores = times the
-editor gave focus back; all cases ended with focus on a block. `e2e/results.json`.
+editor gave focus back; all cases ended with focus on a block. `cm6-direct-tree/results.json`.
 
 | case                                         | Scheme                     | JavaScript   | Python       |
 | -------------------------------------------- | -------------------------- | ------------ | ------------ |
@@ -718,7 +718,7 @@ lines (JS +17, Python +17, Scheme +6) and 25 lines of adapter/renderer:
   as nothing; Python `elif`/`else`, `try/except`, `with`, decorators likewise; the third word
   of `class C(B)` (the base) is dropped from the drawing (the text keeps it). I did not
   measure how many of these a larger real program hits.
-- Screenshots retaken from the constructs sample: `e2e/screens/*.png` (top of the document).
+- Screenshots retaken from the constructs sample: `cm6-direct-tree/screens/*.png` (top of the document).
 - Evidence: package tests 290 pass (two inline snapshots updated because the renderer now
   draws `=` and ids shifted); the earlier fuzzers (60 seeds x 25 steps) still pass.
 
@@ -827,7 +827,7 @@ Judgement (mine, not measured):
 Script: `packages/cm6-blocks/scripts/corpus-lib.ts` (corpus lists and the measures) and
 `spec/corpus.test.ts` (gated: `CMB_CORPUS=coverage` measures only, `CMB_CORPUS=full` also
 runs the oracle on 30 sampled files and times edits; `CMB_STEP=<label>` names the row written
-to `e2e/corpus-results.json`). Files are read where they are; none are copied. Only result
+to `cm6-direct-tree/corpus-results.json`). Files are read where they are; none are copied. Only result
 tables (with a few 40-character snippets) are committed.
 
 ### Step 1 and 2: corpora and the measure (baseline = the tables at the end of round two)
@@ -856,7 +856,7 @@ table has no row for (the `x` of `throw x` would show as a block on its own, so 
 counted as real). A statement is "fully blocks" when none of its characters is opaque or not
 drawn, "none" when none is real.
 
-### Result tables (evidence: `e2e/corpus-results.json`, run `CMB_CORPUS=full CMB_STEP=final`)
+### Result tables (evidence: `cm6-direct-tree/corpus-results.json`, run `CMB_CORPUS=full CMB_STEP=final`)
 
 Coverage = share of non-space, non-comment characters: real blocks / opaque text / not drawn (see the method above and its
 limits). Statements = top-level statements fully blocks / partly / not at all (all statements, nested too, in the JSON).
@@ -1136,7 +1136,7 @@ tree per edit, from the editor's `stats().nodesRebuilt`):
 
 ("Before" is the old path; the new path also WALKS the whole touched root to compare it: 2,624 comparisons for the class.)
 Real Chromium with layout (`e2e/reuse.e2e.ts`, same documents, the biggest root scrolled into view, sync = until a forced
-layout, median of 9; `e2e/reuse-chromium.json`):
+layout, median of 9; `cm6-direct-tree/reuse-chromium.json`):
 
 |                                       | before: sync ms (to next frame) | after: sync ms (to next frame) |
 | ------------------------------------- | ------------------------------- | ------------------------------ |
@@ -1147,9 +1147,9 @@ layout, median of 9; `e2e/reuse-chromium.json`):
 
 Focus (Chromium, same documents): with a block focused elsewhere in the SAME root and a character typed in another leaf of
 that root: restores needed 1 -> 0, and the focused block is the same element afterwards (JS and Python). In the 3000-line
-focus cases of round two (`e2e/results.json`): "edit in the focused block's parent" went from 1 restore and a new block to
+focus cases of round two (`cm6-direct-tree/results.json`): "edit in the focused block's parent" went from 1 restore and a new block to
 0 restores and the same block, in all three languages; "edit the focused block itself" (its element is replaced) and the
-two undo cases still need 1 restore each (an undo is a text change; CodeMirror moves the line, `e2e/results.json`).
+two undo cases still need 1 restore each (an undo is a text change; CodeMirror moves the line, `cm6-direct-tree/results.json`).
 
 What is left of the cost (measurement for the jsdom numbers; the split is my reading): the new tree for the touched root is
 still built whole and compared: about 2 microseconds per node (the 4,898-node Python class: about 7 to 10 ms in jsdom, where
@@ -1176,7 +1176,7 @@ Cheapest first, with lines (table lines are `nodes` rows; adapter lines are in `
 Not drawn right, unchanged: JS comma-grouping `let a = 1, b = 2` (flat `rest`), `with a as b`; Python `from x import y as z` and plain
 `import`, which remain opaque text (19% of Python top-level statements, 797 of 4,181 in the library sample, are imports).
 
-Corpus re-run (`CMB_CORPUS=full CMB_STEP=round4`, `e2e/corpus-results.json`, row `round4` against row `final`):
+Corpus re-run (`CMB_CORPUS=full CMB_STEP=round4`, `cm6-direct-tree/corpus-results.json`, row `round4` against row `final`):
 
 | corpus                                                                                                               | real / opaque / not drawn, final -> round4 | top-level statements fully, final -> round4                                                                                             |
 | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1208,7 +1208,7 @@ Corpus re-run (`CMB_CORPUS=full CMB_STEP=round4`, `e2e/corpus-results.json`, row
   nodes in one slot and a range, but selecting several blocks has no UI yet. Not tried: a drop between two top-level
   blocks that have no space between them; dragging a block onto a text-only (opaque) block.
 
-### 5. Chromium, round one against now (3000-line documents; `e2e/results.json` now, `e2e/results-round2.json` the end of round two; round one from the table in Step 4 above)
+### 5. Chromium, round one against now (3000-line documents; `cm6-direct-tree/results.json` now, `cm6-direct-tree/results-round2.json` the end of round two; round one from the table in Step 4 above)
 
 |                                                                   | Scheme         | JavaScript   | Python         |
 | ----------------------------------------------------------------- | -------------- | ------------ | -------------- |
@@ -1225,8 +1225,8 @@ Corpus re-run (`CMB_CORPUS=full CMB_STEP=round4`, `e2e/corpus-results.json`, row
 Judgement: nothing got slower except Scheme's edit (3.4 -> 4.3 ms near the top, 2.9 -> 3.6: the new comparison pass over the touched root,
 the error scan from the first change on, and 15-node roots, so a few tenths of a millisecond each); the numbers are single runs of a
 laptop, so differences under a millisecond are noise. The focus cases are in Step 2 above. Screenshots retaken:
-`e2e/screens/{scheme,javascript,python}.png` (the constructs sample, with the new blocks: imports, modifier words, comments inside blocks,
-branches, entries) and `e2e/screens/toolbar-template.png` (the toolbar after the `if-else` button: the new block with its first hole in an edit box).
+`cm6-direct-tree/screens/{scheme,javascript,python}.png` (the constructs sample, with the new blocks: imports, modifier words, comments inside blocks,
+branches, entries) and `cm6-direct-tree/screens/toolbar-template.png` (the toolbar after the `if-else` button: the new block with its first hole in an edit box).
 
 ### What is not done, and what I would do next
 
@@ -1396,7 +1396,7 @@ Measurement, jsdom (`spec/reuse.test.ts`, median of 9, `CMB_REUSE=1`; "built-and
 | JS 3000 lines (27-node roots)                                     | 4.5                         | 2.7 / 58                                 | 2.5 / 38 / 5                                  |
 | Python 3000 lines                                                 | 4.4                         | 2.3 / 68                                 | 2.1 / 48 / 5                                  |
 
-Real Chromium with layout (`e2e/reuse.e2e.ts`, sync = until a forced layout, median of 9; `e2e/reuse-chromium.json`, the round-five-before run is `reuse-chromium-round5-before.json`):
+Real Chromium with layout (`e2e/reuse.e2e.ts`, sync = until a forced layout, median of 9; `cm6-direct-tree/reuse-chromium.json`, the round-five-before run is `reuse-chromium-round5-before.json`):
 
 |                                      | rebuild whole | reconcile (round 4) | anchors (now) |
 | ------------------------------------ | ------------- | ------------------- | ------------- |
@@ -1405,7 +1405,7 @@ Real Chromium with layout (`e2e/reuse.e2e.ts`, sync = until a forced layout, med
 | Python 4,898-node class, space in it | 52.1          | 7.7                 | 2.6           |
 | same, char at the end of a name      | 52.9          | 7.3                 | 3.3           |
 
-On the 3000-line documents (`e2e/results.json`, round four in `results-round4.json`; one edit near the top / in the middle, sync with layout): Scheme 4.3 / 3.6 ms before, 4.6 / 3.5 now;
+On the 3000-line documents (`cm6-direct-tree/results.json`, round four in `results-round4.json`; one edit near the top / in the middle, sync with layout): Scheme 4.3 / 3.6 ms before, 4.6 / 3.5 now;
 JavaScript 3.0 / 3.3 before, 3.0 / 2.8 now; Python 3.1 / 2.3 before, 3.0 / 1.9 now. Unchanged within noise: those roots are 15 to 27 nodes, so nothing was being rebuilt that mattered; the
 3 to 4 ms there is a cost per edit that grows with the NUMBER of roots (the map of old roots with two `mapPos` each, the error list merge, `fromTree` collecting every top-level
 node, the decoration filter), which this step did not touch. Judgement: next, make those proportional to the roots near the change (binary search instead of a pass over all of them).
@@ -1426,7 +1426,7 @@ fuzz steps, which is evidence about those generators, not a proof).
 - Evidence: `spec/imports.test.ts` (4 tests: the shape of 7 import forms, the drawn words, remove / insert / edit of a name, the template, junk like `from import (`), the fuzzers (the 70-line Python sample has
   `import os` and `from math import sqrt`), and the corpus run. The oracle found one real bug on the way (it fails only with this sample, seed 79): the error nodes list used for the anchors did not hold errors BEFORE the
   first change, but text after a change can create an error before it (a body that ends in an error); the anchors now read the errors of the touched root from the new tree.
-- Corpus (`CMB_CORPUS=full CMB_STEP=round5`, `e2e/corpus-results.json`, row `round5` against `round4`): top-level statements drawn in full: Python standard-library sample **2,883 of 4,181 (69.0 percent) -> 3,789 of 4,181
+- Corpus (`CMB_CORPUS=full CMB_STEP=round5`, `cm6-direct-tree/corpus-results.json`, row `round5` against `round4`): top-level statements drawn in full: Python standard-library sample **2,883 of 4,181 (69.0 percent) -> 3,789 of 4,181
   (90.6 percent)**; imports were the 797 statements counted as "none": now 0 are. turtledemo (beginner-style) 149 -> 189 of 204 (73.0 -> 92.6 percent). Characters: real / opaque / not drawn 98.1 / 1.3 / 0.6 -> 99.4 / 0 / 0.6
   (stdlib), 97.2 / 2.4 / 0.4 -> 99.6 / 0 / 0.4 (turtledemo). Oracle: 0 failures in 3,640 random edits on 182 files. What is left in "partly" (392 statements): `StatementGroup` (`a = 1; b = 2`), `SetExpression`, comprehension
   parts, `yield` and `return` values taken as strays, as listed in the round-three tables.
@@ -1454,7 +1454,7 @@ patching (`apply`, `renumberGaps`) relies on. Cost: `render.ts` +35 lines (`pain
 
 What it is: for each language a small program (`f(1, g(2), 3)` / `h(4)`), Chromium's own accessibility tree (CDP `Accessibility.getFullAXTree`; Playwright 1.64's `ariaSnapshot` has no levels or set sizes) after:
 0 the program as loaded, 1 an insert through the editor while a block of the same call is focused, 2 a delete with the Delete key, 3 a selection with two Space presses, 4 an undo. Evidence below is about the accessibility TREE and about
-focus EVENTS; it is not evidence about what NVDA, JAWS or VoiceOver say. Results: `e2e/a11y-results.json`; the first outline per language in `e2e/a11y-outline-<lang>.txt`.
+focus EVENTS; it is not evidence about what NVDA, JAWS or VoiceOver say. Results: `cm6-direct-tree/a11y-results.json`; the first outline per language in `e2e/a11y-outline-<lang>.txt`.
 
 - Tree (15 snapshots = 3 languages x 5): one `tree` named "program" with `multiselectable=true`; every block is a `treeitem` with a non-empty name (the spoken label, e.g. "call to f with 3 arguments", "number 1"), `level` equal
   to its nesting depth among treeitems, `expanded=true` on blocks with children and nothing on leaves, `selected` where selected. No problem found in any of them (`treeProblems` empty).
@@ -1588,7 +1588,7 @@ How the reference was made: `npm run build:libs` (4.6 s; builds the existing edi
 `cd packages/codemirror-blocks && npx webpack serve --config webpack/example.config.js --port 8190` (started and stopped by me), and a throwaway Playwright test that is not part of the suite
 (`packages/cm6-blocks/e2e/cm5-ref.cm5.ts`, run with `npx playwright test -c packages/cm6-blocks/e2e/cm5-ref.config.ts`; a config of its own without a web server, files named `.cm5.ts` so the normal config never picks them up). It does what `openInBlockMode` does
 (`window.cmb.setValue`, click "switch to blocks mode"), at a 1100 x 1300 window. The CSS values were read from `default-style.less`, `blocks.less`, `wescheme/src/style.less` AND measured (`getComputedStyle` in the real page, dumped by `cm5-dump.cm5.ts`).
-The pictures: `e2e/screens/scheme-cm5.png` / `scheme-cm6.png` (one program with every form: comment, variable and function definition, nested calls, cond with else, if, lambda, strings, numbers, boolean, symbols, a character, an empty call),
+The pictures: `cm6-direct-tree/screens/scheme-cm5.png` / `scheme-cm6.png` (one program with every form: comment, variable and function definition, nested calls, cond with else, if, lambda, strings, numbers, boolean, symbols, a character, an empty call),
 `scheme-large-cm5.png` / `scheme-large-cm6.png` (`packages/wescheme-blocks/dev-server/ast-test.rkt`), and `scheme-states-*`, `scheme-comment-*`, `scheme-edit-*` (focus, selection, collapse, a blank, the comment box, an edit box). The cm6 ones are made by `e2e/scheme-look.e2e.ts` (part of the suite, 3 tests).
 
 What was done (all CSS except two lines in the Scheme table and one in the view):
@@ -2272,7 +2272,7 @@ Order: 1 hash (difference 11), 2 cut with nothing selected, 3 finding 13, 4 past
 - **Spoken words** (old golden file `spoken-text.golden.txt`): `x: value definition`; `area: function definition with 2 arguments: w and h`; the `params` block says `2 arguments: w and h` (the old `identifierList`); with none, `g: function definition with 0 arguments` (the old text ends with a stray `: `; here it is dropped). The template engine got `${slot.describe}` (what a child says of itself) and `${slot.and}` (the old "a, b and c" list), and a trailing `: ` is cut. Search types (block types of the search dialog) are the labels: `value definition`, `function definition`, `arguments`.
 - **Look** (`style.css`): the `define` grid has a column for the parameters; `define (` is in the strip, then the name pill, then the parameters (gap, pill, gap...), then `)`, the body or value underneath, as before; rules for the old call-shaped header are kept only for `lambda`. Screenshots retaken (`e2e/scheme-look.e2e.ts`): `scheme-large-cm6.png` and the states are pixel-identical to before; `scheme-cm6.png` differs by the pixels of the parameters' pills only; against `scheme-cm5.png` the define rows read the same as in the seventh round (`define ( area ⬚ r ⬚ )`, `define ( grade ⬚ score ⬚ )`, the black strip, the grey frame); what still differs is what differed then (fonts, the toolbar and the page chrome, a pixel or two of the gaps' margins).
 - **Templates**: the toolbar's `function` template is the same text, `(define (${name} ${param}) ${body})`, and now makes the new shape (a hole for the name, a block with one hole for the parameter, one for the body; tested). The hand-written `src/wescheme.ts` (the model tests' language, no Lezer) was left as it is: its `define` still has the header as a call; the one test that compares the two (`lezer.test.ts`, "against the hand-written wescheme") lists this as a difference.
-- **Oracles**: the render oracle, the model oracles and the fuzzers clean at 800 seeds (`CMB_SEEDS=800 CMB_BIGSEEDS=100`: 1221 passed, 185 skipped, 0 failed). The Scheme corpus re-run (`CMB_CORPUS=full CMB_STEP=round13`, `e2e/corpus-results.json`): the first run showed Scheme coverage down from 100 to 96.3 percent real (the 87 headers' brackets counted as drawn by no block: a measure artefact, `corpus-lib.ts` now counts the header as enclosed by the define); after that **identical to round 5: 11 repository files, 1931 lines, 100 percent real, 339 of 339 statements fully; 582 test literals, 99.8 percent real, 788 of 791; 220 + 600 random edits, 0 oracle failures**.
+- **Oracles**: the render oracle, the model oracles and the fuzzers clean at 800 seeds (`CMB_SEEDS=800 CMB_BIGSEEDS=100`: 1221 passed, 185 skipped, 0 failed). The Scheme corpus re-run (`CMB_CORPUS=full CMB_STEP=round13`, `cm6-direct-tree/corpus-results.json`): the first run showed Scheme coverage down from 100 to 96.3 percent real (the 87 headers' brackets counted as drawn by no block: a measure artefact, `corpus-lib.ts` now counts the header as enclosed by the define); after that **identical to round 5: 11 repository files, 1931 lines, 100 percent real, 339 of 339 statements fully; 582 test literals, 99.8 percent real, 788 of 791; 220 + 600 random edits, 0 oracle failures**.
 - Tests: `spec/thirteenth.test.ts` (6: the tree of each shape, the wrong shapes, the words, the block types, insert into an empty and a non-empty parameter list / remove all / delete the list / the name / the body / undo with the oracle after each, the function template), `describe.test.ts` and the two snapshots of `lezer.test.ts` changed to the new shape. Un-skipped ported: keyboard-commands "can be a parameter list, which leaves a placeholder" (the difference-12 test; it passes unchanged, the deletion leaves `(define (f ...) a)` as in the old editor).
 
 ### 6. THE MEASUREMENT: how many eligible CM5 tests can move over (2026-11-17)
@@ -2706,7 +2706,7 @@ The user decided (2026-11-23): a CM6 user who embeds this editor instead of plai
 
 **Spoken wording.** A Scheme call (`ParenList`, `TaggedParenList`, `BracketList`) is now spoken "a f expression with 2 inputs" (one input: "1 input", none: "0 inputs"), the old editor's words in the user's order. `${func}` already renders the function name's own text (not its "f, a symbol" description), so no new template filter was needed. JavaScript and Python keep "call to g with 3 arguments". The ported tests that match a call by label now use `a f expression ` (marked `// edited:`); the two that used `/^a\b|symbol a$/` for the symbol `a` use `/^a,|symbol a$/`, because `^a\b` would now also match every call label.
 
-**Line numbers.** The demo turns on CodeMirror 6's `lineNumbers()` (through the `extensions` option) in block and text mode. Checked in Chromium for the three languages (`e2e/linenumbers.e2e.ts`, screenshots `e2e/screens/linenumbers-<lang>*.png`): each gutter element sits within 2px of its line's first block for a multi-line program, one collapsed block, everything collapsed, a top-level comment, a pending top-level edit box, text mode and back. Two real problems found and fixed. (1) JavaScript and Python roots are `display: block` inside the line: CodeMirror's image buffers made an empty line box above the block (numbers 21px above their blocks) and the margins collapsed through the line, so the line was shorter than block plus margins and the gutter drifted 2px per line (6000px on a 3000-line document); a line with a block now hides the buffers and is its own formatting context (`statements.css`). (2) A collapse or expand changes a block's height without a document change, the editor box has a fixed height, so CodeMirror did not re-read line heights and the numbers kept the old heights; collapse and expand now flag the content as needing a measure (`remeasureHeights`, one internal flag of `viewState`, guarded by the test). **Open question (design):** a block that spans several lines is one drawn box, so the gutter shows the number of its first line only: 1, 5, 6, 8 (the hidden lines 2-4 and 7 have no number). That is how CodeMirror numbers folded lines; the alternative is to number the drawn lines 1, 2, 3, 4.
+**Line numbers.** The demo turns on CodeMirror 6's `lineNumbers()` (through the `extensions` option) in block and text mode. Checked in Chromium for the three languages (`e2e/linenumbers.e2e.ts`, screenshots `cm6-direct-tree/screens/linenumbers-<lang>*.png`): each gutter element sits within 2px of its line's first block for a multi-line program, one collapsed block, everything collapsed, a top-level comment, a pending top-level edit box, text mode and back. Two real problems found and fixed. (1) JavaScript and Python roots are `display: block` inside the line: CodeMirror's image buffers made an empty line box above the block (numbers 21px above their blocks) and the margins collapsed through the line, so the line was shorter than block plus margins and the gutter drifted 2px per line (6000px on a 3000-line document); a line with a block now hides the buffers and is its own formatting context (`statements.css`). (2) A collapse or expand changes a block's height without a document change, the editor box has a fixed height, so CodeMirror did not re-read line heights and the numbers kept the old heights; collapse and expand now flag the content as needing a measure (`remeasureHeights`, one internal flag of `viewState`, guarded by the test). **Open question (design):** a block that spans several lines is one drawn box, so the gutter shows the number of its first line only: 1, 5, 6, 8 (the hidden lines 2-4 and 7 have no number). That is how CodeMirror numbers folded lines; the alternative is to number the drawn lines 1, 2, 3, 4.
 
 ## Thirty-fifth round: the css-split tests are gone; the measurement tests are switched on by `CMB6_PROFILE=1`
 
@@ -2714,8 +2714,8 @@ The user decided (2026-11-23): a CM6 user who embeds this editor instead of plai
 
 **Profile tests (off by default).** Two jest files of this branch measure instead of checking; they run only with `CMB6_PROFILE=1` and otherwise show one skipped test "set CMB6_PROFILE=1 to run (slow; measures corpus files / reuse timing)":
 
-- `spec/corpus.test.ts`: every language through big real-world files (the corpora of `scripts/corpus-lib.ts`): coverage of real / opaque / fallback blocks, parse+build ms per 1000 lines, missing statement types; with `CMB_CORPUS=full` also the oracle (`checkLezerEditor`) on sampled files after random edits. Writes `e2e/corpus-results.json`. Run: `CMB6_PROFILE=1 npx jest packages/cm6-blocks/spec/corpus` (add `CMB_CORPUS=full`, `CMB_STEP=<label>` for the row name).
-- `spec/reuse.test.ts` (the "measure" block; its node-level reuse tests stay on): the cost of an edit inside a 3000-line root with and without `reconcile`. Writes `e2e/reuse-results.json`. Run: `CMB6_PROFILE=1 npx jest packages/cm6-blocks/spec/reuse`.
+- `spec/corpus.test.ts`: every language through big real-world files (the corpora of `scripts/corpus-lib.ts`): coverage of real / opaque / fallback blocks, parse+build ms per 1000 lines, missing statement types; with `CMB_CORPUS=full` also the oracle (`checkLezerEditor`) on sampled files after random edits. Writes `cm6-direct-tree/corpus-results.json`. Run: `CMB6_PROFILE=1 npx jest packages/cm6-blocks/spec/corpus` (add `CMB_CORPUS=full`, `CMB_STEP=<label>` for the row name).
+- `spec/reuse.test.ts` (the "measure" block; its node-level reuse tests stay on): the cost of an edit inside a 3000-line root with and without `reconcile`. Writes `cm6-direct-tree/reuse-results.json`. Run: `CMB6_PROFILE=1 npx jest packages/cm6-blocks/spec/reuse`.
 
 ## Thirty-sixth round: a soak runner for this editor
 

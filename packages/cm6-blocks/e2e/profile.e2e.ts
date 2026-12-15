@@ -2,6 +2,7 @@
 // Prints the functions with the most self time. Results are written to e2e/profile-<lang>.json.
 import { test } from "@playwright/test";
 import * as fs from "fs";
+import { outPath } from "./out";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 for (const lang of ["scheme", "javascript", "python"]) {
@@ -95,7 +96,7 @@ for (const lang of ["scheme", "javascript", "python"]) {
       .map(([k, v]) => `${(v / 1000 / 300).toFixed(3)} ms/edit  ${k}`);
     const out = { lang, perEdit: per, self: top, inclusive: inc };
     fs.writeFileSync(
-      `packages/cm6-blocks/e2e/profile-${lang}.json`,
+      outPath(`profile-${lang}.json`),
       JSON.stringify(out, null, 1)
     );
     console.log(

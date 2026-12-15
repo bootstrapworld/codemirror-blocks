@@ -1,9 +1,9 @@
 // Fifth round, step 5: what Chromium's accessibility tree says of the blocks, after an insert, a delete, a selection and an undo, and
 // what focus events the editor's focus restore makes. Evidence about the tree and about events; NOT about a real screen reader.
-// Writes e2e/a11y-results.json and e2e/a11y-outline-<lang>.txt (the outline of the first snapshot).
+// Writes e2e/out/a11y-results.json and e2e/out/a11y-outline-<lang>.txt (the outline of the first snapshot).
 import { test, expect } from "@playwright/test";
 import * as fs from "fs";
-import * as path from "path";
+import { outPath } from "./out";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const SMALL: Record<string, string> = {
@@ -301,7 +301,7 @@ for (const lang of Object.keys(SMALL)) {
     // 0: the program as loaded
     const first = await record("0 loaded", async () => {});
     fs.writeFileSync(
-      path.join(__dirname, `a11y-outline-${lang}.txt`),
+      outPath(`a11y-outline-${lang}.txt`),
       first.lines.join("\n") + "\n"
     );
     // focus the 2 (inside g(2)), then insert a 7 into f's arguments through the editor
@@ -349,7 +349,7 @@ for (const lang of Object.keys(SMALL)) {
     });
     results[lang] = cases;
     fs.writeFileSync(
-      path.join(__dirname, "a11y-results.json"),
+      outPath("a11y-results.json"),
       JSON.stringify(results, null, 1)
     );
     // the checks that must hold
