@@ -1,10 +1,10 @@
 // For a language's tests of its table: draw a program and give back the words on its blocks.
 import {
   createBlockEditor,
-  checkBlockEditor,
   EditorInternals,
   InternalOptions,
 } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 
 const zeroRect = {
   x: 0,

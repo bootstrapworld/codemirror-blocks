@@ -6,13 +6,12 @@ import { redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
 import { EditorView, lineNumbers, runScopeHandlers } from "@codemirror/view";
 import { walk } from "../src/doc";
 import {
-  checkBlockEditor,
-  divergences,
   createBlockEditor,
   EditorInternals,
   InternalOptions,
   structureOf,
 } from "../src/lezer-view";
+import { checkBlockEditor, divergences } from "../src/check";
 import type { BNode, Slot } from "../src/types";
 import { removeOracle, LANGS, shape } from "./steps";
 import { a11yProblems, focusProblem } from "./soak-dom";

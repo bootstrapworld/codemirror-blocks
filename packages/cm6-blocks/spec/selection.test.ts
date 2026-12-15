@@ -1,6 +1,7 @@
 /** @jest-environment jsdom */
 /* Fifth round, step 1a: Space selects blocks (the old editor's selection), and Delete, cut, copy and drag use the selection. */
-import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
+import { EditorInternals } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { walk } from "../src/doc";
 import { make, TEXT } from "./helpers";
 import type { BNode } from "../src/types";

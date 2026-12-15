@@ -1,6 +1,7 @@
 /** @jest-environment jsdom */
 /* Sixth round, step 1: focus and selection follow the block that an edit rebuilds ("the node now at this place"). */
-import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
+import { EditorInternals } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { walk } from "../src/doc";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";

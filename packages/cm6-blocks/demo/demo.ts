@@ -3,11 +3,8 @@ import { LANGUAGES, perLanguage } from "../spec/languages";
 import { redo, undo } from "@codemirror/commands";
 import { StateEffect, StateField } from "@codemirror/state";
 import { Decoration, EditorView, lineNumbers } from "@codemirror/view";
-import {
-  checkBlockEditor,
-  createBlockEditor,
-  EditorInternals,
-} from "../src/lezer-view";
+import { createBlockEditor, EditorInternals } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { keysProbe, keysNodes } from "../spec/keys-probe";
 import { mountModeToggle, ModeToggle } from "../src/mode";
 import { outlineStats } from "../src/morph";

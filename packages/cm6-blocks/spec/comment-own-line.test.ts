@@ -1,7 +1,8 @@
 /** @jest-environment jsdom */
 // A block that goes with a line comment AFTER it on its line, put where the comment would swallow what follows (inside an argument
 // list), takes the comment to a line of its own directly above it, in every language (doc/experiments/cm6-api-map.md, Decisions).
-import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
+import { EditorInternals } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import type { BNode } from "../src/types";
 import { make } from "./helpers";
 

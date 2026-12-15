@@ -3,10 +3,8 @@
 import { parser } from "@lezer/python";
 import { pythonTable } from "../src";
 import { drawn } from "../../cm6-blocks/spec/draw";
-import {
-  checkBlockEditor,
-  EditorInternals,
-} from "../../cm6-blocks/src/lezer-view";
+import { EditorInternals } from "../../cm6-blocks/src/lezer-view";
+import { checkBlockEditor } from "../../cm6-blocks/src/check";
 
 const OPTIONS = { parser: parser as never, table: pythonTable };
 

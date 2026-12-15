@@ -1,6 +1,7 @@
 /** @jest-environment jsdom */
 /* Selection and collapse as CodeMirror state: two immutable id sets (src/id-state.ts), read by the renderer, changed by effects. */
-import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
+import { EditorInternals } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { walk } from "../src/doc";
 import {
   changeCollapsed,

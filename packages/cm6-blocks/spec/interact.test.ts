@@ -2,10 +2,10 @@
 import { walk } from "../src/doc";
 import {
   createBlockEditor,
-  checkBlockEditor,
   EditorInternals,
   InternalOptions,
 } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { nextBlock, prevBlock } from "../src/interact";
 import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
 import {

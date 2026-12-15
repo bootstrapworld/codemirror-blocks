@@ -4,7 +4,8 @@
  * is cut down to what is needed: the fault depends on how much text there is around the edit.
  */
 import { TreeFragment } from "@lezer/common";
-import { checkBlockEditor, createBlockEditor } from "../src/lezer-view";
+import { createBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { javascriptParser } from "@bootstrapworld/cmb6-javascript";
 import { LANGS, shape } from "./steps";
 

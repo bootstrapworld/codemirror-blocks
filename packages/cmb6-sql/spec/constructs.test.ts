@@ -5,10 +5,8 @@ import * as path from "path";
 import { buildParserFile } from "@lezer/generator";
 import { sqlParser, sqlTable } from "../src";
 import { drawn } from "../../cm6-blocks/spec/draw";
-import {
-  checkBlockEditor,
-  type EditorInternals,
-} from "../../cm6-blocks/src/lezer-view";
+import { type EditorInternals } from "../../cm6-blocks/src/lezer-view";
+import { checkBlockEditor } from "../../cm6-blocks/src/check";
 import { lezerLanguage, fillTemplate } from "../../cm6-blocks/src/lezer";
 import type { BNode } from "../../cm6-blocks/src/types";
 

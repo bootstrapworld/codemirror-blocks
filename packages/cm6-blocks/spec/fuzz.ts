@@ -2,11 +2,10 @@
 // side: they are most of the time of the whole suite. Importing this file registers the clean-up of the editors it made.)
 import {
   createBlockEditor,
-  checkBlockEditor,
-  divergences,
   EditorInternals,
   InternalOptions,
 } from "../src/lezer-view";
+import { checkBlockEditor, divergences } from "../src/check";
 import { perLanguage } from "./languages";
 import { LANGS, mulberry32, randomStep } from "./steps";
 

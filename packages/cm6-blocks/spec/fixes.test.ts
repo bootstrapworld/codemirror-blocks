@@ -1,6 +1,7 @@
 /** @jest-environment jsdom */
 import { walk } from "../src/doc";
-import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
+import { EditorInternals } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { make, OPTS, withCalls } from "./helpers";
 import type { BNode } from "../src/types";
 

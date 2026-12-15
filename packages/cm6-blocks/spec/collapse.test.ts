@@ -1,6 +1,7 @@
 /** @jest-environment jsdom */
 /* Sixth round, step 2: collapse and expand, with the old editor's keys. */
-import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
+import { EditorInternals } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { walk } from "../src/doc";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";

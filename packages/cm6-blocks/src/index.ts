@@ -4,9 +4,9 @@
  */
 import {
   createBlockEditor as create,
-  checkBlockEditor as check,
   type EditorInternals,
 } from "./lezer-view";
+import { checkBlockEditor as check } from "./check";
 import type { BlockEditor, BlockEditorOptions } from "./api";
 export type { BlockEditor, BlockEditorOptions, NodeRef } from "./api";
 /** a block editor in `parent` (or, CodeMirror's way, from one configuration object) */

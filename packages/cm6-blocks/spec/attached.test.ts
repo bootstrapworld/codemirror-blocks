@@ -1,7 +1,8 @@
 /** @jest-environment jsdom */
 /* Sixth round, step 4: a comment directly above a block (or after it on its line) goes with that block; Shift-Ctrl-] edits it.
    Thirty-seventh round: such a comment is not drawn as a block (no treeitem, not counted); the block shows it as a popup. */
-import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
+import { EditorInternals } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";
 

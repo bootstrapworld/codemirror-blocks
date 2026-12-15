@@ -5,7 +5,8 @@
  * editor's own interface; the name says which old test it stands for. The old tests with no counterpart are listed in the
  * notes (nineteenth round).
  */
-import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
+import { EditorInternals } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { make, TEXT } from "./helpers";
 import { walk } from "../src/doc";
 import type { BNode } from "../src/types";

@@ -4,7 +4,7 @@ import { undo } from "@codemirror/commands";
 import { contentHash } from "../src/hash";
 import { keyOfNode } from "../src/lezer";
 import { walk } from "../src/doc";
-import { checkBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { LANGS, mulberry32, randomStep } from "./steps";
 import { make, TEXT } from "./helpers";
 import { undoDepth } from "@codemirror/commands";

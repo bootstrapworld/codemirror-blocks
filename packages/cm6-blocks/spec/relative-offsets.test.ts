@@ -9,12 +9,8 @@
 import type { EditorState } from "@codemirror/state";
 import { make } from "./helpers";
 import { LANGS, mulberry32 } from "./steps";
-import {
-  checkBlockEditor,
-  inState,
-  treeOf,
-  type EditorInternals,
-} from "../src/lezer-view";
+import { inState, treeOf, type EditorInternals } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { walk } from "../src/doc";
 import { sourceOf as sourceOfNode } from "../src/lezer";
 import type { BNode } from "../src/types";

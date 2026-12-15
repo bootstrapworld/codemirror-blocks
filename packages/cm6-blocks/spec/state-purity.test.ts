@@ -8,12 +8,8 @@
  */
 import { make, snapshot, snapshotIn } from "./helpers";
 import { LANGS, mulberry32 } from "./steps";
-import {
-  checkBlockEditor,
-  inState,
-  nodeInState,
-  treeOf,
-} from "../src/lezer-view";
+import { inState, nodeInState, treeOf } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { walk } from "../src/doc";
 import type { EditorState } from "@codemirror/state";
 import type { BNode } from "../src/types";

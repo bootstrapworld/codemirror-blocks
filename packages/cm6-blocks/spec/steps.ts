@@ -2,12 +2,8 @@
 import { perLanguage } from "./languages";
 import { redo, undo } from "@codemirror/commands";
 import { walk } from "../src/doc";
-import {
-  checkBlockEditor,
-  divergences,
-  type EditorInternals,
-  type InternalOptions,
-} from "../src/lezer-view";
+import { type EditorInternals, type InternalOptions } from "../src/lezer-view";
+import { checkBlockEditor, divergences } from "../src/check";
 import type { BNode } from "../src/types";
 
 export type Lang = {

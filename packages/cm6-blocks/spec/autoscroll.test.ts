@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 /* Ninth round, step 1: auto-scroll during a drag. The logic (zone, speed, stop conditions) with a fake scroller and fake frames, then the wiring. */
 import { createAutoScroll, edgeDepth, ScrollerLike } from "../src/autoscroll";
-import { checkBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { make, TEXT } from "./helpers";
 
 function fake(over: Partial<ScrollerLike> = {}) {

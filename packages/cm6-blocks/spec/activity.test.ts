@@ -1,10 +1,7 @@
 /** @jest-environment jsdom */
 /* Eighth round, step 3: the activity log and replay. */
-import {
-  checkBlockEditor,
-  createBlockEditor,
-  EditorInternals,
-} from "../src/lezer-view";
+import { createBlockEditor, EditorInternals } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { replay, applyChanges } from "../src/activity";
 import { LANGS, mulberry32, randomStep } from "./steps";
 import { make, OPTS, TEXT, withCalls } from "./helpers";

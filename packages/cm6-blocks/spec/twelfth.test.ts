@@ -1,7 +1,8 @@
 /** @jest-environment jsdom */
 // Twelfth round: difference 8 (paste beside a root, paste after the operator), difference 10 (native keys with no block focused)
 import { undo } from "@codemirror/commands";
-import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
+import { EditorInternals } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { make } from "./helpers";
 
 const textOf = (ed: EditorInternals) => ed.view.state.doc.toString();

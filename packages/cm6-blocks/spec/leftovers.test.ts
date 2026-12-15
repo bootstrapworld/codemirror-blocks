@@ -1,6 +1,7 @@
 /** @jest-environment jsdom */
 /* Seventh round, step 2: cut and copy take the comment that goes with a block; comments inside blocks with no list (a Scheme define). */
-import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
+import { EditorInternals } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";
 

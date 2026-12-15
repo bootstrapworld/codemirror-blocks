@@ -16,10 +16,10 @@ import { pythonTable } from "@bootstrapworld/cmb6-python";
 import { walk } from "../src/doc";
 import {
   createBlockEditor,
-  checkBlockEditor,
   EditorInternals,
   InternalOptions,
 } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import type { BNode } from "../src/types";
 
 const zeroRect = {

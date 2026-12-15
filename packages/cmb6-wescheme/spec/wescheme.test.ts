@@ -1,8 +1,6 @@
 /** @jest-environment jsdom */
-import {
-  createBlockEditor,
-  checkBlockEditor,
-} from "../../cm6-blocks/src/lezer-view";
+import { createBlockEditor } from "../../cm6-blocks/src/lezer-view";
+import { checkBlockEditor } from "../../cm6-blocks/src/check";
 import {
   weschemeErrors,
   wescheme6,

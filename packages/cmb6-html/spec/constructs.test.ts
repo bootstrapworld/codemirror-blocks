@@ -2,10 +2,8 @@
 // How HTML's table behaves in the editor: what is a block, what is an error, and what an edit writes.
 import { htmlParser, htmlTable } from "../src";
 import { drawn } from "../../cm6-blocks/spec/draw";
-import {
-  checkBlockEditor,
-  type EditorInternals,
-} from "../../cm6-blocks/src/lezer-view";
+import { type EditorInternals } from "../../cm6-blocks/src/lezer-view";
+import { checkBlockEditor } from "../../cm6-blocks/src/check";
 import { lezerLanguage, fillTemplate } from "../../cm6-blocks/src/lezer";
 import type { BNode } from "../../cm6-blocks/src/types";
 

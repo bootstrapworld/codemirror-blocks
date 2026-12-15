@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 /* Seventh round, step 3: a template dropped from the toolbar (the API behind the drag). */
-import { checkBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { make } from "./helpers";
 import { walk } from "../src/doc";
 import type { BNode } from "../src/types";

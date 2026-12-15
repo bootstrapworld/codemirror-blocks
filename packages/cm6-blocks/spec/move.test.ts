@@ -1,6 +1,7 @@
 /** @jest-environment jsdom */
 /* Fourth round, step 4: cut, copy, paste and drag of blocks, as text changes. */
-import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
+import { EditorInternals } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { walk } from "../src/doc";
 import { make, TEXT } from "./helpers";
 import type { BNode } from "../src/types";

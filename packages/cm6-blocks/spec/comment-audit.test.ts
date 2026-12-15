@@ -2,7 +2,8 @@
 // Twenty-first round: comment blocks audited against the old editor (doc/experiments/cm6-direct-tree.md has the table).
 // Each test asserts what THIS editor does; the title says what the old editor (CodeMirror 5 + React) did, with its letter in the table.
 import { redo, undo } from "@codemirror/commands";
-import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
+import { EditorInternals } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";
 
