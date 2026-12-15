@@ -3992,103 +3992,112 @@ export function createBlockEditor(
     listen(view.dom, type, settleHistoryFocus as EventListener, true);
   // the API entry points that change something are logged as actions of their own when called by a page or a test (inside a key or a mouse
   // handler they are part of that action)
-  const named = <K extends keyof EditorInternals>(
-    name: K,
+  /**
+   * The public methods that are more than their implementation, in one table. `act`: the call is recorded in the activity log as an action
+   * (`ed.act`): the action's name, the block it is about and its detail, each worked out from the call's arguments. `blockOnly`: the method
+   * throws in text mode (the old editor's rule); `inAnyMode` gives the method without that check.
+   */
+  type Wrap = {
+    act?: {
+      action: (...a: never[]) => string;
+      target: (...a: never[]) => BNode | null;
+      detail?: (...a: never[]) => Record<string, unknown> | undefined;
+    };
+    blockOnly?: true;
+  };
+  const act = (
     action: (...a: never[]) => string,
     target: (...a: never[]) => BNode | null,
     detail?: (...a: never[]) => Record<string, unknown> | undefined
-  ): void => {
-    const orig = (ed[name] as unknown as (...a: unknown[]) => unknown).bind(ed);
-    (ed as unknown as Record<string, unknown>)[name] = (...a: unknown[]) =>
-      ed.act(
-        (action as (...x: unknown[]) => string)(...a),
-        (target as (...x: unknown[]) => BNode | null)(...a),
-        detail &&
-          (detail as (...x: unknown[]) => Record<string, unknown> | undefined)(
-            ...a
-          ),
-        () => orig(...a)
-      );
-  };
-  named(
-    "insertTemplate",
-    () => "template",
-    ((_n: string, anchor?: BNode | null) => anchor ?? null) as never,
-    ((n: string) => ({ name: n })) as never
-  );
-  named(
-    "insertTemplateAt",
-    () => "templateAt",
-    ((
-      _n: string,
-      t: { slot: Slot; index: number } | { blank: BNode } | { at: number }
-    ) => ("at" in t ? null : "blank" in t ? t.blank : t.slot.owner)) as never,
-    ((n: string) => ({ name: n })) as never
-  );
-  named(
-    "setMode",
-    () => "mode",
-    () => null,
-    ((mode: Mode | boolean) => ({ mode: asMode(mode) })) as never
-  );
-  named(
-    "collapse",
-    ((_n: BNode, on: boolean) => (on ? "collapse" : "expand")) as never,
-    ((n: BNode) => n) as never
-  );
-  named(
-    "collapseAll",
-    ((on: boolean) => (on ? "collapseAll" : "expandAll")) as never,
-    () => null
-  );
-  named(
-    "collapseRoot",
-    ((_n: BNode, on: boolean) => (on ? "collapseRoot" : "expandRoot")) as never,
-    ((n: BNode) => n) as never
-  );
-  named("toggleSelect", () => "toggleSelect", ((n: BNode) => n) as never);
-  named(
-    "clearSelection",
-    () => "clearSelection",
-    () => null
-  );
-  named("insertText", () => "insertText", ((s: Slot) => s.owner) as never);
-  named("removeNode", () => "removeNodes", ((n: BNode) => n) as never);
-  named(
-    "removeNodes",
-    () => "removeNodes",
-    ((n: BNode[]) => n[0] ?? null) as never
-  );
-  named("replaceText", () => "replaceText", ((n: BNode) => n) as never);
-  named("pasteText", () => "pasteText", ((n: BNode | null) => n) as never);
-  named("pasteTexts", () => "pasteTexts", ((n: BNode | null) => n) as never);
-  named(
-    "replaceWithTexts",
-    () => "replaceWithTexts",
-    ((n: BNode) => n) as never
-  );
-  named(
-    "moveNodes",
-    () => "moveNodes",
-    ((n: BNode[]) => n[0] ?? null) as never
-  );
-  named("moveNode", () => "moveNodes", ((n: BNode) => n) as never);
-  named("setComment", () => "setComment", ((n: BNode) => n) as never);
+  ): Wrap => ({ act: { action, target, detail } });
+  const called = (s: string) => () => s;
+  const none = (): null => null;
+  const node = (n: BNode): BNode => n;
+  const first = (ns: BNode[]): BNode | null => ns[0] ?? null;
+  const templateName = (n: string) => ({ name: n });
+  const WRAPS: [keyof EditorInternals, Wrap][] = [
+    [
+      "insertTemplate",
+      act(
+        called("template"),
+        (_n: string, anchor?: BNode | null) => anchor ?? null,
+        templateName
+      ),
+    ],
+    [
+      "insertTemplateAt",
+      act(
+        called("templateAt"),
+        (
+          _n: string,
+          t: { slot: Slot; index: number } | { blank: BNode } | { at: number }
+        ) => ("at" in t ? null : "blank" in t ? t.blank : t.slot.owner),
+        templateName
+      ),
+    ],
+    [
+      "setMode",
+      act(called("mode"), none, (mode: Mode | boolean) => ({
+        mode: asMode(mode),
+      })),
+    ],
+    [
+      "collapse",
+      act((_n: BNode, on: boolean) => (on ? "collapse" : "expand"), node),
+    ],
+    [
+      "collapseAll",
+      act((on: boolean) => (on ? "collapseAll" : "expandAll"), none),
+    ],
+    [
+      "collapseRoot",
+      act(
+        (_n: BNode, on: boolean) => (on ? "collapseRoot" : "expandRoot"),
+        node
+      ),
+    ],
+    ["toggleSelect", act(called("toggleSelect"), node)],
+    ["clearSelection", act(called("clearSelection"), none)],
+    ["insertText", act(called("insertText"), (s: Slot) => s.owner)],
+    ["removeNode", act(called("removeNodes"), node)],
+    ["removeNodes", act(called("removeNodes"), first)],
+    ["replaceText", act(called("replaceText"), node)],
+    ["pasteText", act(called("pasteText"), (n: BNode | null) => n)],
+    ["pasteTexts", act(called("pasteTexts"), (n: BNode | null) => n)],
+    ["replaceWithTexts", act(called("replaceWithTexts"), node)],
+    ["moveNodes", act(called("moveNodes"), first)],
+    ["moveNode", act(called("moveNodes"), node)],
+    ["setComment", act(called("setComment"), node)],
+    ["roots", { blockOnly: true }],
+    ["focusedNode", { blockOnly: true }],
+    ["selection", { blockOnly: true }],
+    ["selectedBlocks", { blockOnly: true }],
+  ];
   const unguarded: Record<string, () => unknown> = {};
-  // the methods that only make sense with blocks showing throw in text mode (the old editor's rule)
-  for (const name of [
-    "roots",
-    "focusedNode",
-    "selection",
-    "selectedBlocks",
-  ] as const) {
-    const orig = ed[name] as () => unknown;
-    unguarded[name] = orig;
-    (ed as unknown as Record<string, () => unknown>)[name] = () => {
-      if (!isBlockMode())
-        throw new Error(`${name}() is only available in block mode`);
-      return orig();
-    };
+  for (const [key, w] of WRAPS) {
+    const methods = ed as unknown as Record<
+      string,
+      (...a: unknown[]) => unknown
+    >;
+    const orig = methods[key];
+    if (w.act) {
+      const { action, target, detail } = w.act as unknown as {
+        action: (...a: unknown[]) => string;
+        target: (...a: unknown[]) => BNode | null;
+        detail?: (...a: unknown[]) => Record<string, unknown> | undefined;
+      };
+      const bound = orig.bind(ed);
+      methods[key] = (...a: unknown[]) =>
+        ed.act(action(...a), target(...a), detail?.(...a), () => bound(...a));
+    }
+    if (w.blockOnly) {
+      unguarded[key] = orig as () => unknown;
+      methods[key] = () => {
+        if (!isBlockMode())
+          throw new Error(`${key}() is only available in block mode`);
+        return orig();
+      };
+    }
   }
   // A node or a slot that a caller holds across an edit can be an old copy of the block (see `current`): every method takes the current ones
   const fresh = (x: unknown): unknown => {
