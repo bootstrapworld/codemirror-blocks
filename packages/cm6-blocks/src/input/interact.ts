@@ -30,14 +30,13 @@ import { Help, openHelp } from "../ui/help";
 import { createSearch, Search } from "../ui/search";
 import { dropLineAt } from "../draw/drop-line";
 import {
-  copyNodes,
   deleteNodes,
   isOpenBody,
   moveNodesBy,
-  placeTexts,
   type MoveInfo,
 } from "./node-edit";
 import { refuseWhenDamaged, runGuarded } from "./edit-guard";
+import { createClipboard } from "./clipboard";
 import type { BNode, Slot } from "../model/types";
 import {
   extendTarget,
@@ -949,12 +948,8 @@ export function attachInteraction(ed: EditorInternals): {
       redo(view);
     },
     // (the paste event that follows is a paste before, or after: the browser makes the event)
-    pasteBefore: () => {
-      pasteBefore = true;
-    },
-    paste: () => {
-      pasteBefore = false;
-    },
+    pasteBefore: () => clipboard.pasteBefore(true),
+    paste: () => clipboard.pasteBefore(false),
     copy: () => undefined,
     cut: () => undefined,
     search: (_n, _e, handled) => {
@@ -1260,156 +1255,14 @@ export function attachInteraction(ed: EditorInternals): {
     beep(event);
     ed.say(why);
   };
-  let pasteBefore = false;
-
-  /* ---- clipboard */
-
-  let clip = "";
-  let clipItems: string[] = [];
-  const active = (e: Event): BNode | null => {
-    const t = e.target as Element | null;
-    if (!t || !t.closest || t.closest(".blocks-edit")) return null;
-    return renderer.nodeOf(t);
-  };
-  /**
-   * the block a copy or cut is about: the one the event is on, else (the event is on a `.cm-line`: the browser's copy of a selection that
-   * spans lines targets the line, not the block, and a page selection somewhere else targets what it starts in) the focused one, or the
-   * first selected when blocks are selected; with none selected, the focused one (a copy takes it; a cut takes only selected blocks)
-   */
-  const copyActive = (e: Event): BNode | null => {
-    const node = active(e);
-    if (node) return node;
-    const t = e.target as Element | null;
-    if (!t || !t.closest || t.closest(".blocks-edit") || ed.mode !== "blocks")
-      return null;
-    const sel = ed.selectedBlocks();
-    return sel.length ? (ed.focusedNode() ?? sel[0]) : ed.focusedNode();
-  };
-  /** the selected blocks, else the focused one: what copy and cut take (in document order) */
-  const takes = (node: BNode): BNode[] => {
-    const sel = ed.selectedBlocks();
-    return sel.length ? sel : ed.slotOfNode(node) ? [node] : [];
-  };
-  function onCopy(
-    e: ClipboardEvent,
-    cut: boolean,
-    d: Record<string, unknown>
-  ): void {
-    const node = copyActive(e);
-    if (!node) return;
-    if (cut && !ed.selectedBlocks().length) {
-      // CHANGED from the old editor, which says "Nothing selected" without a sound (thirteenth round, the owner): cut takes only the
-      // selected blocks, and with none it says so, beeps, and does nothing (the clipboard and the text stay as they are, no history entry)
-      e.preventDefault();
-      e.stopPropagation();
-      ed.say("Nothing selected");
-      beep("cut-nothing");
-      return;
-    }
-    const nodes = takes(node);
-    if (!nodes.length) return;
-    if (cut && refuseWhenDamaged(view.state, ed, "paste-refused")) {
-      e.preventDefault();
-      e.stopPropagation();
-      return;
-    }
-    clipItems = copyNodes(ed, nodes, cut);
-    clip = clipItems.join("\n");
-    d.text = clip; // (the old editor's log keeps what was copied: "CLIP")
-    e.clipboardData?.setData("text/plain", clip);
-    e.preventDefault();
-    e.stopPropagation();
-    if (cut) {
-      ed.clearSelection();
-      ed.removeNodes(nodes, true);
-    }
-  }
-  function onPaste(e: ClipboardEvent, d: Record<string, unknown>): void {
-    const node = active(e);
-    if (!node) return;
-    const text = e.clipboardData?.getData("text/plain") || clip;
-    e.preventDefault();
-    e.stopPropagation();
-    if (!text.trim()) return;
-    const before = pasteBefore;
-    pasteBefore = false;
-    if (refuseWhenDamaged(view.state, ed, "paste-refused")) return;
-    d.text = text;
-    d.before = before;
-    // text that does not parse opens a box at the place the paste would have gone (the box is the feedback: no beep)
-    const items = clipItems.length > 1 && text === clip ? clipItems : [text];
-    const over = renderer.isSelected(node);
-    try {
-      const message = ed.refusePaste(node, items, before, over);
-      if (message) {
-        const pasted = { text: items.join("\n"), message };
-        ed.clearSelection();
-        if (over || ed.isBlank(node)) editAll(node, pasted);
-        else siblingBox(node, !before, pasted);
-        if (open) return;
-        throw new Error("no box");
-      }
-    } catch {
-      // (nowhere for it to go: the paste below says so)
-    }
-    try {
-      // the focused block is selected (or inside a selected one): the paste REPLACES that block (the old editor's Case 1, `ReplaceNodeTarget`:
-      // only the focused block, not the other selected ones; the whole selection is cleared afterwards; one undo step; nothing is announced)
-      if (renderer.isSelected(node)) {
-        d.over = true;
-        placeTexts(ed, node, items, before, true);
-        ed.clearSelection();
-        return;
-      }
-      // several blocks were copied and the clipboard still holds them: they go in as separate elements
-      placeTexts(ed, node, items, before, false);
-      ed.clearSelection();
-    } catch (err) {
-      ed.lastError = (err as Error).message;
-      ed.say(ed.msg.cannotPaste(!!d.over, before));
-      beep("paste-refused");
-    }
-  }
-  const onCopyEv = (e: Event) => {
-    const d: Record<string, unknown> = {};
-    ed.act(
-      "copy",
-      copyActive(e),
-      d,
-      () => onCopy(e as ClipboardEvent, false, d),
-      () => !d.text
-    );
-  };
-  const onCutEv = (e: Event) => {
-    const d: Record<string, unknown> = {};
-    ed.act(
-      "cut",
-      copyActive(e),
-      d,
-      () => onCopy(e as ClipboardEvent, true, d),
-      () => !d.text
-    );
-  };
-  // (a page selection OUTSIDE the editor, a label above it say, makes the browser send the copy there though a block of the editor has the
-  // keyboard focus: the copy is the editor's when the focus is in a block, as a copy of a selection that starts in the editor's own lines)
-  const onOutsideEv = (e: Event) => {
-    const t = e.target as Node | null;
-    const a = dom.ownerDocument.activeElement;
-    if (!t || dom.contains(t) || !a || !dom.contains(a)) return;
-    if (a.closest(".blocks-edit") || (t as Element).closest?.(".cm-editor"))
-      return; // (a box of ours, or the copy of another editor)
-    (e.type === "cut" ? onCutEv : onCopyEv)(e);
-  };
-  const onPasteEv = (e: Event) => {
-    const d: Record<string, unknown> = {};
-    ed.act(
-      "paste",
-      active(e),
-      d,
-      () => onPaste(e as ClipboardEvent, d),
-      () => !d.text
-    );
-  };
+  /* ---- clipboard (clipboard.ts) */
+  const clipboard = createClipboard({
+    ed,
+    beep,
+    editAll: (n, pasted) => editAll(n, pasted),
+    siblingBox: (n, after, pasted) => siblingBox(n, after, pasted),
+    boxOpen: () => !!open,
+  });
 
   /* ---- drag and drop (pointer events: mouse, finger, pen) */
 
@@ -2075,11 +1928,7 @@ export function attachInteraction(ed: EditorInternals): {
   }
   dom.addEventListener("dblclick", onDblClick, true);
   dom.addEventListener("click", onClick, true);
-  dom.addEventListener("copy", onCopyEv, true);
-  dom.addEventListener("cut", onCutEv, true);
-  doc.addEventListener("copy", onOutsideEv, true);
-  doc.addEventListener("cut", onOutsideEv, true);
-  dom.addEventListener("paste", onPasteEv, true);
+  clipboard.attach();
   dom.addEventListener("pointerdown", onDown as EventListener, true);
   return {
     edit: editLeaf,
@@ -2096,11 +1945,7 @@ export function attachInteraction(ed: EditorInternals): {
       dom.removeEventListener("keydown", onKeyGuarded, true);
       dom.removeEventListener("click", onClick, true);
       dom.removeEventListener("dblclick", onDblClick, true);
-      dom.removeEventListener("copy", onCopyEv, true);
-      dom.removeEventListener("cut", onCutEv, true);
-      doc.removeEventListener("copy", onOutsideEv, true);
-      doc.removeEventListener("cut", onOutsideEv, true);
-      dom.removeEventListener("paste", onPasteEv, true);
+      clipboard.detach();
       dom.removeEventListener("pointerdown", onDown as EventListener, true);
       clearDrag();
       tdone();
