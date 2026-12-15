@@ -47,6 +47,13 @@ function startOf(ref: RootRef): number {
  * The one shape of a node. `from`, `to` and `keywordTo` are accessors over `f`, `t`, `kt`: absolute while `ro` is null, relative to the
  * start of the root `ro` otherwise. Every other field is a plain field, as it was.
  */
+/** the top-level block a block is in (itself, for a root) */
+export function rootOf(n: BNode): BNode {
+  let r = n;
+  while (r.parent) r = r.parent;
+  return r;
+}
+
 export class BlockNode implements BNode {
   kind: string;
   f = 0;
