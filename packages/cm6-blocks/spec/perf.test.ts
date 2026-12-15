@@ -1,11 +1,11 @@
 /** @jest-environment jsdom */
 /* Seventh round, step 4: an edit is paid for by the roots near it; the fast paths (skipRoots, fastErrors) give the same tree as the slow ones. */
 import {
-  checkBlockEditor,
   createBlockEditor,
   EditorInternals,
   InternalOptions,
 } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { OPTS } from "./helpers";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];

@@ -2,10 +2,8 @@
 import { parser } from "@lezer/cpp";
 import { cppParser, cppTable, cppChanges } from "../src";
 import { lezerLanguage, localized } from "../../cm6-blocks/src/lezer";
-import {
-  checkBlockEditor,
-  createBlockEditor,
-} from "../../cm6-blocks/src/lezer-view";
+import { createBlockEditor } from "../../cm6-blocks/src/lezer-view";
+import { checkBlockEditor } from "../../cm6-blocks/src/check";
 import type { BNode, TextChange } from "../../cm6-blocks/src/types";
 import { drawn } from "../../cm6-blocks/spec/draw";
 import { mulberry32 } from "../../cm6-blocks/spec/soak-gen";

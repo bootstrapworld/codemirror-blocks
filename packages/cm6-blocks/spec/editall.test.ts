@@ -1,6 +1,7 @@
 /** @jest-environment jsdom */
 /* Fifth round, step 1b: Cmd-Enter (Mac) / Ctrl-Enter (elsewhere) edits a whole block as text. */
-import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
+import { EditorInternals } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { walk } from "../src/doc";
 import { make } from "./helpers";
 import type { BNode } from "../src/types";

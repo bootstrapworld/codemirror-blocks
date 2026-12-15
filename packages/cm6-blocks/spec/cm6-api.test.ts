@@ -23,11 +23,8 @@ import {
   lineNumbers,
   WidgetType,
 } from "@codemirror/view";
-import {
-  checkBlockEditor,
-  createBlockEditor,
-  EditorInternals,
-} from "../src/lezer-view";
+import { createBlockEditor, EditorInternals } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { VIEW_MEMBERS } from "../src/view-surface";
 import { make, OPTS } from "./helpers";
 import { walk } from "../src/doc";

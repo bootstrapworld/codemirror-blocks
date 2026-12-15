@@ -29,12 +29,8 @@ import * as path from "path";
 import { execSync } from "child_process";
 import { TreeFragment, type Parser, type Tree } from "@lezer/common";
 import { LANGS } from "../spec/steps";
-import {
-  checkBlockEditor,
-  createBlockEditor,
-  divergences,
-  type EditorInternals,
-} from "../src/lezer-view";
+import { createBlockEditor, type EditorInternals } from "../src/lezer-view";
+import { checkBlockEditor, divergences } from "../src/check";
 import { walk } from "../src/doc";
 import {
   longProgram,

@@ -1,9 +1,7 @@
 /** @jest-environment jsdom */
 // JavaScript: whatever the editor writes or removes, no statement is read as the rest of the line above it (`asiChanges`).
-import {
-  checkBlockEditor,
-  createBlockEditor,
-} from "../../cm6-blocks/src/lezer-view";
+import { createBlockEditor } from "../../cm6-blocks/src/lezer-view";
+import { checkBlockEditor } from "../../cm6-blocks/src/check";
 import type { BNode } from "../../cm6-blocks/src/types";
 import { parser as jsParser } from "@lezer/javascript";
 import { javascriptTable } from "@bootstrapworld/cmb6-javascript";

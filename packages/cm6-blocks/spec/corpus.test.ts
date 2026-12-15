@@ -12,7 +12,8 @@ import { parser as pp } from "@lezer/python";
 import { schemeTable } from "@bootstrapworld/cmb6-scheme";
 import { javascriptTable } from "@bootstrapworld/cmb6-javascript";
 import { pythonTable } from "@bootstrapworld/cmb6-python";
-import { createBlockEditor, checkBlockEditor } from "../src/lezer-view";
+import { createBlockEditor } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import {
   corpora,
   emptyCoverage,

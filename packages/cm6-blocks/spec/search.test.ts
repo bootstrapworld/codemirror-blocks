@@ -2,7 +2,8 @@
 /* Eighth round, step 1: search, modelled on the old editor's spec/search-test.tsx and spec/searchers-test.tsx. */
 import { make } from "./helpers";
 import { walk } from "../src/doc";
-import { checkBlockEditor, EditorInternals } from "../src/lezer-view";
+import { EditorInternals } from "../src/lezer-view";
+import { checkBlockEditor } from "../src/check";
 import { queryOf } from "../src/search";
 import type { SoundEvent, SoundName } from "../src/sound";
 import type { BNode } from "../src/types";

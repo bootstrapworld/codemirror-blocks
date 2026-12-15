@@ -1,8 +1,6 @@
 /** @jest-environment jsdom */
-import {
-  checkBlockEditor,
-  createBlockEditor,
-} from "../../cm6-blocks/src/lezer-view";
+import { createBlockEditor } from "../../cm6-blocks/src/lezer-view";
+import { checkBlockEditor } from "../../cm6-blocks/src/check";
 import { explainError, refusal } from "@bootstrapworld/cm6-blocks";
 import type { BNode } from "../../cm6-blocks/src/types";
 import {
