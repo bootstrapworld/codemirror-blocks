@@ -165,3 +165,125 @@ ${JSON.stringify(r)}
   }
   return { url, trimmed };
 }
+
+/** what the error notice needs from the editor */
+export interface NoticeHost {
+  /** the element the notice goes in */
+  parent: HTMLElement;
+  /** the report of the last error, made when it is asked for (null if there is none) */
+  report(): ErrorReport | null;
+  onReport?: (report: ErrorReport) => void;
+  /** the repository a GitHub issue goes to; false: no such button */
+  reportRepo?: string | false;
+  say(text: string): void;
+}
+
+/**
+ * The notice an error shows below the editor ("Something went wrong", with a form to copy, send or file the report). One at a time: an
+ * error while it is showing is not shown again.
+ */
+export function createErrorNotice(host: NoticeHost) {
+  let notice: HTMLElement | null = null;
+  return {
+    show(error: unknown): void {
+      if (notice?.isConnected) return;
+      const doc = host.parent.ownerDocument;
+      const n = (notice = doc.createElement("div"));
+      n.className = "blocks-error-notice";
+      n.setAttribute("role", "alert");
+      const text = `Something went wrong: ${error instanceof Error ? error.message : String(error)}`;
+      n.append(text + " ");
+      const button = (label: string, fn: () => void): HTMLButtonElement => {
+        const b = doc.createElement("button");
+        b.type = "button";
+        b.textContent = label;
+        b.addEventListener("click", fn);
+        return b;
+      };
+      const close = (): void => n.remove();
+      const form = doc.createElement("div");
+      form.className = "blocks-error-report";
+      form.setAttribute("role", "group");
+      form.setAttribute("aria-label", "Report this problem");
+      form.hidden = true;
+      const area = doc.createElement("textarea");
+      area.readOnly = true;
+      area.rows = 12;
+      area.setAttribute("aria-label", "The report");
+      const status = doc.createElement("span");
+      status.setAttribute("role", "status");
+      form.append(area);
+      form.append(
+        button("Copy", () => {
+          area.select();
+          const clip =
+            host.parent.ownerDocument.defaultView?.navigator?.clipboard;
+          const done = (m: string): void => {
+            status.textContent = m;
+          };
+          if (clip?.writeText)
+            clip.writeText(area.value).then(
+              () => done("Copied"),
+              () => done("Select the text and copy it")
+            );
+          else done("Select the text and copy it");
+        })
+      );
+      if (host.onReport) {
+        form.append(
+          button("Send", () => {
+            const r = host.report();
+            if (!r) return;
+            try {
+              host.onReport?.(r);
+            } catch (e) {
+              // (kept open: the person can copy it instead)
+              status.textContent = `The report was not sent: ${e instanceof Error ? e.message : String(e)}`;
+              return;
+            }
+            host.say("Report sent");
+            close();
+          })
+        );
+      }
+      if (host.reportRepo !== false) {
+        form.append(
+          button("Open a GitHub issue", () => {
+            const r = host.report();
+            if (!r) return;
+            const { url, trimmed } = issueUrl(r, host.reportRepo || undefined);
+            const clip =
+              host.parent.ownerDocument.defaultView?.navigator?.clipboard;
+            // (a log too long for the link: the whole report goes to the clipboard, to paste over the block)
+            if (trimmed && clip?.writeText)
+              clip.writeText(reportText(r)).catch(() => undefined);
+            host.parent.ownerDocument.defaultView?.open(
+              url,
+              "_blank",
+              "noopener"
+            );
+            status.textContent = trimmed
+              ? "The issue page is open; the full report is on your clipboard"
+              : "The issue page is open: read it and submit it there";
+          })
+        );
+      }
+      form.append(button("Close", close), status);
+      n.append(
+        button("Report this problem", () => {
+          // (the report is made when the form opens: it holds the document and the log as they are then)
+          area.value = reportText(host.report() ?? ({} as ErrorReport));
+          form.hidden = false;
+          area.focus();
+        }),
+        button("Dismiss", close),
+        form
+      );
+      host.parent.appendChild(n);
+      host.say(text);
+    },
+    remove(): void {
+      notice?.remove();
+    },
+  };
+}

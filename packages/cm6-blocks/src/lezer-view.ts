@@ -82,6 +82,7 @@ export type { HeightStats } from "./heights";
 const DRAG_CLASSES = ["blocks-dragging", "blocks-touch-drag"];
 import { RootWidget } from "./root-widget";
 import { createComments } from "./comments";
+import { createAnnouncer, describeChange } from "./announce";
 import { attachInteraction } from "./interact";
 import type { Search } from "./search";
 import type { BlockEditor, BlockEditorOptions } from "./api";
@@ -98,10 +99,9 @@ import { Starts } from "./persistent-starts";
 import { contentHash } from "./hash";
 import {
   errorOf,
-  issueUrl,
   RECENT_MS,
-  reportText,
   watchUncaught,
+  createErrorNotice,
 } from "./error-report";
 import type { ErrorReport } from "./error-report";
 import { describeKinds, summarizeProgram } from "./summary";
@@ -2889,39 +2889,9 @@ export function createBlockEditor(
     view ? view.state.field(soundField) : options.sounds !== false;
   const defaultPlayer: SoundPlayer = browserPlayer();
 
-  /* ---- announcements: a live region beside the editor (the old editor's announcer: assertive, atomic) */
-  const said: string[] = [];
-  const region = parent.ownerDocument.createElement("div");
-  region.className = "blocks-announcer";
-  region.setAttribute("aria-live", "assertive");
-  region.setAttribute("aria-atomic", "true");
-  parent.appendChild(region);
-  let sayTimer: ReturnType<typeof setTimeout> | undefined;
-  /** an announcement that waits, and goes if anything else is said or the focus moves first ("Use enter to edit" 1.25 s after a literal got focus) */
-  let queued: ReturnType<typeof setTimeout> | undefined;
-  const unqueue = (): void => {
-    if (queued) clearTimeout(queued);
-    queued = undefined;
-  };
-  function sayLater(text: string, ms: number): void {
-    unqueue();
-    queued = setTimeout(() => {
-      queued = undefined;
-      say(text);
-    }, ms);
-  }
-  function say(raw: string): void {
-    const text = phrase(msg, raw);
-    unqueue();
-    said.push(text);
-    if (said.length > 50) said.shift();
-    region.textContent = "";
-    if (sayTimer) clearTimeout(sayTimer);
-    // (written a moment after it was cleared, as the old editor does, so that the same words twice are announced twice)
-    sayTimer = setTimeout(() => {
-      region.textContent = text;
-    }, 50);
-  }
+  /* ---- announcements: a live region beside the editor (announce.ts) */
+  const announcer = createAnnouncer(parent, (raw) => phrase(msg, raw));
+  const { said, say, sayLater, unqueue } = announcer;
 
   /** how deep a block is: 1 for a top-level one */
   const levelOf = (n: BNode): number => {
@@ -2931,7 +2901,13 @@ export function createBlockEditor(
     return c;
   };
 
-  let notice: HTMLElement | null = null;
+  const notices = createErrorNotice({
+    parent,
+    report: () => errorReport(),
+    onReport: options.onReport,
+    reportRepo: options.reportRepo,
+    say: (text) => say(text),
+  });
   let lastError: { error: unknown; source: ErrorReport["source"] } | null =
     null;
   function errorReport(error?: unknown): ErrorReport | null {
@@ -2964,95 +2940,7 @@ export function createBlockEditor(
         console.error(e);
       }
     }
-    if (notice?.isConnected) return; // (said once while it is showing)
-    const doc = parent.ownerDocument;
-    const n = (notice = doc.createElement("div"));
-    n.className = "blocks-error-notice";
-    n.setAttribute("role", "alert");
-    const text = `Something went wrong: ${error instanceof Error ? error.message : String(error)}`;
-    n.append(text + " ");
-    const button = (label: string, fn: () => void): HTMLButtonElement => {
-      const b = doc.createElement("button");
-      b.type = "button";
-      b.textContent = label;
-      b.addEventListener("click", fn);
-      return b;
-    };
-    const close = (): void => n.remove();
-    const form = doc.createElement("div");
-    form.className = "blocks-error-report";
-    form.setAttribute("role", "group");
-    form.setAttribute("aria-label", "Report this problem");
-    form.hidden = true;
-    const area = doc.createElement("textarea");
-    area.readOnly = true;
-    area.rows = 12;
-    area.setAttribute("aria-label", "The report");
-    const status = doc.createElement("span");
-    status.setAttribute("role", "status");
-    form.append(area);
-    form.append(
-      button("Copy", () => {
-        area.select();
-        const clip = parent.ownerDocument.defaultView?.navigator?.clipboard;
-        const done = (m: string): void => {
-          status.textContent = m;
-        };
-        if (clip?.writeText)
-          clip.writeText(area.value).then(
-            () => done("Copied"),
-            () => done("Select the text and copy it")
-          );
-        else done("Select the text and copy it");
-      })
-    );
-    if (options.onReport) {
-      form.append(
-        button("Send", () => {
-          const r = errorReport();
-          if (!r) return;
-          try {
-            options.onReport?.(r);
-          } catch (e) {
-            // (kept open: the person can copy it instead)
-            status.textContent = `The report was not sent: ${e instanceof Error ? e.message : String(e)}`;
-            return;
-          }
-          say("Report sent");
-          close();
-        })
-      );
-    }
-    if (options.reportRepo !== false) {
-      form.append(
-        button("Open a GitHub issue", () => {
-          const r = errorReport();
-          if (!r) return;
-          const { url, trimmed } = issueUrl(r, options.reportRepo || undefined);
-          const clip = parent.ownerDocument.defaultView?.navigator?.clipboard;
-          // (a log too long for the link: the whole report goes to the clipboard, to paste over the block)
-          if (trimmed && clip?.writeText)
-            clip.writeText(reportText(r)).catch(() => undefined);
-          parent.ownerDocument.defaultView?.open(url, "_blank", "noopener");
-          status.textContent = trimmed
-            ? "The issue page is open; the full report is on your clipboard"
-            : "The issue page is open: read it and submit it there";
-        })
-      );
-    }
-    form.append(button("Close", close), status);
-    n.append(
-      button("Report this problem", () => {
-        // (the report is made when the form opens: it holds the document and the log as they are then)
-        area.value = reportText(errorReport() ?? ({} as ErrorReport));
-        form.hidden = false;
-        area.focus();
-      }),
-      button("Dismiss", close),
-      form
-    );
-    parent.appendChild(n);
-    say(text);
+    notices.show(error);
   }
   // errors nobody caught, soon after the editor was used (the old editor's watcher); not swallowed
   let stopWatching: (() => void) | null = null;
@@ -3066,24 +2954,6 @@ export function createBlockEditor(
 
   const done: string[] = [];
   const undone: string[] = [];
-  /** the words of an edit, as the old editor says them: "inserted x", "changed x", "deleted x" (one for each change, joined by "and") */
-  function describeChange(t: Transaction, before: EditorState): string {
-    const out: string[] = [];
-    const short = (x: string): string => {
-      const w = x.replace(/\s+/g, " ").replace(/^[,;\s]+|[,;\s]+$/g, "");
-      return w.length > 40 ? w.slice(0, 39) + "..." : w;
-    };
-    t.changes.iterChanges((fa, ta, _fb, _tb, ins) => {
-      const gone = before.doc.sliceString(fa, ta);
-      const put = ins.toString();
-      if (!short(put)) out.push(msg.deleted(short(gone)));
-      else
-        out.push(
-          short(gone) ? msg.changed(short(put)) : msg.inserted(short(put))
-        );
-    });
-    return out.slice(0, 3).join(msg.and);
-  }
   /** what a node is, for counting: the table's label of its row (an unparsed piece is "unparsed text"; a kind with no row is its own name) */
   const kindOf = (n: BNode): Kind => {
     const row = table.nodes[keyOfNode(n) ?? ""];
@@ -4297,10 +4167,8 @@ export function createBlockEditor(
     destroy() {
       gone = true;
       stopWatching?.();
-      notice?.remove();
-      if (sayTimer) clearTimeout(sayTimer);
-      unqueue();
-      region.remove();
+      notices.remove();
+      announcer.destroy();
       interaction.detach();
       heights.destroy();
       sizeWatch?.disconnect();
@@ -4385,7 +4253,7 @@ export function createBlockEditor(
             if (d !== undefined) done.push(d);
             say(msg.redid(d));
           } else if (t.isUserEvent("input.block")) {
-            done.push(describeChange(t, before));
+            done.push(describeChange(t, before, msg));
             undone.length = 0;
           }
         }
