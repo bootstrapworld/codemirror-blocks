@@ -517,7 +517,8 @@ export function createTreeState(host: TreeHost) {
       throw new Error(
         `a stale node: ${n.kind}#${n.id} is not the node of the current state`
       );
-  }; /**
+  };
+  /**
    * What an entry of the activity log says about the block it is about. A block that is in the tree is read from the current one; one that
    * is gone (a page's call with a node that an edit removed, which is then refused) is read as it was when it went.
    */

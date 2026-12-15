@@ -84,6 +84,7 @@ export { allowStale, staleReads } from "./stale";
 import { createChanges } from "./changes";
 import { createFocusGuard, type FocusGuard } from "./focus-guard";
 import { createAnnouncer, describeChange } from "./announce";
+import { publicCopy } from "./public-api";
 import { attachInteraction } from "./interact";
 import type { Search } from "./search";
 import type { BlockEditor, BlockEditorOptions } from "./api";
@@ -2857,44 +2858,6 @@ export function createBlockEditor(
       };
     }
   }
-  // A node or a slot that a caller holds across an edit can be an old copy of the block (see `current`): every method takes the current ones
-  const fresh = (x: unknown): unknown => {
-    if (!x || typeof x !== "object") return x;
-    if (Array.isArray(x)) {
-      let any = false;
-      const out = x.map((y) => {
-        const z = fresh(y);
-        if (z !== y) any = true;
-        return z;
-      });
-      return any ? out : x;
-    }
-    const o = x as Record<string, unknown>;
-    if (typeof o.id === "number" && Array.isArray(o.slots) && "kind" in o)
-      return current(o as unknown as BNode) ?? x;
-    if (
-      typeof o.name === "string" &&
-      Array.isArray(o.nodes) &&
-      o.owner &&
-      "kind" in o
-    ) {
-      const sl = o as unknown as Slot;
-      const owner = current(sl.owner);
-      return owner && owner !== sl.owner
-        ? (owner.slots.find((q) => q.name === sl.name) ?? x)
-        : x;
-    }
-    if (Object.getPrototypeOf(o) !== Object.prototype) return x;
-    let out: Record<string, unknown> | null = null;
-    for (const k of Object.keys(o)) {
-      const z = fresh(o[k]);
-      if (z !== o[k]) (out ??= { ...o })[k] = z;
-    }
-    return out ?? x;
-  };
-  // The editor's own code (the interaction layer, the search) works on `raw`, whose methods take what they are given as it is: they keep ids
-  // and look nodes up in the current state. What a page or a test calls is `whole`: the same methods, each taking the current version of the
-  // nodes and slots it is given (a caller may hold one across an edit). `lastError` and the other plain properties are forwarded.
   /**
    * `EditorView.setState`: another state, with another document. A state that is not one of this editor's (`EditorState.create(...)`) keeps
    * its own extensions and gets the editor's beside them, as a new editor would; the page's earlier ones go, as in CodeMirror. The mode is
@@ -2953,47 +2916,9 @@ export function createBlockEditor(
       );
     }
   ) as EditorInternals;
-  const whole = {} as EditorInternals;
+  // the editor's own code (the interaction layer, the search) works on `raw`; a page or a test calls `whole` (public-api.ts)
+  const whole = publicCopy(raw, current);
   structuredHost.whole = whole;
-  for (const name of Reflect.ownKeys(raw)) {
-    const desc = Object.getOwnPropertyDescriptor(
-      raw,
-      name
-    ) as PropertyDescriptor;
-    const key = name as keyof EditorInternals;
-    if ("value" in desc && typeof desc.value === "function") {
-      const f = desc.value as (...x: unknown[]) => unknown;
-      Object.defineProperty(whole, name, {
-        ...desc,
-        value:
-          name === "destroy"
-            ? f
-            : (...a: unknown[]) =>
-                f.apply(
-                  raw,
-                  allowStale(() => a.map(fresh))
-                ),
-      });
-    } else if ("value" in desc) {
-      Object.defineProperty(whole, name, {
-        get: () => raw[key],
-        set: (v) => {
-          (raw as unknown as Record<PropertyKey, unknown>)[key] = v;
-        },
-        enumerable: desc.enumerable,
-        configurable: true,
-      });
-    } else Object.defineProperty(whole, name, desc);
-  }
-  // `say` is the hook of a page (the announcer, a test): what it sets on `whole` is what the editor's own code says through
-  const saySelf = raw.say;
-  raw.say = (text: string) => whole.say(text);
-  Object.defineProperty(whole, "say", {
-    value: saySelf,
-    writable: true,
-    enumerable: true,
-    configurable: true,
-  });
   const interaction = attachInteraction(raw);
   // the active block, for assistive technology: the real attribute on the element with role="tree"
   // (cleared when the focus leaves the blocks), and the old editor's misspelling on the scroller
