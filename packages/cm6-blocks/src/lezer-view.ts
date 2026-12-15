@@ -80,7 +80,7 @@ import { createHeights, type HeightStats } from "./heights";
 export type { HeightStats } from "./heights";
 /** the classes a drag puts on the editor (interact.ts): kept when CodeMirror writes its class attribute again */
 const DRAG_CLASSES = ["blocks-dragging", "blocks-touch-drag"];
-import { RootWidget } from "./view";
+import { RootWidget } from "./root-widget";
 import { attachInteraction } from "./interact";
 import type { Search } from "./search";
 import type { BlockEditor, BlockEditorOptions } from "./api";
