@@ -23,7 +23,7 @@
 import { createAutoScroll } from "./autoscroll";
 import { redo, undo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
-import type { Held, EditorInternals } from "./lezer-view";
+import type { Held, EditorInternals } from "./internals";
 import { plainComment } from "./render";
 import { Command, commandOf } from "./keys";
 import { Help, openHelp } from "./help";

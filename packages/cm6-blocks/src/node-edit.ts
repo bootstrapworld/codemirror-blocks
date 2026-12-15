@@ -4,7 +4,7 @@
  * `copyTexts`, `replaceWithTexts`, `pasteTexts` and `pasteText`; these functions are the few lines around them that both modes call. What
  * stays mode-specific is what happens afterwards (block mode focuses a block, structured mode selects a node or puts the caret there).
  */
-import type { EditorInternals } from "./lezer-view";
+import type { EditorInternals } from "./internals";
 import type { BNode, Slot, TextChange } from "./types";
 import type { BlockTable } from "./lezer";
 import { outermost, siblingsAcross, type EyeHost } from "./eye-siblings";

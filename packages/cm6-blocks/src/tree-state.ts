@@ -25,7 +25,7 @@ import type { RootRef, StartHolder } from "./node";
 import { Starts } from "./persistent-starts";
 import { Bail, compatible, reconcile, ReconcileEnv } from "./reconcile";
 import type { BNode, Doc, Slot } from "./types";
-import type { InternalOptions, LezerStats } from "./lezer-view";
+import type { InternalOptions, LezerStats } from "./internals";
 import { allowStale, staleAllowed, staleStart, watchStale } from "./stale";
 
 export interface LState {

@@ -6,7 +6,8 @@
  *   const toggle = mountModeToggle(ed, element);   // element: what holds the editor, and (optionally) a `.toolbar-pane` child
  *   toggle.destroy();
  */
-import { inAnyMode, type EditorInternals } from "./lezer-view";
+import { inAnyMode } from "./lezer-view";
+import type { EditorInternals } from "./internals";
 import type { BlockEditor } from "./api";
 import {
   endMorph,

@@ -18,7 +18,7 @@
 import { Prec, type EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { refuseWhenDamaged, runGuarded } from "./edit-guard";
-import type { EditorInternals } from "./lezer-view";
+import type { EditorInternals } from "./internals";
 import { wholeNodes, type MotionHost } from "./structured-motion";
 import { DEFAULT_KEYS, chordMatches } from "./keys";
 import {
