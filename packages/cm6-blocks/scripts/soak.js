@@ -94,6 +94,9 @@
  *   npm run soak -w @bootstrapworld/cm6-blocks -- --replay-seed 10042 --jsdom     run seed 10042 again from scratch (for a crash, which has no steps)
  *   npm run soak -w @bootstrapworld/cm6-blocks -- --promote 10042           print a regression test for the seed (paste it into
  *                                                                           spec/soak-regressions.test.ts or e2e/soak-regressions.e2e.ts)
+ *     (--replay and --promote also read the failures of each browser of a --browsers run, <out>/<browser>/failures.jsonl, so --out can name
+ *     the run's directory; a record replays in the browser it ran in, and a WebKit or Firefox record is promoted as a test that launches that
+ *     browser. --browser B picks the record of that browser when several have the seed)
  *   npm run soak -w @bootstrapworld/cm6-blocks -- --known "<text>"          mark failures whose signature contains <text> as known
  * Files in the results directory: failures.jsonl (a line per failing sequence: engine, seed, language, program, shrunk steps, invariant, message;
  * at most 20 full records per signature, the rest are only counted), progress-<engine>.json, summary.md, status.log, known.json, logs/ (the
@@ -155,6 +158,17 @@ const readJson = (file, fallback) => {
   } catch (_) {
     return fallback;
   }
+};
+/** the failures of this run and, for `--replay` and `--promote`, those of each browser of a `--browsers` run (`<out>/<browser>/`) */
+const readAllFailures = () => {
+  const all = readFailures();
+  for (const b of ["chromium", "webkit", "firefox"]) {
+    const f = path.join(out, b, "failures.jsonl");
+    if (fs.existsSync(f))
+      for (const l of fs.readFileSync(f, "utf8").split("\n"))
+        if (l) all.push(JSON.parse(l));
+  }
+  return all;
 };
 const readFailures = () =>
   fs.existsSync(failuresFile)
@@ -274,7 +288,11 @@ if (opts.known !== undefined) {
   process.exit(0);
 }
 if (opts.promote !== undefined) {
-  const record = lib.findForPromote(readFailures(), opts.promote);
+  const record = lib.findForPromote(
+    readAllFailures(),
+    opts.promote,
+    opts.browser
+  );
   if (!record) {
     console.error(`no failure with steps matches "${opts.promote}"`);
     process.exit(1);
@@ -417,7 +435,7 @@ if (opts.replay !== undefined || opts.replaySeed !== undefined) {
     if (opts.replay !== undefined) {
       record = fs.existsSync(opts.replay)
         ? readJson(opts.replay, null)
-        : lib.findForPromote(readFailures(), opts.replay);
+        : lib.findForPromote(readAllFailures(), opts.replay, opts.browser);
       if (!record) {
         console.error(
           `no failure with steps matches "${opts.replay}" (in ${failuresFile})`
@@ -426,6 +444,13 @@ if (opts.replay !== undefined || opts.replaySeed !== undefined) {
       }
     }
     const engine = record ? record.engine : opts.engines[0];
+    // (a record replays in the browser it ran in, unless --browser says another)
+    const browser = record && !opts.browser ? lib.browserOf(record) : null;
+    if (browser) process.env.CMB6_SOAK_BROWSER = browser;
+    if (record)
+      log(
+        `replaying seed ${record.seed} (${record.language}) in ${engine === "chromium" ? process.env.CMB6_SOAK_BROWSER || "chromium" : "jsdom"}`
+      );
     const tmp = path.join(out, `replay-${Date.now()}.json`);
     const env = { ...replayEnv("0") };
     let server = null;
