@@ -2,6 +2,7 @@
  * The types of the editor object, apart from `createBlockEditor` (lezer-view.ts), so that the parts of the editor that only need the types
  * (the interaction layer, the search, the structured edits, the tree state) do not import the editor.
  */
+import type { EditorState } from "@codemirror/state";
 import type { BlockEditor, BlockEditorOptions } from "./api";
 import type { LezerLanguage } from "../language/lezer";
 import type { Renderer } from "../draw/render";
@@ -234,6 +235,8 @@ export interface EditorInternals extends BlockEditor {
   ): void;
   /** is `pos` bare whitespace of the program: not inside any top-level block (a drop there inserts at `pos`, as in the old editor) */
   isWhitespaceAt(pos: number): boolean;
+  /** does `state` (this editor's, as it is or as an edit would make it) hold a node that spans exactly `from`-`to`, in either mode */
+  isNodeIn(state: EditorState, from: number, to: number): boolean;
   /** the source text of each block (see copyText), in the order given */
   copyTexts(nodes: BNode[]): string[];
   /** paste several blocks one after another (as separate elements of one list); one text change */

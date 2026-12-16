@@ -256,7 +256,7 @@
 .blocks-lang-html
   :is(.blocks-element, .blocks-void).blocks-collapsed
   > .blocks-slot[data-slot="name"] {
-  display: flex;
+  display: flex !important;
 }
 .blocks-lang-html :is(.blocks-element, .blocks-void).blocks-collapsed::after {
   grid-row: 2;

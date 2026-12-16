@@ -1670,6 +1670,11 @@ export async function runChromium(
         } catch (_) {
           continue;
         }
+        // (a line outside CodeMirror's viewport is not measured by it until it comes into the viewport, as the editor's own check says
+        // (heights.ts): seed 11846, WebKit: the empty last line of a document that is one 39,000px root kept the height of the box it held
+        // while the selection was on it; the click that closed the box had taken the selection, and so the viewport, away first)
+        const vp = view.viewport;
+        if (pos < vp.from || pos > vp.to) continue;
         const b = view.lineBlockAt(pos);
         if (b.height === 0) continue;
         const h = el.getBoundingClientRect().height;
@@ -1729,9 +1734,15 @@ export async function runChromium(
           first = null;
         const box = (first ?? lineEl)?.getBoundingClientRect();
         if (!box || !box.height) continue;
-        if (Math.abs(g.top - box.top) > 2)
+        // (a root block has a margin above it (statements.css: 2px), inside its line: the number is beside the line, so beside the block's
+        // margin edge; measured from the border, a number a fraction of a pixel off, as CodeMirror's gutter is far down a long page, was
+        // over the 2px allowed (seed 4183: 2.016px))
+        const top = first
+          ? box.top - (parseFloat(getComputedStyle(first).marginTop) || 0)
+          : box.top;
+        if (Math.abs(g.top - top) > 2)
           out.push(
-            `line ${n}: its number is ${Math.round(g.top)} px from the top, its first block ${Math.round(box.top)}`
+            `line ${n}: its number is ${Math.round(g.top)} px from the top, its first block ${Math.round(top)}`
           );
       }
       return out.slice(0, 3);

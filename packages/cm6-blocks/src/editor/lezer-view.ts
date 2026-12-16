@@ -1245,6 +1245,8 @@ export function createBlockEditor(
       held = null;
       q?.();
     },
+    isNodeIn: (state, from, to) =>
+      isNodeSpan(structuredHost.whole as EditorInternals, state, from, to),
     pendingHost(pos) {
       const el = view.dom.ownerDocument.createElement("span");
       el.className = "blocks-pending";
@@ -2966,6 +2968,21 @@ export function rangeOf(
   const b = m as BlockNode;
   const st = rootStart(v, b);
   return st === undefined ? null : { from: b.f + st, to: b.t + st };
+}
+/** whether `state` holds a node that spans exactly `from`-`to` (the program is not one) */
+export function isNodeSpan(
+  ed: EditorInternals,
+  state: EditorState,
+  from: number,
+  to: number
+): boolean {
+  for (let n = nodeAt(ed, state, from); n; n = parentOf(ed, state, n)) {
+    if (n.kind === "program") return false;
+    const r = rangeOf(ed, state, n);
+    if (!r || r.from < from || r.to > to) return false;
+    if (r.from === from && r.to === to) return true;
+  }
+  return false;
 }
 /** the start of a node in `state` (null: the state does not hold it) */
 export function posOf(

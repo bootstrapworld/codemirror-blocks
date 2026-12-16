@@ -646,7 +646,7 @@
 .blocks-lang-scheme
   .blocks-define.blocks-collapsed
   > .blocks-slot[data-slot="name"] {
-  display: inline;
+  display: inline !important;
   padding: 0;
   margin: 0 2px;
   border: 0;
