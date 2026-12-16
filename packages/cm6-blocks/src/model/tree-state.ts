@@ -332,8 +332,14 @@ export function createTreeState(host: TreeHost) {
     slotOf: (n) => slotOfN(n),
   });
   /** a block that can be collapsed: it has something inside, or it is a comment (collapsed it is only its emoji) */
-  const foldable = (n: BNode): boolean =>
-    n.kind !== "program" && (n.slots.length > 0 || n.kind === "comment");
+  const foldable = (n: BNode): boolean => {
+    if (n.kind === "program") return false;
+    if (n.kind === "comment") return true;
+    const shown = table.nodes[n.rowKey ?? ""]?.collapsedShows;
+    if (!shown) return n.slots.length > 0;
+    return n.slots.some((s) => s.name !== shown && s.nodes.length > 0);
+  };
+  renderer.foldable = foldable;
   renderer.attached = commentOf;
   renderer.isAttached = isAttached;
   renderer.mayHaveStrays = hasStrays;

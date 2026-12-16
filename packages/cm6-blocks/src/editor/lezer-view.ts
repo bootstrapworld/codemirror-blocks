@@ -1671,7 +1671,7 @@ export function createBlockEditor(
       });
     },
     collapse(node, on) {
-      if (!foldable(node)) return;
+      if (on && !foldable(node)) return;
       renderer.setCollapsed(node, on);
       heights.remeasure();
       // focus inside what is now hidden goes to the block that holds it

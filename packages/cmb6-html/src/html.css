@@ -262,3 +262,11 @@
   grid-row: 2;
   grid-column: 1 / -1;
 }
+/* (an element with no content has no room under its tab: the ellipsis takes none, or collapsing would make it taller) */
+.blocks-lang-html
+  :is(.blocks-element, .blocks-void).blocks-collapsed:not(
+    :has(> [data-slot="body"] > .blocks-node)
+  )::after {
+  line-height: 0;
+  align-self: start;
+}

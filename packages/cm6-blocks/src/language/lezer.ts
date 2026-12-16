@@ -24,6 +24,8 @@ export interface BlockRow {
   label: string; // what it is called aloud
   /** what a screenreader says, with `${slot}` (its content), `${slot.length}`, `${slot.length|one|many}`, `${value}`; default: the label and counts */
   describe?: string;
+  /** the slot that stays in sight when the block is collapsed (an element's name): with nothing in the others, it does not collapse */
+  collapsedShows?: string;
   /**
    * The children that are slots, in text order. `take` picks Lezer children by
    * type name (a block, or a type looked through on the way to it), by overall

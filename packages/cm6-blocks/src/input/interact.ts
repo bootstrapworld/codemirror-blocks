@@ -252,10 +252,9 @@ export function attachInteraction(ed: EditorInternals): {
     // which takes the focus (it would hide the focused block); expand the focused block
     foldBlock: (n, _e, handled) => {
       handled();
-      const can = (b: BNode): boolean =>
-        b.kind !== "program" && (b.slots.length > 0 || b.kind === "comment");
       let target: BNode | null = n;
-      while (target && !can(target)) target = target.parent ?? null;
+      while (target && !renderer.foldable(target))
+        target = target.parent ?? null;
       if (!target) return refuse("collapse-root", "Nothing to collapse here");
       if (renderer.isCollapsed(target))
         return refuse(
@@ -279,11 +278,7 @@ export function attachInteraction(ed: EditorInternals): {
     collapseRoot: (n, _e, handled) => {
       handled();
       // (the old editor: a top-level block that is collapsed already or has nothing in it only beeps; a comment block is expandable, so it collapses)
-      if (
-        !n.parent &&
-        (renderer.isCollapsed(n) ||
-          (n.slots.length === 0 && n.kind !== "comment"))
-      )
+      if (!n.parent && (renderer.isCollapsed(n) || !renderer.foldable(n)))
         return beep("collapse-root");
       const r = rootOf(n).id;
       ed.collapseRoot(rootOf(n), true);
@@ -392,10 +387,7 @@ export function attachInteraction(ed: EditorInternals): {
     },
     collapseOrParent: (n, _e, handled) => {
       handled();
-      if (
-        (n.slots.length > 0 || n.kind === "comment") &&
-        !renderer.isCollapsed(n)
-      )
+      if (renderer.foldable(n) && !renderer.isCollapsed(n))
         ed.collapse(n, true);
       else if (n.parent) focusSoon(n.parent);
       else beep("no-parent");

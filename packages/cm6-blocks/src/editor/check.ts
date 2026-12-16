@@ -224,6 +224,7 @@ export function checkBlockEditor(ed: EditorInternals): string[] {
       freshR.slotOf = ed.renderer.slotOf;
       freshR.attached = ed.renderer.attached;
       freshR.isAttached = ed.renderer.isAttached;
+      freshR.foldable = ed.renderer.foldable;
       freshR.adoptSelection(ed.renderer);
     }
     // (an open edit box, or the refusal under it, is in the block's DOM and not in a fresh drawing)

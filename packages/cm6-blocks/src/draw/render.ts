@@ -77,6 +77,9 @@ function drawnIn(slot: Slot): BNode[] {
 export class Renderer {
   /** the comment that goes with a block (the editor says which: see `commentOf` in lezer-view.ts) */
   attached: (node: BNode) => BNode | null = () => null;
+  /** has the block something that collapsing it would hide? (the editor says) */
+  foldable: (node: BNode) => boolean = (n) =>
+    n.slots.length > 0 || n.kind === "comment";
   /** the slot that holds a node (the editor says: a root's is its state's program slot; the node's own `slot` is null for a root) */
   slotOf: (node: BNode) => Slot | null = (n) => n.slot;
   /** is the node a comment that goes with a block? It is not drawn as a block (no treeitem): the block shows it as a popup. */
@@ -420,6 +423,11 @@ export class Renderer {
   private paintCollapsed(el: HTMLElement, node: BNode): void {
     if (node.slots.length === 0 && node.kind !== "comment") return;
     if (el.classList.contains("blocks-attached")) return;
+    if (!this.foldable(node)) {
+      if (el.hasAttribute("aria-expanded")) el.removeAttribute("aria-expanded");
+      flagClass(el, "blocks-collapsed", false);
+      return;
+    }
     const on = this.isCollapsed(node);
     this.setAttr(el, "aria-expanded", on ? "false" : "true");
     flagClass(el, "blocks-collapsed", on);
@@ -542,6 +550,7 @@ export class Renderer {
         this.setAttr(el, "aria-label", this.labelOf(n));
         this.paintComment(el, n);
         this.repaintPieces(n);
+        this.paintCollapsed(el, n); // (there may be something to hide now, or nothing)
       }
     }
     this.relabelAround(slot, change.index);
@@ -593,6 +602,7 @@ export class Renderer {
       this.setAttr(el, "aria-label", this.labelOf(node));
       this.paintComment(el, node);
       this.repaintPieces(node);
+      this.paintCollapsed(el, node);
     }
     const sl = this.slotOf(node);
     if (node.kind === "comment" && sl)
@@ -677,8 +687,7 @@ export class Renderer {
       }
       return el;
     }
-    el.setAttribute("aria-expanded", "true");
-    if (this.isCollapsed(node)) this.paintCollapsed(el, node);
+    this.paintCollapsed(el, node);
     if (node.modifier) {
       const md = this.create("span", "blocks-operator blocks-modifier");
       md.textContent = node.modifier;

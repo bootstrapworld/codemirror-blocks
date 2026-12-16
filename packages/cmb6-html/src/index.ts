@@ -97,6 +97,7 @@ export const htmlTable: BlockTable = {
   },
   nodes: {
     Element: {
+      collapsedShows: "name",
       kind: "element",
       label: "element",
       describe:
@@ -105,6 +106,7 @@ export const htmlTable: BlockTable = {
     },
     // (an element that has no closing tag by nature, `<br>`, or is closed in its own tag, as in SVG: it can hold nothing)
     VoidElement: {
+      collapsedShows: "name",
       kind: "void",
       label: "empty element",
       describe:
