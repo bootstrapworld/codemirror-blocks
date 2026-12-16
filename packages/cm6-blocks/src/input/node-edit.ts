@@ -441,6 +441,21 @@ export function moveNodesBy(
         Math.min(...nodes.map((n) => info.range(n)?.from ?? Infinity)),
         target.parts
       ));
+    // (a swap across slots is a text change: the text read again may hold other nodes. Seed 18171, SQL: the name and the type of a column,
+    // `id INTEGERIMARY KEY`, swapped, read as the name `INTEGERIMARY` and the type `KEY id`; no parse error, but what the code says changed
+    // and the moved node was no node. Such a move is refused before it is made)
+    const after = ed.view.state.update({ changes: change }).state;
+    const sh = shift;
+    if (
+      nodes.some((n) => {
+        const r = info.range(n);
+        return !!r && !ed.isNodeIn(after, r.from + sh, r.to + sh);
+      })
+    ) {
+      ed.sound("beep", "drop-refused");
+      ed.say("Cannot move there: the code would read differently");
+      return null;
+    }
     ed.change(change);
     return { shift };
   }

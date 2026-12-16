@@ -251,6 +251,8 @@ export function structuredEdit(h: EditHost): Extension {
         ed.say("Cannot move there");
         return true;
       }
+      // (a move that moveNodesBy refused, and said why: nothing moved)
+      if (!moved) return true;
       ed.say(dir < 0 ? "Moved up" : "Moved down");
       const swapped = (moved as { shift: number | null } | null)?.shift;
       if (typeof swapped === "number") {

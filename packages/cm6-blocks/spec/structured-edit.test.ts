@@ -781,3 +781,34 @@ describe("a refused move leaves nothing to redo (soak seed 10400738)", () => {
     });
   }
 });
+
+describe("a swap that the text would read differently is refused (soak seed 18171)", () => {
+  // SQL reads a column's type as any run of words: the name and the type of `id INTEGERIMARY KEY` swapped read as the name `INTEGERIMARY` and
+  // the type `KEY id`, with no parse error; the moved type was no node any more and `id` was part of a type. Refused before it is made
+  const SRC = "CREATE TABLE students (\n  id INTEGERIMARY KEY,\n  name __\n);";
+  for (const [name, mk] of [
+    ["block mode", blockDriver],
+    ["structured mode", structDriver],
+  ] as const) {
+    test(name, () => {
+      const d = mk("sql" as never, SRC);
+      const depth = undoDepth(d.ed.view.state);
+      d.select(["INTEGERIMARY KEY"]);
+      d.moveUp();
+      expect(d.text()).toBe(SRC);
+      expect(undoDepth(d.ed.view.state)).toBe(depth);
+      expect(d.ed.said[d.ed.said.length - 1]).toBe(
+        "Cannot move there: the code would read differently"
+      );
+    });
+  }
+  // (a type of one word swaps as before: the text reads the same nodes)
+  test("a one-word type still swaps", () => {
+    for (const mk of [blockDriver, structDriver]) {
+      const d = mk("sql" as never, "CREATE TABLE t (\n  id INTEGER\n);");
+      d.select(["INTEGER"]);
+      d.moveUp();
+      expect(d.text()).toBe("CREATE TABLE t (\n  INTEGER id\n);");
+    }
+  });
+});
