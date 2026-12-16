@@ -9,7 +9,8 @@
     "typecheck": "tsc -p . --noEmit"
   },
   "peerDependencies": {
-    "@bootstrapworld/cm6-blocks": "*"
+    "@bootstrapworld/cm6-blocks": "*",
+    "@bootstrapworld/cmb6-scheme": "*"
   },
   "dependencies": {
     "@lezer/common": "^1.5.7"

@@ -5,8 +5,9 @@ import {
   lezerLanguage,
   BlockRow,
   BlockTable,
-  schemeCss,
 } from "@bootstrapworld/cm6-blocks";
+import { schemeCss } from "./css";
+export { schemeCss };
 
 const atom = (dataType: string): BlockRow => ({
   kind: "literal",

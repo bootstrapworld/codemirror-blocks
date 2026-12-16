@@ -33,11 +33,11 @@ import {
 import {
   explainBrackets,
   lezerLanguage,
-  schemeCss,
   type BlockRow,
   type BlockTable,
   type Locale,
 } from "@bootstrapworld/cm6-blocks";
+import { schemeCss } from "@bootstrapworld/cmb6-scheme/css";
 
 // ---- the tree ----
 

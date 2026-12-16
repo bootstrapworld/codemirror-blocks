@@ -54,11 +54,9 @@ export type {
 export { explainError, refusal } from "./language/explain";
 // (a language is a package of its own, such as `@bootstrapworld/cmb6-javascript`; the looks that several of them share are here)
 export { explainBrackets } from "./language/explain";
-import schemeCssText from "./draw/css/scheme.css";
 import statementsCssText from "./draw/css/statements.css";
 import snapCssText from "./draw/css/snap.css";
-/** the look of the Schemes, and the look of the statement languages (JavaScript, Python, Pyret), as CSS text */
-export const schemeCss: string = schemeCssText;
+/** the look of the statement languages (JavaScript, Python, Pyret), as CSS text */
 export const statementsCss: string = statementsCssText;
 
 const HAS_CLOSURE =

@@ -5,6 +5,10 @@
   "sideEffects": false,
   "description": "Scheme for @bootstrapworld/cm6-blocks",
   "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./css": "./src/css.ts"
+  },
   "scripts": {
     "typecheck": "tsc -p . --noEmit"
   },

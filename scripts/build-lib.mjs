@@ -40,6 +40,15 @@ const packageName = (spec) =>
     ? spec.split("/").slice(0, 2).join("/")
     : spec.split("/")[0];
 
+/** the source files of the entries a package.json names beside its root (`"./css": "./src/css.ts"`), relative to the repository */
+function subpaths(source) {
+  return Object.entries(source.exports ?? {})
+    .filter(([key]) => key !== ".")
+    .map(([, file]) =>
+      path.join(root, "packages", source.name.split("/")[1], file)
+    );
+}
+
 for (const name of packages) {
   const dir = path.join(root, "packages", name);
   const dist = path.join(dir, "dist");
@@ -50,8 +59,8 @@ for (const name of packages) {
 
   // 1. the bundle: every bare import stays an import
   const result = await build({
-    entryPoints: [path.join(dir, "src/index.ts")],
-    outfile: path.join(dist, "index.js"),
+    entryPoints: [path.join(dir, "src/index.ts"), ...subpaths(source)],
+    outdir: dist,
     bundle: true,
     format: "esm",
     platform: "browser",
@@ -99,17 +108,28 @@ for (const name of packages) {
         rootDir: path.join(dir, "src"),
         types: ["node"],
         // a language package is checked against the editor's built declarations, as the person who installs it will have them
-        ...(name === "cm6-blocks"
-          ? {}
-          : {
-              paths: {
-                "@bootstrapworld/cm6-blocks": [
-                  path.join(root, "packages/cm6-blocks/dist/types/index.d.ts"),
-                ],
-              },
-            }),
+        paths: Object.fromEntries(
+          Object.keys(declared)
+            .filter((p) => p.startsWith("@bootstrapworld/"))
+            .flatMap((p) => {
+              const types = path.join(
+                root,
+                "packages",
+                p.split("/")[1],
+                "dist/types"
+              );
+              return [
+                [p, [path.join(types, "index.d.ts")]],
+                [`${p}/*`, [path.join(types, "*.d.ts")]],
+              ];
+            })
+        ),
       },
-      include: [path.join(dir, "src")],
+      include: [
+        path.join(dir, "src"),
+        // (a package's own stylesheets are imported as text)
+        path.join(root, "packages/cm6-blocks/src/css.d.ts"),
+      ],
     })
   );
   execFileSync(path.join(root, "node_modules/.bin/tsc"), ["-p", tsconfig], {
@@ -137,9 +157,18 @@ for (const name of packages) {
     types: "./types/index.d.ts",
     exports: {
       ".": { types: "./types/index.d.ts", default: "./index.js" },
+      ...Object.fromEntries(
+        subpaths(source).map((file) => {
+          const sub = path.basename(file, ".ts");
+          return [
+            `./${sub}`,
+            { types: `./types/${sub}.d.ts`, default: `./${sub}.js` },
+          ];
+        })
+      ),
       "./package.json": "./package.json",
     },
-    files: ["index.js", "types", "README.md"],
+    files: ["*.js", "types", "README.md"],
     dependencies: pick(source.dependencies),
     peerDependencies: pick(source.peerDependencies),
   };
