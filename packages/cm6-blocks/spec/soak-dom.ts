@@ -68,9 +68,21 @@ export function a11yProblems(): string[] {
     const compound =
       it.classList.contains("blocks-compound") ||
       it.classList.contains("blocks-comment");
-    if (compound !== it.hasAttribute("aria-expanded"))
+    // (an HTML element with nothing but its name has nothing to hide: it is not collapsible, so it has no aria-expanded)
+    const nothingToHide =
+      !!it.closest(".blocks-lang-html") &&
+      (it.classList.contains("blocks-element") ||
+        it.classList.contains("blocks-void")) &&
+      !Array.from(it.querySelectorAll("[data-slot]")).some(
+        (slot) =>
+          slot.closest("[role=treeitem]") === it &&
+          slot.getAttribute("data-slot") !== "name" &&
+          slot.querySelector(".blocks-node") !== null
+      );
+    const expandable = compound && !nothingToHide;
+    if (expandable !== it.hasAttribute("aria-expanded"))
       out.push(
-        `aria-expanded ${it.getAttribute("aria-expanded")} on a ${compound ? "compound" : "leaf"} block @ ${label}`
+        `aria-expanded ${it.getAttribute("aria-expanded")} on a ${expandable ? "collapsible" : compound ? "compound but empty" : "leaf"} block @ ${label}`
       );
     if (!["true", "false"].includes(it.getAttribute("aria-selected") ?? ""))
       out.push(`no aria-selected @ ${label}`);
