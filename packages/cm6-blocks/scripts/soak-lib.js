@@ -334,9 +334,15 @@ function busyCores(before, after) {
 }
 
 /** The failure to promote: by seed (the latest with steps) or by signature text (the shortest) */
-function findForPromote(records, key) {
+function findForPromote(records, key, browser) {
+  // (a soak of several browsers keeps the same seed's failure in each: `browser` picks one; a record of the Chromium engine says which it
+  // ran in, one from before that field ran in Chromium)
   const usable = records.filter(
-    (r) => r.steps && r.type !== "crash" && r.kind !== "field"
+    (r) =>
+      r.steps &&
+      r.type !== "crash" &&
+      r.kind !== "field" &&
+      (!browser || browserOf(r) === browser)
   );
   if (/^\d+$/.test(String(key)))
     return usable.filter((r) => r.seed === Number(key)).at(-1) ?? null;
@@ -349,6 +355,10 @@ function findForPromote(records, key) {
   hits.sort((a, b) => a.steps.length - b.steps.length);
   return hits[0] ?? null;
 }
+
+/** the browser a record ran in: its own field for the Chromium engine (chromium, webkit or firefox), else none */
+const browserOf = (r) =>
+  r.engine === "chromium" ? r.browser || "chromium" : null;
 
 /** The record as the sequence a worker replays */
 const sequenceOf = (r) => ({
@@ -372,6 +382,18 @@ function promoteCase(record) {
     );
   const indent = (text, by) => text.replace(/\n/g, "\n" + " ".repeat(by));
   const body = indent(JSON.stringify(seq, null, 2), 6);
+  const browser = browserOf(record);
+  // (a record of WebKit or Firefox: the test launches that browser, as the WebKit cases of soak-regressions.e2e.ts do)
+  if (browser && browser !== "chromium")
+    return [
+      `// packages/cm6-blocks/e2e/soak-regressions.e2e.ts (needs: import { expect, test, ${browser} } from "@playwright/test"; import { runChromium } from "./soak-run";)`,
+      `test(${JSON.stringify(`${title} (${browser})`)}, async () => {`,
+      `  const browser = await ${browser}.launch();`,
+      `  const v = await runChromium(browser, ${indent(JSON.stringify(seq, null, 2), 2)}, { baseURL: \`http://127.0.0.1:\${process.env.CMB6_PORT || 8177}\` });`,
+      `  await browser.close();`,
+      `  expect(v).toBeNull();`,
+      `});`,
+    ].join("\n");
   if (record.engine === "chromium")
     return [
       `// packages/cm6-blocks/e2e/soak-regressions.e2e.ts (needs: import { test } from "@playwright/test"; import { runChromium } from "./soak-run";)`,
@@ -768,6 +790,7 @@ function fetchIssues(run = spawnSync) {
 }
 
 module.exports = {
+  browserOf,
   SLOW_STALE_MS,
   addHeights,
   MAX_E2E_CORES,

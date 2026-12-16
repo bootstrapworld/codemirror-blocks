@@ -229,6 +229,25 @@ describe("promote", () => {
     const t = lib.promoteCase({ ...rec, engine: "chromium" });
     expect(t).toContain("runChromium(browser");
   });
+  test("a record of WebKit or Firefox: a test that launches that browser; --browser picks the record of one browser", () => {
+    const wk = { ...rec, engine: "chromium", browser: "webkit" };
+    const t = lib.promoteCase(wk);
+    expect(t).toContain("await webkit.launch()");
+    expect(t).toContain("runChromium(browser");
+    expect(t).toContain("await browser.close()");
+    expect(t).toContain("(webkit)");
+    expect(lib.promoteCase({ ...rec, engine: "chromium" })).not.toContain(
+      ".launch()"
+    );
+    const cr = { ...rec, engine: "chromium", browser: "chromium", code: "(c)" };
+    const old = { ...rec, engine: "chromium", code: "(o)" }; // (from before the field: Chromium)
+    expect(lib.findForPromote([cr, wk], "1004", "chromium").code).toBe("(c)");
+    expect(lib.findForPromote([wk, cr], "1004", "webkit")).toBe(wk);
+    expect(lib.findForPromote([old], "1004", "chromium")).toBe(old);
+    expect(lib.findForPromote([cr], "1004", "firefox")).toBeNull();
+    expect(lib.findForPromote([cr, wk], "1004").browser).toBe("webkit");
+    expect(lib.browserOf(rec)).toBeNull();
+  });
   test("the sequence a worker replays has no result in it", () => {
     expect(Object.keys(lib.sequenceOf(rec)).sort()).toEqual([
       "code",

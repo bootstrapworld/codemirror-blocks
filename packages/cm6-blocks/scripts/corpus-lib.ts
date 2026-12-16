@@ -9,6 +9,14 @@ import { BlockTable, lezerLanguage } from "../src/language/lezer";
 import type { BNode } from "../src/model/types";
 
 export const ROOT = path.resolve(__dirname, "../../..");
+/** where the packages are: the nearest folder up from ROOT that has node_modules, as Node resolves them (a worktree has none of its own and
+ * uses the main checkout's: a `find node_modules` in the worktree found nothing, and the corpus's node_modules samples were empty) */
+const NM_ROOT = (() => {
+  for (let d = ROOT; ; d = path.dirname(d)) {
+    if (fs.existsSync(path.join(d, "node_modules"))) return d;
+    if (path.dirname(d) === d) return ROOT;
+  }
+})();
 
 export function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -120,10 +128,11 @@ export function corpora(): Corpus[] {
     files: own.map((f) => ({ name: f, text: read(path.join(ROOT, f)) })),
   });
   const nm = sh(
-    "find node_modules -type f \\( -name '*.js' -o -name '*.mjs' \\) -size -200k -not -name '*.min.js' -not -name '*.d.ts' -not -path '*/test/*' -not -path '*/tests/*' -not -path '*/__tests__/*' -not -path '*/node_modules/.cache/*' -not -path '*/example*/*' | sort"
+    "find node_modules -type f \\( -name '*.js' -o -name '*.mjs' \\) -size -200k -not -name '*.min.js' -not -name '*.d.ts' -not -path '*/test/*' -not -path '*/tests/*' -not -path '*/__tests__/*' -not -path '*/node_modules/.cache/*' -not -path '*/example*/*' | sort",
+    NM_ROOT
   );
   const nmFiles = sample(nm, 600, 7)
-    .map((f) => ({ name: f, text: read(path.join(ROOT, f)) }))
+    .map((f) => ({ name: f, text: read(path.join(NM_ROOT, f)) }))
     .filter((f) => !minified(f.text))
     .slice(0, 200);
   out.push({
@@ -133,14 +142,15 @@ export function corpora(): Corpus[] {
     files: nmFiles,
   });
   const ex = sh(
-    "find node_modules -type f -name '*.js' -size -50k \\( -path '*/examples/*' -o -path '*/example/*' -o -path '*/demo/*' \\) | sort"
+    "find node_modules -type f -name '*.js' -size -50k \\( -path '*/examples/*' -o -path '*/example/*' -o -path '*/demo/*' \\) | sort",
+    NM_ROOT
   );
   out.push({
     name: "js-node_modules-examples",
     language: "javascript",
     note: `up to 40 example/demo .js sampled (seed 11) from ${ex.length} files: the nearest thing to beginner-style programs found locally`,
     files: sample(ex, 80, 11)
-      .map((f) => ({ name: f, text: read(path.join(ROOT, f)) }))
+      .map((f) => ({ name: f, text: read(path.join(NM_ROOT, f)) }))
       .filter((f) => !minified(f.text))
       .slice(0, 40),
   });

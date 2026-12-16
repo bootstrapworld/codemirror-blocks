@@ -160,6 +160,9 @@ describe.each(Object.keys(OPTS))("node-level reuse: %s", (name) => {
 if (process.env.CMB6_PROFILE !== "1")
   test.skip("set CMB6_PROFILE=1 to run (slow; measures corpus files / reuse timing)", () => {});
 (process.env.CMB6_PROFILE === "1" ? describe : describe.skip)("measure", () => {
+  // (a skipped describe still runs its body: without this the corpus below was read on every run, and in a checkout with no node_modules of
+  // its own, a worktree that resolves the packages from the main checkout's, `find node_modules` found nothing and the suite failed to run)
+  if (process.env.CMB6_PROFILE !== "1") return;
   const OUT = outPath("reuse-results.json");
   const results: Record<string, unknown> = fs.existsSync(OUT)
     ? JSON.parse(fs.readFileSync(OUT, "utf8"))
