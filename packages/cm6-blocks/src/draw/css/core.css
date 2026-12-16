@@ -602,7 +602,7 @@
 .Editor {
   position: relative;
 }
-.Editor > .blocks-toggle-btn {
+.Editor .blocks-toggle-btn {
   position: absolute;
   display: inline-flex;
   align-items: center;

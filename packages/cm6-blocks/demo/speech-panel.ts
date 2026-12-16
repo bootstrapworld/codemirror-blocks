@@ -1,5 +1,5 @@
 /*
- * The speech panel (demo only, `?showSpeech`): the latest thing a screen reader is GIVEN, with or without one running: the name and state of
+ * The speech panel (demo only): the latest thing a screen reader is GIVEN, with or without one running: the name and state of
  * the element that got the focus, or the text last written into a live region (the editor's announcements). A screen reader words roles and
  * positions in its own way, and may drop or reorder some of this: the panel shows the page's side. It only listens.
  */
@@ -8,7 +8,7 @@ export function mountSpeechPanel(host: HTMLElement = document.body): void {
   box.setAttribute("aria-hidden", "true");
   box.className = "speech-panel";
   box.style.cssText =
-    "position:fixed;left:8px;bottom:8px;z-index:99999;width:440px;max-height:40vh;overflow:auto;white-space:pre-wrap;" +
+    "position:fixed;left:8px;bottom:8px;z-index:99999;pointer-events:none;width:440px;max-height:40vh;overflow:auto;white-space:pre-wrap;" +
     "font:12px/1.4 system-ui,sans-serif;background:rgba(20,20,20,.92);color:#eee;padding:6px 10px;border-radius:6px";
   const title = document.createElement("div");
   title.textContent = "speech";
