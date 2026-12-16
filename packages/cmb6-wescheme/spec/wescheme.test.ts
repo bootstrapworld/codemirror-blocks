@@ -260,3 +260,15 @@ describe("a `|` with no `|` after it", () => {
     ]);
   });
 });
+
+describe("what the reader says of a name with an open |, and forms with nothing in them", () => {
+  test("a | that is not closed is named", () => {
+    expect(weschemeErrors("(f |abc")[0].message).toBe(
+      "read: expected a closing '|'"
+    );
+  });
+
+  test.each(["(begin)", "(provide)"])("%s is an ordinary call", (text) => {
+    expect(wescheme6.parse(text)[0].kind).toBe("call");
+  });
+});
