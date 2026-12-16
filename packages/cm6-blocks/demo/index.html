@@ -21,11 +21,59 @@
         border-bottom: 1px solid #ccc;
         background: #f6f6f6;
       }
+      .choices {
+        display: grid;
+        grid-template-columns: auto auto;
+        justify-content: start;
+        align-items: center;
+        gap: 4px 6px;
+      }
+      .choices label {
+        display: contents;
+      }
+      .choices label[hidden] {
+        display: none;
+      }
+      .choices select {
+        justify-self: start;
+      }
+      /* the trash can, as the old editor drew it (TrashCan.less): twice as big while a dragged block is over it (`blocks-drop-target`) */
+      .TrashCan {
+        position: absolute;
+        bottom: 14px;
+        right: 28px;
+        z-index: 100;
+        width: 48px;
+        height: 48px;
+        font-size: 32px;
+        text-align: center;
+        background: none;
+        opacity: 0.75;
+        border: ridge 3px;
+        transition: all 0.15s linear;
+      }
+      .TrashCan.blocks-drop-target {
+        /* (over the editor's own mark of a drop target) */
+        background: black !important;
+        outline: none;
+        opacity: 1;
+        width: 96px;
+        height: 96px;
+        font-size: 72px;
+      }
       #stats {
         font-size: 12px;
         color: #555;
         margin-left: auto;
         font-family: monospace;
+      }
+      /* (on a narrow screen the line wraps, and its numbers change its length: two lines are kept for it, so that the editor under it never
+         moves while a finger is on it) */
+      @media (max-width: 600px) {
+        #stats {
+          height: 2lh;
+          overflow: hidden;
+        }
       }
       #app {
         flex: 1;
@@ -59,18 +107,16 @@
   </head>
   <body>
     <header>
-      <label
-        >Language
-        <select id="lang"></select>
-      </label>
-      <label id="localeLabel" hidden
-        >Spoken language
-        <select id="locale"></select>
-      </label>
-      <label
-        ><input type="checkbox" id="outlines" checked /> Outlines in the
-        morph</label
-      >
+      <div class="choices">
+        <label
+          >Language
+          <select id="lang"></select>
+        </label>
+        <label id="localeLabel" hidden
+          >Vocalization
+          <select id="locale"></select>
+        </label>
+      </div>
       <button id="big">Load a big document (~3000 lines)</button>
       <button id="constructs">Load the constructs sample</button>
       <button id="small">Load the sample</button>
@@ -80,9 +126,7 @@
     <div class="Editor blocks" id="app">
       <div class="toolbar-pane">
         <!-- (the one child of the pane has no padding or border: it must be able to shrink to nothing) -->
-        <!-- (the mode button floats over the top right corner of the editor, 34 px wide and 24 px from the edge: the bar stops short of it, so that a
-             narrow window scrolls the buttons instead of putting one under it) -->
-        <div style="padding-right: 64px">
+        <div>
           <div
             id="templates"
             aria-label="templates"
@@ -94,26 +138,18 @@
           ></div>
         </div>
       </div>
+      <!-- (the mode button floats over the top right corner of this pane: demo.ts puts it here) -->
       <div class="codemirror-pane">
         <div id="editor"></div>
         <!-- (the trash can sits in the bottom right corner of the editor, as the old editor's did; inset from the scrollbar) -->
-        <span
+        <div
           class="TrashCan"
           role="img"
           aria-label="Trash can: drag a block here to delete it"
           title="Drag a block here to delete it"
-          style="
-            position: absolute;
-            bottom: 14px;
-            right: 28px;
-            z-index: 5;
-            background: #fff;
-            padding: 2px 10px;
-            border: 1px dashed #999;
-            border-radius: 6px;
-          "
-          >&#128465; Trash</span
         >
+          &#128465;&#65039;
+        </div>
       </div>
     </div>
     <script src="demo.js"></script>

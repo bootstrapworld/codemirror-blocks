@@ -92,7 +92,8 @@ NumericFor { kw<"for"> binding "=" expression "," expression ("," expression)? D
 GenericFor { kw<"for"> commaList<binding> kw<"in"> commaList<expression> DoBlock }
 
 BreakStatement { kw<"break"> }
-ContinueStatement { ckw<"continue"> }
+// (`continue` is a name where a name can stand, and the statement where both can: a call of it comes first)
+ContinueStatement[@dynamicPrecedence=1] { ckw<"continue"> }
 ReturnStatement { kw<"return"> commaList<expression>? }
 
 TypeAlias { ckw<"export">? ckw<"type"> DefName Generics? "=" Type }
@@ -118,7 +119,7 @@ VarArgExpression { "..." }
 
 MemberExpression { prefix "." FieldName }
 IndexExpression { prefix !call "[" expression "]" }
-CallExpression { prefix Arguments }
+CallExpression[@dynamicPrecedence=2] { prefix Arguments }
 MethodCall { prefix ":" FieldName Arguments }
 Arguments {
   !call "(" commaList<expression>? ")" |

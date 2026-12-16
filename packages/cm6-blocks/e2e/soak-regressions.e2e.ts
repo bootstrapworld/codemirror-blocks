@@ -4187,3 +4187,286 @@ test.describe("in WebKit (soak 2026-12-15)", () => {
     expect(v).toBeNull();
   });
 });
+
+// (a block on the same line as the notice of text that does not parse yet was moved down by it, away from its line number)
+test("soak seed 6966: line-numbers after pasteMulti: line #: its number is # px from the top, its first block #", async ({
+  browser,
+}) => {
+  const v = await runChromium(
+    browser,
+    {
+      engine: "chromium",
+      seed: 6966,
+      language: "rust",
+      code: "// note\nstruct P {\n    x: i32,\n    y: &str,\n}",
+      steps: [
+        {
+          op: "redo",
+        },
+        {
+          op: "editBox",
+          a: 0.6403529548551887,
+          text: "foo",
+          accept: false,
+        },
+        {
+          op: "topLevelType",
+          a: 0.6067107426933944,
+          text: "(",
+          accept: true,
+          how: "paste",
+        },
+        {
+          op: "keys",
+          a: 0.6400740179233253,
+          mode: "blocks",
+          presses: [
+            {
+              c: "moveDown",
+              o: false,
+              p: true,
+            },
+            {
+              c: "next",
+              o: false,
+              p: false,
+            },
+            {
+              c: "foldAll",
+              o: true,
+              p: false,
+            },
+            {
+              c: "foldAt",
+              o: true,
+              p: true,
+            },
+          ],
+        },
+        {
+          op: "key",
+          key: "ArrowUp",
+          a: 0.7266918704845011,
+        },
+        {
+          op: "key",
+          key: "Space",
+          a: 0.7786394751165062,
+        },
+        {
+          op: "click",
+          a: 0.2867959230206907,
+          shift: false,
+        },
+        {
+          op: "clickTemplate",
+          t: 0.5298160791862756,
+        },
+        {
+          op: "collapseBurst",
+          a: 0.9573459317907691,
+          n: 8,
+          on: true,
+        },
+        {
+          op: "multiSelect",
+          a: 0.9060342709999532,
+          n: 3,
+          then: "cutPaste",
+          b: 0.505135124316439,
+        },
+        {
+          op: "search",
+          text: "f",
+          next: false,
+        },
+        {
+          op: "toggleMode",
+          a: 0.10722320922650397,
+          rush: 0.33,
+        },
+        {
+          op: "dragSelection",
+          a: 0.2741807771380991,
+          b: 0.9040965002495795,
+          n: 3,
+        },
+        {
+          op: "keys",
+          a: 0.16774526005610824,
+          mode: "blocks",
+          presses: [
+            {
+              c: "grow",
+              o: true,
+              p: true,
+            },
+            {
+              c: "out",
+              o: false,
+              p: true,
+            },
+            {
+              c: "shrink",
+              o: false,
+              p: true,
+            },
+            {
+              c: "noise",
+              o: true,
+              p: false,
+              k: "Dead",
+            },
+            {
+              c: "moveDown",
+              o: false,
+              p: true,
+            },
+            {
+              c: "into",
+              o: true,
+              p: true,
+            },
+          ],
+        },
+        {
+          op: "focus",
+          a: 0.5756192102562636,
+        },
+        {
+          op: "key",
+          key: "Space",
+          a: 0.07743722968734801,
+        },
+        {
+          op: "toggleMode",
+          a: 0.8966254633851349,
+          rush: 0.41,
+        },
+        {
+          op: "comment",
+          a: 0.060614185873419046,
+          text: "note",
+          accept: true,
+        },
+        {
+          op: "structuredType",
+          a: 0.7481628693640232,
+          len: 0,
+          how: "type",
+          w: "// c",
+        },
+        {
+          op: "key",
+          key: "Home",
+          a: 0.6665050454903394,
+        },
+        {
+          op: "insertText",
+          a: 0.4700569424312562,
+          b: 0.4118736647069454,
+          text: "f(1)\nx",
+        },
+        {
+          op: "editBox",
+          a: 0.6697942621540278,
+          text: "a b c",
+          accept: true,
+        },
+        {
+          op: "key",
+          key: "Shift+|",
+          a: 0.4077237972524017,
+        },
+        {
+          op: "dragTemplate",
+          t: 0.8834915175102651,
+          b: 0.842095315689221,
+          where: "end",
+        },
+        {
+          op: "pasteMulti",
+          a: 0.386903164209798,
+          text: "42\nreturn x;\nf(1)\n42",
+          accept: true,
+        },
+        {
+          op: "comment",
+          a: 0.9923213343136013,
+          text: "x; y",
+          accept: true,
+        },
+        {
+          op: "undoRun",
+          n: 3,
+          redo: false,
+        },
+        {
+          op: "multiSelect",
+          a: 0.12021781341172755,
+          n: 3,
+          then: "cutPaste",
+          b: 0.9500055301468819,
+        },
+        {
+          op: "keys",
+          a: 0.6458181603811681,
+          mode: "structured",
+          presses: [
+            {
+              c: "unfoldAll",
+              o: true,
+              p: false,
+            },
+            {
+              c: "extendPrevious",
+              o: false,
+              p: false,
+            },
+            {
+              c: "noise",
+              o: false,
+              p: false,
+              k: "Meta",
+            },
+            {
+              c: "unfoldAt",
+              o: true,
+              p: true,
+            },
+          ],
+        },
+        {
+          op: "pasteMulti",
+          a: 0.9980004921089858,
+          text: "let y = 1;\nf(1)\nfn g() {}",
+          accept: true,
+        },
+        {
+          op: "toggleMode",
+          a: 0.0012065807823091745,
+          rush: 0.79,
+        },
+        {
+          op: "pasteMulti",
+          a: 0.6682273910846561,
+          text: "a + b\nfn g() {}\ntrue\n42",
+          accept: true,
+        },
+      ],
+      motion: "reduced",
+      editor: {
+        lineNumbers: true,
+        lineWrapping: false,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: true,
+        activityLimit: null,
+      },
+    },
+    { baseURL: `http://127.0.0.1:${process.env.CMB6_PORT || 8177}` }
+  );
+  expect(v).toBeNull();
+});

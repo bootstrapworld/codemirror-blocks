@@ -21,7 +21,6 @@ const setup = async (page: Page) => {
       changes: { from: 0, to: d.ed.view.state.doc.length, insert: t },
     });
   }, SAMPLE);
-  await page.check("#outlines");
 };
 const mode = (page: Page) => page.evaluate(() => (window as any).demo.ed.mode);
 const calm = (page: Page) =>
@@ -70,15 +69,6 @@ test.describe("morph with outlines", () => {
     await calm(page);
     expect(await page.locator(".cmb-morph-outline").count()).toBe(0);
     expect(["text", "blocks"]).toContain(await mode(page));
-  });
-
-  test("without the option no boxes are made", async ({ page }) => {
-    await setup(page);
-    await page.uncheck("#outlines");
-    await page.click(".blocks-toggle-btn");
-    await page.waitForSelector(".cmb-morph-layer");
-    expect(await page.locator(".cmb-morph-outline").count()).toBe(0);
-    await calm(page);
   });
 
   test("frames from the middle (OUTLINE_FRAMES=dir)", async ({ page }) => {

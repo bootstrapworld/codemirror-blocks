@@ -14,7 +14,7 @@
     "build": "npm run build:min && npm run build:min:scheme && npm run build:min:javascript && npm run build:min:python && npm run build:min:hoc",
     "build:min": "esbuild demo/demo.ts --bundle --format=iife --minify --loader:.css=text --outfile=demo/demo.js",
     "build:min:hoc": "esbuild demo/hour-of-code.ts --bundle --format=iife --minify --loader:.css=text --outfile=demo/hour-of-code.js",
-    "serve": "esbuild demo/demo.ts --bundle --format=iife --sourcemap --loader:.css=text --outfile=demo/demo.js --servedir=demo --serve=8177",
+    "serve": "esbuild demo/demo.ts demo/hour-of-code.ts --bundle --format=iife --sourcemap --loader:.css=text --outdir=demo --servedir=demo --serve=8177",
     "serve:hoc": "esbuild demo/hour-of-code.ts --bundle --format=iife --sourcemap --loader:.css=text --outfile=demo/hour-of-code.js --servedir=demo --serve=8177",
     "build:min:scheme": "esbuild demo/scheme-only.ts --bundle --format=iife --minify --loader:.css=text --outfile=demo/scheme-only.js",
     "build:min:javascript": "esbuild demo/javascript-only.ts --bundle --format=iife --minify --loader:.css=text --outfile=demo/javascript-only.js",

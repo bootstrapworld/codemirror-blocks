@@ -139,8 +139,9 @@ function show(
   syncLocales();
   toggle = mountModeToggle(ed, $("app"), {
     cycle: location.search.includes("structured"), // (?structured: the button cycles text, structured, blocks)
-    outlines: () => $<HTMLInputElement>("outlines").checked, // (the morph draws a box around each structure: morph.ts)
   });
+  // (the button sits in the editor's own corner, not over the toolbar)
+  $("editor").parentElement!.prepend(toggle.button);
   const ms = performance.now() - t0;
   const demo = {
     ed,
@@ -218,7 +219,12 @@ function stats(): void {
   const s = ed.stats();
   $("stats").textContent =
     `${ed.view.state.doc.lines} lines, ${ed.doc.program.slots[0].nodes.length} roots, ${ed.view.dom.querySelectorAll(".cm-content > .cm-line > .blocks-node").length} drawn, ` +
-    `${s.edits} edits, ${s.rootsRebuilt} roots rebuilt`;
+    `${s.edits} edits, ${s.rootsRebuilt} roots rebuilt${heap()}`;
+}
+/** the JavaScript heap in use, where the browser tells it (`performance.memory`: Chrome and Edge only, and rounded); the DOM is not in it */
+function heap(): string {
+  const m = (performance as { memory?: { usedJSHeapSize: number } }).memory;
+  return m ? `, ${(m.usedJSHeapSize / 1048576).toFixed(1)} MB JS heap` : "";
 }
 /** the menu of spoken languages: what the editor's table offers (hidden when it has only one); the editor's own choice is shown */
 function syncLocales(): void {
@@ -260,7 +266,7 @@ $("small").addEventListener("click", loadSample);
 setInterval(stats, 1000);
 const q = new URLSearchParams(location.search);
 if (q.has("probe")) mountKeyProbe(); // (?probe: a panel that lists the keys the page receives)
-if (q.has("showSpeech")) mountSpeechPanel(); // (?showSpeech: a panel with the latest thing a screen reader is given)
+mountSpeechPanel(); // (a panel with the latest thing a screen reader is given)
 if (q.get("lang") && q.get("lang")! in LANGS) {
   lang = q.get("lang") as LangName;
   $<HTMLSelectElement>("lang").value = lang;

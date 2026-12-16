@@ -15,9 +15,8 @@ From the repository root:
 
 ```
 npm install
-npm run serve -w @bootstrapworld/cm6-blocks   # demo page on http://localhost:8177
-                                              # (add ?showSpeech to see what a screen reader is given)
-npm run serve:hoc -w @bootstrapworld/cm6-blocks  # hour-of-code playground on the same port
+npm run serve -w @bootstrapworld/cm6-blocks   # demo page and Hour of Code, http://localhost:8177
+                                              # (its panel, bottom left, shows what a screen reader is given)
 npm run build -w @bootstrapworld/cm6-blocks   # minified bundles in demo/
 ```
 
