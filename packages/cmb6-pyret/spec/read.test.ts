@@ -1,5 +1,5 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { pyretParser, pyretErrors } from "../src/tree";
+import { pyretParser, pyretErrors, explainPyret } from "../src/tree";
 
 /** the tree as an s-expression, with the text of leaves */
 function show(text: string): string {
@@ -260,5 +260,66 @@ describe("the Pyret reader, the rarer forms", () => {
   ])("%j says what is wrong", (text, message) => {
     expect(pyretErrors(text)[0].message).toBe(message);
     check(text);
+  });
+});
+
+describe("the Pyret reader, lambdas, loops, tables and imports", () => {
+  test.each([
+    ["{(x): x}", "(Lambda (ParamList (Binding Name:x)) (Block Name:x))"],
+    [
+      "{<A>(x :: A): x}",
+      "(Lambda (TyParams Name:A) (ParamList (Binding Name:x AnnName:A)) (Block Name:x))",
+    ],
+    [
+      "{method m(self): 1 end}",
+      "(Object (MethodField Prop:m (ParamList (Binding Name:self)) (Block Number:1)))",
+    ],
+    ["{}", "Object:{}"],
+    ["[lazy set: 1]", "(Construct Name:set Number:1)"],
+    [
+      "ask: | a then: 1 | otherwise: 2 end",
+      "(Ask (AskBranch Name:a (Block Number:1)) (Otherwise (Block Number:2)))",
+    ],
+    [
+      "for map(x from l) -> Number: x end",
+      "(For Name:map (ForBind (Binding Name:x) Name:l) (ReturnAnn AnnName:Number) (Block Name:x))",
+    ],
+    [
+      "order t:\n a ascending, b descending\nend",
+      "(TableOrder Name:t (ColumnOrder ColumnName:a Direction:ascending) (ColumnOrder ColumnName:b Direction:descending))",
+    ],
+    [
+      "provide: * hiding (a, b) end",
+      "(ProvideBlock (Spec SpecName:* (Hiding Name:a Name:b)))",
+    ],
+  ])("%j", (text, expected) => {
+    expect(show(text)).toBe(expected);
+    expect(pyretErrors(text)).toEqual([]);
+  });
+
+  test.each([
+    ["provide: * hiding a end", "expected ( after hiding"],
+    [
+      "fun f (x): x end",
+      "a function's parameters must follow its name with no space",
+    ],
+    ["cases List l: | empty => 1 end", "expected ( and the type after cases"],
+    ["for map x from l: x end", "expected ( after the function of the for"],
+    ["order t: a sideways end", "expected ascending or descending"],
+  ])("%j says what is wrong", (text, message) => {
+    expect(pyretErrors(text)[0].message).toBe(message);
+    check(text);
+  });
+
+  test("a method that lost its colon inside braces is one error, and what follows is read", () => {
+    const text = "{method m(self) 1 end}\ny = 2";
+    expect(pyretErrors(text)[0].message).toBe("expected a : here, found '1'");
+    expect(show(text)).toMatch(/\(Let \(Binding Name:y\) Number:2\)$/);
+  });
+
+  test("an error inside a form is found for a narrower range", () => {
+    const text = "x = = 1";
+    const [e] = pyretErrors(text);
+    expect(explainPyret(text, e.from, e.from)).toBe(e.message);
   });
 });

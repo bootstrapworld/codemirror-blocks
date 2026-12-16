@@ -101,30 +101,5 @@ export const setCollapsed = fold.replace;
 /** ids collapsed and expanded by one gesture */
 export const changeCollapsed = fold.change;
 
-/** flip the given ids of the selection: the effect for a gesture that toggles (the state is read when the transaction is made) */
-export function toggleSelect(
-  state: EditorState,
-  ids: readonly number[]
-): StateEffect<IdChange> {
-  return flip(state.field(selectionField), ids, changeSelection);
-}
-/** flip the given ids of the collapsed set */
-export function toggleFold(
-  state: EditorState,
-  ids: readonly number[]
-): StateEffect<IdChange> {
-  return flip(state.field(collapsedField), ids, changeCollapsed);
-}
-function flip(
-  have: ReadonlySet<number>,
-  ids: readonly number[],
-  effect: StateEffectType<IdChange>
-): StateEffect<IdChange> {
-  const add: number[] = [];
-  const remove: number[] = [];
-  for (const id of ids) (have.has(id) ? remove : add).push(id);
-  return effect.of({ add, remove });
-}
-
 /** the two fields (the fact of which ids are alive comes from the editor: `aliveIds`) */
 export const idStateFields: Extension = [selectionField, collapsedField];
