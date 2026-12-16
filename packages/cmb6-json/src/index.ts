@@ -56,7 +56,7 @@ export const jsonTable: BlockTable = {
       slots: [one("name", ["#0"]), one("value", ["#1"])],
     },
   },
-  blank: '"..."',
+  blank: '"___"',
   separators: { body: ", " },
   // (members that stand on lines of their own are joined by a comma and a line break)
   separatorFor: (slot, text) => {

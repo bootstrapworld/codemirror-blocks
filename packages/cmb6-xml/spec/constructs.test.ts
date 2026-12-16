@@ -79,10 +79,10 @@ describe("errors", () => {
 describe("edits", () => {
   test("a deleted name leaves a name that parses, and the closing tag follows", () => {
     for (const [text, part, expected] of [
-      ["<a>x</a>", "tag", "<_>x</_>"],
-      ["<a/>", "tag", "<_/>"],
-      ['<a n="1"/>', "name", '<a _="1"/>'],
-      ['<a n="1"/>', "value", '<a n="..."/>'],
+      ["<a>x</a>", "tag", "<___>x</___>"],
+      ["<a/>", "tag", "<___/>"],
+      ['<a n="1"/>', "name", '<a ___="1"/>'],
+      ['<a n="1"/>', "value", '<a n="___"/>'],
     ] as const) {
       const ed = edit(text);
       const gone = (): BNode =>

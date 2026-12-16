@@ -676,7 +676,6 @@ export const javaTable: BlockTable = {
     "AnnotationTypeDeclaration",
     "ModuleDeclaration",
   ],
-  blank: "__",
   lineComment: "//",
   separators: {
     params: ", ",

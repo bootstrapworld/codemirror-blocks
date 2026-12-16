@@ -116,6 +116,9 @@ export interface Syntax {
   charLiterals?: boolean;
 }
 
+/** what stands for a part that has to be there and is not, unless the table has its own `blank` */
+export const DEFAULT_BLANK = "___";
+
 export interface BlockTable {
   /** the language's name: the editor gets the class `blocks-lang-<lang>`, so a style sheet can draw a language its own way */
   lang?: string;
@@ -177,7 +180,7 @@ export interface BlockTable {
   messages?: Partial<Messages>;
   /** put after an expression written where a statement goes (`;` in JavaScript) */
   statementSuffix?: string;
-  /** text put where a node that has to be there (a "one" slot) is deleted; default "..." */
+  /** text put where a node that has to be there (a "one" slot) is deleted; default `___` (`DEFAULT_BLANK`) */
   blank?: string;
   /**
    * OPTIONAL: the language's own stylesheet (its look: rules under the class `blocks-lang-<lang>`, or for the kinds only it has). A language
@@ -1001,7 +1004,11 @@ export function lezerLanguage(
         for (let k = 0; k < si; k++)
           for (const c of b.slots[k].nodes)
             if (c.kind !== "blank") at = Math.max(at, c.to);
-        const blank = makeNode("blank", [], { value: "...", from: at, to: at });
+        const blank = makeNode("blank", [], {
+          value: table.blank ?? DEFAULT_BLANK,
+          from: at,
+          to: at,
+        });
         blank.parent = b;
         blank.slot = s;
         s.nodes.push(blank);
@@ -1099,7 +1106,7 @@ export function lezerLanguage(
         "print of a node that was never parsed needs a template (not in the table)"
       );
     },
-    blank: () => makeNode("blank", [], { value: "..." }),
+    blank: () => makeNode("blank", [], { value: table.blank ?? DEFAULT_BLANK }),
     describe(node) {
       const key = node.rowKey;
       const row = key ? table.nodes[key] : undefined;
@@ -1589,7 +1596,7 @@ export function fillTemplate(
 ): { text: string; hole: number; kind: string; stmt: boolean } {
   const t = table.templates?.[name];
   if (!t) throw new Error(`no template ${name}`);
-  const blank = table.blank ?? "...";
+  const blank = table.blank ?? DEFAULT_BLANK;
   let hole = -1;
   let text = "";
   let last = 0;

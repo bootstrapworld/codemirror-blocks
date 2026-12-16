@@ -134,7 +134,7 @@ test("deleting a rule's only selector leaves a blank", () => {
     table: cssTable,
   });
   ed.removeNode(ed.roots()[0].slots[0].nodes[0]);
-  expect(ed.view.state.doc.toString()).toBe("__ {\n  b: c;\n}\n");
+  expect(ed.view.state.doc.toString()).toBe("___ {\n  b: c;\n}\n");
   ed.destroy();
 });
 

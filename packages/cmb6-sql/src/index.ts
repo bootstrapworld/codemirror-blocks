@@ -365,7 +365,6 @@ export const sqlTable: BlockTable = {
     const type = n.getChild("JoinType")?.firstChild?.name;
     return type ? `${type}Join` : undefined;
   },
-  blank: "__",
   separators: {
     columns: ", ",
     tables: ", ",

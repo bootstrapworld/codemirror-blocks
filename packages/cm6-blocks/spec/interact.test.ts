@@ -38,19 +38,19 @@ const LANGS: Record<
   scheme: {
     opts: { parser: schemeParser as never, table: schemeTable },
     text: "(f 1 (g 2) 3)\n(h 4)",
-    blank: "...",
+    blank: "___",
     sib: "9",
   },
   javascript: {
     opts: { parser: javascriptParser as never, table: javascriptTable },
     text: "f(1, g(2), 3);\nh(4);",
-    blank: "undefined",
+    blank: "___",
     sib: "9",
   },
   python: {
     opts: { parser: pythonParser as never, table: pythonTable },
     text: "f(1, g(2), 3)\nh(4)",
-    blank: "...",
+    blank: "___",
     sib: "9",
   },
 };

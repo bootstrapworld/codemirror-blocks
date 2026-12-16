@@ -1,6 +1,7 @@
 import { walk } from "./doc";
 import {
   insertChange,
+  DEFAULT_BLANK,
   insertEmptyChange,
   keyOfNode,
   type BlockTable,
@@ -141,7 +142,7 @@ export function createChanges(host: ChangesHost) {
         (q) => q.name === slot.name
       )?.blank) ??
     table.blank ??
-    "...";
+    DEFAULT_BLANK;
 
   /** a hole: a block that is not there (zero width) or is the blank text of where it is */
   const isBlank = (n: BNode): boolean =>

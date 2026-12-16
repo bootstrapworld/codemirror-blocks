@@ -369,17 +369,17 @@ describe("5. the Scheme define has the old editor's shapes: name / params / body
     ok(ed);
     // the list itself: a hole in its place
     ed.removeNode(find(ed, (n) => n.kind === "params"));
-    expect(text(ed)).toBe("(define (f ...) body)");
+    expect(text(ed)).toBe("(define (f ___) body)");
     ok(ed);
     ed.removeNode(slot(ed.roots()[0], "name").nodes[0]);
-    expect(text(ed)).toBe("(define (... ...) body)");
+    expect(text(ed)).toBe("(define (___ ___) body)");
     ok(ed);
     ed.removeNode(slot(ed.roots()[0], "body").nodes[0]);
-    expect(text(ed)).toBe("(define (... ...) ...)");
+    expect(text(ed)).toBe("(define (___ ___) ___)");
     ok(ed);
     undo(ed.view);
     undo(ed.view);
-    expect(text(ed)).toBe("(define (f ...) body)");
+    expect(text(ed)).toBe("(define (f ___) body)");
     ok(ed);
   });
 
@@ -398,7 +398,7 @@ describe("5. the Scheme define has the old editor's shapes: name / params / body
     );
     ok(ed);
     const d = find(ed, (n) => n.kind === "define");
-    expect(text(ed).slice(d.from, d.to)).toBe("(define (... ...) ...)");
+    expect(text(ed).slice(d.from, d.to)).toBe("(define (___ ___) ___)");
     expect(slot(slot(d, "params").nodes[0], "items").nodes).toHaveLength(1);
   });
 });

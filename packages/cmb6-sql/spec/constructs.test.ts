@@ -148,7 +148,7 @@ describe("edits", () => {
   test("the last column leaves a blank", () => {
     const ed = edit("SELECT a FROM t;");
     ed.removeNode(slot(clauses(ed.roots()[0])[0], "columns").nodes[0]);
-    expect(textOf(ed)).toBe("SELECT __ FROM t;");
+    expect(textOf(ed)).toBe("SELECT ___ FROM t;");
     ok(ed);
   });
 

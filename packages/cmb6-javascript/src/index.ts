@@ -538,7 +538,6 @@ export const javascriptTable: BlockTable = {
     },
   },
   opaque: ["Hashbang"],
-  blank: "undefined",
   lineComment: "//",
   separators: {
     args: ", ",

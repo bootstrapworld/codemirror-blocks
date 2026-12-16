@@ -145,7 +145,6 @@ export const htmlTable: BlockTable = {
     n.name === "Element" && n.getChild("SelfClosingTag")
       ? "VoidElement"
       : undefined,
-  blank: "...",
   separators: { attributes: " ", value: "", roots: "\n" },
   // (children that stand on lines of their own are joined by new ones; children within a line stay within it, so no space is added to the page)
   separatorFor: lineSeparator(""),

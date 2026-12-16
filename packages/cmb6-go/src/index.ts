@@ -645,7 +645,6 @@ export const goTable: BlockTable = {
   },
   // (`make` and `new` before a type are words of the grammar and not names: they are the called name all the same, as in `make(x)`)
   textRuns: { names: ["make", "new"], row: "VariableName" },
-  blank: "__",
   lineComment: "//",
   separators: {
     args: ", ",

@@ -86,7 +86,7 @@ describe("edits", () => {
   test("a part that cannot be missing leaves a blank", () => {
     const ed = edit('{"a": 1}');
     ed.removeNode(slot(body(ed.roots()[0])[0], "value").nodes[0]);
-    expect(textOf(ed)).toBe('{"a": "..."}');
+    expect(textOf(ed)).toBe('{"a": "___"}');
     ok(ed);
   });
 

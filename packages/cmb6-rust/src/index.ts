@@ -757,7 +757,6 @@ export const rustTable: BlockTable = {
   },
   // (read as their text: macro definitions have a language of their own)
   opaque: ["MacroDefinition", "DeclarativeMacroItem", "Shebang"],
-  blank: "__",
   lineComment: "//",
   separators: {
     params: ", ",

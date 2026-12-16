@@ -132,7 +132,7 @@ describe("Delete and Backspace", () => {
       mouseDown(params);
       keyDown(" ", {}, params);
       keyDown("Delete", {}, params);
-      expect(cmb.getValue()).toBe("(define (f ...) a)");
+      expect(cmb.getValue()).toBe("(define (f ___) a)");
     });
 
     it("announces the expression once, not each block inside it", () => {

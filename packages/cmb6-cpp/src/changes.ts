@@ -76,7 +76,7 @@ function semicolons(text: string, cs: TextChange[]): TextChange[] {
     const p = s.from + insert.trimEnd().length;
     const q = skipSpace(out, p);
     if (/[;,{([]/.test(out[p - 1]) || /[;,)\]]/.test(out[q] ?? "")) return;
-    // (a statement ends its line, or its block: not the blank left for a class's name in `struct __ {`)
+    // (a statement ends its line, or its block: not the blank left for a class's name in `struct ___ {`)
     if (q < out.length && out[q] !== "}" && !out.slice(p, q).includes("\n"))
       return;
     if (/^\s*#/.test(insert)) return;

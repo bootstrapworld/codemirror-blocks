@@ -822,7 +822,6 @@ export const cppTable: BlockTable = {
       n.node.parent?.name === "PreprocDirective"
     );
   },
-  blank: "__",
   lineComment: "//",
   separators: {
     parts: "; ",

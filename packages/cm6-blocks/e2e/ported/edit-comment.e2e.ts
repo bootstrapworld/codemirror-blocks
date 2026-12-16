@@ -306,7 +306,7 @@ test("a drop with a comment box that cannot be saved still open leaves focus on 
   await page.keyboard.type("; note\n(k 1)");
   await page.keyboard.press("Enter");
   await dragWithMouse(page, items.nth(1), trashCan(page));
-  await expect.poll(() => source(page)).toBe("(... x y)\nw");
+  await expect.poll(() => source(page)).toBe("(___ x y)\nw");
   await expectConsistent(page);
 });
 

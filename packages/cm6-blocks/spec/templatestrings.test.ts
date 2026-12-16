@@ -1,6 +1,7 @@
 /** @jest-environment jsdom */
 /* Fifth round, step 4: template strings (JavaScript) and f-strings (Python): blocks inside, the text between them drawn as pieces. */
 import { EditorInternals } from "../src/editor/lezer-view";
+import { DEFAULT_BLANK } from "../src/language/lezer";
 import { checkBlockEditor } from "../src/editor/check";
 import { walk } from "../src/model/doc";
 import { make } from "./helpers";
@@ -79,8 +80,8 @@ describe.each(Object.keys(CASES))("template strings: %s", (l) => {
     ed.removeNode(second);
     expect(ed.view.state.doc.toString()).toContain(
       l === "javascript"
-        ? "b ${" + (ed.options.table.blank ?? "...") + "} c"
-        : "b {" + (ed.options.table.blank ?? "...") + "!r} c"
+        ? "b ${" + (ed.options.table.blank ?? DEFAULT_BLANK) + "} c"
+        : "b {" + (ed.options.table.blank ?? DEFAULT_BLANK) + "!r} c"
     );
     expect(t0().slots[0].nodes.length).toBe(l === "javascript" ? 2 : 3);
     ok(ed);

@@ -22,8 +22,8 @@ const tag = {
   name: "name",
   kind: "one" as const,
   take: ["TagName"],
-  // (the table's `"..."` is for a value: no name has quotes)
-  blank: "_",
+  // (the table's `"___"` is for a value: no name has quotes)
+  blank: "___",
 };
 const attributes = {
   name: "attributes",
@@ -94,7 +94,7 @@ export const xmlTable: BlockTable = {
       label: "attribute",
       describe: "attribute ${name}, ${value}",
       slots: [
-        { name: "name", kind: "one", take: ["AttributeName"], blank: "_" },
+        { name: "name", kind: "one", take: ["AttributeName"], blank: "___" },
         { name: "value", kind: "one", take: ["AttributeValue"] },
       ],
     },
@@ -110,7 +110,7 @@ export const xmlTable: BlockTable = {
     n.name === "Element" && n.getChild("SelfClosingTag")
       ? "EmptyElement"
       : undefined,
-  blank: '"..."',
+  blank: '"___"',
   separators: { attributes: " ", value: "", roots: "\n" },
   // (children that stand on lines of their own are joined by new ones; children within a line stay within it, so no space is added to
   // the document)

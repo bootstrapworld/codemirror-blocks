@@ -719,7 +719,6 @@ export const csharpTable: BlockTable = {
       slots: [list("elements", "*")],
     },
   },
-  blank: "__",
   lineComment: "//",
   separators: {
     params: ", ",

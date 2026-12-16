@@ -38,7 +38,7 @@ test("a template onto a blank replaces it; into a gap it goes there; its first h
     index: 1,
   });
   expect(ed.view.state.doc.toString()).toBe(
-    "(f 0 2)\n(g 1 (if ... ... ...))\n"
+    "(f 0 2)\n(g 1 (if ___ ___ ___))\n"
   );
   (
     ed.view.dom.querySelector("input.blocks-edit") as HTMLInputElement

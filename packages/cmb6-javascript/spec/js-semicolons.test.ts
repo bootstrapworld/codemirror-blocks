@@ -25,11 +25,7 @@ describe("javascript: nothing runs into its neighbour", () => {
   test("a template written above such a line", () => {
     const ed = make("a.b(c);\n[1, 2, 3];");
     ed.insertTemplateAt("array", { at: 7 });
-    expect(statements(ed)).toEqual([
-      "a.b(c)",
-      "[undefined, undefined]",
-      "[1, 2, 3]",
-    ]);
+    expect(statements(ed)).toEqual(["a.b(c)", "[___, ___]", "[1, 2, 3]"]);
     expect(checkBlockEditor(ed)).toEqual([]);
   });
 

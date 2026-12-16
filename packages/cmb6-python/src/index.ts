@@ -392,7 +392,6 @@ export const pythonTable: BlockTable = {
     },
   },
   pairs: { ParamList: { op: "AssignOp", row: "DefaultParam" } },
-  blank: "...",
   lineComment: "#",
   separators: {
     args: ", ",

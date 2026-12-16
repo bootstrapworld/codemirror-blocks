@@ -203,7 +203,6 @@ export const schemeTable: BlockTable = {
       ],
     },
   },
-  blank: "...",
   lineComment: ";",
   separators: { roots: "\n" },
   templates: {
@@ -223,8 +222,12 @@ export const schemeTable: BlockTable = {
   explain: explainBrackets,
   // "a list whose first element is the symbol define is a definition", checked for the arity wescheme demands
   kindOf(n: import("@lezer/common").SyntaxNode, text: string) {
-    if (n.name === "Symbol" && text.slice(n.from, n.to) === "...")
-      return "Blank"; // the placeholder of the exercises: a blank
+    // the placeholder of the exercises (`...`) and the one a deletion leaves (`___`): blanks
+    if (
+      n.name === "Symbol" &&
+      ["...", "___"].includes(text.slice(n.from, n.to))
+    )
+      return "Blank";
     if (n.name !== "ParenList" && n.name !== "BracketList") return undefined;
     const items = (l: import("@lezer/common").SyntaxNode) => {
       const c = l.getChild("ListContent");

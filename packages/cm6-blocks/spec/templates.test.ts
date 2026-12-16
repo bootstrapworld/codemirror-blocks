@@ -2,7 +2,7 @@
 import { walk } from "../src/model/doc";
 import { EditorInternals } from "../src/editor/lezer-view";
 import { checkBlockEditor } from "../src/editor/check";
-import { hasError } from "../src/language/lezer";
+import { DEFAULT_BLANK, hasError } from "../src/language/lezer";
 import { make, OPTS } from "./helpers";
 import type { BNode } from "../src/model/types";
 
@@ -76,7 +76,7 @@ describe.each(Object.keys(CONTEXTS))("templates: %s", (l) => {
       if (t.text.includes("${")) {
         // typing into the hole replaces it
         ed.focusNode(hole!);
-        const isBlank = hole!.value === (OPTS[l].table.blank ?? "...");
+        const isBlank = hole!.value === (OPTS[l].table.blank ?? DEFAULT_BLANK);
         ed.renderer.element(hole!).dispatchEvent(
           new KeyboardEvent("keydown", {
             key: isBlank ? "z" : "Enter",

@@ -370,7 +370,6 @@ export const luaTable: BlockTable = {
       slots: [one("test", ["#0"]), one("then", ["#1"], " then ")],
     },
   },
-  blank: "__",
   separators: {
     args: ", ",
     params: ", ",

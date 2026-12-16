@@ -224,7 +224,6 @@ export const cssTable: BlockTable = {
     "BracketedValue",
     "BracedValue",
   ],
-  blank: "__",
   separators: {
     selectors: ", ",
     query: ", ",
