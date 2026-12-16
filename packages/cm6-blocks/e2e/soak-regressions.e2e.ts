@@ -3943,3 +3943,247 @@ test("C++ seed 225 (Chromium): a collapse of everything in a long document chang
   );
   expect(v).toBeNull();
 });
+
+test("seed 4183: a line number a fraction of a pixel off, far down a long page, is beside its line: the checker measures a root block from its margin edge (statements.css gives it 2px), not its border", async ({
+  browser,
+}) => {
+  const v = await runChromium(
+    browser,
+    {
+      engine: "chromium",
+      seed: 4183,
+      language: "xml",
+      code: '<a>\n  <b>one</b>\n  <c/>\n</a>\n<d>two</d>\n<a>\n  <b>one</b>\n  <c/>\n</a>\n<d>two</d>\n<!-- a b -->\n<x></x>\n<name class="x y">\n  <name/>\n  <item class="x y"></item>\n</name>\n<a:b>\n  <!-- a b -->\n  <!-- TODO -->\n</a:b>\n<list xml:lang="en"></list>\n<x></x>\n<p>one <b>two</b> three</p>\ntext at the top\n<a:b><x xml:lang="en" class="x y"><x>(see) [1]</x></x></a:b>\n<item xml:lang="en" class="x y">\n  <a:b>x <name n=\'3\'><a:b n=\'3\'>hello</a:b></name></a:b>\n  <item id="a">\n    <name n=\'3\'><name n=\'3\' xml:lang="en"><name>x</name></name></name>\n  </item>\n</item>\n<name id="a" xml:lang="en">x (see) [1]</name>\n<a:b>\n  <item>\n    <item n=\'3\'/>\n  </item>\n  <item>\n    <!-- note -->\n    <a:b></a:b>\n    <a:b></a:b>\n  </item>\n  <a:b>\n    <list>it\'s 1 5 &amp; 6</list>\n  </a:b>\n</a:b>\n<a:b id="a" xml:lang="en">\n  <x id="a" v="t &lt; u">\n  </x>\n  <x v="t &lt; u" class="x y">\n    <!-- note -->\n  </x>\n  <name v="t &lt; u">\n  </name>\n</a:b>\n<list v="t &lt; u">1</list>\n<x id="a"></x>\n<list></list>\n\n<name v="t &lt; u"><item/> <list id="a" class="x y"><x class="x y">(see) [1]</x></list></name>\n<name>\n</name>\n<!-- a b c -->\n<name>it\'s</name>\n<item>hello <name>1</name> a b c</item>\n<a:b>hello <item class="x y">a b c</item></a:b>\n<list n=\'3\'>it\'s</list>\n<item>\n  <list n=\'3\'><name n=\'3\'>5 &amp; 6</name> x</list>\n</item>\n\n<list id="a" v="t &lt; u">(see) [1] 5 &amp; 6</list>\n<name><item n=\'3\' id="a"/> <name xml:lang="en"/></name>\n\n<a:b id="a" v="t &lt; u"><name>hello</name></a:b>\n<a:b xml:lang="en" v="t &lt; u">\n  <name>\n    <a:b/>\n  </name>\n</a:b>\n<list xml:lang="en" n=\'3\'></list>\n<p>one <b>two</b> three</p>\ntext at the top\n\n<a>\n  <b>one</b>\n  <c/>\n</a>\n<d>two</d>\n<list v="t &lt; u" class="x y">x 5 &amp; 6</list>\n\n<a:b xml:lang="en" class="x y"><name n=\'3\'><x/></name> x 1</a:b>\n<item v="t &lt; u"></item>\n<item n=\'3\'/>\n<item n=\'3\'><item xml:lang="en" class="x y"><a:b>it\'s</a:b></item> (see) [1]</item>\n<x>\n  <list>a b c <item v="t &lt; u"><a:b>a b c</a:b></item> <item class="x y"/></list>\n  <item>\n    <a:b>a b c <list>(see) [1]</list></a:b>\n    <name/>\n  </item>\n  <a:b/>\n</x>\n<!-- TODO -->\n<x></x>\n<?xml version="1.0"?>\n<!DOCTYPE list>\n<list>\n  <item id="1">apples</item>\n  <item id="2">pears &amp; plums</item>\n</list>\n\n<!-- a comment -->\n<x:y xmlns:x="u">\n  <!-- inside -->\n  <x:z n="3"/>\n  <![CDATA[a < b]]>\n</x:y>\n\n<!-- note -->\n<!-- a comment -->\n<x:y xmlns:x="u">\n  <!-- inside -->\n  <x:z n="3"/>\n  <![CDATA[a < b]]>\n</x:y>\n<?xml version="1.0"?>\n<!DOCTYPE list>\n<list>\n  <item id="1">apples</item>\n  <item id="2">pears &amp; plums</item>\n</list>\n<!-- note -->\n<list v="t &lt; u"><name id="a"/></list>\n<!-- a b -->\n<list id="a" class="x y">\n  <item>\n    <a:b/>\n    <name/>\n  </item>\n  <list/>\n</list>\n<x v="t &lt; u"></x>\n<x class="x y" v="t &lt; u"><x>it\'s</x> <item>5 &amp; 6</item> <a:b/></x>\n<item n=\'3\' xml:lang="en"></item>\n\n<!-- a b -->\n<item v="t &lt; u">x it\'s</item>\n<name>\n  <a:b>5 &amp; 6 <item>1</item></a:b>\n  <name>\n    <!-- note -->\n    <list/>\n  </name>\n</name>\n<a:b class="x y" id="a"/>\n<name>\n  <x></x>\n</name>\n<a>\n  <b>one</b>\n  <c/>\n</a>\n<d>two</d>\n<name>\n  <name>\n  </name>\n</name>\n<item id="a" n=\'3\'>a b c (see) [1] 5 &amp; 6</item>\n<a:b class="x y">\n  <item>\n    <!-- a b -->\n    <a:b class="x y" v="t &lt; u"/>\n  </item>\n  <list>\n    <name/>\n    <a:b/>\n  </list>\n  <a:b>hello x x</a:b>\n</a:b>\n\n<a:b>1 1 <x><x>(see) [1]</x></x></a:b>\n\n<name xml:lang="en">hello <x>a b c</x> (see) [1]</name>\n<list v="t &lt; u">\n  <list id="a" class="x y">\n    <!-- note -->\n    <!-- TODO -->\n    <a:b xml:lang="en" n=\'3\'/>\n  </list>\n  <a:b v="t &lt; u" id="a">\n  </a:b>\n</list>\n\n<x>\n</x>\n<x>x</x>\n\n<item>\n  <list id="a">\n    <name xml:lang="en" id="a"/>\n    <name/>\n  </list>\n  <a:b n=\'3\' class="x y">\n  </a:b>\n  <name><a:b class="x y" xml:lang="en">5 &amp; 6</a:b> <item xml:lang="en">it\'s</item></name>\n</item>\n<name>x <name>x</name> hello</name>\n<a>\n  <b>one</b>\n  <c/>\n</a>\n<d>two</d>\n<name>a b c</name>\n<item></item>\n\n<!-- a b -->\n<name v="t &lt; u">\n</name>\n<item v="t &lt; u">\n</item>\n\n<x id="a">\n  <a:b>a b c it\'s <x><x/></x></a:b>\n  <name n=\'3\'>\n    <name id="a">5 &amp; 6 (see) [1]</name>\n    <list class="x y" n=\'3\'>it\'s (see) [1]</list>\n  </name>\n</x>\n<a:b n=\'3\'>\n</a:b>\n<x/>\n<!-- TODO -->\n<x></x>\n<a:b>\n  <item></item>\n  <x>it\'s a b c</x>\n</a:b>\n<item>hello <x/> <item/></item>\n<x xml:lang="en" v="t &lt; u"><a:b id="a"><name>(see) [1]</name></a:b> <item class="x y" n=\'3\'>(see) [1]</item> 1</x>\n<name id="a" n=\'3\'>1 5 &amp; 6 a b c</name>\n<a:b><a:b>x</a:b> <a:b/> 1</a:b>\n<a:b>a b c <name xml:lang="en" v="t &lt; u"><a:b v="t &lt; u" id="a">hello</a:b></name> <a:b id="a" xml:lang="en">a b c</a:b></a:b>\n<!-- TODO -->\n\n<x v="t &lt; u" n=\'3\'></x>\n<a:b n=\'3\'></a:b>\n<p>one <b>two</b> three</p>\ntext at the top\n<a:b n=\'3\'>\n  <item n=\'3\'><list id="a"><a:b v="t &lt; u" xml:lang="en">(see) [1]</a:b></list> <a:b/> 1</item>\n</a:b>\n<list>(see) [1] 5 &amp; 6 hello</list>\n<!-- a b c -->\n<list></list>\n<list id="a" xml:lang="en">\n  <a:b>\n    <list></list>\n    <a:b v="t &lt; u"><list><name class="x y" v="t &lt; u"/></list></a:b>\n    <list><x><x id="a" n=\'3\'>x</x></x> <x class="x y"><name n=\'3\'>1</name></x> (see) [1]</list>\n  </a:b>\n  <list n=\'3\'><item/></list>\n</list>\n<a:b class="x y" id="a"></a:b>\n\n<a:b n=\'3\' id="a">\n  <item xml:lang="en" n=\'3\'>\n    <name><name class="x y"><list>5 &amp; 6</list></name></name>\n  </item>\n  <name n=\'3\' id="a">\n  </name>\n  <x v="t &lt; u" n=\'3\'>\n    <x/>\n    <a:b xml:lang="en"/>\n    <a:b><list>a b c</list> <x xml:lang="en" v="t &lt; u">x</x></a:b>\n  </x>\n</a:b>\n<x>\n</x>\n\n<!-- note -->\n<list class="x y"/>\n<!-- note -->\n<!-- a comment -->\n<x:y xmlns:x="u">\n  <!-- inside -->\n  <x:z n="3"/>\n  <![CDATA[a < b]]>\n</x:y>\n<x>\n  <item class="x y" id="a">\n    <item class="x y"/>\n    <x/>\n  </item>\n</x>\n<!-- a comment -->\n<x:y xmlns:x="u">\n  <!-- inside -->\n  <x:z n="3"/>\n  <![CDATA[a < b]]>\n</x:y>\n\n<list class="x y">\n</list>\n<name/>\n<x>a b c hello</x>\n<list xml:lang="en">\n  <name>\n  </name>\n</list>\n<!-- a b c -->\n<item>a b c <item>it\'s</item> a b c</item>\n<item v="t &lt; u">a b c</item>\n<?xml version="1.0"?>\n<!DOCTYPE list>\n<list>\n  <item id="1">apples</item>\n  <item id="2">pears &amp; plums</item>\n</list>\n\n<x class="x y" n=\'3\'>\n</x>\n\n<a:b>\n</a:b>\n<list/>\n\n<item v="t &lt; u">\n  <!-- TODO -->\n  <!-- TODO -->\n</item>\n<!-- a b -->\n<!-- TODO -->\n<item n=\'3\'>5 &amp; 6 <list class="x y"/> a b c</item>\n<item><item class="x y"/> a b c</item>\n<item>\n  <name>\n    <a:b><name xml:lang="en" n=\'3\'><list/></name> <a:b v="t &lt; u"><item class="x y" v="t &lt; u">it\'s</item></a:b> 1</a:b>\n    <name/>\n  </name>\n</item>\n\n<a:b>\n  <!-- note -->\n</a:b>\n<name>\n  <item id="a">\n    <list/>\n    <a:b>a b c <item id="a" n=\'3\'>it\'s</item> <list n=\'3\'/></a:b>\n  </item>\n</name>\n<name xml:lang="en" class="x y"/>\n<item v="t &lt; u"><item><a:b v="t &lt; u"/></item> <item class="x y" v="t &lt; u"><name>hello</name></item></item>\n<x>5 &amp; 6 <name/></x>\n<name>\n</name>\n<item v="t &lt; u"><name id="a"><item class="x y" xml:lang="en">5 &amp; 6</item></name></item>\n<list><a:b><name v="t &lt; u" id="a">(see) [1]</name></a:b> hello 1</list>\n<name id="a" xml:lang="en"></name>\n<list class="x y" xml:lang="en">\n  <a:b id="a"><a:b xml:lang="en">it\'s</a:b> 5 &amp; 6</a:b>\n  <name>\n    <name>(see) [1] <list v="t &lt; u" xml:lang="en"/></name>\n    <name>hello <a:b/> <a:b id="a" class="x y">5 &amp; 6</a:b></name>\n    <!-- a b -->\n  </name>\n  <x>\n    <a:b id="a" xml:lang="en">hello</a:b>\n  </x>\n</list>\n<!-- note -->\n<list>\n  <list v="t &lt; u">\n    <x/>\n  </list>\n</list>\n\n<x v="t &lt; u">\n  <a:b>(see) [1] <x><x n=\'3\' id="a">hello</x></x> <name v="t &lt; u" xml:lang="en">5 &amp; 6</name></a:b>\n  <x>\n    <x id="a" class="x y">(see) [1] 5 &amp; 6</x>\n  </x>\n</x>\n<a:b></a:b>\n<x><a:b class="x y" v="t &lt; u"><item n=\'3\'>(see) [1]</item></a:b> <item>1</item></x>\n\n<name>\n  <!-- a b -->\n  <a:b>\n    <list><x v="t &lt; u"><item>1</item></x></list>\n    <a:b xml:lang="en" id="a"/>\n  </a:b>\n</name>\n<name id="a" xml:lang="en">5 &amp; 6 <list>(see) [1]</list></name>\n<!-- note -->\n<p>one <b>two</b> three</p>\ntext at the top\n<!-- note -->\n<name>\n  <a:b>5 &amp; 6</a:b>\n  <item n=\'3\' id="a">\n  </item>\n  <a:b>\n    <a:b/>\n    <x><list/> <item v="t &lt; u"><a:b>a b c</a:b></item> (see) [1]</x>\n    <list id="a" xml:lang="en"></list>\n  </a:b>\n</name>\n<list>\n</list>\n<x xml:lang="en" n=\'3\'></x>\n<name xml:lang="en">\n  <name><name class="x y" n=\'3\'/> <item><item id="a">hello</item></item> <item><item>hello</item></item></name>\n</name>\n<x>\n</x>\n<item v="t &lt; u">\n  <item></item>\n  <item>\n    <list id="a"/>\n    <list/>\n  </item>\n</item>\n<!-- a b -->\n<name>\n  <list class="x y"><name/></list>\n  <item>\n    <a:b id="a"/>\n    <!-- a b -->\n  </item>\n  <item id="a" v="t &lt; u"></item>\n</name>\n<name v="t &lt; u" n=\'3\'><list><item/></list> <x n=\'3\'/> <list xml:lang="en">5 &amp; 6</list></name>\n<list>\n  <a:b v="t &lt; u" n=\'3\'>it\'s it\'s</a:b>\n</list>\n<!-- TODO -->\n<a>\n  <b>one</b>\n  <c/>\n</a>\n<d>two</d>\n<a>\n  <b>one</b>\n  <c/>\n</a>\n<d>two</d>\n<list>\n  <x id="a">\n    <!-- a b -->\n    <x class="x y" v="t &lt; u">a b c 1</x>\n  </x>\n  <list></list>\n  <!-- TODO -->\n</list>\n<a:b><x><x id="a">1</x></x></a:b>\n<list/>\n<a:b xml:lang="en"><item/> <x xml:lang="en" id="a"><name xml:lang="en">x</name></x> x</a:b>\n<!-- a comment -->\n<x:y xmlns:x="u">\n  <!-- inside -->\n  <x:z n="3"/>\n  <![CDATA[a < b]]>\n</x:y>\n<p>one <b>two</b> three</p>\ntext at the top\n<!-- a comment -->\n<x:y xmlns:x="u">\n  <!-- inside -->\n  <x:z n="3"/>\n  <![CDATA[a < b]]>\n</x:y>\n<!-- a comment -->\n<x:y xmlns:x="u">\n  <!-- inside -->\n  <x:z n="3"/>\n  <![CDATA[a < b]]>\n</x:y>\n<!-- TODO -->\n<?xml version="1.0"?>\n<!DOCTYPE list>\n<list>\n  <item id="1">apples</item>\n  <item id="2">pears &amp; plums</item>\n</list>\n\n<!-- a comment -->\n<x:y xmlns:x="u">\n  <!-- inside -->\n  <x:z n="3"/>\n  <![CDATA[a < b]]>\n</x:y>\n<!-- note -->\n<!-- a comment -->\n<x:y xmlns:x="u">\n  <!-- inside -->\n  <x:z n="3"/>\n  <![CDATA[a < b]]>\n</x:y>\n<x class="x y" v="t &lt; u"><name xml:lang="en"><x>5 &amp; 6</x></name> <a:b><a:b v="t &lt; u" n=\'3\'>1</a:b></a:b> hello</x>\n<item xml:lang="en">\n</item>\n<list><name xml:lang="en"><x class="x y" id="a"/></name></list>\n<item class="x y"><name>hello</name> <a:b class="x y" id="a">(see) [1]</a:b> <item>it\'s</item></item>\n<!-- note -->\n<x n=\'3\'><a:b xml:lang="en" n=\'3\'>1</a:b> hello 5 &amp; 6</x>\n<list></list>\n<!-- note -->\n<a:b><a:b id="a">1</a:b> it\'s</a:b>\n\n<item xml:lang="en" n=\'3\'/>\n<item><name><item>1</item></name></item>\n<list><item id="a">5 &amp; 6</item> 5 &amp; 6</list>\n<name xml:lang="en" n=\'3\'>\n  <list><item class="x y">1</item></list>\n  <!-- a b -->\n  <item id="a">\n  </item>\n</name>\n<a:b><x id="a">a b c</x></a:b>\n<x><list><name id="a" n=\'3\'>x</name></list></x>\n\n<x>\n</x>\n\n<list>\n  <item n=\'3\'>\n    <name>a b c</name>\n    <!-- a b -->\n    <a:b/>\n  </item>\n  <x class="x y">\n    <name class="x y"/>\n    <item/>\n  </x>\n</list>\n\n<name class="x y">\n</name>\n<x/>\n<item xml:lang="en" v="t &lt; u">x <x>1</x> <name><x>it\'s</x></name></item>\n<a:b n=\'3\'>\n  <name n=\'3\'><list><item n=\'3\'>1</item></list> <list/> 5 &amp; 6</name>\n  <name>\n    <item id="a" n=\'3\'/>\n  </name>\n</a:b>\n<?xml version="1.0"?>\n<!DOCTYPE list>\n<list>\n  <item id="1">apples</item>\n  <item id="2">pears &amp; plums</item>\n</list>\n<item class="x y" v="t &lt; u">\n  <item xml:lang="en" v="t &lt; u"></item>\n</item>\n<item v="t &lt; u" class="x y">\n</item>\n<p>one <b>two</b> three</p>\ntext at the top\n<!-- a comment -->\n<x:y xmlns:x="u">\n  <!-- inside -->\n  <x:z n="3"/>\n  <![CDATA[a < b]]>\n</x:y>\n\n<?xml version="1.0"?>\n<!DOCTYPE list>\n<list>\n  <item id="1">apples</item>\n  <item id="2">pears &amp; plums</item>\n</list>\n<?xml version="1.0"?>\n<!DOCTYPE list>\n<list>\n  <item id="1">apples</item>\n  <item id="2">pears &amp; plums</item>\n</list>\n<x n=\'3\'/>\n<item></item>\n<a>\n  <b>one</b>\n  <c/>\n</a>\n<d>two</d>\n<!-- a b c -->\n<?xml version="1.0"?>\n<!DOCTYPE list>\n<list>\n  <item id="1">apples</item>\n  <item id="2">pears &amp; plums</item>\n</list>\n<item v="t &lt; u"></item>\n\n<!-- TODO -->\n<a>\n  <b>one</b>\n  <c/>\n</a>\n<d>two</d>\n\n<item/>\n<x id="a">\n  <name>\n  </name>\n  <!-- TODO -->\n  <a:b>\n    <!-- note -->\n    <name/>\n  </a:b>\n</x>\n<item>\n  <list></list>\n  <list>\n    <a:b n=\'3\'></a:b>\n    <!-- note -->\n  </list>\n  <a:b>1 x <item id="a" n=\'3\'><x>x</x></item></a:b>\n</item>\n<item v="t &lt; u" id="a"><x xml:lang="en" n=\'3\'><list>it\'s</list></x> it\'s</item>\n<p>one <b>two</b> three</p>\ntext at the top\n<x class="x y"><list v="t &lt; u" xml:lang="en"/> it\'s</x>\n<item><name v="t &lt; u" class="x y"><name v="t &lt; u" xml:lang="en">(see) [1]</name></name> <x>(see) [1]</x> a b c</item>\n<a:b>\n</a:b>\n<x>x 1 <x v="t &lt; u" xml:lang="en">(see) [1]</x></x>\n<!-- TODO -->\n<a:b id="a">x <item id="a">x</item> 1</a:b>\n<?xml version="1.0"?>\n<!DOCTYPE list>\n<list>\n  <item id="1">apples</item>\n  <item id="2">pears &amp; plums</item>\n</list>\n\n<a>\n  <b>one</b>\n  <c/>\n</a>\n<d>two</d>\n<!-- TODO -->\n<item>\n</item>\n<list>\n  <item>\n    <list v="t &lt; u"/>\n  </item>\n  <list>1 <x>5 &amp; 6</x></list>\n  <name xml:lang="en" n=\'3\'>\n  </name>\n</list>\n\n<a>\n  <b>one</b>\n  <c/>\n</a>\n<d>two</d>\n<name>\n</name>\n<a:b>\n  <x id="a">\n  </x>\n  <x>\n  </x>\n</a:b>\n<a:b v="t &lt; u"/>\n\n<list n=\'3\' id="a"/>\n<x>hello</x>\n\n<name><list v="t &lt; u"/> x (see) [1]</name>\n<!-- a b -->\n<item></item>\n<item>\n  <!-- a b -->\n</item>\n<x>x 1 it\'s</x>\n\n<name><x xml:lang="en"><list id="a" n=\'3\'/></x> <name v="t &lt; u"><list>(see) [1]</list></name> 5 &amp; 6</name>\n<name xml:lang="en">\n  <a:b>\n    <item id="a" v="t &lt; u">5 &amp; 6 <x/></item>\n    <list><x>(see) [1]</x></list>\n    <name/>\n  </a:b>\n  <!-- a b -->\n</name>\n<name>\n  <!-- TODO -->\n  <x v="t &lt; u" n=\'3\'><x v="t &lt; u"/></x>\n</name>\n<a>\n  <b>one</b>\n  <c/>\n</a>\n<d>two</d>\n<name>\n  <a:b n=\'3\'><name><name>1</name></name> 5 &amp; 6</a:b>\n  <item n=\'3\'>\n    <item>1</item>\n    <item class="x y"></item>\n    <!-- TODO -->\n  </item>\n  <name>\n  </name>\n</name>\n<a:b>\n</a:b>\n\n<name n=\'3\' v="t &lt; u">5 &amp; 6 <item class="x y"><a:b id="a" v="t &lt; u">it\'s</a:b></item> <list id="a" n=\'3\'/></name>\n<name id="a">\n</name>\n<x>5 &amp; 6 <name>(see) [1]</name></x>\n<item class="x y"><list v="t &lt; u">(see) [1]</list> <list v="t &lt; u"><list>a b c</list></list> <a:b><a:b id="a" xml:lang="en"/></a:b></item>\n<x xml:lang="en"><name/> <list><list n=\'3\'>(see) [1]</list></list> it\'s</x>\n<item n=\'3\'>\n  <list class="x y"></list>\n  <name n=\'3\'></name>\n</item>\n<item>\n  <x v="t &lt; u">(see) [1] hello hello</x>\n</item>\n<item class="x y" v="t &lt; u">\n  <name><list n=\'3\' xml:lang="en">1</list> x 1</name>\n</item>\n<list>\n  <x>\n  </x>\n</list>\n<a>\n  <b>one</b>\n  <c/>\n</a>\n<d>two</d>\n<name>\n</name>\n<item xml:lang="en"></item>\n<a:b>\n  <list>\n  </list>\n  <x v="t &lt; u" id="a"><list class="x y"/> <x>1</x> <item n=\'3\'/></x>\n  <name>it\'s a b c <item xml:lang="en" id="a"/></name>\n</a:b>\n<x/>\n<a:b class="x y">\n  <a:b class="x y">\n    <!-- note -->\n    <x>1</x>\n    <x></x>\n  </a:b>\n  <!-- TODO -->\n</a:b>\n<a:b><x n=\'3\' id="a">a b c</x></a:b>\n\n<name>\n  <item>\n    <name>it\'s (see) [1] <a:b>it\'s</a:b></name>\n  </item>\n  <x v="t &lt; u">\n    <x><item n=\'3\' id="a"/></x>\n    <a:b/>\n    <list/>\n  </x>\n</name>\n\n<list>hello</list>\n\n<!-- TODO -->\n<a>\n  <b>one</b>\n  <c/>\n</a>\n<d>two</d>\n<item><a:b/> a b c</item>\n<a:b>\n  <item id="a"><x class="x y"><a:b>5 &amp; 6</a:b></x> <x xml:lang="en"><x id="a" n=\'3\'/></x> <item><x v="t &lt; u" id="a"/></item></item>\n  <list n=\'3\'>a b c</list>\n</a:b>\n<x id="a" xml:lang="en"></x>\n<a:b v="t &lt; u" class="x y">\n  <name>\n    <name/>\n    <!-- TODO -->\n    <item class="x y"/>\n  </name>\n  <item>\n    <list v="t &lt; u">hello</list>\n    <list/>\n    <name n=\'3\' class="x y"><a:b v="t &lt; u"/> a b c 5 &amp; 6</name>\n  </item>\n</a:b>\n<name>\n  <x><item xml:lang="en" class="x y">(see) [1]</item></x>\n  <item>\n    <a:b class="x y"/>\n    <item>a b c</item>\n    <item/>\n  </item>\n  <list id="a"><name>it\'s</name> <a:b n=\'3\'><item>it\'s</item></a:b> <a:b xml:lang="en"/></list>\n</name>\n<!-- TODO -->\n<item/>\n\n<x/>\n\n<list xml:lang="en">it\'s <item xml:lang="en" v="t &lt; u"><list>a b c</list></item> a b c</list>\n<?xml version="1.0"?>\n<!DOCTYPE list>\n<list>\n  <item id="1">apples</item>\n  <item id="2">pears &amp; plums</item>\n</list>\n\n<!-- TODO -->\n<!-- TODO -->\n\n<item id="a" class="x y"><list><list class="x y" id="a"/></list> (see) [1]</item>\n<name><item><item>1</item></item> <item xml:lang="en" id="a"><a:b n=\'3\'>1</a:b></item> <x class="x y" n=\'3\'>a b c</x></name>\n<list>\n</list>\n<a:b><list class="x y"><name class="x y">(see) [1]</name></list></a:b>\n',
+      steps: [
+        {
+          op: "resize",
+          w: 0.054815309355035424,
+          h: 0.08177506923675537,
+          wrap: "on",
+        },
+        {
+          op: "keys",
+          a: 0.38417980959638953,
+          mode: "structured",
+          presses: [{ c: "extendNext", o: true, p: true }],
+        },
+        { op: "scrollToggle", a: 0.51097218436189 },
+        { op: "toggleMode", a: 0.2507825449574739, rush: 0.92 },
+      ],
+      motion: "full",
+      editor: {
+        lineNumbers: true,
+        lineWrapping: false,
+        collapseAll: false,
+        reconcile: true,
+        anchors: true,
+        fastErrors: true,
+        skipRoots: true,
+        activityLimit: null,
+      },
+    } as Sequence,
+    { baseURL }
+  );
+  expect(v).toBeNull();
+});
+
+test.describe("in WebKit (soak 2026-12-15)", () => {
+  test("seed 11846: a line outside CodeMirror's viewport (a box closed after the click took the selection away) is not measured by it until it is in the viewport: the checker reads only the lines of the viewport, as the editor's own check does", async () => {
+    const browser = await webkit.launch();
+    const v = await runChromium(
+      browser,
+      {
+        engine: "chromium",
+        seed: 11846,
+        language: "json",
+        code: '[\n[null, {}, true, [\n  "a",\n  [null, "name", 17, "b"],\n  {}\n]],\n{"a": {"b": {"c": [[1], []]}}, "d": false},\nnull,\n"id",\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n{"a": {"b": {"c": [[1], []]}}, "d": false},\nnull,\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n"only a string",\n{"a": {"b": {"c": [[1], []]}}, "d": false},\nnull,\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n"only a string",\n[],\ntrue,\ntrue,\ntrue,\n[],\n{\n  "name": false,\n  "b": {\n    "id": {\n      "items": "x y"\n    },\n    "a": {},\n    "id": {\n      "items": true,\n      "items": "x y"\n    },\n    "items": []\n  },\n  "a": 67\n},\n91,\ntrue,\nnull,\n{},\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n38,\nnull,\nfalse,\ntrue,\n33,\n{"id": false},\n[],\n[],\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n"id",\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n[],\n[],\nnull,\n[\n  [],\n  [\n    {\n      "name": null\n    },\n    -4\n  ],\n  false,\n  {\n    "x y": [null],\n    "name": {\n      "items": 24\n    },\n    "a": [\n      null,\n      null,\n      null\n    ],\n    "a": {"a": false, "id": true}\n  }\n],\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n[],\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n{\n  "x y": {},\n  "a": [{}],\n  "b": 98\n},\ntrue,\n[],\n[],\n"x y",\n{\n  "name": {"a": 79, "a": false, "id": "x y"}\n},\nfalse,\n"only a string",\n[],\n{\n  "b": {},\n  "items": {\n    "name": {\n      "b": true,\n      "name": "a",\n      "x y": null\n    }\n  },\n  "b": null\n},\n"only a string",\n{\n  "b": "b",\n  "b": [],\n  "x y": {\n    "x y": {\n      "items": null,\n      "a": null\n    },\n    "x y": true,\n    "a": [\n      null,\n      false\n    ],\n    "a": [\n      false\n    ]\n  },\n  "b": []\n},\ntrue,\n[\n  "b",\n  {}\n],\n15,\n[],\ntrue,\ntrue,\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n[],\n[{\n  "x y": [\n    "id"\n  ],\n  "b": "x y",\n  "name": true\n}, true],\ntrue,\n[],\nnull,\n[23],\nnull,\n{\n  "a": []\n},\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n-6,\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\nnull,\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n"a",\n{"name": true, "a": [], "x y": true},\n{\n  "x y": 36\n},\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n{},\n[true, {}, "a"],\n[],\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n[],\n{"name": false, "b": 42, "id": [\n  "items",\n  {\n    "a": "id"\n  },\n  {}\n], "id": 82},\n{\n  "name": {"a": "b", "id": {\n    "items": null,\n    "name": null\n  }, "b": true, "b": {\n    "a": true\n  }}\n},\n[],\n[],\n"only a string",\n[{}, {\n  "items": {},\n  "id": {\n    "b": true,\n    "x y": false\n  }\n}],\n{\n  "name": {"items": 99, "x y": [true, "items", false], "id": {\n    "x y": "a",\n    "b": true,\n    "b": 0\n  }, "x y": false}\n},\n[],\n[{}, {\n  "name": null\n}],\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n[\n  true,\n  []\n],\n[],\nfalse,\n[\n  "id",\n  {},\n  19,\n  22\n],\n[68],\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\nfalse,\nfalse,\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n[\n  {"id": true, "b": {\n    "id": false,\n    "id": true\n  }},\n  79,\n  null,\n  {"items": true, "x y": true, "items": true, "id": [false, true, false, "b"]}\n],\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n[],\n"only a string",\n{\n  "id": [],\n  "b": 87\n},\n{\n  "id": [3],\n  "items": [\n    null,\n    [\n      false,\n      "x y",\n      false,\n      88\n    ]\n  ],\n  "b": [\n    true,\n    true\n  ]\n},\n{"id": null, "items": 65, "items": true},\n[],\n"only a string",\n[],\n[],\n[\n  {"items": {\n    "b": 83,\n    "a": 50,\n    "b": 94,\n    "b": 12\n  }}\n],\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n75,\n[\n  {},\n  "b",\n  false,\n  [\n    [\n      54\n    ],\n    71,\n    false,\n    {"name": false}\n  ]\n],\n"a",\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n{\n  "b": true,\n  "items": {"id": null, "id": [\n    -3\n  ]},\n  "name": {\n    "x y": true,\n    "id": [\n      true,\n      null\n    ],\n    "name": {},\n    "b": 52\n  }\n},\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n{},\n71,\n{},\n"only a string",\n27,\n[],\n{\n  "name": false,\n  "name": {"items": [\n    true,\n    true\n  ], "id": false, "x y": {\n    "name": true,\n    "name": "items",\n    "b": null\n  }}\n},\n[\n  [\n    {}\n  ]\n],\n48,\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n"x y",\n[\n  null\n],\n"only a string",\n[],\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n[],\n{\n  "name": {\n    "id": [\n      true,\n      null\n    ]\n  },\n  "x y": 13,\n  "items": [[\n    false\n  ], ["items", true, null, "items"], true],\n  "items": []\n},\n[\n  false,\n  [\n    "b",\n    false\n  ],\n  {\n    "x y": {},\n    "b": true,\n    "a": [\n      null,\n      false,\n      true,\n      91\n    ],\n    "items": {"items": "items", "x y": null, "name": true}\n  }\n],\n{"a": false, "id": false, "items": {}, "x y": null},\n13,\n[],\ntrue,\n[],\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n{"id": "x y", "b": {\n  "name": "items"\n}, "items": [{"b": true}, {}], "b": {\n  "items": 37,\n  "b": {\n    "name": true,\n    "a": true,\n    "name": "b"\n  }\n}},\nnull,\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n[\n  [\n    false,\n    {\n      "a": false,\n      "x y": null,\n      "items": true\n    }\n  ],\n  [\n    "x y"\n  ],\n  "name",\n  true\n],\n[\n  {},\n  [true, "a", {\n    "name": null,\n    "b": "x y",\n    "id": "b"\n  }, {"name": 81, "b": 92, "x y": null, "items": 3}]\n],\ntrue,\n[],\nfalse,\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n[],\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n[\n  {"items": [\n    true\n  ]},\n  false,\n  [\n    [\n      true,\n      null,\n      false\n    ],\n    {"a": true, "items": true}\n  ],\n  null\n],\n[\n  {\n    "id": {"name": 70, "a": "a", "id": 32, "x y": "b"},\n    "name": {\n      "x y": "b",\n      "b": false\n    },\n    "x y": {\n      "b": true\n    },\n    "name": {\n      "b": false,\n      "items": 93,\n      "items": null\n    }\n  },\n  true,\n  {"name": false, "name": false}\n],\n[],\ntrue,\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n"only a string",\n"only a string",\n"only a string",\n{\n  "b": {\n    "a": {\n      "name": null\n    }\n  },\n  "id": {\n    "items": {\n      "x y": false\n    },\n    "b": [],\n    "id": {\n      "items": false,\n      "items": "items",\n      "x y": true,\n      "x y": true\n    },\n    "name": {"id": false, "name": true}\n  },\n  "name": true\n},\n"only a string",\nnull,\ntrue,\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n{\n  "id": {"a": {}, "b": null, "a": 33, "b": {\n    "a": true,\n    "a": null,\n    "x y": 88\n  }},\n  "b": "name",\n  "a": [\n    [\n      true,\n      null\n    ],\n    {},\n    99,\n    "b"\n  ],\n  "id": [\n    [\n      true\n    ]\n  ]\n},\n{\n  "a": {}\n},\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n[{\n  "items": "x y",\n  "id": "items",\n  "a": [],\n  "name": [null, 3]\n}, -1, "name"],\n{"a": {"b": {"c": [[1], []]}}, "d": false},\nfalse,\nfalse,\n"only a string",\n"only a string",\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n[],\n{\n  "name": "items",\n  "items": {\n    "items": false\n  },\n  "items": {"id": "b", "id": []},\n  "id": [\n    {\n      "id": false,\n      "name": null\n    },\n    [\n      true\n    ],\n    6\n  ]\n},\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n"only a string",\n{\n  "id": {}\n},\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n{},\nfalse,\n"only a string",\n{\n  "b": true,\n  "a": false,\n  "items": true\n},\n["a", [null, false, [\n  37,\n  false,\n  false,\n  null\n]]],\nfalse,\n33,\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\nfalse,\n{},\n{\n  "x y": {"x y": {}},\n  "b": {\n    "b": {\n      "a": "items",\n      "b": null,\n      "x y": false\n    },\n    "id": {\n      "items": null,\n      "name": 55\n    },\n    "items": [\n      true\n    ]\n  }\n},\n"x y",\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\nnull,\n[],\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n[false, [\n  true,\n  {}\n]],\n[\n  61,\n  {\n    "name": true\n  }\n],\n{"a": {\n  "a": {"b": 69, "name": 67},\n  "name": [\n    true,\n    true,\n    false\n  ],\n  "a": {\n    "a": null\n  }\n}, "id": true, "b": null, "x y": {\n  "a": 5,\n  "name": [\n    -1,\n    52\n  ],\n  "a": {\n    "b": 62,\n    "id": 69,\n    "name": true,\n    "id": true\n  },\n  "b": [80, false, null]\n}},\n[],\n{\n  "items": {\n    "b": "items"\n  },\n  "items": "items",\n  "items": [],\n  "items": [false]\n},\nfalse,\n{},\n{},\n[],\n[],\n{},\ntrue,\nfalse,\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n{"b": 71},\n"only a string",\ntrue,\n[],\n{"items": null, "a": [\n  {},\n  {\n    "x y": "x y",\n    "name": true,\n    "name": true\n  }\n], "name": {}, "items": null},\n[false, [], false],\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n{\n  "b": [[\n    false\n  ]],\n  "id": null,\n  "items": [{}, "a"],\n  "a": [\n    "name",\n    null,\n    -7\n  ]\n},\n[],\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n[],\ntrue,\n[],\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n{},\n[\n  {\n    "name": {\n      "x y": 55,\n      "b": false,\n      "name": false\n    },\n    "name": true\n  },\n  true,\n  [{}, {\n    "a": 20,\n    "id": true\n  }],\n  {"name": [\n    true,\n    true,\n    false,\n    64\n  ], "a": [\n    null,\n    null,\n    false,\n    false\n  ]}\n],\n"only a string",\n[\n  [\n    [true]\n  ],\n  {\n    "items": [],\n    "a": false,\n    "x y": []\n  },\n  {\n    "items": {},\n    "items": "name"\n  }\n],\nfalse,\n{\n  "x y": {},\n  "id": {\n    "a": [\n      null,\n      true\n    ],\n    "id": [],\n    "b": {},\n    "x y": {\n      "name": null\n    }\n  },\n  "id": {"x y": {}, "name": {\n    "a": "a",\n    "b": true,\n    "name": "b"\n  }},\n  "a": {}\n},\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n[],\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n[],\n{"a": {"b": {"c": [[1], []]}}, "d": false},\nnull,\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n"only a string",\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n[\n  {},\n  "x y"\n],\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n{"id": null},\nfalse,\n{"items": "name", "name": {}},\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n[{}, {\n  "id": null,\n  "id": [\n    null\n  ]\n}, [\n  {\n    "a": true\n  }\n], {\n  "items": false,\n  "x y": true,\n  "id": true\n}],\n"only a string",\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n[],\n"only a string",\n"only a string",\nfalse,\n{},\n{\n  "x y": {\n    "a": {\n      "a": true,\n      "id": 1\n    },\n    "name": {},\n    "id": {"items": false, "x y": null, "id": 32, "x y": 51},\n    "x y": false\n  },\n  "id": false,\n  "name": ["items", false, 88, true]\n},\n[],\n43,\n{},\n[],\ntrue,\n"x y",\n{"a": {"b": {"c": [[1], []]}}, "d": false},\ntrue,\nfalse,\n{\n  "a": {},\n  "x y": {\n    "a": false,\n    "b": true,\n    "b": ["items", "id", 33],\n    "items": null\n  }\n},\n"x y",\n{"x y": false, "id": {}, "id": {\n  "name": {\n    "x y": null,\n    "a": false,\n    "x y": "x y",\n    "a": "items"\n  }\n}},\n"only a string",\n{\n  "items": 59\n},\ntrue,\n[],\n"only a string",\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n{\n  "name": false,\n  "items": [[\n    true,\n    "name",\n    57\n  ], [\n    false,\n    null,\n    "name",\n    "a"\n  ], [null, null, true], [\n    false,\n    false,\n    "id",\n    false\n  ]],\n  "x y": {\n    "items": [null],\n    "items": {},\n    "items": null\n  }\n},\n[\n  [\n    {\n      "b": true,\n      "name": null,\n      "a": true\n    }\n  ],\n  {\n    "items": [],\n    "x y": {},\n    "x y": false\n  },\n  54,\n  []\n],\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n[[\n  "items",\n  true,\n  true\n], true],\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n{\n  "x y": "a"\n},\n"only a string",\n"x y",\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\nfalse,\n[],\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n"a",\n{\n  "x y": {"b": "id", "name": {"name": null, "items": true}, "x y": {}},\n  "items": false,\n  "x y": [],\n  "items": 1\n},\n1,\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n"only a string",\n{\n  "b": false,\n  "items": {\n    "id": "id"\n  },\n  "name": {"x y": false, "b": null}\n},\n66,\n[\n  "b",\n  [\n    {\n      "b": true\n    }\n  ],\n  {\n    "items": false,\n    "x y": 64,\n    "items": {},\n    "x y": [\n      true,\n      false\n    ]\n  }\n],\n[],\n{},\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n[],\n[{\n  "id": {}\n}],\n85,\ntrue,\n{\n  "a": [\n    false\n  ]\n},\ntrue,\n"x y",\n{\n  "x y": {\n    "b": false,\n    "name": {\n      "a": 48\n    }\n  },\n  "b": false,\n  "id": {\n    "a": null,\n    "items": [],\n    "items": {"a": true, "id": "id"},\n    "items": {\n      "name": null,\n      "id": 10,\n      "items": true\n    }\n  },\n  "x y": false\n},\n[[\n  {\n    "id": false\n  },\n  [\n    true,\n    "b",\n    42\n  ],\n  []\n], {"a": [\n  49\n], "name": [\n  null,\n  true,\n  "name",\n  true\n], "x y": {\n  "name": false,\n  "x y": null\n}, "x y": null}, {"b": [\n  false,\n  88\n]}],\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n[],\nnull,\n[\n  [\n    {\n      "x y": null,\n      "name": true,\n      "id": 94\n    },\n    [],\n    [\n      null\n    ]\n  ],\n  {}\n],\n[],\n{\n  "x y": 38\n},\n[],\n[],\n{\n  "id": [],\n  "x y": true\n},\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n[\n  [\n    {\n      "x y": true,\n      "items": "id"\n    },\n    {"id": 93, "b": "x y"},\n    {"id": true, "items": null},\n    {"items": true, "a": "x y", "b": false, "items": false}\n  ],\n  [\n    [\n      false\n    ]\n  ],\n  true\n],\n[],\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\nnull,\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n"only a string",\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n{},\n"a",\n{},\n[null, true],\n{"a": {"b": {"c": [[1], []]}}, "d": false},\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\nnull,\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n{"b": "name", "name": {}},\n{\n  "name": "x",\n  "tags": ["a", "b"],\n  "on": true\n},\n{\n  "name": {"items": [\n    null,\n    null\n  ]}\n},\n{\n  "id": {\n    "items": -9,\n    "items": [\n      57,\n      "x y"\n    ],\n    "x y": false,\n    "id": null\n  },\n  "id": false,\n  "id": false,\n  "name": {\n    "items": {"x y": "a", "id": 90, "b": null},\n    "name": [\n      "b",\n      "items",\n      53,\n      null\n    ],\n    "name": null\n  }\n},\n{\n  "a": {"items": "a", "b": null, "a": "id", "b": false},\n  "x y": "items",\n  "x y": {"b": [\n    false,\n    true,\n    0,\n    "name"\n  ]}\n},\n{},\n"only a string",\n[],\n[\n  1,\n  2.5e3,\n  null,\n  {"a": []},\n  {}\n],\n{\n  "x y": {"name": {}, "x y": "id", "items": [], "a": "items"}\n},\n[],\n"only a string",\n{}\n]\n',
+        steps: [
+          {
+            op: "structuredType",
+            a: 0.14571984414942563,
+            len: 0,
+            how: "backspace",
+            w: "true",
+          },
+          { op: "focus", a: 0.123452621512115 },
+          { op: "scroll", a: 0.2174378780182451 },
+          { op: "focus", a: 0.7375956808682531 },
+          {
+            op: "insertText",
+            a: 0.6904230287764221,
+            b: 0.8705209142062813,
+            text: '{"a": 1}\nnull',
+          },
+          { op: "toggleMode", a: 0.8977660788223147, rush: 0.47 },
+          { op: "key", key: "Shift+<", a: 0.8258719169534743 },
+          {
+            op: "multiSelect",
+            a: 0.3469023439101875,
+            n: 4,
+            then: "copyPaste",
+            b: 0.6488974352832884,
+          },
+        ],
+        motion: "reduced",
+        editor: {
+          lineNumbers: true,
+          lineWrapping: false,
+          collapseAll: false,
+          reconcile: true,
+          anchors: true,
+          fastErrors: true,
+          skipRoots: true,
+          activityLimit: null,
+        },
+      } as Sequence,
+      { baseURL }
+    );
+    await browser.close();
+    expect(v).toBeNull();
+  });
+  test("seed 18171: a swap of a column's name and type that SQL would read as other nodes (`INTEGERIMARY KEY id`) is refused", async () => {
+    const browser = await webkit.launch();
+    const v = await runChromium(
+      browser,
+      {
+        engine: "chromium",
+        seed: 18171,
+        language: "sql",
+        code: "CREATE TABLE u (\n  c0 DECIMAL(8, 2),\n  c1 INT UNIQUE,\n  c2 DECIMAL(8, 2)\n);\n\nINSERT INTO grades (id, name) VALUES (u.name, NULL), (age, 'a b', 94), (id);\n\nSELECT id\nFROM t x\nORDER BY name, age;\n\nSELECT (SELECT t.id FROM grades), count(97) FROM t WHERE NOT score LIKE 'a%' GROUP BY age, score ORDER BY age DESC;\n",
+        steps: [
+          { op: "undoRun", n: 4, redo: false },
+          { op: "collapseBurst", a: 0.8149964376352727, n: 5, on: true },
+          { op: "replaceDoc", text: "" },
+          { op: "focus", a: 0.9560982626862824 },
+          { op: "clickTemplate", t: 0.4906228247564286 },
+          {
+            op: "multiSelect",
+            a: 0.4397899815812707,
+            n: 2,
+            then: "delete",
+            b: 0.9481554999947548,
+          },
+          {
+            op: "resize",
+            w: 0.9772035561036319,
+            h: 0.5341381197795272,
+            wrap: "on",
+          },
+          {
+            op: "keys",
+            a: 0.38745121425017715,
+            mode: "structured",
+            presses: [{ c: "extendNext", o: true, p: false }],
+          },
+          { op: "key", key: "ArrowDown", a: 0.7219132429454476 },
+          {
+            op: "keys",
+            a: 0.3441154563333839,
+            mode: "blocks",
+            presses: [
+              { c: "noise", o: false, p: false, k: "Alt" },
+              { c: "unfoldAt", o: false, p: true },
+              { c: "noise", o: true, p: false, k: "F13" },
+            ],
+          },
+          {
+            op: "ime",
+            a: 0.12866648146882653,
+            target: "text",
+            parts: ["n", "ni"],
+            final: "你",
+            cancel: false,
+            accept: true,
+            back: false,
+          },
+          {
+            op: "structuredEdit",
+            a: 0.8552429294213653,
+            b: 0.8049232547637075,
+            n: 1,
+            what: "delete",
+          },
+          {
+            op: "clipboard",
+            a: 0.053726889891549945,
+            b: 0.9520132560282946,
+            n: 1,
+            how: "copy",
+            to: "over",
+            accept: true,
+          },
+          {
+            op: "ime",
+            a: 0.6716628645081073,
+            target: "box",
+            parts: ["e", "é"],
+            final: "é",
+            cancel: false,
+            accept: false,
+            back: false,
+          },
+          {
+            op: "commentNear",
+            a: 0.19762157159857452,
+            dir: -1,
+            text: "",
+            accept: true,
+          },
+          { op: "editBox", a: 0.8683996829204261, text: '"', accept: true },
+          { op: "key", key: "ArrowRight", a: 0.9367662030272186 },
+          { op: "textEdit", a: 0.5807802698109299, len: 3, w: "" },
+          {
+            op: "keys",
+            a: 0.564659669296816,
+            mode: "blocks",
+            presses: [{ c: "noise", o: true, p: false, k: "Meta" }],
+          },
+          { op: "collapse", a: 0.14440675685182214, on: true },
+          { op: "collapseBurst", a: 0.6141939819790423, n: 3, on: true },
+          {
+            op: "ime",
+            a: 0.2793938247486949,
+            target: "box",
+            parts: ["1", "12"],
+            final: "12",
+            cancel: false,
+            accept: true,
+            back: false,
+          },
+          { op: "key", key: "Shift+ArrowLeft", a: 0.17612295970320702 },
+          {
+            op: "dragSelection",
+            a: 0.2917117956094444,
+            b: 0.06936969910748303,
+            n: 3,
+          },
+          {
+            op: "keys",
+            a: 0.4867713178973645,
+            mode: "structured",
+            presses: [
+              { c: "foldAt", o: true, p: false },
+              { c: "noise", o: false, p: false, k: "Alt" },
+              { c: "moveUp", o: false, p: false },
+              { c: "noise", o: false, p: false, k: "Shift" },
+            ],
+          },
+        ],
+        motion: "full",
+        editor: {
+          lineNumbers: true,
+          lineWrapping: false,
+          collapseAll: false,
+          reconcile: true,
+          anchors: true,
+          fastErrors: true,
+          skipRoots: true,
+          activityLimit: null,
+        },
+      } as Sequence,
+      { baseURL }
+    );
+    await browser.close();
+    expect(v).toBeNull();
+  });
+});
