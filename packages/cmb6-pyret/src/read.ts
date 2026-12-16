@@ -497,8 +497,14 @@ class Reader {
     this.last = t.to;
     return t;
   }
+  /**
+   * throw `message`, unless a token that is wrong in itself is the cause: the next one, or (at the end of the program) the one before it,
+   * which may have taken the rest of the text with it, as an unclosed comment or string does
+   */
   fail(message: string): never {
-    throw new PErr(this.i, message);
+    const t = this.tok;
+    const bad = t.t === "EOF" ? this.toks[this.i - 1]?.bad : t.bad;
+    throw new PErr(this.i, bad ?? message);
   }
   expect(kids: N[], t: string, what = t): Tok {
     if (this.tok.t === t) return this.eat(kids);
