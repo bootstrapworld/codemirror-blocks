@@ -872,7 +872,7 @@
     .blocks-module
   ).blocks-collapsed
   > [data-slot="name"] {
-  display: inline;
+  display: inline !important;
   color: #fff;
 }
 .blocks-lang-rust

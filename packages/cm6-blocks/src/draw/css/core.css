@@ -334,10 +334,14 @@
 }
 
 /* collapsed blocks: only the head (the keyword, or the operator of a call) and an ellipsis; what is inside cannot be reached */
+/* (important: a language's own `display` for a part of a block (Rust's `.blocks-attributed > [data-slot="item"]`, JSON's, SQL's, HTML's,
+   XML's and CSS's `> .blocks-args[data-slot=...]`) weighed as much or more and came later, so a collapsed block was drawn whole in nine
+   languages, and the heights learned from one estimated every collapsed root as an expanded one (soak seed 17056). A language that shows a
+   part of a collapsed block, a name, says so with `!important` in a rule that names `.blocks-collapsed`: Scheme, Go, HTML, Rust) */
 .blocks-collapsed > .blocks-args,
 .blocks-collapsed > .blocks-glue,
 .blocks-collapsed > .blocks-slot:not(.blocks-operator) {
-  display: none;
+  display: none !important;
 }
 .blocks-collapsed .blocks-node {
   pointer-events: none;

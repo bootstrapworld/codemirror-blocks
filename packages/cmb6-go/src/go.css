@@ -889,7 +889,7 @@
     .blocks-type-definition
   ).blocks-collapsed
   > [data-slot="name"] {
-  display: inline;
+  display: inline !important;
 }
 .blocks-lang-go
   :is(
