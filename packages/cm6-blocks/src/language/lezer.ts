@@ -37,6 +37,7 @@ export interface BlockRow {
     kind: "one" | "list";
     take: string[] | "*";
     /** the text between the children is drawn as pieces (see `Slot.pieces`) */ pieces?: boolean;
+    /** a sign in this list that needs no separator (see `Slot.tight`) */ tight?: string;
     /** text put before a node written into this slot when it was missing (`" = "`) */ before?: string;
     /** no comment can be written between this list's items (the attributes of a tag), so none is filed here */ noComments?: boolean;
     /** a list that cannot be empty (a CSS rule's selectors): deleting all of it leaves the blank */ required?: boolean;
@@ -430,6 +431,7 @@ export function cloneTree(
       nodes: new Array<BNode>(ks.length),
       glue: o.glue,
       pieces: o.pieces,
+      tight: o.tight,
     };
     c.slots[i] = sl;
     for (let j = 0; j < ks.length; j++)
@@ -843,6 +845,7 @@ export function lezerLanguage(
     (row.slots ?? []).forEach((sp, i) => {
       if (sp.before?.trim()) b.slots[i].glue = sp.before.trim();
       if (sp.pieces) b.slots[i].pieces = true;
+      if (sp.tight) b.slots[i].tight = sp.tight;
     });
     b.src = text.slice(n.from, n.to);
     const all: Cand[] = [];
@@ -1277,6 +1280,10 @@ export function insertChange(
     throw new Error(
       "insert into an empty list: where it goes needs a rule per language"
     );
+  if (slot.tight) {
+    const change = tightInsert(text, slot, index, snippet, sep);
+    if (change) return change;
+  }
   if (index >= ns.length) {
     // after the last block that is not a comment (text after a line comment would be part of it)
     let last = ns.length - 1;
@@ -1320,6 +1327,35 @@ export function insertChange(
       insert: snippet + "\n" + (own.trim() ? "" : own),
     };
   return { from: at, to: at, insert: snippet + sep };
+}
+
+/** is `node` the sign of `slot` that needs no separator beside it? */
+function isTight(text: string, slot: Slot, node: BNode): boolean {
+  return text.slice(node.from, node.to) === slot.tight;
+}
+
+/** `insertChange` next to such a sign; undefined: the list's ordinary rule writes it right */
+function tightInsert(
+  text: string,
+  slot: Slot,
+  index: number,
+  snippet: string,
+  sep: string
+): TextChange | undefined {
+  const ns = slot.nodes;
+  const prev = ns[Math.min(index, ns.length) - 1];
+  const next = ns[index];
+  if (prev?.kind === "comment" || next?.kind === "comment") return undefined;
+  const lead =
+    !!prev && !isTight(text, slot, prev) && !snippet.startsWith(slot.tight!);
+  const trail =
+    !!next && !isTight(text, slot, next) && !snippet.endsWith(slot.tight!);
+  if (lead && trail) return undefined; // (between two items: their separator is there already)
+  if (next && trail)
+    return { from: next.from, to: next.from, insert: snippet + sep };
+  // (after the block before, so that a comma that is written there stays between the two)
+  const at = prev ? prev.to : next.from;
+  return { from: at, to: at, insert: (lead ? sep : "") + snippet };
 }
 
 /** is the last line of `snippet` a line comment of the table's language, alone on its line (a block with a comment after it is dealt with elsewhere: the comment goes above it)? */
@@ -1458,6 +1494,27 @@ export function removeChanges(nodes: BNode[], text?: string): TextChange[] {
         j++;
       const first = ns[i];
       const last = ns[j];
+      // (a list with a sign that needs no separator: what is left of the gap is a comma between two items, nothing beside the sign)
+      if (slot.tight && text) {
+        const prev = ns[i - 1];
+        const next = ns[j + 1];
+        const from = prev ? prev.to : first.from;
+        const to = next ? next.from : last.to;
+        if (
+          (prev || next) &&
+          sepOnly(from, first.from) &&
+          sepOnly(last.to, to)
+        ) {
+          const comma =
+            prev &&
+            next &&
+            !isTight(text, slot, prev) &&
+            !isTight(text, slot, next);
+          out.push({ from, to, insert: comma ? ", " : "" });
+          i = j;
+          continue;
+        }
+      }
       if (j + 1 < ns.length) {
         // up to the next block of the list, but not over another block of the owner (a comment before the operator) or a stray token
         // (a text that does not parse can list recovered blocks out of order: the next one may start before this one ends)

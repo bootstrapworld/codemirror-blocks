@@ -2124,7 +2124,11 @@ export function createBlockEditor(
         put.insert &&
         !gone.some((g) => g.from <= put.from && g.to >= put.from)
       ) {
-        const word = /[^\s()[\]{},;]/;
+        // (a list's own sign that needs no separator, a slice's `:`, is no part of a word)
+        const sign = "slot" in target ? target.slot.tight : undefined;
+        const word = {
+          test: (c: string): boolean => c !== sign && /[^\s()[\]{},;]/.test(c),
+        };
         if (
           put.from > 0 &&
           word.test(t[put.from - 1]) &&

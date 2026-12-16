@@ -137,7 +137,7 @@ export const pythonTable: BlockTable = {
       kind: "index",
       label: "slice",
       describe: "${object} at ${index.colons| colon |}",
-      slots: [one("object", ["#0"]), list("index", "*")],
+      slots: [one("object", ["#0"]), { ...list("index", "*"), tight: ":" }],
     },
     SliceColon: leaf("operator", "colon"),
     ReturnStatement: {

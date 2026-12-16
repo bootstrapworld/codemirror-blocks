@@ -102,6 +102,8 @@ export interface Slot {
    * and a child that is removed is replaced by the language's blank.
    */
   pieces?: boolean;
+  /** a sign that is a part of this list and needs no separator on either side (the `:` of a Python slice), from the table */
+  tight?: string;
 }
 
 /**
