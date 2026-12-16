@@ -35,3 +35,139 @@
   width: auto;
   height: 3px;
 }
+
+/* ---- everything is a dictionary ----
+   An object is a little dictionary: a cream page with a leather spine, one entry per line, each key a thumb-index tab (bold, ending in
+   its colon). An array is the same dictionary whose keys are counted rather than written: each item carries its index, ghosted, where an
+   entry's key would be. The values are told apart by shape as well as colour, so that a reader who cannot tell the colours apart still
+   can: a string is a rounded ribbon, a number a square cell, a boolean a switch-shaped capsule, null an empty dashed box.
+   (background-color, not background: the selection paints with background-image) */
+.blocks-lang-json .blocks-object {
+  background-color: #fffaf0;
+  border: 2px solid #b08a4f;
+  border-left: 7px solid #8a6534;
+  border-radius: 3px 8px 8px 3px;
+  padding: 2px 6px 2px 4px;
+}
+.blocks-lang-json .blocks-array {
+  background-color: #f3f6fc;
+  border: 2px solid #7a8db5;
+  border-radius: 10px;
+  padding: 2px 6px;
+}
+/* (an entry is a line of the page: no frame of its own, a dotted rule under it) */
+.blocks-lang-json .blocks-property {
+  background-color: transparent;
+  border: 0;
+  border-bottom: 1px dotted #d8c49c;
+  border-radius: 0;
+  padding: 1px 2px;
+}
+.blocks-lang-json
+  .blocks-object
+  > .blocks-args
+  > .blocks-property:not(:has(~ .blocks-node)) {
+  border-bottom-color: transparent;
+}
+/* the key: a thumb-index tab */
+.blocks-lang-json .blocks-property > [data-slot="name"] > .blocks-node {
+  color: #3b2a12;
+  font-weight: 700;
+  background-color: #f1dfba;
+  border: 1px solid #c9a86a;
+  border-radius: 3px 10px 10px 3px;
+  padding: 0 7px 0 4px;
+}
+.blocks-lang-json .blocks-property > [data-slot="name"]::after {
+  content: ":";
+  color: #8a6534;
+  font-weight: 700;
+  margin: 0 2px 0 1px;
+}
+/* an array's keys: its indexes, counted from 0, ghosted before each item (out of the flow, in the margin the item keeps for them) */
+.blocks-lang-json .blocks-array > .blocks-args {
+  counter-reset: json-index -1;
+}
+.blocks-lang-json .blocks-array > .blocks-args > .blocks-node {
+  counter-increment: json-index;
+  position: relative;
+  margin-left: 2.4em;
+}
+.blocks-lang-json .blocks-array > .blocks-args > .blocks-node::before {
+  content: counter(json-index);
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  margin-right: 4px;
+  padding: 0 5px 0 3px;
+  color: #4d5f86;
+  background-color: #f3f6fc;
+  border: 1px dashed #7a8db5;
+  border-radius: 3px 8px 8px 3px;
+  font-size: 0.8em;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.3;
+  pointer-events: none;
+}
+/* (a block that holds lines: its index at its first line, not its middle) */
+.blocks-lang-json
+  .blocks-array
+  > .blocks-args
+  > :is(.blocks-object, .blocks-array)::before {
+  top: 4px;
+  transform: none;
+}
+/* the values */
+.blocks-lang-json .blocks-value:has(> .blocks-literal-string) {
+  background-color: #ebf7ee;
+  border: 1px solid #86c497;
+  border-radius: 9px;
+  padding: 0 6px;
+}
+.blocks-lang-json .blocks-value:has(> .blocks-literal-number) {
+  background-color: #edf2ff;
+  border: 1px solid #8ea6e2;
+  border-radius: 1px;
+  font-variant-numeric: tabular-nums;
+}
+.blocks-lang-json .blocks-value:has(> .blocks-literal-boolean) {
+  background-color: #fbeeee;
+  border: 2px solid #b56b6b;
+  border-radius: 999px;
+  padding: 0 7px;
+  font-weight: 700;
+}
+.blocks-lang-json
+  .blocks-property
+  > [data-slot="value"]
+  > .blocks-value:has(> .blocks-literal-other),
+.blocks-lang-json
+  .blocks-array
+  > .blocks-args
+  > .blocks-value:has(> .blocks-literal-other),
+.blocks-lang-json .cm-line > .blocks-value:has(> .blocks-literal-other) {
+  color: #707070;
+  font-style: italic;
+  background-color: transparent;
+  border: 1.5px dashed #9a9a9a;
+  border-radius: 4px;
+}
+/* an empty object or array: an empty page, an empty tray, ghosted `{ }` or `[ ]` in it (big enough to see and to drop on; marks, not a word,
+   which would be English in every spoken language) */
+.blocks-lang-json
+  :is(.blocks-object, .blocks-array)
+  > .blocks-args:not(:has(> .blocks-node))::after {
+  content: "{ }";
+  color: #9a8a6a;
+  font-style: italic;
+  font-size: 0.85em;
+  padding: 0 4px;
+}
+.blocks-lang-json
+  .blocks-array
+  > .blocks-args:not(:has(> .blocks-node))::after {
+  content: "[ ]";
+  color: #7a8db5;
+}
