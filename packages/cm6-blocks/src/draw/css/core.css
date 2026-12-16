@@ -109,7 +109,11 @@
 /* the pending box of top-level typing sits in the text, where the cursor was */
 .blocks-pending {
   display: inline-block;
-  vertical-align: middle;
+  vertical-align: top;
+}
+/* a block drawn on the same line as the notice stays at the top of it, beside its line number: else the taller notice moves it down */
+.cm-line > .blocks-node:has(~ .blocks-pending) {
+  vertical-align: top;
 }
 
 /* a refused box: red, as in the old editor (its title is the message) */
