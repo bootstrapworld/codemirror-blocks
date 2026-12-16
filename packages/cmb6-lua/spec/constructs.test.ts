@@ -5,6 +5,7 @@ import { createBlockEditor } from "../../cm6-blocks/src/editor/lezer-view";
 import type { BNode } from "../../cm6-blocks/src/model/types";
 import { mulberry32 } from "../../cm6-blocks/spec/soak-gen";
 import { soak } from "./soak";
+import { lua } from "./language";
 
 const language = lezerLanguage(luaParser as never, localized(luaTable));
 
@@ -72,6 +73,12 @@ test.each([
     "declare(type | call(type | x)) ; assign(continue | 1)",
   ],
   ["continue", "continue"],
+  ["while x do continue end", "while(x | block(continue))"],
+  [
+    "if a then continue elseif b then continue else continue end",
+    "if(a | block(continue) | elseif(b | block(continue)) | block(continue))",
+  ],
+  ["continue(x) continue = 1", "call(continue | x) ; assign(continue | 1)"],
 ])("the blocks of %j", (code, want) => {
   expect(errorsIn(code)).toEqual([]);
   expect(blocks(code)).toBe(want);
@@ -290,4 +297,21 @@ test.each([
   };
   language.parse(code).forEach((r) => walk(r, "root"));
   expect(bad).toEqual([]);
+});
+
+// (the parser marks no error for a name standing alone, which the table calls damage: `errorsIn` above would not see it)
+test("the demo's constructs sample and a loop's continue have nothing damaged", () => {
+  for (const code of [
+    lua.constructs,
+    "while x do if y then continue end end",
+  ]) {
+    const bad: string[] = [];
+    luaParser.parse(code).iterate({
+      enter: (n) => {
+        if (n.type.isError || luaTable.damaged!(n))
+          bad.push(code.slice(n.from, n.from + 30));
+      },
+    });
+    expect(bad).toEqual([]);
+  }
 });
