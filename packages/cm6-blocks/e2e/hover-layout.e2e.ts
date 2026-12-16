@@ -1,7 +1,7 @@
 // The pointer lying still over a gap must not change the layout (soak seed 7000562: a gap that grew on hover pushed the end of its line and
 // the wrap point away from the pointer, which un-hovered it, and the heights flipped every frame or two for as long as the pointer stayed).
 // The hover is drawn out of the flow: hovering each gap of a wrapped call and of a statement list moves no box and repairs nothing.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const boxes = () =>

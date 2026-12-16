@@ -1,6 +1,6 @@
 // A switch of mode remembers the top line on the screen, to keep it there; the program may be replaced by a much shorter one while the
 // switch is still running (Pyret soak seed 28269: "Invalid position 2628 in document of length 33")
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 test("a long program replaced by a short one in the middle of a switch of mode throws nothing", async ({

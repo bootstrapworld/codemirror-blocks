@@ -1,5 +1,5 @@
 // PORTED from packages/codemirror-blocks/e2e/trash-can.e2e.ts: only the import changed (to ../compat/helpers); see doc/experiments/cm6-direct-tree.md, thirteenth round.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../fixtures";
 import {
   MOD,
   block,

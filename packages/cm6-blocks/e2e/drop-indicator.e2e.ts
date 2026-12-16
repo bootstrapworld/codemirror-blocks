@@ -1,4 +1,4 @@
-import { expect, test, Page } from "@playwright/test";
+import { expect, test, Page } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // While a block is dragged over bare whitespace, a thin caret shows where a drop would put it (class cm-dropCursor, CodeMirror's own drop-cursor class, out of the flow), at the start of the line the block goes before, or at the end of the line it goes after.

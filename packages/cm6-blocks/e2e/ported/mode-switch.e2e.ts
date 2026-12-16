@@ -1,5 +1,5 @@
 // PORTED from packages/codemirror-blocks/e2e/mode-switch.e2e.ts: only the import changed (to ../compat/helpers); see doc/experiments/cm6-direct-tree.md, thirteenth round.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../fixtures";
 import { openInBlockMode } from "../compat/helpers";
 
 type Win = { cmb: { getCM(): { getScrollInfo(): { top: number } } } };

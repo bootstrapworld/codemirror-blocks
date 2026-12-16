@@ -1,7 +1,7 @@
 // The stylesheet of every language that has been used stays on the page, so a rule that is not held to its own language (`.blocks-lang-x`)
 // changes how another one looks. Each language is drawn alone on a new page, then again on one page that has loaded all of them: the computed
 // style of every element, and of its `::before` and `::after`, must be the same.
-import { test, expect, Page } from "@playwright/test";
+import { test, expect, Page } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 

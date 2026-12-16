@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 // CodeMirror draws only what is near the screen: `focusNode` on a block far from it brings it there.
 test("focusNode reaches a block that is not drawn yet", async ({ page }) => {

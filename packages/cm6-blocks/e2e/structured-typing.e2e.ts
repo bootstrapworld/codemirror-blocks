@@ -1,6 +1,6 @@
 // Stage D of doc/experiments/cm6-plain-mode.md in Chromium: real keyboard typing in structured mode pairs, steps over, wraps and deletes
 // empty pairs; the same keys in text mode do none of that.
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 async function open(page: Page, mode: string, doc = "") {

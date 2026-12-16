@@ -1,6 +1,6 @@
 // The morph with outline boxes (morph.ts, `outlines`): a box around each structure grows from its extent in the text to its block, and back.
 // A switch ends in a consistent state with nothing left over; with OUTLINE_FRAMES=<dir> it also writes frames from the middle of the animation.
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const SAMPLE = `(define (fact n)

@@ -1,6 +1,6 @@
 // Twelfth round, difference 10: Ctrl-Enter and Ctrl-X with the focus in the text and no block focused. The old editor's handler returns for both
 // (CodeMirror 5 has no binding for Ctrl-Enter; Ctrl-X is its native cut, of the line when nothing is selected); here the same, with real keys.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const SRC: Record<string, string> = {

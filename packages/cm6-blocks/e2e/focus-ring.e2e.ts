@@ -1,7 +1,7 @@
 // F1 of the hand-testing round: a focused block of every kind (leaves, parameter lists, names, operators) draws a visible focus indicator
 // that no ancestor clips. Scheme's rules for the name, the parameters and a lambda's parameters set their own border with more classes than
 // the focus rule, so a focused `x` in `(define (square x) ...)` and the parameter list itself drew nothing.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 for (const lang of ["scheme", "javascript", "python"]) {

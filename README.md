@@ -40,7 +40,10 @@ npm run serve -w @bootstrapworld/cm6-blocks   # the demo page, http://localhost:
 npm run serve:hoc -w @bootstrapworld/cm6-blocks  # the hour-of-code playground, same port
 ```
 
-`npm test -- --coverage` writes a coverage report to `.coverage/`.
+`npm test -- --coverage` writes a coverage report to `.coverage/`. `npm run
+coverage` also counts what the browser tests run (the layout code that jsdom
+cannot) and writes the sum to `.coverage/lcov.info`. CI does not run the browser
+tests, so the number it reports is jest's alone.
 
 ## Design notes
 

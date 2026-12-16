@@ -1,5 +1,5 @@
 // Eleventh round, difference 4: undo and redo put real keyboard focus where the old history does. Real keys in Chromium.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const DOC: Record<string, string> = {

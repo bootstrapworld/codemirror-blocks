@@ -1,5 +1,5 @@
 // Fourth round, step 4 in real Chromium: copy, cut and paste with the keyboard, and a real mouse drag, in each language.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const SMALL: Record<string, string> = {

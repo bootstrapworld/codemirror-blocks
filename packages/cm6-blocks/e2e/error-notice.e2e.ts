@@ -1,7 +1,7 @@
 // Forty-fourth round: an error nobody caught, soon after the editor was used, shows the notice with its report form; the error is NOT swallowed (the page
 // still sees it as an uncaught error), the form shows the report to copy, and nothing is sent over the network. The form's "Open a GitHub issue" button
 // opens a new issue of the project in a tab, as the old editor's did (the person submits it there).
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 for (const lang of ["scheme", "javascript", "python"]) {
   test(`uncaught error notice and report form: ${lang}`, async ({ page }) => {

@@ -1,6 +1,6 @@
 // Block mode with a Mac's Option: Option rewrites `key` ("≠", "–", "“") while `code` stays physical. The events are dispatched by hand
 // (Playwright's Alt+Equal gives key "="), on the focused block, as Chrome on a Mac delivers them.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type K = {

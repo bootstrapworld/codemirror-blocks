@@ -1,6 +1,6 @@
 // The structured chords in block mode (stage C correction): Alt-Space, Ctrl-Alt-Right / Left are aliases of Space, Right, Left; Alt-=,
 // Alt--, Shift-Ctrl-Alt-Down / Up and Alt-S select by structure. Real key presses in Chromium.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 test("block mode: the structured chords work on blocks", async ({ page }) => {

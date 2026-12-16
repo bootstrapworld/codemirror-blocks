@@ -1,6 +1,6 @@
 // The words of a template string are in the gaps between its holes (`pieces`): each must be as wide as its words, not as a drop gap,
 // or they are drawn over each other. JavaScript has no sheet of its own for them; Python's look does.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 

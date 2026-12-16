@@ -1,6 +1,6 @@
 // Tenth round, difference 5: when the last block goes, focus goes to the editor itself, never to document.body. Real keys in
 // Chromium; focusin and focusout events, mutations of the editor and every animation frame are checked for an active element that is the body.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const ONE: Record<string, string> = {

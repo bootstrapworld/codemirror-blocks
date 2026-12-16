@@ -1,5 +1,5 @@
 // Sixth round, step 3 in real Chromium: a click on a literal opens its edit box; a drag does not; a click on a compound block only focuses it.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const SMALL: Record<string, string> = {

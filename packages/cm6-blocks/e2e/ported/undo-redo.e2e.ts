@@ -1,7 +1,7 @@
 // PORTED (as a Chromium test) from packages/codemirror-blocks/spec/undo-redo-test.js, "make sure edits can be properly undone/redone from an active block" (https://github.com/bootstrapworld/codemirror-blocks/issues/315).
 // The jsdom port (spec/ported/undo-redo.test.ts) is skipped: a keydown has no default action there, so Enter inserts no line break. Here the keys are real.
 // EDITED: the page cannot read the history's depth, so only the text is checked; the cursor is put at the end of the document with the editor's own view.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../fixtures";
 import {
   MOD,
   expectConsistent,

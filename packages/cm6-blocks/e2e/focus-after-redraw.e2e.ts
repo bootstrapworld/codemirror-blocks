@@ -1,7 +1,7 @@
 // Keyboard focus stays on a BLOCK after a command that redraws the block that has it (collapse all, grow, extend, shrink): in a long
 // document, scrolled to the middle, with a Mac's Option-valued keys, in block mode (soak seeds 10900339, 10900198, 10901509: the focus fell
 // to the editor's text and the next key went to CodeMirror's keymap, so "nothing changed and nothing was announced").
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type K = { key: string; code: string; keyCode: number } & Record<string, any>;

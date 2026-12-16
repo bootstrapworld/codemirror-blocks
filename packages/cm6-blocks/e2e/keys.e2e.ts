@@ -1,5 +1,5 @@
 // The keyboard of step 3, exercised with real key presses in Chromium. Writes e2e/out/keys-results.json.
-import { test } from "@playwright/test";
+import { test } from "./fixtures";
 import * as fs from "fs";
 import { outPath } from "./out";
 

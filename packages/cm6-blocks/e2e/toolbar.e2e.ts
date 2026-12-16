@@ -1,5 +1,5 @@
 // Seventh round, step 3: drag a template out of the toolbar into the program (real mouse), in each language; Shift-Tab to the toolbar and Tab back.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import { outPath } from "./out";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */

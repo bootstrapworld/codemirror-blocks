@@ -1,6 +1,6 @@
 // Measurements in a real browser (Chromium) on a ~3000-line document, per language.
 // Results are printed and written to e2e/out/results.json.
-import { test } from "@playwright/test";
+import { test } from "./fixtures";
 import * as fs from "fs";
 import { outPath } from "./out";
 
