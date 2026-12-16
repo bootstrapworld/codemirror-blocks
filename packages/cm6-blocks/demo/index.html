@@ -67,6 +67,14 @@
         margin-left: auto;
         font-family: monospace;
       }
+      /* (on a narrow screen the line wraps, and its numbers change its length: two lines are kept for it, so that the editor under it never
+         moves while a finger is on it) */
+      @media (max-width: 600px) {
+        #stats {
+          height: 2lh;
+          overflow: hidden;
+        }
+      }
       #app {
         flex: 1;
         min-height: 0;

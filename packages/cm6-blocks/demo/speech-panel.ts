@@ -8,7 +8,7 @@ export function mountSpeechPanel(host: HTMLElement = document.body): void {
   box.setAttribute("aria-hidden", "true");
   box.className = "speech-panel";
   box.style.cssText =
-    "position:fixed;left:8px;bottom:8px;z-index:99999;pointer-events:none;width:440px;max-height:40vh;overflow:auto;white-space:pre-wrap;" +
+    "position:fixed;left:8px;bottom:8px;z-index:99999;pointer-events:none;width:440px;max-width:calc(100vw - 36px);max-height:40vh;overflow:auto;white-space:pre-wrap;" +
     "font:12px/1.4 system-ui,sans-serif;background:rgba(20,20,20,.92);color:#eee;padding:6px 10px;border-radius:6px";
   const title = document.createElement("div");
   title.textContent = "speech";
