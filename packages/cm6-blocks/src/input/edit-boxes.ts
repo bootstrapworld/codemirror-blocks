@@ -146,7 +146,11 @@ export function createEditBoxes(host: EditBoxHost) {
       if (message) {
         refuse(message);
         queueMicrotask(() => {
-          if (!finished && input.isConnected) input.focus();
+          // (not from another editor's box: a refused box in each would take the focus from the other without end)
+          const a = input.ownerDocument.activeElement;
+          const elsewhere =
+            !!a?.classList.contains("blocks-edit") && !view.dom.contains(a);
+          if (!finished && input.isConnected && !elsewhere) input.focus();
         });
         return;
       }
