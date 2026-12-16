@@ -3,7 +3,7 @@
 // been scrolled through (every root measured once, expanded) then changed the heights of thousands of lines CodeMirror does not draw,
 // its measure loop found them a viewport at a time, and it gave up ("Viewport failed to stabilize", dropping the update of its last
 // round) on the first collapse-all in every Scheme run. Each root now says its height (`estimatedHeight`) and a collapse writes them in.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 for (const lang of ["scheme", "javascript", "python"]) {

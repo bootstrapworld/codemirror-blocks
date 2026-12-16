@@ -1,6 +1,6 @@
 // PORTED from packages/codemirror-blocks/e2e/focus-dropped.e2e.ts: only the import changed (to ../compat/helpers); see doc/experiments/cm6-direct-tree.md, thirteenth round.
 // EDITED (documented, second round D): the labels `f expression`, `g,` are the table's `a f expression `, `symbol g`
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../fixtures";
 import { block, openInBlockMode } from "../compat/helpers";
 
 // The block with keyboard focus can be taken off the page by CodeMirror before

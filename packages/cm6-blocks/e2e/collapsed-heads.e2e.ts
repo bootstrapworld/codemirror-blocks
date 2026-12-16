@@ -3,7 +3,7 @@
 // so a collapsed root was drawn whole in nine languages: collapsing showed nothing, and the heights learned from such a root estimated
 // every collapsed root as an expanded one (a narrow window: 138,000 px for 9,800, and CodeMirror's measure loop gave up again and again).
 // The same holds for a block inside a root: each kind that is drawn in the demo is collapsed once.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const LANGS = [

@@ -1,6 +1,6 @@
 // The counters of the height check (`ed.heightStats()`, read by the soak runner): in a real page the check reads the heights after an edit, the
 // re-measure of a collapse is counted, and a page whose heights are right makes no repair.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 test("the height check's counters count in a real page", async ({ page }) => {

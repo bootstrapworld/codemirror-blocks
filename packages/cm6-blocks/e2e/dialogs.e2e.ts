@@ -1,7 +1,7 @@
 // Eleventh round, difference 9: a dialog hides the rest of the page from screen readers and the keyboard, keeps focus inside, and puts
 // everything back. Checked with Chromium's accessibility tree (Playwright's aria snapshot): with a dialog open the editor's blocks are not
 // in the tree and the dialog is; after it closes the tree equals the one from before.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const SRC: Record<string, string> = {

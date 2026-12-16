@@ -1,5 +1,5 @@
 // Fifth round, step 1 in real Chromium: Space selects, Delete / copy / cut / drag use the selection, Cmd-Enter / Ctrl-Enter edits a block as text.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const EDIT = process.platform === "darwin" ? "Meta+Enter" : "Control+Enter";

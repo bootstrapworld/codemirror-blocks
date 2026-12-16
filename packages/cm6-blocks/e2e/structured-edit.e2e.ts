@@ -1,5 +1,5 @@
 // Stage E of doc/experiments/cm6-plain-mode.md in Chromium: real keys in structured mode delete, cut, paste and move whole nodes.
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 async function open(page: Page, doc: string) {

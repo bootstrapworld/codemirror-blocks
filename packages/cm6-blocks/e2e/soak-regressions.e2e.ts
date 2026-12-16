@@ -2,7 +2,7 @@
  * Regressions found by the soak runner's Chromium engine (scripts/soak.js, e2e/soak-run.ts): each case is a shrunk sequence of steps, replayed
  * with every invariant checked after every step. `npm run soak -w @bootstrapworld/cm6-blocks -- --promote <seed>` prints a case.
  */
-import { expect, test, webkit } from "@playwright/test";
+import { expect, test, webkit } from "./fixtures";
 import type { Sequence } from "../spec/soak-gen";
 import { runChromium } from "./soak-run";
 

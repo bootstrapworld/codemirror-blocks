@@ -1,5 +1,5 @@
 // Screenshots of this package's Scheme blocks for the look comparison with the existing editor (scheme-cm5.png: see cm5-ref.e2e.ts).
-import { test } from "@playwright/test";
+import { test } from "./fixtures";
 import { SAMPLE, STATES } from "./scheme-sample";
 import { outPath } from "./out";
 

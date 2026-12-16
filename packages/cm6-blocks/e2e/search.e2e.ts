@@ -1,5 +1,5 @@
 // Eighth round, step 1: search with real key presses in Chromium, in each language.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const SRC: Record<string, string> = {

@@ -1,5 +1,5 @@
 // Sixth round, step 2 in real Chromium: collapse and expand with real keys; the inside of a collapsed block is not drawn and not reachable.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const SMALL: Record<string, string> = {

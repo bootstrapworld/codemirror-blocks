@@ -1,6 +1,6 @@
 // Ninth round, step 1: auto-scroll while dragging, in Chromium, on a long document: a block (and a toolbar template) is dragged from the top
 // to a gap that starts off screen at the bottom, and back; with the mouse and with a finger (touch emulation, CDP touches, long press).
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const N = 150; // (a JavaScript statement is about 80 px tall in the demo: 150 of them are 12,000 px, 11 s of scrolling at full speed)

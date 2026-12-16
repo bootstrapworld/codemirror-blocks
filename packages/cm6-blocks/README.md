@@ -218,6 +218,13 @@ npx playwright test -c packages/cm6-blocks/e2e/playwright.config.ts <name>   # o
 `CMB6_PORT` changes the port the e2e server uses (default 8177). The e2e tests
 build the demo first.
 
+Specs import `test` and `expect` from `./fixtures` (`../fixtures` in `ported/`), not from
+`@playwright/test`, so that they can be counted. With `CMB6_COVERAGE=1` the demo
+is built unminified and instrumented (`scripts/build-coverage.js`) and the
+counts go to `.coverage/e2e/`; `npm run coverage:merge` adds them to jest's
+(run jest with `--coverage` first, or `npm run coverage` for all three steps).
+That instrumented `demo/demo.js` stays until the next build.
+
 ### The soak
 
 A soak runs random sequences of edits and keys on random programs and checks

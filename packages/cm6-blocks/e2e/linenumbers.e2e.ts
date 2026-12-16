@@ -1,5 +1,5 @@
 // Line numbers (CodeMirror 6's own `lineNumbers()`, on in the demo): each gutter element must sit beside the first block of its line, in block mode and in text mode, for a multi-line block, a collapsed block, a comment and an open top-level edit.
-import { test, expect, Page } from "@playwright/test";
+import { test, expect, Page } from "./fixtures";
 import { outPath } from "./out";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */

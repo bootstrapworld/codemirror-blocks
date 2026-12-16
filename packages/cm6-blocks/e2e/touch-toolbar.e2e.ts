@@ -1,6 +1,6 @@
 // Eighth round, step 4: a finger dragging a template out of the toolbar, in Chromium with a touch screen (`hasTouch`, a phone-sized mobile context),
 // driven with CDP `Input.dispatchTouchEvent` as touch.e2e.ts does. This is emulation: there is no real touch device here (see the notes).
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 test.use({

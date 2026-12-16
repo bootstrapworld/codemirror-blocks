@@ -1,5 +1,5 @@
 // Twentieth round: Shift-Ctrl-] edits a top-level comment block, and the comment attached to a block.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const src = async (page: any) =>

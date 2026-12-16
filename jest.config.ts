@@ -176,6 +176,10 @@ export default {
     // (the reader taken from wescheme-js: code that is not ours, tested by
     // wescheme-js, and it is not to count for or against our number)
     "!packages/cm6-blocks/src/wescheme-reader/**",
+    // (lezer-generator output: the term ids of a grammar, constants that
+    // nothing imports at runtime. parser.ts, generated too, is counted: the
+    // editor runs it)
+    "!**/parser.terms.ts",
   ],
 
   // The directory where Jest should output its coverage files

@@ -1,6 +1,6 @@
 // PORTED from packages/codemirror-blocks/e2e/drop-target-scroll.e2e.ts: only the import changed (to ../compat/helpers); see doc/experiments/cm6-direct-tree.md, thirteenth round.
 // EDITED (documented, second round D): the labels `f expression`, `g,` are the table's `call to f `, `symbol g`
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "../fixtures";
 import { block, openInBlockMode } from "../compat/helpers";
 
 /**

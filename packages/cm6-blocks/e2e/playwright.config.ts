@@ -29,8 +29,12 @@ export default defineConfig({
       : {}),
   },
   webServer: {
-    command:
-      "npm run build:min --silent -w @bootstrapworld/cm6-blocks && node serve.js",
+    // (CMB6_COVERAGE=1: an instrumented bundle, and the tests count what ran; see e2e/fixtures.ts)
+    command: `${
+      process.env.CMB6_COVERAGE
+        ? "node ../scripts/build-coverage.js"
+        : "npm run build:min --silent -w @bootstrapworld/cm6-blocks"
+    } && node serve.js`,
     url: `http://127.0.0.1:${port}/index.html`,
     reuseExistingServer: false,
     timeout: 60000,

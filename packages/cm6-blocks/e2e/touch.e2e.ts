@@ -1,6 +1,6 @@
 // Fifth round, step 6: touch, in Chromium with a touch screen (`hasTouch`, a phone-sized mobile context). The drag is driven with CDP
 // `Input.dispatchTouchEvent` (Playwright's touchscreen can only tap). One language (JavaScript), plus the page's own scrolling.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 test.use({

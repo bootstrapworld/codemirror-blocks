@@ -1,5 +1,5 @@
 // Forty-fifth round: text typed on a line with no block text is written AT the cursor (the three probes), not next to a neighbour.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 for (const lang of ["scheme", "javascript", "python"]) {

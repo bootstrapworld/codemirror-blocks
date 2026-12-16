@@ -1,7 +1,7 @@
 // PORTED from packages/codemirror-blocks/e2e/undo-focus.e2e.ts: only the import changed (to ../compat/helpers); see doc/experiments/cm6-direct-tree.md, ninth round.
 // EDITED (documented, second round D): the labels `f expression`, `g,` are the table's `a f expression `, `symbol g`
 // edited (thirty-third round): a symbol's label here is `x, a symbol` and a number's `9, a number` (the table's), not `symbol x` / `number 9`
-import { expect, Page, test } from "@playwright/test";
+import { expect, Page, test } from "../fixtures";
 import {
   MOD,
   expectConsistent,

@@ -1,6 +1,6 @@
 // PORTED from packages/codemirror-blocks/e2e/collapse-all-focus.e2e.ts: only the import changed (to ../compat/helpers); see doc/experiments/cm6-direct-tree.md, thirteenth round.
 // EDITED (documented, second round D): the labels `f expression`, `g,` are the table's `a f expression `, `symbol g`
-import { expect, test, Page } from "@playwright/test";
+import { expect, test, Page } from "../fixtures";
 import { openInBlockMode } from "../compat/helpers";
 
 // Shift-Left collapses every block and puts focus on the root of the block that

@@ -1,5 +1,5 @@
 // PORTED from packages/codemirror-blocks/e2e/motion-sequences.e2e.ts: only the import changed (to ../compat/helpers); see doc/experiments/cm6-direct-tree.md, thirteenth round.
-import { expect, Page, test } from "@playwright/test";
+import { expect, Page, test } from "../fixtures";
 import { openDemo, snapshot } from "../compat/helpers";
 
 /**

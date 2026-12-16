@@ -6,7 +6,7 @@ import {
   type CDPSession,
   type Locator,
   type Page,
-} from "@playwright/test";
+} from "../fixtures";
 import {
   block,
   center,

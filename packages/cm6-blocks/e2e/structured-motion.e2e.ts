@@ -1,6 +1,6 @@
 // Stage C of doc/experiments/cm6-plain-mode.md in Chromium: the structural keys of structured mode move the selection by node, and the
 // ordinary arrows still move the caret by character.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 test("structured mode: structural keys select nodes, plain arrows move the caret", async ({

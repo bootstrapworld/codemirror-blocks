@@ -1,7 +1,7 @@
 // PORTED from packages/codemirror-blocks/e2e/delete-undo.e2e.ts: only the import changed (to ../compat/helpers); see doc/experiments/cm6-direct-tree.md, thirteenth round.
 // edited (thirty-third round): `show expression` is `a show expression ` here
 // EDITED (documented, second round D): the labels `f expression`, `g,` are the table's `a f expression `, `symbol g`
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../fixtures";
 import {
   MOD,
   block,

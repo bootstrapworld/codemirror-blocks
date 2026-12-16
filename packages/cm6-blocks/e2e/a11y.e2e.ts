@@ -1,7 +1,7 @@
 // Fifth round, step 5: what Chromium's accessibility tree says of the blocks, after an insert, a delete, a selection and an undo, and
 // what focus events the editor's focus restore makes. Evidence about the tree and about events; NOT about a real screen reader.
 // Writes e2e/out/a11y-results.json and e2e/out/a11y-outline-<lang>.txt (the outline of the first snapshot).
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import * as fs from "fs";
 import { outPath } from "./out";
 

@@ -1,5 +1,5 @@
 // Eighteenth round: edit boxes refuse text that does not parse (the old editor's rule), with real keys in Chromium.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const START: Record<string, string> = {

@@ -8,6 +8,7 @@ import {
   weschemeTable as englishTable,
   weschemeEs,
 } from "../src";
+import { translateError } from "../src/spanish";
 import {
   explainError,
   lezerLanguage,
@@ -243,5 +244,67 @@ describe("one table, two spoken languages", () => {
     expect(en.roots().map(shape)).toEqual(es.roots().map(shape));
     en.destroy();
     es.destroy();
+  });
+});
+
+describe("each sentence the reader and the bracket check can say has a Spanish one", () => {
+  test.each([
+    [
+      "read: expected a ] to close [",
+      "lectura: se esperaba un ] para cerrar [",
+    ],
+    ["read: unexpected `)'", "lectura: ) inesperado"],
+    ["read: expected a closing '|'", "lectura: se esperaba un '|' de cierre"],
+    [
+      "read: unknown escape sequence \\q in string",
+      "lectura: secuencia de escape desconocida \\q en la cadena",
+    ],
+    [
+      "read: no hex digit following \\x in string",
+      "lectura: falta un dígito hexadecimal después de \\x en la cadena",
+    ],
+    [
+      "read: Unexpected EOF when reading a multiline comment",
+      "lectura: fin de archivo inesperado al leer un comentario de varias líneas",
+    ],
+    [
+      "read: expected a commented-out element for `#;' (found end-of-file)",
+      "lectura: se esperaba un elemento comentado para `#;' (se encontró el fin del archivo)",
+    ],
+    [
+      "read: expected an element for quoting ' (found end-of-file)",
+      "lectura: se esperaba un elemento para citar ' (se encontró el fin del archivo)",
+    ],
+    [
+      "read: expected an element for quasiquoting ` (found end-of-file)",
+      "lectura: se esperaba un elemento para cuasicitar ` (se encontró el fin del archivo)",
+    ],
+    [
+      "read: expected an element for unquoting , (found end-of-file)",
+      "lectura: se esperaba un elemento para descitar , (se encontró el fin del archivo)",
+    ],
+    [
+      'Missing "|#" to close the comment at line 1, column 3',
+      'Falta "|#" para cerrar el comentario en la línea 1, columna 3',
+    ],
+    [
+      "Missing the closing quote of the string at line 2, column 1",
+      "Falta la comilla de cierre de la cadena en la línea 2, columna 1",
+    ],
+    [
+      'Unexpected ")" at line 1, column 2: no bracket is open',
+      '")" inesperado en la línea 1, columna 2: no hay ningún paréntesis abierto',
+    ],
+    [
+      'Unexpected "]" at line 1, column 3: ")" is needed to close the "(" at line 1, column 1',
+      '"]" inesperado en la línea 1, columna 3: se necesita ")" para cerrar el "(" en la línea 1, columna 1',
+    ],
+    [
+      'Missing ")" to close the "(" at line 1, column 1',
+      'Falta ")" para cerrar el "(" en la línea 1, columna 1',
+    ],
+    ["a sentence it does not know", "a sentence it does not know"],
+  ])("%j", (english, spanish) => {
+    expect(translateError(english)).toBe(spanish);
   });
 });

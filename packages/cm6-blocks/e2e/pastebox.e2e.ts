@@ -1,5 +1,5 @@
 // Twentieth round: a real paste that does not parse opens a red box with the message visible under it.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const MOD = process.platform === "darwin" ? "Meta" : "Control";

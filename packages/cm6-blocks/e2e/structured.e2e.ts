@@ -1,6 +1,6 @@
 // Stage B of doc/experiments/cm6-plain-mode.md in Chromium: in structured mode the breadcrumb follows the caret and the live region
 // announces a move to a node of another kind (once), and says nothing while typing.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 test("structured mode: breadcrumb and caret announcements", async ({
