@@ -1,7 +1,7 @@
 /*
  * The speech panel (demo only): the latest thing a screen reader is GIVEN, with or without one running: the name and state of
  * the element that got the focus, or the text last written into a live region (the editor's announcements). A screen reader words roles and
- * positions in its own way, and may drop or reorder some of this: the panel shows the page's side. It only listens.
+ * positions in its own way, and may drop or reorder some of this: the panel shows the page's side. It only listens, and fades away 10 s after the latest thing.
  */
 export function mountSpeechPanel(host: HTMLElement = document.body): void {
   const box = document.createElement("div");
@@ -16,12 +16,29 @@ export function mountSpeechPanel(host: HTMLElement = document.body): void {
   const said = document.createElement("div");
   box.append(title, said);
   host.append(box);
+  // (out of the way until there is something to show, and again 10 s after the latest thing)
+  box.style.opacity = "0";
+  box.style.visibility = "hidden";
+  box.style.transition = "opacity 0.6s, visibility 0s 0.6s";
+  let timer = 0;
+  const appear = (): void => {
+    clearTimeout(timer);
+    box.style.transition = "none";
+    box.style.opacity = "1";
+    box.style.visibility = "visible";
+    timer = window.setTimeout(() => {
+      box.style.transition = "opacity 0.6s, visibility 0s 0.6s";
+      box.style.opacity = "0";
+      box.style.visibility = "hidden";
+    }, 10000);
+  };
 
   /** white: the focused element; yellow: an announcement */
   const show = (kind: "focus" | "announcement", text: string): void => {
     said.dataset.kind = kind;
     said.textContent = text;
     said.style.color = kind === "focus" ? "#fff" : "#ffd479";
+    appear();
   };
 
   const nameOf = (e: Element): string => {
