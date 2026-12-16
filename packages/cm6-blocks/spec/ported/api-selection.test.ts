@@ -32,35 +32,6 @@ beforeEach(() => {
 });
 afterEach(teardown);
 
-describe("things the editor does not support", () => {
-  // SKIPPED (D): by decision (user, 2026-11-23): the CM5 API is not supported; the CM6 equivalent is `@lezer/highlight`'s `highlightTree`; `runMode` is left out (test: none: a library function, not this editor's, spec/cm6-api.test.ts)
-  // first error (sweep): Error: expect(received).toThrow(expected)
-  it.skip("runMode is refused in both modes", () => {
-    expect(() => cmb.runMode()).toThrow("runMode is not supported");
-    cmb.setBlockMode(false);
-    expect(() => cmb.runMode()).toThrow("runMode is not supported");
-  });
-});
-
-describe("marking text", () => {
-  // SKIPPED (D): by decision (user, 2026-11-23): the CM5 API is not supported; the CM6 equivalent is a `Decoration.mark` in an extension (test: decorations of the page: a mark on exactly one block's range styles that block, spec/cm6-api.test.ts)
-  // first error (sweep): Error: expect(received).toThrow(expected)
-  it.skip("only on a block, and only with the options a block supports", () => {
-    allowConsoleErrors(); // the refusals are logged
-    // 0:1 to 0:4 is "+ 1", which is not a block
-    expect(() => cmb.markText(pos(0, 1), pos(0, 4))).toThrow(/no AST node at/);
-    expect(() =>
-      cmb.markText(pos(0, 0), pos(0, 7), { readOnly: true })
-    ).toThrow('option "readOnly" is not supported in block mode');
-    const mark = cmb.markText(pos(0, 0), pos(0, 7), {
-      className: "flagged",
-      title: "a note",
-    });
-    expect(mark.options).toEqual({ className: "flagged", title: "a note" });
-    expect(cmb.findMarks(pos(0, 0), pos(0, 7))).toContain(mark);
-  });
-});
-
 describe("selecting a block", () => {
   it("makes the block the only selection, not one of two with the cursor", () => {
     // the cursor is at the end of the document; selecting a block used to
@@ -106,58 +77,6 @@ describe("selecting a block", () => {
       { anchor: pos(2, 0), head: pos(2, 7) },
     ]);
     expect(selected(cmb)).toEqual(["(- 3 4)"]);
-  });
-});
-
-describe("extending a selection", () => {
-  beforeEach(() => {
-    cmb.setValue("(+ 1 2)\n\n(- 3 4)");
-    cmb.setSelection(pos(0, 0), pos(0, 7));
-    // a second range, which CodeMirror needs the extension to cope with
-    cmb.addSelection(pos(2, 7));
-  });
-
-  // SKIPPED (D): by decision (user, 2026-11-23): the CM5 API is not supported; the CM6 equivalent is `ed.dispatch({selection: EditorSelection.range(anchor, head)})` (test: the selection is offsets: extending, replacing and reading it (extendSelection, replaceRange, replaceSelection, somethingSelected), spec/cm6-api.test.ts)
-
-  // first error (sweep): Error: expect(received).toHaveLength(expected)
-  it.skip("extendSelection moves the head to a block boundary, without failing", () => {
-    // it once threw a TypeError from inside CodeMirror whenever the selection
-    // had more than one range
-    expect(cmb.listSelections()).toHaveLength(2);
-    cmb.extendSelection(pos(2, 7));
-    expect(ranges(cmb)).toEqual([{ anchor: pos(2, 7), head: pos(2, 7) }]);
-  });
-
-  // SKIPPED (D): by decision (user, 2026-11-23): the CM5 API is not supported; the CM6 equivalent is `ed.dispatch({selection: EditorSelection.range(anchor, head)})` (test: the selection is offsets: extending, replacing and reading it (extendSelection, replaceRange, replaceSelection, somethingSelected), spec/cm6-api.test.ts)
-
-  // first error (sweep): Error: expect(received).toThrow(expected)
-  it.skip("extendSelection refuses to end in the middle of a block", () => {
-    allowConsoleErrors();
-    expect(() => cmb.extendSelection(pos(2, 3))).toThrow(
-      /partially covers a node/
-    );
-  });
-
-  // SKIPPED (D): by decision (user, 2026-11-23): the CM5 API is not supported; the CM6 equivalent is `ed.dispatch({selection: EditorSelection.range(anchor, head)})` (test: the selection is offsets: extending, replacing and reading it (extendSelection, replaceRange, replaceSelection, somethingSelected), spec/cm6-api.test.ts)
-
-  // first error (sweep): TypeError: cmb.extendSelections is not a function
-  it.skip("extendSelections and extendSelectionsBy do the same", () => {
-    cmb.extendSelections([pos(2, 7)]);
-    expect(ranges(cmb)).toEqual([{ anchor: pos(2, 7), head: pos(2, 7) }]);
-
-    cmb.setSelection(pos(0, 0), pos(0, 7));
-    cmb.addSelection(pos(2, 7));
-    cmb.extendSelectionsBy(() => pos(2, 7));
-    expect(ranges(cmb)).toEqual([{ anchor: pos(2, 7), head: pos(2, 7) }]);
-
-    allowConsoleErrors();
-    cmb.setSelection(pos(0, 0), pos(0, 7));
-    expect(() => cmb.extendSelections([pos(2, 3)])).toThrow(
-      /partially covers a node/
-    );
-    expect(() => cmb.extendSelectionsBy(() => pos(2, 3))).toThrow(
-      /partially covers a node/
-    );
   });
 });
 

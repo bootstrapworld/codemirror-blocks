@@ -66,43 +66,6 @@ describe("dragging while a top-level quarantine is open", () => {
   });
 });
 
-describe("dragging one of several selected blocks", () => {
-  // (old editor) The drag carries only the block that was grabbed: the rest of the
-  // selection is neither moved nor deselected.
-  beforeEach(() => {
-    cmb = mountCMB(wescheme).cmb;
-    cmb.setValue("a b c d");
-    cmb.clearHistory();
-    select(root(0));
-    select(root(1));
-    expect(cmb.getSelectedNodes().map(String)).toEqual(["a", "b"]);
-    dragOnto(elementForNode(root(0))!, elementForNode(root(3))!);
-  });
-
-  // SKIPPED (D): by decision (user, 2026-11-23): dragging any block of a selection drags the WHOLE selection (interact.ts `group`; DIFFERENT from the old editor, which moves only the grabbed block); dropping two blocks on the value `d` is then refused ("a hole takes one block"), so the text stays `a b c d`
-
-  // first error (sweep): Error: expect(received).toBe(expected) // Object.is equality
-  it.skip("moves just the block that was grabbed, onto the target", () => {
-    expect(cmb.getValue()).toBe("b c a");
-  });
-
-  // SKIPPED (D): by decision (user, 2026-11-23): dragging any block of a selection drags the WHOLE selection (interact.ts `group`; DIFFERENT from the old editor, which moves only the grabbed block); dropping two blocks on the value `d` is then refused ("a hole takes one block"), so the text stays `a b c d`
-
-  // first error (sweep): Error: expect(received).toBe(expected) // Object.is equality
-  it.skip("leaves the other selected block where it was, still selected", () => {
-    expect(cmb.getSelectedNodes().map(String)).toContain("b");
-    expect(texts()[0]).toBe("b");
-  });
-
-  // SKIPPED (D): by decision (user, 2026-11-23): dragging any block of a selection drags the WHOLE selection (interact.ts `group`; DIFFERENT from the old editor, which moves only the grabbed block); dropping two blocks on the value `d` is then refused ("a hole takes one block"), so the text stays `a b c d`
-
-  // first error (sweep): Error: expect(received).toBe(expected) // Object.is equality
-  it.skip("is one undo step", () => {
-    undo();
-    expect(cmb.getValue()).toBe("a b c d");
-  });
-});
-
 describe("undo after switching modes", () => {
   beforeEach(() => {
     cmb = mountCMB(wescheme).cmb;
@@ -205,45 +168,6 @@ describe("unmounting the editor", () => {
   });
 });
 
-describe("mounting again with a different language", () => {
-  // SKIPPED (D): by decision: an editor is mounted once per language here
-  // first error (sweep): Error: expect(received).toBeGreaterThan(expected)
-  it.skip("shows only the new language's blocks and toolbar", () => {
-    cmb = mountCMB(wescheme).cmb;
-    cmb.setValue("(f x y)");
-    expect(document.querySelectorAll(".Primitive").length).toBeGreaterThan(0);
-    teardown();
-
-    cmb = mountCMB(lambda).cmb;
-    cmb.setValue("1 + 2");
-    expect(cmb.getAst().language.id).toBe("lambda");
-    expect(texts()).toEqual(["1 + 2"]);
-    expect([...cmb.getAst().descendants()].map((n) => n.type)).toEqual([
-      "prog",
-      "binaryOperation",
-      "literal",
-      "literal",
-    ]);
-    expect(document.querySelector(".blocks-functionApp")).toBeNull();
-    expect(document.querySelectorAll(".Primitive")).toHaveLength(0);
-  });
-
-  // SKIPPED (D): by decision: an editor is mounted once per language here
-
-  // first error (sweep): TypeError: Cannot read properties of undefined (reading 'id')
-  it.skip("goes back to the first language with nothing left over", () => {
-    cmb = mountCMB(lambda).cmb;
-    cmb.setValue("1 + 2");
-    teardown();
-    cmb = mountCMB(wescheme).cmb;
-    cmb.setValue("(f x y)");
-    expect(cmb.getAst().language.id).toBe("wescheme");
-    expect(texts()).toEqual(["(f x y)"]);
-    expect(document.querySelector(".blocks-binaryOperation")).toBeNull();
-    expect(document.querySelectorAll(".Primitive").length).toBeGreaterThan(0);
-  });
-});
-
 describe("adding text through the API after a commented form", () => {
   it("is allowed at the end of the comment", () => {
     cmb = mountCMB(wescheme).cmb;
@@ -256,17 +180,6 @@ describe("adding text through the API after a commented form", () => {
 describe("the lambda program block", () => {
   beforeEach(() => {
     cmb = mountCMB(lambda).cmb;
-  });
-
-  // SKIPPED (N): the old lambda language's program block (a root that spans the whole program) is not in this editor: the block ends at 6, not 16
-
-  // first error (sweep): Error: expect(received).toEqual(expected) // deep equality
-  it.skip("spans everything it holds, so that it gets a block and its children fit inside", () => {
-    cmb.setValue("lambda (x) x + 1");
-    const [prog] = cmb.getAst().rootNodes;
-    expect(prog.from).toEqual({ line: 0, ch: 0 });
-    expect(prog.to).toEqual({ line: 0, ch: 16 });
-    expect(texts()).toEqual(["lambda (x) x + 1"]);
   });
 
   it("lets the API add text at the end, where the last child ends too", () => {

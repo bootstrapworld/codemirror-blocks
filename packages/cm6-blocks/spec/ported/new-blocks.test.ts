@@ -2,14 +2,11 @@
 // @ts-nocheck
 // PORTED from packages/codemirror-blocks/spec/new-blocks-test.ts: only the imports changed (to ../compat/*); see doc/experiments/cm6-direct-tree.md, ninth round.
 // REPLACEMENT: class N/I: block mode on/off is tested by spec/cm6-api.test.ts ('block mode on and off'); the top-level typing cases by spec/toplevel.test.ts
-import CodeMirror from "../compat/codemirror";
-import { act } from "../compat/testing-library";
+
 import { AST, ASTNode } from "../compat/test-utils";
 import type { API } from "../compat/test-utils";
 import wescheme from "../compat/wescheme";
 import { FunctionAppNode } from "../compat/internals";
-import { AppStore } from "../compat/internals";
-import * as actions from "../compat/actions";
 
 import {
   teardown,
@@ -20,20 +17,15 @@ import {
   isNodeEditable,
   blur,
 } from "../compat/test-utils";
-import { Pos } from "../compat/internals";
+
 import { setEditableText } from "../compat/editing";
 
 describe("The CodeMirrorBlocks Class", function () {
   let cmb!: API;
-  let store!: AppStore;
-  const setQuarantine = (start: Pos, end: Pos, text: string) =>
-    act(() => {
-      store.dispatch(actions.setQuarantine(start, end, text));
-    });
+
   beforeEach(() => {
     const mounted = mountCMB(wescheme);
     cmb = mounted.cmb;
-    store = mounted.store;
   });
 
   afterEach(function () {
@@ -57,77 +49,6 @@ describe("The CodeMirrorBlocks Class", function () {
     beforeEach(async function () {
       cmb.setValue("11");
       literal = cmb.getAst().rootNodes[0];
-    });
-
-    describe("when dealing with top-level input,", function () {
-      beforeEach(async function () {
-        cmb.setValue("42\n11");
-      });
-      // SKIPPED (I): not built / not in the compat layer: store.dispatch(actions.setQuarantine(...)) (a quarantine is a redux state of the old editor)
-      // first error (sweep): Error: not in the compat layer: store.dispatch(actions.setQuarantine(...)) (a quarantine is a redux state of the old editor)
-      it.skip("typing at the end of a line", async function () {
-        act(() => {
-          setQuarantine(
-            {
-              line: 0,
-              ch: 2,
-              sticky: "before",
-              xRel: 400,
-            } as CodeMirror.Position,
-            {
-              line: 0,
-              ch: 2,
-              sticky: "before",
-              xRel: 400,
-            } as CodeMirror.Position,
-            "9"
-          );
-        });
-        keyDown("Enter");
-        expect(cmb.getValue()).toEqual("42\n9\n11");
-      });
-      // SKIPPED (I): not built / not in the compat layer: store.dispatch(actions.setQuarantine(...)) (a quarantine is a redux state of the old editor)
-      // first error (sweep): Error: not in the compat layer: store.dispatch(actions.setQuarantine(...)) (a quarantine is a redux state of the old editor)
-      it.skip("typing at the beginning of a line", async function () {
-        setQuarantine(
-          { line: 0, ch: 0, xRel: 0 } as CodeMirror.Position,
-          { line: 0, ch: 0, xRel: 0 } as CodeMirror.Position,
-          "9"
-        );
-        keyDown("Enter");
-        expect(cmb.getValue()).toEqual("9\n42\n11");
-      });
-      // SKIPPED (I): not built / not in the compat layer: store.dispatch(actions.setQuarantine(...)) (a quarantine is a redux state of the old editor)
-      // first error (sweep): Error: not in the compat layer: store.dispatch(actions.setQuarantine(...)) (a quarantine is a redux state of the old editor)
-      it.skip("typing between two blocks on a line", async function () {
-        setQuarantine(
-          { line: 0, ch: 3, xRel: 0 } as CodeMirror.Position,
-          { line: 0, ch: 3, xRel: 0 } as CodeMirror.Position,
-          "9"
-        );
-        keyDown("Enter");
-        expect(cmb.getValue()).toEqual("42\n9\n11");
-      });
-
-      // TODO: figure out how to fire a paste event
-    });
-    // SKIPPED (D): `()` is an empty call here, with no invented blank for the function name; nothing to protect from deletion
-    // first error (sweep): Error: expect(received).toEqual(expected) // deep equality
-    it.skip("should not allow required blanks to be deleted", async function () {
-      cmb.setValue("()");
-      // the parser fills in the missing function name with a blank
-      expect(cmb.getAst().rootNodes.map((n) => n.toString())).toEqual([
-        "(...)",
-      ]);
-      const blank = (cmb.getAst().rootNodes[0] as FunctionAppNode).fields.func;
-      click(blank.element!);
-      expect(isNodeEditable(blank)).toBe(true);
-      keyDown("Delete");
-      // deleting the blank is a no-op
-      expect(cmb.getValue()).toBe("()");
-      expect(cmb.getAst().rootNodes.map((n) => n.toString())).toEqual([
-        "(...)",
-      ]);
     });
 
     it("should return the node being edited on ESC", async function () {

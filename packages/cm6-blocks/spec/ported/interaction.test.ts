@@ -2,7 +2,7 @@
 // @ts-nocheck
 // PORTED from packages/codemirror-blocks/spec/interaction-test.ts: only the imports changed (to ../compat/*); see doc/experiments/cm6-direct-tree.md, ninth round.
 import wescheme from "../compat/wescheme";
-import { act, fireEvent, screen } from "../compat/testing-library";
+
 import {
   cmd_ctrl,
   click,
@@ -16,14 +16,14 @@ import {
 } from "../compat/test-utils";
 import { API } from "../compat/test-utils";
 import { ASTNode } from "../compat/test-utils";
-import { AppStore } from "../src/state/store";
+
 import { typeChar } from "../compat/gestures";
 import { setEditableText } from "../compat/editing";
 
 let cmb: API;
-let store: AppStore;
+
 beforeEach(() => {
-  ({ cmb, store } = mountCMB(wescheme));
+  ({ cmb } = mountCMB(wescheme));
 });
 afterEach(teardown);
 
@@ -45,18 +45,6 @@ describe("clicking", () => {
   it("an expression does not", () => {
     click(root(0));
     expect(isNodeEditable(root(0))).toBe(false);
-  });
-
-  // SKIPPED (M): the old toolbar of primitives (`.Primitive`, search box); this editor draws no toolbar of its own, a page makes one
-
-  // first error (sweep): TypeError: Cannot read properties of undefined (reading 'element')
-  it.skip("a block in the toolbar neither edits it nor touches the document", () => {
-    const sqrt = [...document.querySelectorAll(".Primitive")].find(
-      (el) => el.textContent === "sqrt"
-    )!;
-    click(sqrt);
-    expect(cmb.getValue()).toBe("(f x y)\n42");
-    expect(cmb.getSelectedNodes()).toEqual([]);
   });
 
   it("empty editor space leaves the editor usable", () => {
@@ -109,20 +97,6 @@ describe("collapsing", () => {
     expect(expanded(cmb.getAst().rootNodes[0])).toBe("false");
   });
 
-  // SKIPPED (I): reads the redux store (`store.getState()`)
-
-  // first error (sweep): TypeError: store.getState is not a function
-  it.skip("is forgotten for a node that is deleted", () => {
-    cmb.setValue("(f x)\n(g y)");
-    doubleClick(root(0));
-    const id = root(0).id;
-    expect(store.getState().collapsedList).toContain(id);
-    mouseDown(root(0));
-    keyDown(" ", {}, root(0));
-    keyDown("Delete", {}, root(0));
-    expect(store.getState().collapsedList).not.toContain(id);
-  });
-
   it("applies to every root with Shift-Left, and is undone with Shift-Right", () => {
     cmb.setValue("(f x)\n(g y)");
     mouseDown(root(0));
@@ -156,17 +130,6 @@ describe("selection", () => {
     keyDown(" ", {}, node);
   };
 
-  // SKIPPED (I): reads the redux store (`store.getState()`)
-
-  // first error (sweep): TypeError: store.getState is not a function
-  it.skip("is dropped for a node that an edit removes", () => {
-    select(root(1));
-    expect(cmb.getSelectedNodes()).toHaveLength(1);
-    cmb.replaceRange("", { line: 1, ch: 0 }, { line: 1, ch: 2 });
-    expect(cmb.getSelectedNodes()).toEqual([]);
-    expect(store.getState().selections).toEqual([]);
-  });
-
   it("is kept for nodes an edit leaves alone", () => {
     select(root(0));
     const before = cmb.getSelectedNodes().map((n) => n.toString());
@@ -189,71 +152,6 @@ describe("selection", () => {
     keyDown("Delete", {}, root(1));
     keyDown("Z", cmd_ctrl);
     expect(cmb.getSelectedNodes()).toEqual([]);
-  });
-});
-
-describe("moving focus between the editor and the toolbar", () => {
-  const search = () =>
-    screen.getByPlaceholderText("Search functions") as HTMLInputElement;
-  const primitive = (name: string) =>
-    [...document.querySelectorAll(".Primitive")].find(
-      (el) => el.textContent === name
-    ) as HTMLElement;
-
-  beforeEach(() => {
-    cmb.setValue("(f x)");
-  });
-
-  // SKIPPED (M): the old toolbar of primitives (`.Primitive`, search box); this editor draws no toolbar of its own, a page makes one
-
-  // first error (sweep): TestingLibraryElementError: Unable to find an element with the placeholder text of: Search functions
-  it.skip("Shift-Tab goes to the search box", () => {
-    mouseDown(root());
-    keyDown("Tab", { shiftKey: true }, root());
-    expect(document.activeElement).toBe(search());
-  });
-
-  // SKIPPED (M): the old toolbar of primitives (`.Primitive`, search box); this editor draws no toolbar of its own, a page makes one
-
-  // first error (sweep): TestingLibraryElementError: Unable to find an element with the placeholder text of: Search functions
-  it.skip("Down from the search box focuses the first block, and Down again moves on", () => {
-    act(() => search().focus());
-    fireEvent.keyDown(search(), { key: "ArrowDown", keyCode: 40 });
-    const [first, second] = [...document.querySelectorAll(".Primitive")];
-    expect(document.activeElement).toBe(first);
-    keyDown("ArrowDown", {}, first);
-    expect(document.activeElement).toBe(second);
-    keyDown("ArrowUp", {}, second);
-    expect(document.activeElement).toBe(first);
-  });
-
-  // SKIPPED (M): the old toolbar of primitives (`.Primitive`, search box); this editor draws no toolbar of its own, a page makes one
-
-  // first error (sweep): TypeError: Cannot read properties of undefined (reading 'focus')
-  it.skip("Escape in the list returns to the search box", () => {
-    act(() => primitive("sqrt").focus());
-    keyDown("Escape", {}, primitive("sqrt"));
-    expect(document.activeElement).toBe(search());
-  });
-
-  // SKIPPED (M): the old toolbar of primitives (`.Primitive`, search box); this editor draws no toolbar of its own, a page makes one
-
-  // first error (sweep): TestingLibraryElementError: Unable to find an element with the placeholder text of: Search functions
-  it.skip("typing in the search box filters the blocks", () => {
-    fireEvent.change(search(), { target: { value: "sqr" } });
-    const names = [...document.querySelectorAll(".Primitive")].map(
-      (el) => el.textContent
-    );
-    expect(names.length).toBeGreaterThan(0);
-    expect(names.every((n) => n!.includes("sqr"))).toBe(true);
-  });
-
-  // SKIPPED (M): the old toolbar of primitives (`.Primitive`, search box); this editor draws no toolbar of its own, a page makes one
-
-  // first error (sweep): TestingLibraryElementError: Unable to find an element with the placeholder text of: Search functions
-  it.skip("the toolbar is not reachable in text mode", () => {
-    cmb.setBlockMode(false);
-    expect(search()).toBeDisabled();
   });
 });
 

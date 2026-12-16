@@ -59,38 +59,6 @@ describe("a change through the API, while a block has keyboard focus", () => {
       elementForNode(cmb.getAst().getNodeByIdOrThrow(id))
     );
   });
-
-  // SKIPPED (D): by decision (user, 2026-11-23): the CM5 API is not supported; the CM6 equivalent is `ed.dispatch({changes: {from: 0, to: doc.length, insert}})` (test: a change from code, while a block has keyboard focus, spec/cm6-api.test.ts)
-
-  // first error (sweep): Error: expect(received).toBe(expected) // Object.is equality
-  it.skip("setValue that keeps the block leaves focus on it", async () => {
-    const id = await focusInSecondRoot();
-    cmb.setValue("(a bb c)\n(+ 1 2 3)");
-    await frames();
-    expect(cmb.getFocusedNode()?.id).toBe(id);
-    expect(document.activeElement).toBe(
-      elementForNode(cmb.getAst().getNodeByIdOrThrow(id))
-    );
-  });
-
-  // SKIPPED (D): by decision (user, 2026-11-23): the CM5 API is not supported; the CM6 equivalent is `ed.dispatch({changes: {from: 0, to: doc.length, insert}})` (test: a change from code, while a block has keyboard focus, spec/cm6-api.test.ts)
-
-  // first error (sweep): TypeError: Cannot read properties of undefined (reading 'has')
-  it.skip("setValue that removes the block moves focus to the first root, as before", async () => {
-    await focusInSecondRoot();
-    cmb.setValue("(z)\n(y)");
-    await frames();
-    expect(cmb.getFocusedNode()).toBe(cmb.getAst().rootNodes[0]);
-  });
-
-  // SKIPPED (D): by decision (user, 2026-11-23): the CM5 API is not supported; the CM6 equivalent is `ed.dispatch({changes: {from: 0, to: doc.length, insert}})` (test: a change from code, while a block has keyboard focus, spec/cm6-api.test.ts)
-
-  // first error (sweep): Error: expect(received).toBe(expected) // Object.is equality
-  it.skip("with no block focused, focus goes to the first root, as before", async () => {
-    cmb.replaceRange("(a bb c)", { line: 0, ch: 0 }, { line: 0, ch: 5 });
-    await frames();
-    expect(cmb.getFocusedNode()?.id).toBe(cmb.getAst().rootNodes[0].id);
-  });
 });
 
 describe("a change through the API while an edit box is open on another root", () => {

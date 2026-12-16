@@ -247,18 +247,6 @@ describe("Help (Shift-Ctrl-/)", () => {
   });
 });
 
-describe("Shift-Tab", () => {
-  // SKIPPED (M): the old toolbar of primitives (`.Primitive`, search box); this editor draws no toolbar of its own, a page makes one
-  // first error (sweep): TypeError: Cannot read properties of null (reading 'contains')
-  it.skip("moves keyboard focus to the toolbar", () => {
-    cmb.setValue("42");
-    mouseDown(root());
-    keyDown("Tab", { shiftKey: true }, root());
-    const toolbar = document.querySelector(".toolbar-pane")!;
-    expect(toolbar.contains(document.activeElement)).toBe(true);
-  });
-});
-
 describe("keys that are inert", () => {
   // (the search keys, PageUp, PageDown, F3 and Ctrl-F, are in search-test)
   it("an unbound letter changes nothing", () => {

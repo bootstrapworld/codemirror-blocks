@@ -10,7 +10,7 @@ import {
 } from "../compat/test-utils";
 import { API } from "../compat/test-utils";
 import { ASTNode } from "../compat/test-utils";
-import { act } from "../compat/testing-library";
+
 import { installFakeClipboard } from "../compat/clipboard";
 
 let cmb: API;
@@ -245,40 +245,5 @@ describe("cut", () => {
     keyDown("X", cmd_ctrl, x);
     expect(cmb.getValue()).toBe("(f x y)");
     expect(clipboard.text).toBe("");
-  });
-});
-
-describe("copying from the toolbar", () => {
-  const primitive = (name: string) =>
-    [...document.querySelectorAll(".Primitive")].find(
-      (el) => el.textContent === name
-    ) as HTMLElement;
-
-  // SKIPPED (M): the old toolbar of primitives (`.Primitive`, search box); this editor draws no toolbar of its own, a page makes one
-
-  // first error (sweep): TypeError: Cannot read properties of undefined (reading 'focus')
-  it.skip("copies a primitive, ready to paste into the document", () => {
-    cmb.setValue("(f x)");
-    const sqrt = primitive("sqrt");
-    act(() => sqrt.focus());
-    keyDown("C", cmd_ctrl, sqrt);
-    expect(clipboard.text).toContain("sqrt");
-
-    const x = argsOf(root(0))[0];
-    mouseDown(x);
-    keyDown(" ", {}, x);
-    paste(x);
-    expect(cmb.getValue()).toContain("sqrt");
-  });
-
-  // SKIPPED (M): the old toolbar of primitives (`.Primitive`, search box); this editor draws no toolbar of its own, a page makes one
-
-  // first error (sweep): TypeError: Cannot read properties of undefined (reading 'focus')
-  it.skip("doesn't change the document", () => {
-    cmb.setValue("(f x)");
-    const sqrt = primitive("sqrt");
-    act(() => sqrt.focus());
-    keyDown("C", cmd_ctrl, sqrt);
-    expect(cmb.getValue()).toBe("(f x)");
   });
 });
