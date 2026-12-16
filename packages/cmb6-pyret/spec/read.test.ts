@@ -176,3 +176,89 @@ describe("the Pyret reader", () => {
     });
   });
 });
+
+describe("the Pyret reader, the rarer forms", () => {
+  test.each([
+    [
+      "type Id<T> = List<T>",
+      "(TypeDef Name:Id (TyParams Name:T) (AnnApp AnnName:List AnnName:T))",
+    ],
+    ["newtype Foo as FooT", "(NewType Name:Foo Name:FooT)"],
+    ["shadow x = 1", "(Let (Binding Shadow:shadow Name:x) Number:1)"],
+    ["var x = 1", "(Var (Binding Name:x) Number:1)"],
+    ["rec f = 2", "(Rec (Binding Name:f) Number:2)"],
+    ["x := 1", "(Assign Name:x Number:1)"],
+    [
+      "{a; b;} = t",
+      "(Let (TupleBinding (Binding Name:a) (Binding Name:b)) Name:t)",
+    ],
+    [
+      "{a; b} as c = t",
+      "(Let (TupleBinding (Binding Name:a) (Binding Name:b) (Binding Name:c)) Name:t)",
+    ],
+    [
+      "f :: (Number, String -> Boolean)",
+      "(Contract Name:f (AnnArrow AnnName:Number AnnName:String AnnName:Boolean))",
+    ],
+    ["f :: -> Number", "(Contract Name:f (AnnArrow AnnName:Number))"],
+    ["a is%(f) b", "(Test Name:a CheckOp:is (Refine Name:f) Name:b)"],
+    ["a is b because c", "(Test Name:a CheckOp:is Name:b (Because Name:c))"],
+    [
+      "f() does-not-raise",
+      "(Test (App Name:f ArgList:()) CheckOp:does-not-raise)",
+    ],
+    [
+      "fun f<A, B>(x :: A): x end",
+      "(Fun Name:f (TyParams Name:A Name:B) (ParamList (Binding Name:x AnnName:A)) (Block Name:x))",
+    ],
+    [
+      "x :: {a :: Number, b :: String} = o",
+      "(Let (Binding Name:x (AnnRecord (AnnField Prop:a AnnName:Number) (AnnField Prop:b AnnName:String))) Name:o)",
+    ],
+    [
+      "x :: {Number; String;} = o",
+      "(Let (Binding Name:x (AnnTuple AnnName:Number AnnName:String)) Name:o)",
+    ],
+    ["x :: M.T = 1", "(Let (Binding Name:x AnnDot:M.T) Number:1)"],
+    [
+      "x :: Number%(pos) = 1",
+      "(Let (Binding Name:x (AnnPred AnnName:Number Name:pos)) Number:1)",
+    ],
+    [
+      "{ref a :: Number: 1}",
+      "(Object (RefField Prop:a AnnName:Number Number:1))",
+    ],
+    [
+      "data D: a sharing: method m(self): 1 end where: 1 is 1 end",
+      "(Data Name:D (Variant Name:a) (Sharing (MethodField Prop:m (ParamList (Binding Name:self)) (Block Number:1))) (Where (Block (Test Number:1 CheckOp:is Number:1))))",
+    ],
+    ["t.{0}", "(TupleGet Name:t Number:0)"],
+    ["o.{a: 1}", "(Extend Name:o (Field Prop:a Number:1))"],
+    ["o!{a: 1}", "(Update Name:o (Field Prop:a Number:1))"],
+    ["o!a", "(GetBang Name:o Prop:a)"],
+    ["a[0]", "(Bracket Name:a Number:0)"],
+    [
+      "f<Number, String>(1)",
+      "(App (Inst Name:f AnnName:Number AnnName:String) (ArgList Number:1))",
+    ],
+  ])("%j", (text, expected) => {
+    expect(show(text)).toBe(expected);
+    expect(pyretErrors(text)).toEqual([]);
+  });
+
+  test.each([
+    ["x = ", "the program ends where an expression was expected"],
+    ["type = 1", "expected a name, found '='"],
+    ["1 := 2", "only a name can be assigned to"],
+    ["x.y = 2", "the left of = must be a name"],
+    ["f<Number(1)", "expected > to close the type arguments"],
+    ["x :: List<Number = 1", "expected > to close the type arguments"],
+    ["fun f<A(x): x end", "expected > to close the type parameters"],
+    ["x :: 5 = 1", "expected an annotation, found '5'"],
+    ["a is% f b", "expected ( after %"],
+    ["x :: Number%p = 1", "expected ( after %"],
+  ])("%j says what is wrong", (text, message) => {
+    expect(pyretErrors(text)[0].message).toBe(message);
+    check(text);
+  });
+});
