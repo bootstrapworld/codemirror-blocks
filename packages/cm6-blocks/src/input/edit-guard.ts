@@ -6,6 +6,7 @@
 import { EditorState, type Extension } from "@codemirror/state";
 import { undo } from "@codemirror/commands";
 import type { EditorView } from "@codemirror/view";
+import { keepLanguageSkips } from "../editor/language-skips";
 
 type Active = {
   before: number;
@@ -18,7 +19,9 @@ let active: Active | null = null;
 export function editGuardFilter(errors: (s: EditorState) => number): Extension {
   return EditorState.transactionFilter.of((tr) => {
     if (!active || !tr.docChanged) return tr;
+    const forget = keepLanguageSkips(tr.startState);
     if (errors(tr.state) <= active.before) return tr;
+    forget();
     active.rejected = true;
     return [];
   });
