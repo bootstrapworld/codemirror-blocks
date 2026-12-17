@@ -145,6 +145,14 @@ describe("the same state in every mode", () => {
   });
 });
 
+describe("the collapseAll option", () => {
+  test("blocks collapsed as the editor is made are folded (soak seed 473608)", () => {
+    const ed = make("pyret", PYRET, { ...withFolding, collapseAll: true });
+    expect(folds(ed).length).toBeGreaterThanOrEqual(2);
+    expect(ed.renderer.isCollapsed(fnode(ed, "f"))).toBe(true);
+  });
+});
+
 describe("a page without CodeMirror's folding is as it was", () => {
   test("collapse and expand change no fold, and fold effects are ignored", () => {
     const ed = make("pyret", PYRET);

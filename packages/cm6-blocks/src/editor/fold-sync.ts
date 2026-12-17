@@ -21,16 +21,18 @@ import {
   foldEffect,
   foldable,
   foldedRanges,
+  foldService,
   foldState,
   unfoldEffect,
 } from "@codemirror/language";
 import {
+  Annotation,
   EditorState,
   type Extension,
   StateEffect,
   StateField,
 } from "@codemirror/state";
-import { ViewPlugin, type ViewUpdate } from "@codemirror/view";
+import { type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import type { BNode } from "../model/types";
 import { changeCollapsed, collapsedField, setCollapsed } from "./id-state";
 
@@ -113,6 +115,9 @@ const foldMap = StateField.define<ReadonlyMap<number, Range>>({
 /** the range a block was folded at, or that it no longer is */
 const noteFold = StateEffect.define<{ id: number; range: Range | null }>();
 
+/** a transaction that mends the folds to what the collapsed blocks say: its fold and unfold effects are not the page's (a user's unfold collapses nothing back) */
+const mended = Annotation.define<boolean>();
+
 const same = (a: Range, b: Range) => a.from === b.from && a.to === b.to;
 /** is there a fold of exactly this range? */
 function folded(st: EditorState, r: Range): boolean {
@@ -133,7 +138,7 @@ export function foldSync(h: FoldSyncHost): Extension {
     const out: StateEffect<unknown>[] = [];
 
     // a fold or unfold of CodeMirror's: the block collapses or expands
-    if (!tr.docChanged) {
+    if (!tr.docChanged && !tr.annotation(mended)) {
       const add: number[] = [];
       const remove: number[] = [];
       for (const e of tr.effects) {
@@ -188,7 +193,7 @@ export function foldSync(h: FoldSyncHost): Extension {
       const r = foldRangeFor(h, st, n);
       const p = r && place(r);
       if (!p) continue;
-      noted.set(id, r);
+      noted.set(id, p);
       if (!folded(st, r) && !toFold.some((x) => same(x, p))) toFold.push(p);
     }
     toFold.sort((a, b) => a.from - b.from || a.to - b.to);
@@ -213,49 +218,153 @@ export function foldSync(h: FoldSyncHost): Extension {
       if (!shared && p && !off.some((x) => same(x, p))) off.push(p);
     }
     for (const p of off) out.push(unfoldEffect.of(p));
+
+    // a cursor that this transaction puts inside a fold: CodeMirror drops that fold without an effect, so the blocks it is of expand
+    // in this transaction (the plugin below does the same a moment later for what is not seen here, such as a delete)
+    if (tr.selection) {
+      const head = tr.selection.main.head;
+      const inside = (r: Range) => r.from < head && r.to > head;
+      const dropped: Range[] = [];
+      foldedRanges(st).between(0, st.doc.length, (from, to) => {
+        const p = place({ from, to });
+        if (p && inside(p)) dropped.push(p);
+      });
+      for (const e of [...tr.effects, ...out])
+        if (e.is(foldEffect) && inside(e.value)) dropped.push(e.value);
+      if (dropped.length) {
+        const ids = new Set<number>();
+        const members = [...recorded].map(
+          ([id, r]) => [id, place(r)] as [number, Range | null]
+        );
+        for (const [id, r] of noted) members.push([id, r]);
+        for (const [id, r] of members)
+          if (r && dropped.some((d) => same(d, r))) ids.add(id);
+        const gone = [...ids].filter((id) => stays.has(id));
+        if (gone.length) {
+          for (const id of gone) out.push(noteFold.of({ id, range: null }));
+          out.push(changeCollapsed.of({ remove: gone }));
+        }
+      }
+    }
     return out.length ? { effects: out } : null;
   });
 
-  // CodeMirror drops a fold without an effect when the cursor moves into it (or the text of it is deleted): the blocks expand too
-  const silentUnfolds = ViewPlugin.fromClass(
+  // What the transaction filters and the extender above cannot see, because it is done to the state after them, is mended a moment later (never
+  // in the update itself: a view cannot be changed while it is being updated): a fold that CodeMirror drops without an effect (the cursor moves
+  // into it, its text is deleted) expands the block; a block that the reparse no longer has leaves its fold behind; a collapsed block that
+  // came to span lines, or came back with an undo, gets its fold.
+  const mend = ViewPlugin.fromClass(
     class {
+      // (a view that is given a whole new state (`setState`) has its plugins made again and sees no update: mend what that state has)
+      constructor(view: EditorView) {
+        pending.set(view, { gone: new Set(), run: () => mendNow(view) });
+        queueMicrotask(() => settleFolds(view));
+      }
       update(u: ViewUpdate) {
-        if (!u.selectionSet && !u.docChanged) return;
         if (!u.startState.field(foldState, false) || !h.ready()) return;
-        const before = foldedRanges(u.startState);
-        if (!before.size) return;
-        const after = foldedRanges(u.state);
-        const unfolded = new Set<string>();
-        for (const tr of u.transactions)
-          for (const e of tr.effects)
-            if (e.is(unfoldEffect))
-              unfolded.add(`${e.value.from}:${e.value.to}`);
-        const recorded = u.startState.field(foldMap);
-        const now = u.state.field(collapsedField);
-        const gone = new Set<number>();
-        before.between(0, u.startState.doc.length, (from, to) => {
-          if (unfolded.has(`${from}:${to}`)) return;
-          const a = u.changes.mapPos(from, 1);
-          const b = u.changes.mapPos(to, -1);
-          let kept = false;
-          after.between(a, a, (f, t) => {
-            if (f === a && t === b) kept = true;
-          });
-          if (kept || a >= b) return;
-          for (const [id, r] of recorded)
-            if (same(r, { from, to }) && now.has(id)) gone.add(id);
-        });
-        if (!gone.size) return;
-        const view = u.view;
-        // (not in the update: a view cannot be changed while it is being updated)
-        queueMicrotask(() => {
-          if (view.dom.isConnected)
-            view.dispatch({
-              effects: changeCollapsed.of({ remove: [...gone] }),
-            });
-        });
+        const unchanged =
+          !u.docChanged &&
+          u.startState.field(collapsedField) ===
+            u.state.field(collapsedField) &&
+          !u.selectionSet &&
+          // (the page's fold service came or went, as with a change of mode: the ranges the blocks fold at are other ones)
+          u.startState.facet(foldService) === u.state.facet(foldService);
+        if (unchanged) return;
+        const gone = silentlyDropped(u);
+        const first = !pending.has(u.view);
+        const job = pending.get(u.view) ?? {
+          gone: new Set<number>(),
+          run: () => mendNow(u.view),
+        };
+        for (const id of gone) job.gone.add(id);
+        pending.set(u.view, job);
+        if (first) queueMicrotask(() => settleFolds(u.view));
       }
     }
   );
-  return [foldMap, extender, silentUnfolds];
+
+  /** the ids of the collapsed blocks whose fold CodeMirror dropped in this update, with no effect to say so */
+  function silentlyDropped(u: ViewUpdate): Set<number> {
+    const gone = new Set<number>();
+    const before = foldedRanges(u.startState);
+    if (!before.size) return gone;
+    const after = foldedRanges(u.state);
+    const unfolded = new Set<string>();
+    for (const tr of u.transactions)
+      for (const e of tr.effects)
+        if (e.is(unfoldEffect)) unfolded.add(`${e.value.from}:${e.value.to}`);
+    const recorded = u.startState.field(foldMap);
+    const now = u.state.field(collapsedField);
+    before.between(0, u.startState.doc.length, (from, to) => {
+      if (unfolded.has(`${from}:${to}`)) return;
+      const a = u.changes.mapPos(from, 1);
+      const b = u.changes.mapPos(to, -1);
+      let kept = false;
+      after.between(a, a, (f, t) => {
+        if (f === a && t === b) kept = true;
+      });
+      if (kept || a >= b) return;
+      for (const [id, r] of recorded)
+        if (same(r, { from, to }) && now.has(id)) gone.add(id);
+    });
+    return gone;
+  }
+
+  function mendNow(view: EditorView): void {
+    const job = pending.get(view);
+    if (!job) return;
+    pending.delete(view);
+    if (!view.dom.isConnected) return;
+    const st = view.state;
+    if (!st.field(foldState, false) || !h.ready()) return;
+    const have = st.field(collapsedField);
+    const gone = [...job.gone].filter((id) => have.has(id));
+    if (gone.length) {
+      // (the next update mends the rest)
+      view.dispatch({ effects: changeCollapsed.of({ remove: gone }) });
+      return;
+    }
+    const recorded = st.field(foldMap);
+    const effects: StateEffect<unknown>[] = [];
+    const wanted = new Map<number, Range>();
+    for (const id of have) {
+      const n = h.resolve(st, id);
+      const r = n && foldRangeFor(h, st, n);
+      if (r) wanted.set(id, r);
+    }
+    const wantedRanges = [...wanted.values()];
+    const off: Range[] = [];
+    for (const [id, r] of recorded) {
+      if (wanted.get(id) && same(wanted.get(id) as Range, r)) continue;
+      effects.push(noteFold.of({ id, range: wanted.get(id) ?? null }));
+      if (
+        folded(st, r) &&
+        !wantedRanges.some((w) => same(w, r)) &&
+        !off.some((x) => same(x, r))
+      )
+        off.push(r);
+    }
+    const on: Range[] = [];
+    for (const [id, r] of wanted) {
+      if (!recorded.has(id)) effects.push(noteFold.of({ id, range: r }));
+      if (!folded(st, r) && !on.some((x) => same(x, r))) on.push(r);
+    }
+    on.sort((a, b) => a.from - b.from || a.to - b.to);
+    for (const r of off) effects.push(unfoldEffect.of(r));
+    for (const r of on) effects.push(foldEffect.of(r));
+    if (effects.length)
+      view.dispatch({ effects, annotations: mended.of(true) });
+  }
+  return [foldMap, extender, mend];
+}
+
+/** what waits to be mended, by view */
+const pending = new WeakMap<
+  EditorView,
+  { gone: Set<number>; run: () => void }
+>();
+
+/** mend the folds of a view now rather than a moment after its last update (the soak checks the state at once) */
+export function settleFolds(view: EditorView): void {
+  pending.get(view)?.run();
 }

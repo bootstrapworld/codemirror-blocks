@@ -1,4 +1,5 @@
 // shared by the fuzzers of the Lezer editor: the languages, a seeded random generator, and ONE random step (the fuzzer's own generator)
+import { lockedOf } from "./soak-page";
 import { perLanguage } from "./languages";
 import { redo, undo } from "@codemirror/commands";
 import { walk } from "../src/model/doc";
@@ -173,7 +174,10 @@ export function removeOracle(
     }
     expected += text.slice(at);
   }
+  // (a page that locks blocks refuses the removal of one: nothing changes, and nothing is to be compared)
+  const locked = lockedOf(ed.view.state, ed.roots()).length > 0;
   run();
+  if (locked && ed.view.state.doc.toString() === text) return;
   if (lists && norm(ed.view.state.doc.toString()) !== norm(expected)) {
     throw new Error(
       `a removal changed more than the removed blocks and the separators\nbefore: ${JSON.stringify(text)}\nafter: ${JSON.stringify(ed.view.state.doc.toString())}\nlog: ${log.join(" | ")}`

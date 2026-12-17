@@ -66,6 +66,10 @@ export interface EditorChoice {
   activityLimit: number | null;
   /** 0: the editor parses every edit incrementally (so its guards are soaked on small documents); absent: the default (small documents are parsed fresh) */
   freshParseBelow?: 0;
+  /** the page has CodeMirror's folding (so the folds and the collapsed blocks are kept the same) */
+  folding?: boolean;
+  /** the page has atomic ranges over some blocks (which lock them); the seed of where */
+  locks?: number;
 }
 /** the options a sequence had before the choice existed: the demo page has line numbers, the jsdom runner had none */
 export const defaultEditor = (engine: Engine): EditorChoice => ({
@@ -90,6 +94,20 @@ export function optionShare(): number {
 }
 /** the editor options of `seed`: from a generator of their own, so the program and the steps of a seed do not depend on them */
 export function chooseEditor(engine: Engine, seed: number): EditorChoice {
+  const base = chooseOptions(engine, seed);
+  if (engine !== "jsdom" || optionShare() === 0) return base;
+  // (the page's own additions, from a generator of their own: the choices of the seeds before them stay the same)
+  const r = mulberry32(seed * 15485863 + 11);
+  const folding = r() < 0.3;
+  const locks = r() < 0.3;
+  const lockSeed = Math.floor(r() * 1e9);
+  return {
+    ...base,
+    ...(folding ? { folding: true } : {}),
+    ...(locks ? { locks: lockSeed } : {}),
+  };
+}
+function chooseOptions(engine: Engine, seed: number): EditorChoice {
   const rnd = mulberry32(seed * 104729 + (engine === "jsdom" ? 3 : 4));
   const e = defaultEditor(engine);
   if (!(rnd() < optionShare())) return e;

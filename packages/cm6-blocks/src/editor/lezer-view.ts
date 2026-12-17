@@ -49,6 +49,13 @@ import type { SyntaxNode } from "@lezer/common";
 import { walk } from "../model/doc";
 import { aliveIds, idStateFields, setSelection } from "./id-state";
 import { foldSync } from "./fold-sync";
+import {
+  atomicLock,
+  LOCKED,
+  lockedIds,
+  touchesLocked,
+  type AtomicLockHost,
+} from "./atomic-lock";
 import { wholeNodes } from "../input/structured-motion";
 import { modeField, setMode, type Mode } from "./mode-state";
 import {
@@ -343,6 +350,8 @@ export function createBlockEditor(
     () => liveValue().roots,
     () => [view.state.field(field).decos, view.state.field(pendingField)]
   );
+  /** the editor's own atomic ranges (its blocks); one function for good, so that the lock can tell it from the page's */
+  const ownAtomic = (v: EditorView) => v.state.field(field).decos;
   /** keeps the focus in the editor when CodeMirror takes the focused block out of the page (focus-guard.ts); made once the view exists */
   let focusGuard: FocusGuard | null = null;
   /**
@@ -460,7 +469,7 @@ export function createBlockEditor(
       return [];
     }),
     EditorView.decorations.from(field, (v) => v.decos),
-    EditorView.atomicRanges.of((v) => v.state.field(field).decos),
+    EditorView.atomicRanges.of(ownAtomic),
     // (`lang`: the words a screen reader says of the blocks are the locale's, so its voice should be too)
     EditorView.editorAttributes.of((): Record<string, string> => ({
       class: table.lang ? `blocks-lang-${table.lang}` : "",
@@ -2337,6 +2346,19 @@ export function createBlockEditor(
     },
   };
 
+  const lockHost: AtomicLockHost = {
+    own: ownAtomic,
+    view: () => view ?? null,
+    roots: (s) => s.field(field).roots,
+    blocksMode: isBlockMode,
+    refuse: () => {
+      const e = structuredHost.whole as EditorInternals | undefined;
+      if (!e || !internals.has(e)) return;
+      e.sound("beep", "paste-refused");
+      e.say(LOCKED);
+    },
+  };
+
   /** what the block editor needs of a state, beside the page's own extensions (`userComp`) */
   const ownExtensions = (): Extension[] => [
     historyComp.of(history()),
@@ -2360,6 +2382,7 @@ export function createBlockEditor(
     keepRangesOrdered,
     selectWholeBlocks(structureHost(() => structuredHost.whole)),
     // (a page with CodeMirror's own folding: its folds and the collapsed blocks stay the same)
+    atomicLock(lockHost),
     foldSync({
       ...structureHost(() => structuredHost.whole),
       resolve: (s, id) => lookup(s.field(field), id) ?? undefined,
@@ -2369,6 +2392,7 @@ export function createBlockEditor(
     // (the heights are checked in text mode too: the gutter's numbers go stale there the same way)
     EditorView.updateListener.of((u) => {
       renderer.paintMarks(u.startState, u.state);
+      renderer.setLocked(lockedIds(lockHost, u.state));
       if (u.heightChanged || u.viewportChanged || u.geometryChanged)
         heights.checkLater();
     }),
@@ -2380,6 +2404,17 @@ export function createBlockEditor(
       extensions: [userComp.of(options.extensions ?? []), ...ownExtensions()],
     }),
     dispatchTransactions(trs, v) {
+      // (the history's undo and redo skip the transaction filters, so a lock is held to here: an undo that would change a locked block is refused)
+      if (
+        trs.some(
+          (t) =>
+            (t.isUserEvent("undo") || t.isUserEvent("redo")) &&
+            touchesLocked(lockHost, t)
+        )
+      ) {
+        lockHost.refuse();
+        return;
+      }
       for (const t of trs) recorder.transaction(t);
       if (trs.some((t) => t.docChanged)) settleHistoryFocus();
       const snap = trs.some((t) => t.docChanged) ? takeSnapshot() : null;
@@ -2773,7 +2808,6 @@ export function createBlockEditor(
       sayLater("Use enter to edit", 1250);
   }) as EventListener);
   summarize();
-  if (options.collapseAll) ed.collapseAll(true);
   marks();
   internals.set(whole, {
     lookup,
@@ -2783,6 +2817,9 @@ export function createBlockEditor(
     unguarded,
   });
   acceptIds(whole, byId);
+  // (after `internals`: the sync of the folds with the collapsed blocks works through them)
+  if (options.collapseAll) ed.collapseAll(true);
+  marks();
   return whole;
 }
 

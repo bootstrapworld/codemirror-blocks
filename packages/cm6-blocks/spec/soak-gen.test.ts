@@ -1,6 +1,7 @@
 // The soak runner's generator (spec/soak-gen.ts): the same seed gives the same sequence, steps are fractions, a failing list shrinks.
 import { LANGUAGES } from "./languages";
 import {
+  type EditorChoice,
   at,
   BROKEN,
   BROWSER_OPS,
@@ -205,6 +206,13 @@ describe("soak generator: long documents and wider steps (forty-sixth round)", (
   });
 });
 
+/** the choice without the page's additions (which are not in the records from before them) */
+const withoutPage = (c: EditorChoice): EditorChoice => {
+  const { folding, locks, ...rest } = c;
+  void folding;
+  void locks;
+  return rest;
+};
 describe("soak generator: editor options and touch (forty-seventh round)", () => {
   const withEnv = (k: string, v: string | undefined, fn: () => void) => {
     const old = process.env[k];
@@ -230,7 +238,7 @@ describe("soak generator: editor options and touch (forty-seventh round)", () =>
       withEnv("CMB6_SOAK_OPTIONS", undefined, () => {
         for (let seed = 0; seed < 400; seed++)
           if (
-            JSON.stringify(chooseEditor(engine, seed)) !==
+            JSON.stringify(withoutPage(chooseEditor(engine, seed))) !==
             JSON.stringify(defaultEditor(engine))
           )
             other++;
@@ -243,10 +251,33 @@ describe("soak generator: editor options and touch (forty-seventh round)", () =>
       });
     }
   });
+  test("the page's own additions (folding, locked blocks) are in about 30% of the jsdom sequences each, never in Chromium's, and do not change the other choices", () => {
+    let folding = 0;
+    let locks = 0;
+    for (let seed = 0; seed < 600; seed++) {
+      const c = chooseEditor("jsdom", seed);
+      if (c.folding) folding++;
+      if (c.locks !== undefined) locks++;
+      expect(withoutPage(c)).toEqual(withoutPage(chooseEditor("jsdom", seed)));
+      const x = chooseEditor("chromium", seed);
+      expect(x.folding).toBeUndefined();
+      expect(x.locks).toBeUndefined();
+    }
+    expect(folding / 600).toBeGreaterThan(0.2);
+    expect(folding / 600).toBeLessThan(0.4);
+    expect(locks / 600).toBeGreaterThan(0.2);
+    expect(locks / 600).toBeLessThan(0.4);
+    withEnv("CMB6_SOAK_OPTIONS", "0", () => {
+      for (let seed = 0; seed < 100; seed++)
+        expect(chooseEditor("jsdom", seed)).toEqual(defaultEditor("jsdom"));
+    });
+  });
   test("every option takes both its values over the seeds", () => {
     const seen: Record<string, Set<unknown>> = {};
     for (let seed = 0; seed < 600; seed++)
-      for (const [k, v] of Object.entries(chooseEditor("jsdom", seed)))
+      for (const [k, v] of Object.entries(
+        withoutPage(chooseEditor("jsdom", seed))
+      ))
         (seen[k] ??= new Set()).add(v);
     for (const [k, vs] of Object.entries(seen))
       expect([k, vs.size > 1]).toEqual([k, true]);

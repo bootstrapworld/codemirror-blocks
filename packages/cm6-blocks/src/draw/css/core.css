@@ -703,3 +703,11 @@
 
 /* where a block let go over bare whitespace would land (see showDropLine in interact.ts): a line out of the flow, same blue as the drop target;
    no transition, so nothing moves under the pointer (and nothing for prefers-reduced-motion to turn off) */
+
+/* a block that a page's atomic ranges lock (no edit may touch it): half-opaque; the blocks in a locked block are locked too, but the half is of the outermost */
+.blocks-node.blocks-locked {
+  opacity: 0.5;
+}
+.blocks-node.blocks-locked .blocks-node.blocks-locked {
+  opacity: 1;
+}

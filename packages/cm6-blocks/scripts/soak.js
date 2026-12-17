@@ -41,8 +41,13 @@
  *   a11y          aria-posinset / setsize / expanded / selected / label of every block (and in Chromium, the accessibility tree: names, levels)
  *   line-numbers  (Chromium) each line number sits beside its first block, in blocks and in text mode
  *   selection     every selected and the focused block is in the tree
+ *   fold-sync     (jsdom, a page with CodeMirror's folding) every collapsed block that spans lines is folded, every fold is of a collapsed block
+ *   lock-marks    (jsdom, a page with atomic ranges) the blocks wholly inside an atomic range, and only they, have aria-readonly="true"
+ *   lock-edit     (jsdom) the text of a locked block is still in the document after any step that stays in blocks mode
  *   stuck         a step takes longer than 10 s (jsdom) / 30 s (Chromium), or the page stops answering; a worker that never comes back is
  *                 killed after --timeout-min and the seed that was running is recorded as a "timeout" crash
+ * THE PAGE'S OWN ADDITIONS (jsdom only): 30% of the sequences have CodeMirror's folding (`editor.folding`: half of the collapses are a fold
+ * effect of the gutter's kind) and 30% atomic ranges over some blocks of the first program (`editor.locks`: the seed of which; spec/soak-page.ts).
  * EDITOR OPTIONS AND TOUCH (round 47): half of the sequences create the editor with other options than the default (line numbers, line
  * wrapping, collapseAll, the four "for measuring" switches off, a small activity limit; stored as `editor` in the record, so --replay and
  * --promote reproduce them; CMB6_SOAK_OPTIONS=0 turns it off). 30% of the Chromium sequences are touch sequences (taps, a long press and a

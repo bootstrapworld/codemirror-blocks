@@ -18,12 +18,17 @@ import { a11yProblems, focusProblem } from "./soak-dom";
 import { chordMatches, commandOf } from "../src/input/keys";
 import { FIX_ERRORS } from "../src/input/edit-guard";
 import { keysNodes, keysProbe } from "./keys-probe";
+import { foldProblem, lockedOf, pageExtensions, lockSome } from "./soak-page";
+import { collapsedField } from "../src/editor/id-state";
+import { foldEffect, unfoldEffect } from "@codemirror/language";
+import { settleFolds } from "../src/editor/fold-sync";
 import { asiHazard, selectionIsStructuralText, sameAtoms } from "./keys-atoms";
 import {
   at,
   chordInit,
   chordOf,
   defaultEditor,
+  mulberry32,
   EDITING_KEYS,
   FOLD_KEYS,
   SILENT_IN_BLOCKS,
@@ -142,6 +147,7 @@ export function editorOptions(
   choice: EditorChoice
 ): InternalOptions {
   const extensions = [
+    ...pageExtensions(choice),
     ...(choice.lineNumbers ? [lineNumbers()] : []),
     ...(choice.lineWrapping ? [EditorView.lineWrapping] : []),
   ];
@@ -227,6 +233,8 @@ export function runJsdom(
       seq.code,
       editorOptions(L.opts, seq.editor ?? defaultEditor("jsdom"))
     );
+    if (seq.editor?.locks !== undefined)
+      lockSome(ed.view, ed.roots(), mulberry32(seq.editor.locks));
   } catch (e) {
     return done({
       invariant: "exception",
@@ -286,7 +294,12 @@ export function runJsdom(
     };
   };
 
-  let noUndoCheck = false;
+  // (a page that locks blocks refuses the undo of an edit inside one: the history does not go back to the start)
+  let noUndoCheck = seq.editor?.locks !== undefined;
+  /** the texts of the locked blocks before the step (null: not to be held, as a step that goes through text mode may change them) */
+  let lockBefore: string[] | null = null;
+  /** the collapsed blocks that spanned lines before the step */
+  let foldedBefore: Set<number> | null = null;
   let armed = false;
   const toolbarOk = false;
 
@@ -547,7 +560,8 @@ export function runJsdom(
     }
     const textEnd = text();
     const steps = undoDepth(view.state) - depth;
-    if (textEnd !== textStart && steps > 0) {
+    // (a page that locks blocks refuses the undo of an edit that its ranges have grown over: the history does not go back)
+    if (textEnd !== textStart && steps > 0 && seq.editor?.locks === undefined) {
       for (let k = 0; k < steps; k++) undo(view);
       if (text() !== textStart)
         fail(
@@ -594,6 +608,30 @@ export function runJsdom(
       case "collapse": {
         if (!blocks) return;
         const n = nodeAt(s.a);
+        // (a page with CodeMirror's folding: half of the collapses are a fold of the gutter's kind, which must collapse the block the same)
+        if (
+          n &&
+          n.slots.length &&
+          seq.editor?.folding &&
+          (Number(s.a) * 7) % 1 < 0.5
+        ) {
+          const line = view.state.doc.lineAt(n.from);
+          const to =
+            Math.min(n.to, view.state.doc.length) -
+            (")]}".includes(text()[n.to - 1] ?? "") ? 1 : 0);
+          // (only a block that can be collapsed has a fold that means anything: a page that folds a range that is no block's is its own)
+          const was = ed!.renderer.isCollapsed(n);
+          ed!.collapse(n, true);
+          const foldableNow = ed!.renderer.isCollapsed(n);
+          ed!.collapse(n, was);
+          if (to > line.to && foldableNow) {
+            const r = { from: line.to, to };
+            view.dispatch({
+              effects: s.on ? foldEffect.of(r) : unfoldEffect.of(r),
+            });
+            return;
+          }
+        }
         if (n && n.slots.length) ed!.collapse(n, !!s.on);
         return;
       }
@@ -1072,6 +1110,9 @@ export function runJsdom(
       const m = errors.splice(0).join(" | ");
       return { invariant: "exception", message: m };
     }
+    // (a fold that CodeMirror drops, or a block the reparse lost, is mended a moment after the update: the check does not wait for the
+    // microtask, which a synchronous sequence never reaches)
+    if (seq.editor?.folding) for (let k = 0; k < 4; k++) settleFolds(view);
     if (inBlocks()) {
       const d0 = divergences.count;
       const problems = checkBlockEditor(ed!);
@@ -1138,6 +1179,46 @@ export function runJsdom(
         };
       const a11y = a11yProblems();
       if (a11y.length) return { invariant: "a11y", message: a11y.join(" | ") };
+      if (seq.editor?.locks !== undefined) {
+        const now = lockedOf(view.state, ed!.roots());
+        const want = new Set(now.map((n) => String(n.id)));
+        const have = new Set(
+          [...view.dom.querySelectorAll('[aria-readonly="true"]')].map(
+            (e) => e.getAttribute("data-id") ?? ""
+          )
+        );
+        // (a block that is not drawn, outside the viewport, has no element to mark)
+        const off = [...want].filter(
+          (i) =>
+            !have.has(i) && view.dom.querySelector(`[data-id="${i}"]`) !== null
+        );
+        const extra = [...have].filter((i) => !want.has(i));
+        if (off.length || extra.length)
+          return {
+            invariant: "lock-marks",
+            message: `locked blocks without aria-readonly: ${off.length}; aria-readonly on blocks that are not locked: ${extra.length}`,
+          };
+        if (lockBefore) {
+          // (the text of each is still in the document: an edit beside a locked block may make a reparse that reads it differently, so it need
+          // not still be a block, but it is not written over)
+          const doc = text();
+          for (const t of lockBefore)
+            if (!doc.includes(t))
+              return {
+                invariant: "lock-edit",
+                message: `the text of a locked block, ${JSON.stringify(t.slice(0, 60))}, is gone from the document`,
+              };
+        }
+      }
+      if (seq.editor?.folding) {
+        const fp = foldProblem(
+          view.state,
+          ed!.roots(),
+          view.state.field(collapsedField),
+          foldedBefore
+        );
+        if (fp) return { invariant: "fold-sync", message: fp };
+      }
     }
     if (view.dom.contains(document.activeElement)) armed = true;
     if (armed) {
@@ -1160,6 +1241,30 @@ export function runJsdom(
   for (let i = 0; i < seq.steps.length; i++) {
     const step = seq.steps[i];
     const t0 = Date.now();
+    lockBefore =
+      seq.editor?.locks !== undefined &&
+      inBlocks() &&
+      // (a step that goes through text or structured mode, which no lock holds, may change a locked block: the lock is of blocks mode)
+      !["toggleMode", "brokenText", "textEdit"].includes(step.op) &&
+      (step.mode === undefined || step.mode === "blocks")
+        ? lockedOf(view.state, ed!.roots()).map((n) =>
+            text().slice(n.from, n.to)
+          )
+        : null;
+    foldedBefore = null;
+    if (seq.editor?.folding && inBlocks()) {
+      foldedBefore = new Set();
+      const have = view.state.field(collapsedField);
+      for (const r of ed!.roots())
+        walk(r, (n) => {
+          if (
+            have.has(n.id) &&
+            (n.slots.length > 0 || n.kind === "comment") &&
+            text().slice(n.from, n.to).includes("\n")
+          )
+            foldedBefore!.add(n.id);
+        });
+    }
     try {
       exec(step);
     } catch (e) {

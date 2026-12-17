@@ -50,6 +50,7 @@ const FLAGS = [
   "blocks-has-comment",
   "blocks-selected",
   "blocks-attached",
+  "blocks-locked",
 ];
 /** switch one of the state classes, keeping them in one order (the checker compares the class attribute as a string) */
 function flagClass(el: Element, name: string, on: boolean): void {
@@ -103,6 +104,31 @@ export class Renderer {
    */
   private selection = new Set<number>();
   private store: MarkStore | null = null;
+  /** the blocks a page's atomic ranges lock (atomic-lock.ts): drawn with aria-readonly="true" and the class `blocks-locked` */
+  private locked: ReadonlySet<number> = new Set();
+
+  isLocked(node: BNode): boolean {
+    return this.locked.has(node.id);
+  }
+
+  /** the blocks that are locked, now (the ones that changed are painted again) */
+  setLocked(ids: ReadonlySet<number>): void {
+    const was = this.locked;
+    if (was.size === ids.size && [...ids].every((i) => was.has(i))) return;
+    this.locked = ids;
+    for (const id of was) if (!ids.has(id)) this.paintLocked(id);
+    for (const id of ids) if (!was.has(id)) this.paintLocked(id);
+  }
+
+  private paintLocked(id: number): void {
+    const el = this.els.get(id);
+    if (!el) return;
+    const on = this.locked.has(id);
+    if (on) el.setAttribute("aria-readonly", "true");
+    else if (el.hasAttribute("aria-readonly"))
+      el.removeAttribute("aria-readonly");
+    flagClass(el, "blocks-locked", on);
+  }
 
   /** the editor's view exists: the marks are read from its state from now on, and changed by transactions on it (what was set before is moved there) */
   attach(store: MarkStore): void {
@@ -437,6 +463,7 @@ export class Renderer {
   adoptSelection(other: Renderer): void {
     this.selection = new Set(other.selected().map((n) => n.id));
     this.folded = new Set(other.collapsedNodes().map((n) => n.id));
+    this.locked = other.locked;
   }
 
   private paintSelected(el: HTMLElement, on: boolean): void {
@@ -657,6 +684,7 @@ export class Renderer {
     el.setAttribute("aria-selected", picked ? "true" : "false");
     if (picked) flagClass(el, "blocks-selected", true);
     el.setAttribute("aria-level", String(this.level(node)));
+    if (this.locked.has(node.id)) this.paintLocked(node.id);
     if (node.kind !== "comment") {
       // (a comment is not counted: it has no set size and no position)
       const sl = this.slotOf(node);
