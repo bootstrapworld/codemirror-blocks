@@ -13,7 +13,8 @@ describe("a drag let go outside the editor (the option onDropOutside)", () => {
   };
   const mountWith = (take: jest.Mock) => {
     const mounted = mountCMB(wescheme);
-    (getMountedCMB()!.ed.options as { onDropOutside?: unknown }).onDropOutside = take;
+    (getMountedCMB()!.ed.options as { onDropOutside?: unknown }).onDropOutside =
+      take;
     return mounted;
   };
 
