@@ -1190,6 +1190,8 @@ export function createBlockEditor(
     return null;
   }
   function extensionOf(m: Mode): Extension {
+    // (the language's own extensions, its highlighting among them, are for code shown as text: in blocks they would color the text inside a block)
+    const own = table.extensions ?? [];
     return m === "blocks"
       ? blockExtension
       : m === "structured"
@@ -1198,8 +1200,9 @@ export function createBlockEditor(
             structuredPresentation,
             structuredTypingRules,
             structuredNodeEdits,
+            own,
           ]
-        : [];
+        : own;
   }
   const asMode = (m: Mode | boolean): Mode =>
     m === true ? "blocks" : m === false ? "text" : m;

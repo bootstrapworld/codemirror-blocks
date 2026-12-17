@@ -1,7 +1,8 @@
 /**
  * Pyret for @bootstrapworld/cm6-blocks. Pyret's grammar is whitespace-sensitive (`f(x)` is a call, `f (x)` is two expressions;
  * `a-b` is one name, `a - b` a subtraction) so the reader is a small parser of our own (`read.ts`), written from the grammar the
- * language publishes, and not a Lezer grammar.
+ * language publishes, and not a Lezer grammar. The colors and the indentation of the text are the plain CodeMirror 6 language
+ * `@bootstrapworld/codemirror-lang-pyret`, which the table includes the way the Python mode includes `@lezer/python`.
  */
 import {
   lezerLanguage,
@@ -10,6 +11,7 @@ import {
   type BlockRow,
   type BlockTable,
 } from "@bootstrapworld/cm6-blocks";
+import { pyret as pyretSupport } from "@bootstrapworld/codemirror-lang-pyret";
 import { explainPyret, pyretErrors, pyretParser } from "./tree";
 
 export { pyretErrors, pyretParser, explainPyret };
@@ -113,6 +115,8 @@ export const pyretTable: BlockTable = {
   lang: "pyret",
   syntax: { blockComment: ["#|", "|#"] },
   css: statementsCss,
+  // text mode: the highlighting and indentation of the site's own mode, a plain CodeMirror 6 language with no blocks in it
+  extensions: [pyretSupport()],
   nodes: {
     Name: leaf("literal", "name", "symbol"),
     Prop: leaf("literal", "property"),

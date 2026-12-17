@@ -12,6 +12,7 @@
     "@bootstrapworld/cm6-blocks": "*"
   },
   "dependencies": {
-    "@lezer/common": "^1.5.7"
+    "@lezer/common": "^1.5.7",
+    "@bootstrapworld/codemirror-lang-pyret": "git+https://github.com/bootstrapworld/codemirror-lang-pyret.git#main"
   }
 }

@@ -8,6 +8,7 @@
  */
 import { messagesOf, type Messages } from "../feedback/messages";
 import type { Parser, SyntaxNode, SyntaxNodeRef, Tree } from "@lezer/common";
+import type { Extension } from "@codemirror/state";
 import { BlockNode, makeNode } from "../model/node";
 import type {
   BNode,
@@ -127,6 +128,11 @@ export interface BlockTable {
   lang?: string;
   nodes: Record<string, BlockRow>;
   syntax?: Syntax;
+  /**
+   * OPTIONAL: CodeMirror extensions that go with the language and that the editor adds to its own: its highlighting and indentation
+   * in text mode, from a plain CodeMirror language package.
+   */
+  extensions?: Extension[];
   /**
    * OPTIONAL: `changes` are about to be made to `text`: the same changes, with whatever the language needs added so that no statement
    * runs into its neighbour (JavaScript's `;`)
