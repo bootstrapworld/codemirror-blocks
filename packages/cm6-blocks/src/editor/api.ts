@@ -44,6 +44,12 @@ export interface BlockEditorOptions {
   locale?: string;
   /** start with every block collapsed */
   collapseAll?: boolean;
+  /**
+   * A block drag let go outside this editor, over nothing of it: another editor, a console, a text field. Called with the source text of the
+   * dragged blocks (several: one per line) and where the pointer was. The blocks stay where they are (the page copies them); what a drop
+   * there means is the page's: write the text into another editor, say. Without this option such a drop does nothing.
+   */
+  onDropOutside?: (drop: { text: string; x: number; y: number; event: PointerEvent }) => void;
   /** Shift-Tab on a block calls this (the old editor moves the focus to its toolbar); without it the key does what the browser does */
   focusToolbar?: () => void;
   /** sounds (the old editor's beep and wrap sound) are played; false: none (also `ed.setSounds`). Default true */

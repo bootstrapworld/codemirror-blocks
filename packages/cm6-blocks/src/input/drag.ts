@@ -122,6 +122,17 @@ export function createDrag(host: DragHost) {
     const el = doc.elementFromPoint(e.clientX, e.clientY);
     return !!el && dom.contains(el);
   };
+  /** a block drag let go outside the editor: the page's `onDropOutside` gets the blocks' source text (a copy: the blocks stay) */
+  function dropOutside(d: Drag, e: PointerEvent): void {
+    const take = ed.options.onDropOutside;
+    if (!take) return;
+    const nodes = nodesOf(d.group).sort((a, b) => a.from - b.from);
+    if (!nodes.length) return;
+    const text = nodes
+      .map((n) => view.state.doc.sliceString(n.from, n.to))
+      .join("\n");
+    take({ text, x: e.clientX, y: e.clientY, event: e });
+  }
   /* a template dragged out of the toolbar: the same targets (gaps, blanks, whitespace), the same marks; the block is made where it is let go */
   interface TDrag {
     name: string;
@@ -591,6 +602,7 @@ export function createDrag(host: DragHost) {
               beep("drop-refused");
             }
           } else if (overEditor(e)) beep("drop-nowhere");
+          else dropOutside(d, e);
         }
       );
     } else clearDrag();
