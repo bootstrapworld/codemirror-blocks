@@ -1,4 +1,5 @@
 import type { Held, EditorInternals } from "../editor/internals";
+import { LOCKED } from "../editor/atomic-lock";
 import { plainComment } from "../draw/render";
 import { phrase } from "../feedback/messages";
 import type { BNode, Slot } from "../model/types";
@@ -45,6 +46,13 @@ export function createEditBoxes(host: EditBoxHost) {
     check?: (text: string) => string | null,
     initialError?: string
   ): void {
+    // a locked block (atomic-lock.ts) takes no box, so nothing can be typed into it, by the pointer or the keyboard
+    const owner = log.target ? ed.held(log.target) : null;
+    if (owner && renderer.isLocked(owner)) {
+      ed.sound("beep", "paste-refused");
+      ed.say(LOCKED);
+      return;
+    }
     open?.cancel();
     ed.clearSelection(); // (the old editor clears the selection when a box opens)
     const input = multiline
@@ -363,6 +371,12 @@ export function createEditBoxes(host: EditBoxHost) {
     put: (input: Field) => void,
     pasted?: { text: string; message: string }
   ): void {
+    const slotOwner = slot.owner;
+    if (slotOwner && renderer.isLocked(slotOwner)) {
+      ed.sound("beep", "paste-refused");
+      ed.say(LOCKED);
+      return;
+    }
     ed.say("inserting.  Use Enter to save, and Alt-Q to cancel");
     const a = ed.hold(anchor);
     const sh = ed.holdSlot(slot);

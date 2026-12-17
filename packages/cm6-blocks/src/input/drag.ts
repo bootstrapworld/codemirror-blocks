@@ -497,6 +497,8 @@ export function createDrag(host: DragHost) {
     pressedFocused = !!node && ed.focusedNode() === node;
     if (!node || !ed.slotOfNode(node) || renderer.gapOf(e.target as Element))
       return;
+    // (a locked block is not a drag source: see atomic-lock.ts)
+    if (renderer.isLocked(node)) return;
     const touch = e.pointerType === "touch";
     drag = {
       touch,
@@ -504,7 +506,10 @@ export function createDrag(host: DragHost) {
       nodeId: node.id,
       group:
         renderer.isSelected(node) && ed.selectedBlocks().length
-          ? ed.selectedBlocks().map((n) => n.id)
+          ? ed
+              .selectedBlocks()
+              .filter((n) => !renderer.isLocked(n))
+              .map((n) => n.id)
           : [node.id],
       x: e.clientX,
       y: e.clientY,

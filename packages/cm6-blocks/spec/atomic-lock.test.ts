@@ -139,4 +139,78 @@ describe("a locked block is marked", () => {
     edit(ed, 3, 4, "22"); // (f 22): the range stays on g? it moves: the page's range is fixed, so g is no longer wholly in it
     expect(checkBlockEditor(ed)).toEqual([]);
   });
+
+  describe("a locked block takes no box and is not dragged", () => {
+    const boxes = (ed: ReturnType<typeof make>) =>
+      ed.view.dom.querySelectorAll(".blocks-edit").length;
+    const ptr = (el: Element | Document, type: string, x: number) => {
+      const e = new MouseEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        clientX: x,
+        clientY: 10,
+      });
+      Object.defineProperty(e, "pointerType", { value: "mouse" });
+      Object.defineProperty(e, "pointerId", { value: 1 });
+      el.dispatchEvent(e);
+    };
+    const key = (el: Element, k: string) =>
+      el.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: k,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+    const symbolOf = (ed: ReturnType<typeof make>, i: number) =>
+      ed
+        .roots()
+        [i].slots.flatMap((sl) => sl.nodes)
+        .slice(-1)[0]; // (the number: 2 in g, 3 in h)
+
+    test("Enter and the API's edit open a box in an unlocked block only", () => {
+      const ed = make("scheme", SRC, { extensions: [atomic(...B)] });
+      ed.view.dispatch({ selection: { anchor: 0 } });
+      for (const [i, boxed] of [
+        [1, 0],
+        [2, 1],
+      ] as const) {
+        ed.focusDrawn(symbolOf(ed, i));
+        key(ed.renderer.element(symbolOf(ed, i)), "Enter");
+        expect(boxes(ed)).toBe(boxed);
+        ed.view.dom
+          .querySelector("input.blocks-edit")
+          ?.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+          );
+        ed.edit(symbolOf(ed, i));
+        expect(boxes(ed)).toBe(boxed);
+        ed.view.dom
+          .querySelector("input.blocks-edit")
+          ?.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+          );
+      }
+      expect(ed.view.state.doc.toString()).toBe(SRC);
+    });
+
+    test("a locked block is not a drag source; an unlocked one is", () => {
+      const ed = make("scheme", SRC, { extensions: [atomic(...B)] });
+      const drags = () =>
+        ed.activityLog().filter((e) => e.action === "drag").length;
+      ed.view.dispatch({ selection: { anchor: 0 } });
+      document.elementFromPoint = () => ed.view.dom;
+      for (const [i, n] of [
+        [1, 0],
+        [2, 1],
+      ] as const) {
+        const el = ed.renderer.element(ed.roots()[i]);
+        ptr(el, "pointerdown", 10);
+        ptr(document, "pointermove", 60);
+        ptr(document, "pointerup", 60);
+        expect(drags()).toBe(n);
+      }
+    });
+  });
 });
