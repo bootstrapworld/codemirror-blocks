@@ -2,7 +2,12 @@
 import { LANGUAGES, perLanguage } from "../spec/languages";
 import { redo, undo } from "@codemirror/commands";
 import { StateEffect, StateField } from "@codemirror/state";
-import { Decoration, EditorView, lineNumbers } from "@codemirror/view";
+import { foldGutter, foldKeymap, foldService } from "@codemirror/language";
+import { Decoration, EditorView, keymap, lineNumbers } from "@codemirror/view";
+import {
+  matchKeywords,
+  pyretFold,
+} from "@bootstrapworld/codemirror-lang-pyret";
 import { createBlockEditor, EditorInternals } from "../src/editor/lezer-view";
 import { checkBlockEditor } from "../src/editor/check";
 import { keysProbe, keysNodes } from "../spec/keys-probe";
@@ -16,7 +21,16 @@ import { withLocales } from "../src/language/lezer";
 const LANGS = perLanguage((l) => ({
   opts: {
     parser: l.parser as never,
-    table: withLocales(l.table, l.spoken),
+    table: withLocales(
+      // (Pyret in text mode: `fun` marked with its `end`; the highlighting and indentation are the table's own)
+      l.id === "pyret"
+        ? {
+            ...l.table,
+            extensions: [...(l.table.extensions ?? []), matchKeywords()],
+          }
+        : l.table,
+      l.spoken
+    ),
   },
   sample: l.sample,
   constructs: l.constructs,
@@ -118,6 +132,10 @@ function show(
     locale,
     extensions: [
       pageMarks,
+      // (Pyret: the page's own folding, in every mode; a fold in blocks mode collapses the block, and a collapsed block shows as folded)
+      ...(lang === "pyret"
+        ? [foldGutter(), keymap.of(foldKeymap), foldService.of(pyretFold)]
+        : []),
       ...(more.lineNumbers === false ? [] : [lineNumbers()]),
       ...(more.lineWrapping ? [EditorView.lineWrapping] : []),
     ],

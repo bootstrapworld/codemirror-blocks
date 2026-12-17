@@ -48,6 +48,7 @@ import {
 import type { SyntaxNode } from "@lezer/common";
 import { walk } from "../model/doc";
 import { aliveIds, idStateFields, setSelection } from "./id-state";
+import { foldSync } from "./fold-sync";
 import { wholeNodes } from "../input/structured-motion";
 import { modeField, setMode, type Mode } from "./mode-state";
 import {
@@ -2358,6 +2359,12 @@ export function createBlockEditor(
     }),
     keepRangesOrdered,
     selectWholeBlocks(structureHost(() => structuredHost.whole)),
+    // (a page with CodeMirror's own folding: its folds and the collapsed blocks stay the same)
+    foldSync({
+      ...structureHost(() => structuredHost.whole),
+      resolve: (s, id) => lookup(s.field(field), id) ?? undefined,
+      foldable,
+    }),
     compartment.of(blockExtension),
     // (the heights are checked in text mode too: the gutter's numbers go stale there the same way)
     EditorView.updateListener.of((u) => {
