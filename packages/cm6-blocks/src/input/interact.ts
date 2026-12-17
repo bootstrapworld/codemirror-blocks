@@ -26,6 +26,7 @@ import type { EditorInternals } from "../editor/internals";
 import { Command, commandOf } from "./keys";
 import { Help, openHelp } from "../ui/help";
 import { createSearch, Search } from "../ui/search";
+import { uiWords } from "../feedback/messages";
 import { deleteNodes } from "./node-edit";
 import { refuseWhenDamaged } from "./edit-guard";
 import { createClipboard } from "./clipboard";
@@ -224,10 +225,15 @@ export function attachInteraction(ed: EditorInternals): {
       handled();
       if (help) return;
       const back = ed.hold(n);
-      help = openHelp(view.dom.parentElement ?? view.dom, isMac(), () => {
-        help = null;
-        ed.focusHeld(back);
-      });
+      help = openHelp(
+        view.dom.parentElement ?? view.dom,
+        isMac(),
+        () => {
+          help = null;
+          ed.focusHeld(back);
+        },
+        uiWords(ed)
+      );
     },
     // the old editor's "Shift Focus": the focus goes to the toolbar (Tab from there comes back: the page's toolbar calls `focusEditor`)
     focusToolbar: (_n, _e, handled) => {

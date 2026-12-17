@@ -12,6 +12,7 @@
  * match that is in no block (between top-level blocks, in text that does not parse). The block that has the focus is never the match.
  * With an empty text, search steps through the blocks one by one. The type of a block is its label in the table ("call", "definition", "number").
  */
+import { uiWords } from "../feedback/messages";
 import type { EditorInternals } from "../editor/internals";
 import { keyOfNode } from "../language/lezer";
 import { modalOpen } from "./modal";
@@ -283,6 +284,7 @@ export function createSearch(
   function open1(at?: number): void {
     const host = ui.host();
     const doc = host.ownerDocument;
+    const { t: tr, lang } = uiWords(ed);
     // (held by id: an edit made while the dialog is up may copy the block, or take it away)
     const focused =
       at !== undefined
@@ -294,7 +296,8 @@ export function createSearch(
     el.className = "blocks-help blocks-search";
     el.setAttribute("role", "dialog");
     el.setAttribute("aria-modal", "true");
-    el.setAttribute("aria-label", "Search Settings");
+    el.setAttribute("aria-label", tr("Search Settings"));
+    if (lang) el.lang = lang;
     el.tabIndex = -1;
     const mk = <K extends keyof HTMLElementTagNameMap>(
       tag: K,
@@ -306,14 +309,14 @@ export function createSearch(
       if (text) e.textContent = text;
       return e;
     };
-    el.appendChild(mk("h2", "", "Search Settings"));
+    el.appendChild(mk("h2", "", tr("Search Settings")));
     const hint = mk("i");
     hint.append(
-      "What should ",
+      `${tr("What should")} `,
       mk("kbd", "", "PgUp"),
-      " and ",
+      ` ${tr("and")} `,
       mk("kbd", "", "PgDown"),
-      " search for?"
+      ` ${tr("search for?")}`
     );
     el.appendChild(hint);
 
@@ -321,7 +324,7 @@ export function createSearch(
     const tablist = mk("div", "blocks-search-tabs");
     tablist.setAttribute("role", "tablist");
     const tabs = ["Search by string", "Search by block"].map((t, i) => {
-      const b = mk("button", "", t);
+      const b = mk("button", "", tr(t));
       b.type = "button";
       b.setAttribute("role", "tab");
       b.id = `blocks-search-tab-${i}`;
@@ -342,7 +345,7 @@ export function createSearch(
     const input = mk("input", "form-control search-input");
     input.type = "text";
     input.name = "searchString";
-    input.setAttribute("aria-label", "Search String");
+    input.setAttribute("aria-label", tr("Search String"));
     input.spellcheck = false;
     input.value = state.text.searchString;
     panels[0].appendChild(input);
@@ -362,14 +365,14 @@ export function createSearch(
       cb.name = name;
       cb.checked = state.text[name];
       boxes[name] = cb;
-      lab.append(cb, text);
+      lab.append(cb, tr(text));
       opts.appendChild(lab);
     }
     panels[0].appendChild(opts);
     // block panel
     const select = mk("select");
     select.name = "blockType";
-    select.setAttribute("aria-label", "Block type");
+    select.setAttribute("aria-label", tr("Block type"));
     const ts = types();
     for (const t of ts) {
       const o = mk("option", "", t);
@@ -382,11 +385,12 @@ export function createSearch(
 
     el.appendChild(
       Object.assign(mk("small", "blocks-search-foot"), {
-        textContent:
-          "Left and Right change the kind of search; Enter closes and finds the next match, Escape closes.",
+        textContent: tr(
+          "Left and Right change the kind of search; Enter closes and finds the next match, Escape closes."
+        ),
       })
     );
-    const closeBtn = mk("button", "closeDialog", "Close");
+    const closeBtn = mk("button", "closeDialog", tr("Close"));
     el.appendChild(closeBtn);
 
     let tab = state.mode === "block" ? 1 : 0;

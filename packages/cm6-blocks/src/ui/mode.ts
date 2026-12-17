@@ -6,6 +6,7 @@
  *   const toggle = mountModeToggle(ed, element);   // element: what holds the editor, and (optionally) a `.toolbar-pane` child
  *   toggle.destroy();
  */
+import { uiWords, type UiWords } from "../feedback/messages";
 import { inAnyMode } from "../editor/lezer-view";
 import type { EditorInternals } from "../editor/internals";
 import type { BlockEditor } from "../editor/api";
@@ -43,7 +44,8 @@ export interface ModeToggle {
 export function openModeError(
   host: HTMLElement,
   message: string,
-  done: () => void
+  done: () => void,
+  { t, lang }: UiWords
 ): { close(): void } {
   const doc = host.ownerDocument;
   const before = doc.activeElement as HTMLElement | null;
@@ -51,14 +53,15 @@ export function openModeError(
   box.className = "blocks-help blocks-mode-error";
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-modal", "true");
-  box.setAttribute("aria-label", "Could not convert to Blocks");
+  box.setAttribute("aria-label", t("Could not convert to Blocks"));
+  if (lang) box.lang = lang;
   box.tabIndex = -1;
   const h = doc.createElement("h2");
-  h.textContent = "Could not convert to Blocks";
+  h.textContent = t("Could not convert to Blocks");
   const p = doc.createElement("p");
   p.textContent = message;
   const close = doc.createElement("button");
-  close.textContent = "Close";
+  close.textContent = t("Close");
   close.className = "closeDialog";
   box.append(h, p, close);
   let open = true;
@@ -255,7 +258,9 @@ export function mountModeToggle(
         : next === "structured"
           ? "\u{1F9E9}"
           : "\u{1F9F1}";
-    title.textContent = `Switch to ${next} mode`;
+    const words = uiWords(ed);
+    title.textContent = words.t(`Switch to ${next} mode`);
+    if (words.lang) button.lang = words.lang;
     // (the toolbar of a text is closed: not heard, not reached)
     const pane = root.querySelector(":scope > .toolbar-pane");
     if (pane) {
@@ -264,7 +269,14 @@ export function mountModeToggle(
     }
   };
   show(ed.mode);
-  const stopListening = ed.onModeChange(show);
+  const stopModes = ed.onModeChange(show);
+  const relabel = (): void => show(ed.mode);
+  const editor = ed.view.dom;
+  editor.addEventListener("blocks-locale", relabel);
+  const stopListening = (): void => {
+    stopModes();
+    editor.removeEventListener("blocks-locale", relabel);
+  };
 
   const toggle = (): void => {
     const next = nextOf(ed.mode);
@@ -273,7 +285,7 @@ export function mountModeToggle(
     if (problem) {
       // (a program that is not one cannot be made blocks, and says so at once)
       if (dialog) return;
-      dialog = openModeError(root, problem, () => (dialog = null));
+      dialog = openModeError(root, problem, () => (dialog = null), uiWords(ed));
       return;
     }
     // (the morph is between text and blocks, and between structured and blocks; text <-> structured is at once)

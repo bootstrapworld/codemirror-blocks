@@ -107,6 +107,17 @@
   </head>
   <body>
     <header>
+      <h1
+        style="
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+        "
+      >
+        Block editor demo
+      </h1>
       <div class="choices">
         <label
           >Language
@@ -123,12 +134,13 @@
       <a href="hour-of-code.html">Hour of Code</a>
       <span id="stats"></span>
     </header>
-    <div class="Editor blocks" id="app">
+    <div class="Editor blocks" id="app" role="main">
       <div class="toolbar-pane">
         <!-- (the one child of the pane has no padding or border: it must be able to shrink to nothing) -->
         <div>
           <div
             id="templates"
+            role="group"
             aria-label="templates"
             style="
               padding: 4px 12px;
@@ -145,8 +157,8 @@
         <div
           class="TrashCan"
           role="img"
-          aria-label="Trash can: drag a block here to delete it"
-          title="Drag a block here to delete it"
+          aria-label="Trash can: drag a block here to delete it, or press Delete on a selected block"
+          title="Drag a block here, or press Delete on a selected block"
         >
           &#128465;&#65039;
         </div>

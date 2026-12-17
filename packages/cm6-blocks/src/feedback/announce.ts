@@ -46,6 +46,10 @@ export function createAnnouncer(
     said,
     say,
     sayLater,
+    /** the language of what is said, for the screen reader's voice */
+    setLang(code: string): void {
+      region.lang = code;
+    },
     /** drop the announcement that waits, if there is one */
     unqueue,
     destroy(): void {

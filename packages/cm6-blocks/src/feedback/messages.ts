@@ -117,6 +117,21 @@ export const mergeMessages = (
 export const messagesOf = (own?: Partial<Messages>): Messages =>
   own ? { ...englishMessages, ...own } : englishMessages;
 
+/** what a dialog or a button of the editor needs to be written: the words, and the language they are in */
+export interface UiWords {
+  t(text: string): string;
+  /** for the element's `lang`; undefined: the editor has one language only, and the page's own stands */
+  lang?: string;
+}
+export const uiWords = (ed: {
+  msg?: Messages;
+  locale(): string;
+  locales(): unknown[];
+}): UiWords => ({
+  t: (text) => (ed.msg ? phrase(ed.msg, text) : text),
+  lang: ed.locales().length > 1 ? ed.locale() : undefined,
+});
+
 /** a fixed sentence in the language's words (as it is when the language has none for it) */
 export const phrase = (m: Messages, text: string): string =>
   m.phrases[text] ?? text;

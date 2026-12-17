@@ -7,6 +7,7 @@
  * a page that has somewhere to send it passes `onReport(report)` (the form then also has a "Send" button that calls it), and `onError(error, report)`
  * (called as soon as the notice is raised, without the person's say: it is how a page logs; the old editor's `setLogReporter`).
  */
+import type { UiWords } from "./messages";
 import { applyChanges, type ActivityExport } from "./activity";
 
 /** what a report holds: the document, what was done to it (the activity log; see activity.ts for what a keystroke does and does not record), the error */
@@ -176,6 +177,7 @@ export interface NoticeHost {
   /** the repository a GitHub issue goes to; false: no such button */
   reportRepo?: string | false;
   say(text: string): void;
+  words?(): UiWords;
 }
 
 /**
@@ -191,12 +193,14 @@ export function createErrorNotice(host: NoticeHost) {
       const n = (notice = doc.createElement("div"));
       n.className = "blocks-error-notice";
       n.setAttribute("role", "alert");
-      const text = `Something went wrong: ${error instanceof Error ? error.message : String(error)}`;
+      const { t, lang }: UiWords = host.words?.() ?? { t: (x) => x };
+      if (lang) n.lang = lang;
+      const text = `${t("Something went wrong")}: ${error instanceof Error ? error.message : String(error)}`;
       n.append(text + " ");
       const button = (label: string, fn: () => void): HTMLButtonElement => {
         const b = doc.createElement("button");
         b.type = "button";
-        b.textContent = label;
+        b.textContent = t(label);
         b.addEventListener("click", fn);
         return b;
       };
@@ -204,12 +208,12 @@ export function createErrorNotice(host: NoticeHost) {
       const form = doc.createElement("div");
       form.className = "blocks-error-report";
       form.setAttribute("role", "group");
-      form.setAttribute("aria-label", "Report this problem");
+      form.setAttribute("aria-label", t("Report this problem"));
       form.hidden = true;
       const area = doc.createElement("textarea");
       area.readOnly = true;
       area.rows = 12;
-      area.setAttribute("aria-label", "The report");
+      area.setAttribute("aria-label", t("The report"));
       const status = doc.createElement("span");
       status.setAttribute("role", "status");
       form.append(area);
@@ -219,7 +223,7 @@ export function createErrorNotice(host: NoticeHost) {
           const clip =
             host.parent.ownerDocument.defaultView?.navigator?.clipboard;
           const done = (m: string): void => {
-            status.textContent = m;
+            status.textContent = t(m);
           };
           if (clip?.writeText)
             clip.writeText(area.value).then(
@@ -238,7 +242,7 @@ export function createErrorNotice(host: NoticeHost) {
               host.onReport?.(r);
             } catch (e) {
               // (kept open: the person can copy it instead)
-              status.textContent = `The report was not sent: ${e instanceof Error ? e.message : String(e)}`;
+              status.textContent = `${t("The report was not sent")}: ${e instanceof Error ? e.message : String(e)}`;
               return;
             }
             host.say("Report sent");
@@ -262,9 +266,11 @@ export function createErrorNotice(host: NoticeHost) {
               "_blank",
               "noopener"
             );
-            status.textContent = trimmed
-              ? "The issue page is open; the full report is on your clipboard"
-              : "The issue page is open: read it and submit it there";
+            status.textContent = t(
+              trimmed
+                ? "The issue page is open; the full report is on your clipboard"
+                : "The issue page is open: read it and submit it there"
+            );
           })
         );
       }

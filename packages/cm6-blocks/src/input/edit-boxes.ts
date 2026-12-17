@@ -1,5 +1,6 @@
 import type { Held, EditorInternals } from "../editor/internals";
 import { plainComment } from "../draw/render";
+import { phrase } from "../feedback/messages";
 import type { BNode, Slot } from "../model/types";
 
 /** an edit box's element */
@@ -30,6 +31,9 @@ export function createEditBoxes(host: EditBoxHost) {
     target: Held | null;
     emptyEnterCommits?: boolean;
   };
+  const insertingLabel = (): string =>
+    phrase(ed.msg, "inserting.  Use Enter to save, and Alt-Q to cancel");
+
   function box(
     log: Log,
     initial: string,
@@ -214,6 +218,10 @@ export function createEditBoxes(host: EditBoxHost) {
       { action: "edit", target: h },
       typed ?? (node.kind === "blank" ? "" : (node.value ?? "")),
       (input) => {
+        input.setAttribute(
+          "aria-label",
+          ed.msg.editing(ed.language.describe(node))
+        );
         if (text) {
           text.classList.add("blocks-text-hidden");
           el.insertBefore(input, text);
@@ -321,10 +329,20 @@ export function createEditBoxes(host: EditBoxHost) {
     box(
       { action: "comment", target: h, emptyEnterCommits: true },
       words,
-      (input) =>
+      (input) => {
+        input.setAttribute(
+          "aria-label",
+          c
+            ? ed.msg.editingComment(words)
+            : phrase(
+                ed.msg,
+                "adding a comment.  Use Enter to save, and Alt-Q to cancel"
+              )
+        );
         renderer
           .element(host)
-          .insertBefore(input, renderer.element(host).firstChild),
+          .insertBefore(input, renderer.element(host).firstChild);
+      },
       () => ed.focusHeld(h),
       (t) => {
         try {
@@ -359,7 +377,10 @@ export function createEditBoxes(host: EditBoxHost) {
     box(
       { action: "insert", target: a },
       pasted?.text ?? "",
-      put,
+      (input) => {
+        input.setAttribute("aria-label", insertingLabel());
+        put(input);
+      },
       () => ed.focusHeld(a),
       (t) => {
         if (t.trim() === "") return;
@@ -457,7 +478,10 @@ export function createEditBoxes(host: EditBoxHost) {
     box(
       { action: "insert", target: null },
       text,
-      (input) => host.appendChild(input),
+      (input) => {
+        input.setAttribute("aria-label", insertingLabel());
+        host.appendChild(input);
+      },
       () => {
         at = ed.pendingAt() ?? at;
         ed.clearPending();

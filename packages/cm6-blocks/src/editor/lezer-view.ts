@@ -106,6 +106,7 @@ import {
   messagesOf,
   phrase,
   type Messages,
+  uiWords,
 } from "../feedback/messages";
 import type { Kind } from "../feedback/summary";
 import { structuredView, type Host } from "../input/structured";
@@ -459,9 +460,11 @@ export function createBlockEditor(
     }),
     EditorView.decorations.from(field, (v) => v.decos),
     EditorView.atomicRanges.of((v) => v.state.field(field).decos),
-    EditorView.editorAttributes.of({
+    // (`lang`: the words a screen reader says of the blocks are the locale's, so its voice should be too)
+    EditorView.editorAttributes.of((): Record<string, string> => ({
       class: table.lang ? `blocks-lang-${table.lang}` : "",
-    }),
+      ...(localeList.length > 1 ? { lang: localeCode } : {}),
+    })),
     // (a drag puts its classes on the editor itself (interact.ts): CodeMirror writes the whole class attribute again when its own classes
     // change, as when the editor takes the focus, and dropped them in the middle of a finger's drag. The gaps it had grown to a finger's size
     // shrank back 23 ms after they grew, and the line heights it had just measured were wrong twice: soak seed 1202, a long press whose
@@ -469,11 +472,11 @@ export function createBlockEditor(
     EditorView.editorAttributes.of((v) => ({
       class: DRAG_CLASSES.filter((c) => v.dom.classList.contains(c)).join(" "),
     })),
-    EditorView.contentAttributes.of({
+    EditorView.contentAttributes.of(() => ({
       role: "tree",
-      "aria-label": "program",
+      "aria-label": phrase(msg, "program"),
       "aria-multiselectable": "true",
-    }),
+    })),
   ];
   const modeListeners = new Set<(m: Mode) => void>();
   let gone = false;
@@ -1025,6 +1028,7 @@ export function createBlockEditor(
   /* ---- announcements: a live region beside the editor (announce.ts) */
   const announcer = createAnnouncer(parent, (raw) => phrase(msg, raw));
   const { said, say, sayLater, unqueue } = announcer;
+  if (localeList.length > 1) announcer.setLang(localeCode);
 
   /** how deep a block is: 1 for a top-level one */
   const levelOf = (n: BNode): number => {
@@ -1040,6 +1044,7 @@ export function createBlockEditor(
     onReport: options.onReport,
     reportRepo: options.reportRepo,
     say: (text) => say(text),
+    words: () => uiWords(ed),
   });
   let lastError: { error: unknown; source: ErrorReport["source"] } | null =
     null;
@@ -1549,6 +1554,10 @@ export function createBlockEditor(
       Object.assign(msg, messagesOf(table.messages));
       // (what a screen reader says of each drawn block is the language's words: said again)
       renderer.relabelAll();
+      // (the attributes that are functions are read again on an update; the buttons outside the editor are told by the event)
+      announcer.setLang(code);
+      view.update([view.state.update({})]);
+      view.dom.dispatchEvent(new CustomEvent("blocks-locale"));
       if (isBlockMode()) summarize();
       return true;
     },
