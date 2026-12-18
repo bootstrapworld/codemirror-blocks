@@ -37,6 +37,14 @@ test("dragging a text selection over blocks selects them, and a click in the tex
   await page.mouse.up();
   expect(await picked()).toEqual(["(g 3)", "(h 4)"]);
   await expect(page.locator(".blocks-selected")).toHaveCount(6); // (each with what is inside it, as with Space)
+  // only the outer blocks are framed: what is inside them is selected (aria-selected) but not drawn again
+  const framed = await page.evaluate(
+    () =>
+      [...document.querySelectorAll(".cm-content .blocks-selected")].filter(
+        (e) => getComputedStyle(e).boxShadow !== "none" // (Scheme frames a selection with a shadow and a dotted border)
+      ).length
+  );
+  expect(framed).toBe(2);
   // a click in the empty space puts the cursor there: the selection took in no block, and the ones it had taken in go
   await page.mouse.click(x, first.y + first.height / 2);
   expect(await picked()).toEqual([]);

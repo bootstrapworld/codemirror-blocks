@@ -595,7 +595,8 @@
   outline: 2px solid orange;
   outline-offset: 1px;
 }
-.blocks-lang-scheme .blocks-node.blocks-selected {
+.blocks-lang-scheme
+  .blocks-node.blocks-selected:not(.blocks-selected .blocks-selected) {
   outline: 0;
   background-image: none;
   border-style: dotted;

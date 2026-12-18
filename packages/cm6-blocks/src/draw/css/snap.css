@@ -100,7 +100,7 @@
   line-height: 20px;
 }
 /* a selected block is lighter (its outline is the core's; the `background` above would have taken the core's tint) */
-.blocks-lang-SNAP .blocks-selected {
+.blocks-lang-SNAP .blocks-selected:not(.blocks-selected .blocks-selected) {
   filter: brightness(1.18) saturate(1.1);
 }
 .blocks-lang-SNAP .blocks-collapsed::after {

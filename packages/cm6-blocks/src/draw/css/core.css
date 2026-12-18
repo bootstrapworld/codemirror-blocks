@@ -283,8 +283,9 @@
   outline: 2px dashed #1a73e8;
 }
 
-/* selection (Space): the block and what is inside it */
-.blocks-selected {
+/* selection (Space): the block and what is inside it. Only the outermost selected block is drawn so: what is inside it is selected too (to
+   the keys and the screenreader) but is not framed again */
+.blocks-selected:not(.blocks-selected .blocks-selected) {
   outline: 3px solid #d9822b;
   outline-offset: 1px;
   background-image: linear-gradient(
