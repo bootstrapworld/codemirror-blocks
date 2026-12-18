@@ -26,9 +26,9 @@ const shown = (ed: EditorInternals): string[] =>
 /** the measure that CodeMirror runs before the next frame, now (`measure` is not in its declarations) */
 const measure = (ed: EditorInternals) =>
   (ed.view as unknown as { measure(): void }).measure();
+/** a change of mode: the gutters are in place when the dispatch returns, with no measure or frame (what the first paint has) */
 const go = (ed: EditorInternals, mode: "text" | "structured" | "blocks") => {
   ed.setMode(mode);
-  measure(ed);
 };
 
 describe("the fold markers of structured mode take the page's fold gutter's place", () => {

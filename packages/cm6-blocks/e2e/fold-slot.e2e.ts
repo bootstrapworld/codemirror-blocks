@@ -77,3 +77,44 @@ test("a mode entered while the editor has no layout still gets the page's fold g
     expect(shown[k].width).toBeCloseTo(text[k].width, 1);
   }
 });
+
+test("the gutters are right in the same update that changes the mode, before any frame", async ({
+  page,
+}) => {
+  await page.goto("/index.html?lang=pyret");
+  await page.waitForSelector(".cm-content [role=treeitem]");
+  // (read in the same task as the switch: no frame, timer or measure can come between, so this is what the first paint has)
+  const run = (modes: string[]) =>
+    page.evaluate(
+      ([gb, list]) => {
+        const read = new Function(`return (${gb})()`) as () => Record<
+          string,
+          { left: number; width: number }
+        >;
+        const out: Record<string, unknown>[] = [];
+        for (const m of list) {
+          (window as any).demo.ed.setMode(m);
+          out.push({ mode: m, ...read() });
+        }
+        return out;
+      },
+      [gutterBoxes.toString(), modes] as const
+    );
+  await page.evaluate(() => (window as any).demo.ed.setMode("text"));
+  await page.waitForTimeout(300);
+  const text = await page.evaluate(gutterBoxes);
+  const frames = await run([
+    "structured",
+    "blocks",
+    "text",
+    "structured",
+    "text",
+  ]);
+  for (const f of frames as any[]) {
+    expect(Object.keys(f).sort()).toEqual(["folds", "lines", "mode"]);
+    expect(f.folds.left, f.mode).toBeCloseTo(text.folds.left, 1);
+    expect(f.folds.width, f.mode).toBeCloseTo(text.folds.width, 1);
+    expect(f.lines.left, f.mode).toBeCloseTo(text.lines.left, 1);
+    expect(f.lines.width, f.mode).toBeCloseTo(text.lines.width, 1);
+  }
+});

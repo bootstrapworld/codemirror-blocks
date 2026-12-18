@@ -419,7 +419,7 @@ const foldSlot = ViewPlugin.fromClass(
     /** the page's fold gutter's width, as last measured while it showed (it cannot be measured once hidden) */
     width = 0;
     constructor(readonly view: EditorView) {
-      this.place();
+      this.arrange();
     }
     update(u: ViewUpdate): void {
       // (the gutters are drawn again when the extensions change, which is what a change of mode is; and with no width yet, the editor may
@@ -428,35 +428,28 @@ const foldSlot = ViewPlugin.fromClass(
         u.transactions.some((t) => t.reconfigured) ||
         (!this.width && (u.geometryChanged || u.docChanged || u.selectionSet))
       )
-        this.place();
+        this.arrange();
     }
-    place(): void {
+    /**
+     * Put the gutter in place now, in the update that draws it, so that the first paint is right: CodeMirror has made the gutters of this
+     * update by the time a plugin sees them. (With no width to take, the page's gutter stays and the next update tries again.)
+     */
+    arrange(): void {
       const view = this.view;
-      view.requestMeasure({
-        key: this,
-        read: () => {
-          const ours = view.dom.querySelector<HTMLElement>(OURS);
-          const page = view.dom.querySelector<HTMLElement>(PAGE_FOLDS);
-          // (measured while it shows, and only then: hidden, it has no width. A width of 0 is no layout yet, not a measure)
-          const width =
-            page && page.style.display !== "none"
-              ? page.getBoundingClientRect().width
-              : 0;
-          return { ours, page, width };
-        },
-        write: ({ ours, page, width }) => {
-          if (this.page && this.page !== page) this.page.style.display = "";
-          this.page = page;
-          if (width > 0) this.width = width;
-          if (!ours || !page) return;
-          if (ours.nextSibling !== page)
-            page.parentNode?.insertBefore(ours, page);
-          // (the page's gutter stays until there is a width to take: two gutters for a moment, and none can be seen with no layout)
-          if (!this.width) return;
-          ours.style.width = `${this.width}px`;
-          page.style.setProperty("display", "none", "important"); // (CodeMirror's own rule for a gutter is `!important`)
-        },
-      });
+      const ours = view.dom.querySelector<HTMLElement>(OURS);
+      const page = view.dom.querySelector<HTMLElement>(PAGE_FOLDS);
+      if (this.page && this.page !== page) this.page.style.display = "";
+      this.page = page;
+      if (!ours || !page) return;
+      // (measured while it shows, and only then: hidden, it has no width. A width of 0 is no layout yet, not a measure)
+      if (page.style.display !== "none") {
+        const w = page.getBoundingClientRect().width;
+        if (w > 0) this.width = w;
+      }
+      if (ours.nextSibling !== page) page.parentNode?.insertBefore(ours, page);
+      if (!this.width) return;
+      ours.style.width = `${this.width}px`;
+      page.style.setProperty("display", "none", "important"); // (CodeMirror's own rule for a gutter is `!important`)
     }
     destroy(): void {
       if (this.page) this.page.style.display = "";
