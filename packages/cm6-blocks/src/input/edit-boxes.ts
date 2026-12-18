@@ -371,12 +371,6 @@ export function createEditBoxes(host: EditBoxHost) {
     put: (input: Field) => void,
     pasted?: { text: string; message: string }
   ): void {
-    const slotOwner = slot.owner;
-    if (slotOwner && renderer.isLocked(slotOwner)) {
-      ed.sound("beep", "paste-refused");
-      ed.say(LOCKED);
-      return;
-    }
     ed.say("inserting.  Use Enter to save, and Alt-Q to cancel");
     const a = ed.hold(anchor);
     const sh = ed.holdSlot(slot);

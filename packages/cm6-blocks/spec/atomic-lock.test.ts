@@ -195,6 +195,29 @@ describe("a locked block is marked", () => {
       expect(ed.view.state.doc.toString()).toBe(SRC);
     });
 
+    test("a click on a gap opens the box for a new element in an unlocked block only", () => {
+      const ed = make("scheme", SRC, { extensions: [atomic(...B)] });
+      ed.view.dispatch({ selection: { anchor: 0 } });
+      for (const [i, boxed] of [
+        [1, 0],
+        [2, 1],
+      ] as const) {
+        const gap = ed.renderer
+          .element(ed.roots()[i])
+          .querySelector(".blocks-gap") as HTMLElement;
+        gap.dispatchEvent(
+          new MouseEvent("click", { bubbles: true, cancelable: true })
+        );
+        expect(boxes(ed)).toBe(boxed);
+        ed.view.dom
+          .querySelector("input.blocks-edit")
+          ?.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+          );
+      }
+      expect(ed.view.state.doc.toString()).toBe(SRC);
+    });
+
     test("a locked block is not a drag source; an unlocked one is", () => {
       const ed = make("scheme", SRC, { extensions: [atomic(...B)] });
       const drags = () =>
