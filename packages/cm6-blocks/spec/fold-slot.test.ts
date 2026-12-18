@@ -4,7 +4,8 @@
  * the other gutters and the same width in every mode, so a change of mode moves neither the markers nor the line numbers.
  */
 import { foldGutter } from "@codemirror/language";
-import { lineNumbers } from "@codemirror/view";
+import { StateEffect } from "@codemirror/state";
+import { gutter, lineNumbers } from "@codemirror/view";
 import { EditorInternals } from "../src/editor/lezer-view";
 import { make } from "./helpers";
 
@@ -96,5 +97,34 @@ describe("the fold markers of structured mode take the page's fold gutter's plac
     ).toBe("");
     go(ed, "text");
     expect(shown(ed)).not.toContain("struct-folds");
+  });
+
+  test("the width is kept when the gutters are drawn again while the page's gutter is hidden, and when nothing can be measured yet", () => {
+    const ed = make("scheme", SRC, {
+      extensions: [foldGutter(), lineNumbers()],
+    });
+    go(ed, "structured");
+    const ours = () =>
+      ed.view.dom.querySelector<HTMLElement>(".cmb-struct-folds")!;
+    expect(ours().style.width).toBe("10px");
+    // (a page that adds a gutter: CodeMirror draws the gutters again; the page's fold gutter is hidden by now and cannot be measured)
+    ed.view.dispatch({
+      effects: StateEffect.appendConfig.of(gutter({ class: "page-extra" })),
+    });
+    measure(ed);
+    expect(ours().style.width).toBe("10px");
+    expect(shown(ed).filter((g) => g === "page-folds")).toEqual([]);
+    // (no layout at the time of the first measure: the page's gutter stays, and is replaced when it can be measured)
+    width = 0;
+    const ed2 = make("scheme", SRC, {
+      extensions: [foldGutter(), lineNumbers()],
+    });
+    go(ed2, "structured");
+    expect(shown(ed2)).toContain("page-folds");
+    width = 10;
+    ed2.view.dispatch({ selection: { anchor: 1 } });
+    ed2.view.requestMeasure();
+    measure(ed2);
+    expect(shown(ed2)).toEqual(["struct-folds", "lines"]);
   });
 });

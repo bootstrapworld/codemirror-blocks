@@ -416,12 +416,19 @@ const OURS = ".cm-gutter.cmb-struct-folds";
 const foldSlot = ViewPlugin.fromClass(
   class {
     page: HTMLElement | null = null;
+    /** the page's fold gutter's width, as last measured while it showed (it cannot be measured once hidden) */
+    width = 0;
     constructor(readonly view: EditorView) {
       this.place();
     }
     update(u: ViewUpdate): void {
-      // (the gutters are drawn again when the extensions change, which is what a change of mode is)
-      if (u.transactions.some((t) => t.reconfigured)) this.place();
+      // (the gutters are drawn again when the extensions change, which is what a change of mode is; and with no width yet, the editor may
+      // only now have a layout)
+      if (
+        u.transactions.some((t) => t.reconfigured) ||
+        (!this.width && (u.geometryChanged || u.docChanged || u.selectionSet))
+      )
+        this.place();
     }
     place(): void {
       const view = this.view;
@@ -430,20 +437,23 @@ const foldSlot = ViewPlugin.fromClass(
         read: () => {
           const ours = view.dom.querySelector<HTMLElement>(OURS);
           const page = view.dom.querySelector<HTMLElement>(PAGE_FOLDS);
-          // (the page's gutter is measured while it shows: hidden, it has no width)
+          // (measured while it shows, and only then: hidden, it has no width. A width of 0 is no layout yet, not a measure)
           const width =
             page && page.style.display !== "none"
               ? page.getBoundingClientRect().width
-              : null;
+              : 0;
           return { ours, page, width };
         },
         write: ({ ours, page, width }) => {
           if (this.page && this.page !== page) this.page.style.display = "";
           this.page = page;
+          if (width > 0) this.width = width;
           if (!ours || !page) return;
           if (ours.nextSibling !== page)
             page.parentNode?.insertBefore(ours, page);
-          if (width) ours.style.width = `${width}px`;
+          // (the page's gutter stays until there is a width to take: two gutters for a moment, and none can be seen with no layout)
+          if (!this.width) return;
+          ours.style.width = `${this.width}px`;
           page.style.setProperty("display", "none", "important"); // (CodeMirror's own rule for a gutter is `!important`)
         },
       });
@@ -477,6 +487,8 @@ const theme = EditorView.baseTheme({
     color: "#555",
   },
   // (the width is the spacer's, or the page's fold gutter's when this gutter takes its place: see `foldSlot`)
+  // (the box of CodeMirror's own fold marker, so that the width is the same if the page's gutter cannot be measured)
+  ".cmb-struct-folds span": { padding: "0 1px" },
   ".cmb-struct-folds": { cursor: "pointer", userSelect: "none" },
   ".cmb-struct-panel": {
     padding: "2px 8px",
