@@ -50,13 +50,40 @@ test("any other selection leaves the selected blocks as they are", () => {
   expect(ed.view.state.selection.main.head).toBe(0);
 });
 
-test("CodeMirror's own selections, and other modes, select no block", () => {
+test("other modes select no block, and a selection with another event is a page's own", () => {
   const { ed, picked, select } = setup();
-  select("1", "select.pointer");
-  select("1", "select");
-  expect(picked()).toEqual([]);
   ed.setMode("structured");
   select("1");
+  select("1", "select.pointer");
   ed.setMode("blocks");
+  expect(picked()).toEqual([]);
+  select("1", "undo");
+  expect(picked()).toEqual([]);
+});
+
+test("a selection the user makes selects every block it includes", () => {
+  const { picked, select } = setup();
+  select("(f 1 2 3)\n(g)", "select.pointer");
+  expect(picked()).toEqual(["(f 1 2 3)", "(g)"]);
+  // (the first root is cut into: only what lies wholly inside the range)
+  select("2 3)\n(g)", "select.pointer");
+  expect(picked()).toEqual(["2", "3", "(g)"]);
+  select("1", "select");
+  expect(picked()).toEqual(["1"]);
+});
+
+test("a user's selection that takes in no block drops what the one before took in, and no more", () => {
+  const { ed, picked, select } = setup();
+  ed.view.dispatch({ selection: { anchor: 0 } });
+  const g = ed.roots()[1];
+  ed.toggleSelect(g); // (Space)
+  ed.view.dispatch({
+    selection: { anchor: 0, head: 1 },
+    userEvent: "select.pointer",
+  });
+  expect(picked()).toEqual(["(g)"]); // (cuts into the first root: nothing taken in, nothing to drop)
+  select("(f 1 2 3)", "select.pointer");
+  expect(picked()).toEqual(["(f 1 2 3)"]);
+  ed.view.dispatch({ selection: { anchor: 2 }, userEvent: "select.pointer" });
   expect(picked()).toEqual([]);
 });

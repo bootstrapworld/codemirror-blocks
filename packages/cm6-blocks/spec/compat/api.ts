@@ -301,8 +301,12 @@ export class CompatAPI {
     const text = this.ed.view.state.selection.ranges.filter(
       (r) => !nodes.length || !r.empty
     );
+    // (a text range that takes in whole blocks selects them too: those are in the range already)
+    const loose = nodes.filter(
+      (n) => !text.some((r) => !r.empty && r.from <= n.from && n.to <= r.to)
+    );
     const all = [
-      ...nodes.map((n) => ({
+      ...loose.map((n) => ({
         anchor: posOf(this.ed, n.from),
         head: posOf(this.ed, n.to),
         at: n.from,

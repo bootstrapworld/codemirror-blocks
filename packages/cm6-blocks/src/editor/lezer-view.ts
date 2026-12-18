@@ -3125,23 +3125,39 @@ export { drawn as isDrawnRoot, widgetNode };
 
 /** the queries of the structured mode's presentation, for the editor `get()` returns (read at call time) */
 /**
- * Block mode: a selection a page dispatches (one with no `userEvent`: not CodeMirror's own, from the mouse, the keys or undo) that is
- * exactly whole blocks selects them, as `toggleSelect` does, each with what is inside it. Every range must be a block or a run of
- * siblings; any other selection moves CodeMirror's selection only, and the selected blocks stay as they are.
+ * Block mode: a selection that is whole blocks selects them, as `toggleSelect` does, each with what is inside it.
+ * - A selection a page dispatches (one with no `userEvent`): every range must be a block or a run of siblings; any other selection moves
+ *   CodeMirror's selection only, and the selected blocks stay as they are.
+ * - A selection the user makes (the mouse, Shift with the arrow keys: `select*` events): every block that lies wholly inside a range is
+ *   selected, so the blocks a text selection includes look selected (a block that the range only cuts into is not). A selection that
+ *   takes in no whole block clears the blocks the selection before it had taken in, and leaves the others (those Space picked) alone.
  */
 function selectWholeBlocks(host: Host): Extension {
   return EditorState.transactionExtender.of((tr) => {
     const s = tr.startState;
+    const user = tr.annotation(Transaction.userEvent);
     if (
       !tr.selection ||
       tr.docChanged ||
-      tr.annotation(Transaction.userEvent) !== undefined ||
+      (user !== undefined && !tr.isUserEvent("select")) ||
       s.field(modeField).mode !== "blocks" ||
       tr.effects.some((e) => e.is(setMode)) ||
       !host.ready()
     )
       return null;
     const ids = new Set<number>();
+    if (user !== undefined) {
+      for (const r of tr.selection.ranges)
+        if (!r.empty) includedBlocks(host, s, r.from, r.to, ids);
+      if (!ids.size) {
+        // (the blocks the last selection took in go; with none to drop, the selected blocks are not touched)
+        const was = new Set<number>();
+        for (const r of s.selection.ranges)
+          if (!r.empty) includedBlocks(host, s, r.from, r.to, was);
+        return was.size ? { effects: setSelection.of(ids) } : null;
+      }
+      return { effects: setSelection.of(ids) };
+    }
     for (const r of tr.selection.ranges) {
       const nodes = r.empty ? null : blocksCovering(host, s, r.from, r.to);
       if (!nodes) return null;
@@ -3152,6 +3168,32 @@ function selectWholeBlocks(host: Host): Extension {
     }
     return { effects: setSelection.of(ids) };
   });
+}
+/** the ids of the blocks that lie wholly inside [from, to) (the outermost ones, each with what is inside it), added to `ids` */
+function includedBlocks(
+  host: Host,
+  s: EditorState,
+  from: number,
+  to: number,
+  ids: Set<number>
+): void {
+  const visit = (n: BNode): void => {
+    const r = host.rangeOf(s, n);
+    if (!r || r.to <= from || r.from >= to) return;
+    if (
+      n.kind !== "program" &&
+      n.kind !== "error" &&
+      r.from >= from &&
+      r.to <= to
+    ) {
+      walk(n, (m) => {
+        if (m.kind !== "error") ids.add(m.id);
+      });
+      return;
+    }
+    for (const sl of n.slots) for (const c of sl.nodes) visit(c);
+  };
+  for (const root of host.roots(s)) visit(root);
 }
 /** the blocks whose text is exactly [from, to): one (the outermost of that range) or a run of siblings, with or without their comments */
 function blocksCovering(
