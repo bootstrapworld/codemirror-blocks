@@ -405,6 +405,55 @@ class FoldMarker extends GutterMarker {
 const OPEN_MARK = new FoldMarker(true);
 const SHUT_MARK = new FoldMarker(false);
 
+/*
+ * Where the fold markers are. Gutters are ordered by extension order, and the page's own fold gutter (`foldGutter()`) is placed by the
+ * page, so a gutter of ours would sit wherever this extension is, and the markers would jump when the mode changes. When the page has a
+ * fold gutter, ours takes its place: it is moved to its position among the other gutters, takes its width, and the page's is hidden
+ * (its markers are of CodeMirror's folds, ours are of the structure's). With no fold gutter on the page ours stays where it was put.
+ */
+const PAGE_FOLDS = ".cm-gutter.cm-foldGutter";
+const OURS = ".cm-gutter.cmb-struct-folds";
+const foldSlot = ViewPlugin.fromClass(
+  class {
+    page: HTMLElement | null = null;
+    constructor(readonly view: EditorView) {
+      this.place();
+    }
+    update(u: ViewUpdate): void {
+      // (the gutters are drawn again when the extensions change, which is what a change of mode is)
+      if (u.transactions.some((t) => t.reconfigured)) this.place();
+    }
+    place(): void {
+      const view = this.view;
+      view.requestMeasure({
+        key: this,
+        read: () => {
+          const ours = view.dom.querySelector<HTMLElement>(OURS);
+          const page = view.dom.querySelector<HTMLElement>(PAGE_FOLDS);
+          // (the page's gutter is measured while it shows: hidden, it has no width)
+          const width =
+            page && page.style.display !== "none"
+              ? page.getBoundingClientRect().width
+              : null;
+          return { ours, page, width };
+        },
+        write: ({ ours, page, width }) => {
+          if (this.page && this.page !== page) this.page.style.display = "";
+          this.page = page;
+          if (!ours || !page) return;
+          if (ours.nextSibling !== page)
+            page.parentNode?.insertBefore(ours, page);
+          if (width) ours.style.width = `${width}px`;
+          page.style.setProperty("display", "none", "important"); // (CodeMirror's own rule for a gutter is `!important`)
+        },
+      });
+    }
+    destroy(): void {
+      if (this.page) this.page.style.display = "";
+    }
+  }
+);
+
 /* ---- the extension */
 
 const theme = EditorView.baseTheme({
@@ -427,7 +476,8 @@ const theme = EditorView.baseTheme({
     borderRadius: "3px",
     color: "#555",
   },
-  ".cmb-struct-folds": { width: "14px", cursor: "pointer", userSelect: "none" },
+  // (the width is the spacer's, or the page's fold gutter's when this gutter takes its place: see `foldSlot`)
+  ".cmb-struct-folds": { cursor: "pointer", userSelect: "none" },
   ".cmb-struct-panel": {
     padding: "2px 8px",
     fontSize: "85%",
@@ -591,6 +641,7 @@ export function structuredView(h: Host): Extension {
   });
 
   return [
+    foldSlot,
     structuredMotion(
       h,
       typeof navigator !== "undefined" &&
