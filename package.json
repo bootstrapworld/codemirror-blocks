@@ -39,7 +39,7 @@
     "babel-jest": "^30.5.2",
     "babel-plugin-istanbul": "^8.0.0",
     "eslint": "^10.14.0",
-    "eslint-config-prettier": "^10.1.9",
+    "eslint-config-prettier": "^10.2.0",
     "globals": "^17.15.0",
     "husky": "^9.1.7",
     "istanbul-lib-coverage": "^3.2.2",
