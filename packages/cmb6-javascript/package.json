@@ -12,7 +12,7 @@
     "@bootstrapworld/cm6-blocks": "*"
   },
   "dependencies": {
-    "@lezer/javascript": "^1.5.7",
+    "@lezer/javascript": "^1.5.8",
     "@lezer/common": "^1.5.7"
   }
 }
