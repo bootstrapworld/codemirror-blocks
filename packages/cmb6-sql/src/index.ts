@@ -3,6 +3,10 @@
 import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common";
 import sqlCss from "./sql.css";
 import {
+  leaf,
+  list,
+  one,
+  rows,
   lezerLanguage,
   BlockRow,
   BlockTable,
@@ -10,29 +14,11 @@ import {
 } from "@bootstrapworld/cm6-blocks";
 import { parser } from "./parser";
 import { semicolonChanges, STATEMENTS, unterminated } from "./semicolons";
-
-const leaf = (kind: string, label: string): BlockRow => ({
-  kind,
-  label,
-  leaf: true,
-});
-const list = (name: string, take: string[] | "*") => ({
-  name,
-  kind: "list" as const,
-  take,
-});
-const one = (name: string, take: string[]) => ({
-  name,
-  kind: "one" as const,
-  take,
-});
 /** a list that has to hold something: deleting all of it leaves the blank */
 const items = (name: string, take: string[] | "*") => ({
   ...list(name, take),
   required: true,
 });
-const rows = (names: string[], row: BlockRow): Record<string, BlockRow> =>
-  Object.fromEntries(names.map((n) => [n, row]));
 
 /** a statement or subquery: its clauses */
 const query = (

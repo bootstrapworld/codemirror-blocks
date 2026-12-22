@@ -2,9 +2,11 @@
  * JavaScript's blocks in Spanish (what each block is called and what a screen reader says of it), as a `Locale` of the JavaScript table,
  * code `es`: `withLocales(javascriptTable, { es: javascriptEs })`. Parse errors stay in English.
  */
-import { spanishTableWords, type Locale } from "@bootstrapworld/cm6-blocks";
-
-const L = (label: string, describe?: string) => ({ label, describe });
+import {
+  rowWords as L,
+  spanishTableWords,
+  type Locale,
+} from "@bootstrapworld/cm6-blocks";
 
 export const javascriptEs: Locale = {
   name: "Español",

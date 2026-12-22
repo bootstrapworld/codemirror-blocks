@@ -2,6 +2,9 @@
 import { parser } from "@lezer/python";
 import type { SyntaxNode } from "@lezer/common";
 import {
+  leaf,
+  list,
+  one,
   lezerLanguage,
   BlockRow,
   BlockTable,
@@ -9,22 +12,6 @@ import {
   statementsCss,
   snapCss,
 } from "@bootstrapworld/cm6-blocks";
-
-const leaf = (kind: string, label: string): BlockRow => ({
-  kind,
-  label,
-  leaf: true,
-});
-const list = (name: string, take: string[] | "*") => ({
-  name,
-  kind: "list" as const,
-  take,
-});
-const one = (name: string, take: string[]) => ({
-  name,
-  kind: "one" as const,
-  take,
-});
 
 const comprehension = (label: string): BlockRow => ({
   kind: "comprehension",

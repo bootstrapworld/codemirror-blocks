@@ -2,6 +2,8 @@
 import { parser } from "@lezer/json";
 import jsonCss from "./json.css";
 import {
+  list,
+  one,
   lezerLanguage,
   BlockRow,
   BlockTable,
@@ -13,16 +15,6 @@ const leaf = (label: string, dataType: string): BlockRow => ({
   label,
   leaf: true,
   dataType: dataType as never,
-});
-const list = (name: string, take: string[] | "*") => ({
-  name,
-  kind: "list" as const,
-  take,
-});
-const one = (name: string, take: string[]) => ({
-  name,
-  kind: "one" as const,
-  take,
 });
 
 export const jsonTable: BlockTable = {

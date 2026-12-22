@@ -3,9 +3,7 @@
  * `withLocales(htmlTable, { es: htmlEs })`. Parse errors stay in English.
  */
 import type { Locale } from "@bootstrapworld/cm6-blocks";
-import { spanishTableWords } from "@bootstrapworld/cm6-blocks";
-
-const L = (label: string, describe?: string) => ({ label, describe });
+import { rowWords as L, spanishTableWords } from "@bootstrapworld/cm6-blocks";
 
 export const htmlEs: Locale = {
   name: "Español",

@@ -129,8 +129,9 @@ Scheme mode) and [`cmb6-pyret`](../cmb6-pyret/).
 
 What a language package may import is `src/index.ts` (the package root):
 `createBlockEditor`, `mountModeToggle`, `lezerLanguage`, the `BlockTable`
-and `BlockRow` types, `explainError` and `explainBrackets`, and the shared
-stylesheet `statementsCss` (the Schemes' look, `schemeCss`, is
+and `BlockRow` types, what most tables are written with (`leaf`, `list`, `one`
+and `rows`, and `rowWords` for a locale: `src/language/rows.ts`),
+`explainError` and `explainBrackets`, and the shared stylesheet `statementsCss` (the Schemes' look, `schemeCss`, is
 exported by `cmb6-scheme`, which `cmb6-wescheme` takes it from).
 
 ### Adding a language

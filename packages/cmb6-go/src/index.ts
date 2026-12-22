@@ -3,30 +3,16 @@ import type { SyntaxNode } from "@lezer/common";
 import goCss from "./go.css";
 import { parser } from "./parser";
 import {
+  leaf,
+  list,
+  one,
+  rows,
   lezerLanguage,
   BlockRow,
   BlockTable,
   lineSeparator,
   statementsCss,
 } from "@bootstrapworld/cm6-blocks";
-
-const leaf = (kind: string, label: string): BlockRow => ({
-  kind,
-  label,
-  leaf: true,
-});
-const list = (name: string, take: string[] | "*") => ({
-  name,
-  kind: "list" as const,
-  take,
-});
-const one = (name: string, take: string[] | "*") => ({
-  name,
-  kind: "one" as const,
-  take,
-});
-const rows = (names: string[], row: BlockRow): Record<string, BlockRow> =>
-  Object.fromEntries(names.map((n) => [n, row]));
 
 // (a type is one block, read and edited as its text. Not `struct` and `interface`, which hold members)
 const typeNodes = [

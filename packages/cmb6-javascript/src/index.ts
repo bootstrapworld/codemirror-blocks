@@ -3,6 +3,9 @@ import { parser } from "@lezer/javascript";
 import type { SyntaxNode } from "@lezer/common";
 import javascriptCss from "./javascript.css";
 import {
+  leaf,
+  list,
+  one,
   lezerLanguage,
   BlockRow,
   BlockTable,
@@ -10,22 +13,6 @@ import {
   statementsCss,
 } from "@bootstrapworld/cm6-blocks";
 import { asiChanges } from "./asi";
-
-const leaf = (kind: string, label: string): BlockRow => ({
-  kind,
-  label,
-  leaf: true,
-});
-const list = (name: string, take: string[] | "*") => ({
-  name,
-  kind: "list" as const,
-  take,
-});
-const one = (name: string, take: string[]) => ({
-  name,
-  kind: "one" as const,
-  take,
-});
 const stmts = (kind: string, label: string): BlockRow => ({
   kind,
   label,

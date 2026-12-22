@@ -3,21 +3,14 @@
 import { parser } from "@lezer/html";
 import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common";
 import {
+  leaf,
   lezerLanguage,
-  BlockRow,
   BlockTable,
   lineSeparator,
   statementsCss,
 } from "@bootstrapworld/cm6-blocks";
 import { adjustChanges } from "./adjust";
 import htmlCss from "./html.css";
-
-const leaf = (kind: string, label: string, dataType?: string): BlockRow => ({
-  kind,
-  label,
-  leaf: true,
-  ...(dataType ? { dataType } : {}),
-});
 const tag = {
   name: "name",
   kind: "one" as const,

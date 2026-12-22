@@ -40,6 +40,7 @@ export {
   type Syntax,
 } from "./language/lezer";
 export { lineSeparator } from "./language/writing";
+export { leaf, list, one, rows, rowWords } from "./language/rows";
 export {
   englishMessages,
   type EditorLocale,

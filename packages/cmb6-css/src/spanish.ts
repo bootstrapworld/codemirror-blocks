@@ -2,11 +2,12 @@
  * CSS's blocks in Spanish (what each block is called and what a screen reader says of it), as a `Locale` of the CSS table, code `es`:
  * `withLocales(cssTable, { es: cssEs })`. Parse errors stay in English.
  */
-import { spanishTableWords, type Locale } from "@bootstrapworld/cm6-blocks";
-
-const L = (label: string, describe?: string) => ({ label, describe });
-const rows = (names: string[], label: string) =>
-  Object.fromEntries(names.map((n) => [n, L(label)]));
+import {
+  rowWords as L,
+  rows,
+  spanishTableWords,
+  type Locale,
+} from "@bootstrapworld/cm6-blocks";
 
 const body = "${body.length|elemento|elementos}";
 
@@ -27,7 +28,7 @@ export const cssEs: Locale = {
         "DescendantSelector",
         "SiblingSelector",
       ],
-      "selector"
+      L("selector")
     ),
     ...rows(
       [
@@ -42,7 +43,7 @@ export const cssEs: Locale = {
         "CallQuery",
         "PseudoQuery",
       ],
-      "condición"
+      L("condición")
     ),
     PropertyName: L("propiedad"),
     ValueName: L("palabra clave de valor"),

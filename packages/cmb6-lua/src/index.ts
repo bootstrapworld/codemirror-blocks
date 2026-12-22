@@ -2,6 +2,8 @@
 import type { SyntaxNodeRef } from "@lezer/common";
 import luaCss from "./lua.css";
 import {
+  leaf,
+  rows,
   lezerLanguage,
   lineSeparator,
   statementsCss,
@@ -12,12 +14,6 @@ import {
 import { parser } from "./parser";
 import { luaChanges } from "./changes";
 import { emptyChange } from "./empty";
-
-const leaf = (kind: string, label: string): BlockRow => ({
-  kind,
-  label,
-  leaf: true,
-});
 const list = (name: string, take: string[] | "*", before?: string) => ({
   name,
   kind: "list" as const,
@@ -30,8 +26,6 @@ const one = (name: string, take: string[] | "*", before?: string) => ({
   take,
   ...(before ? { before } : {}),
 });
-const rows = (names: string[], row: BlockRow): Record<string, BlockRow> =>
-  Object.fromEntries(names.map((n) => [n, row]));
 
 /** a run of statements, with the word that opens it */
 const body = (label: string, keyword?: string): BlockRow => ({

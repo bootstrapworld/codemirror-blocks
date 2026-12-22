@@ -2,11 +2,12 @@
  * Lua's blocks in Spanish (what each block is called and what a screen reader says of it), as a `Locale` of the Lua table, code `es`:
  * `withLocales(luaTable, { es: luaEs })`. Parse errors stay in English.
  */
-import { spanishTableWords, type Locale } from "@bootstrapworld/cm6-blocks";
-
-const L = (label: string, describe?: string) => ({ label, describe });
-const rows = (names: string[], label: string) =>
-  Object.fromEntries(names.map((n) => [n, L(label)]));
+import {
+  rowWords as L,
+  rows,
+  spanishTableWords,
+  type Locale,
+} from "@bootstrapworld/cm6-blocks";
 
 const statements = "${body.length|instrucción|instrucciones}";
 const body = (label: string) => L(label, statements);
@@ -32,7 +33,7 @@ export const luaEs: Locale = {
     Generics: L("parámetros de tipo"),
     ...rows(
       ["ArithOp", "ConcatOp", "CompareOp", "LogicOp", "LengthOp", "CompoundOp"],
-      "operador"
+      L("operador")
     ),
     LineComment: L("comentario"),
     BlockComment: L("comentario"),
