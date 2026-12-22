@@ -2,11 +2,12 @@
  * C++'s blocks in Spanish (what each block is called and what a screen reader says of it), as a `Locale` of the C++ table, code `es`:
  * `withLocales(cppTable, { es: cppEs })`. Parse errors stay in English.
  */
-import { spanishTableWords, type Locale } from "@bootstrapworld/cm6-blocks";
-
-const L = (label: string, describe?: string) => ({ label, describe });
-const rows = (names: string[], label: string) =>
-  Object.fromEntries(names.map((n) => [n, L(label)]));
+import {
+  rowWords as L,
+  rows,
+  spanishTableWords,
+  type Locale,
+} from "@bootstrapworld/cm6-blocks";
 
 const params = "${params.length|parámetro|parámetros}";
 /** a function or its declaration; `to`: what it returns is a reference or a pointer to */
@@ -58,7 +59,7 @@ export const cppEs: Locale = {
         "TypeDescriptor",
         "TypeRef",
       ],
-      "tipo"
+      L("tipo")
     ),
     ...rows(
       [
@@ -69,7 +70,7 @@ export const cppEs: Locale = {
         "ParenthesizedDeclarator",
         "VariadicDeclarator",
       ],
-      "nombre"
+      L("nombre")
     ),
     ArithOp: L("operador"),
     CompareOp: L("operador"),

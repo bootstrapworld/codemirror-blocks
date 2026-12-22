@@ -1,5 +1,6 @@
 /** @jest-environment jsdom */
-// Tenth round: the differences from the old editor that the owner asked to match (1 to 3, 5, 6)
+// Active descendant and ids; a root that goes leaves its line; Down and Up from the text cursor; focus after the last block goes; an emptied box
+// (numbers: the list of differences from the old editor, doc/experiments/cm6-direct-tree.md)
 import { undo } from "@codemirror/commands";
 import { checkBlockEditor } from "../src/editor/check";
 import { make } from "./helpers";

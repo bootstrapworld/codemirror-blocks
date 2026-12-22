@@ -2,18 +2,11 @@
 /* Sixth round, step 1: focus and selection follow the block that an edit rebuilds ("the node now at this place"). */
 import { EditorInternals } from "../src/editor/lezer-view";
 import { checkBlockEditor } from "../src/editor/check";
-import { walk } from "../src/model/doc";
-import { make } from "./helpers";
+import { make, text, all, key } from "./helpers";
 import type { BNode } from "../src/model/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
-const text = (ed: EditorInternals) => ed.view.state.doc.toString();
 const ok = (ed: EditorInternals) => expect(checkBlockEditor(ed)).toEqual([]);
-const all = (ed: EditorInternals): BNode[] => {
-  const o: BNode[] = [];
-  ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
-  return o;
-};
 const src = (ed: EditorInternals, n: BNode) => text(ed).slice(n.from, n.to);
 const lit = (ed: EditorInternals, s: string): BNode =>
   all(ed).filter((n) => n.kind === "literal" && src(ed, n) === s)[0];
@@ -21,15 +14,6 @@ const g = (ed: EditorInternals): BNode =>
   all(ed).filter(
     (n) => n.slots.length > 0 && /^[(]?g[( ]2/.test(src(ed, n))
   )[0];
-const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
-  el.dispatchEvent(
-    new KeyboardEvent("keydown", {
-      key: k,
-      bubbles: true,
-      cancelable: true,
-      ...mods,
-    })
-  );
 /** select the block (Space), then Delete: the old editor deletes only what is selected */
 const del = (el: Element, k = "Delete") => {
   key(el, " ");

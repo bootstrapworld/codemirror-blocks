@@ -60,16 +60,18 @@ import { BLOCK_MODE_NOTES, forwardView, ViewSurface } from "./view-surface";
 
 import {
   BlockTable,
-  fillTemplate,
   lezerLanguage,
   localesOf,
   localized,
+  keyOfNode,
+} from "../language/lezer";
+import {
+  fillTemplate,
   removeChanges,
   separatorFor,
   joinItems,
   terminatorOf,
-  keyOfNode,
-} from "../language/lezer";
+} from "../language/writing";
 import { Renderer } from "../draw/render";
 import { createHeights } from "../draw/heights";
 export type { HeightStats } from "../draw/heights";

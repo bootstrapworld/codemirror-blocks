@@ -2,17 +2,10 @@
 /* Fifth round, step 6: a finger. A long press starts a drag (a quick swipe is the page's), a second tap on the focused block edits it. */
 import { EditorInternals } from "../src/editor/lezer-view";
 import { checkBlockEditor } from "../src/editor/check";
-import { walk } from "../src/model/doc";
-import { make, TEXT } from "./helpers";
+import { make, TEXT, text, all } from "./helpers";
 import type { BNode } from "../src/model/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
-const text = (ed: EditorInternals) => ed.view.state.doc.toString();
-const all = (ed: EditorInternals): BNode[] => {
-  const o: BNode[] = [];
-  ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
-  return o;
-};
 const lit = (ed: EditorInternals, src: string): BNode =>
   all(ed).filter(
     (n) => n.kind === "literal" && text(ed).slice(n.from, n.to) === src

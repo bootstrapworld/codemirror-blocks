@@ -2,7 +2,11 @@
  * Pyret's blocks in Spanish (what each block is called and what a screen reader says of it), as a `Locale` of the Pyret table, code `es`:
  * `withLocales(pyretTable, { es: pyretEs })`. Parse errors are translated by `translateError`.
  */
-import { spanishTableWords, type Locale } from "@bootstrapworld/cm6-blocks";
+import {
+  rowWords as L,
+  spanishTableWords,
+  type Locale,
+} from "@bootstrapworld/cm6-blocks";
 import { explainPyret } from "./tree";
 
 /** how the reader names a token in a sentence ("a name", "the end of the program", or the token in quotes) */
@@ -58,8 +62,6 @@ export function translateError(m: string): string {
   if ((r = m.match(/^unexpected (.+)$/))) return `${r[1]} inesperado`;
   return m;
 }
-
-const L = (label: string, describe?: string) => ({ label, describe });
 
 export const pyretEs: Locale = {
   name: "Español",

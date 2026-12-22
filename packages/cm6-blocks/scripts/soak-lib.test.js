@@ -220,24 +220,49 @@ describe("promote", () => {
   });
   test("a jsdom test that replays the steps", () => {
     const t = lib.promoteCase(rec);
-    expect(t).toContain("runJsdom(");
+    expect(t).toContain("spec/soak-regressions.test.ts");
+    expect(t).toContain("\nit(\n");
+    expect(t).toContain("replay({");
     expect(t).toContain('"code": "(f 1)"');
-    expect(t).toContain("toBeNull()");
     expect(t).toContain("soak seed 1004: focus after key");
   });
   test("a Chromium test for a Chromium record", () => {
     const t = lib.promoteCase({ ...rec, engine: "chromium" });
-    expect(t).toContain("runChromium(browser");
+    expect(t).toContain("e2e/soak-regressions.e2e.ts");
+    expect(t).toContain("\ntest(\n");
+    expect(t).toContain("replay({");
+  });
+  test("what it prints runs, with the name and the sequence of the record", () => {
+    for (const r of [
+      rec,
+      { ...rec, engine: "chromium" },
+      { ...rec, engine: "chromium", browser: "webkit" },
+    ]) {
+      const made = [];
+      const replay = (seq) => ({ seq });
+      const replayIn = (type, seq) => ({ type, seq });
+      const test = (name, body) => made.push({ name, ...body });
+      new Function(
+        "it",
+        "test",
+        "replay",
+        "replayIn",
+        "webkit",
+        lib.promoteCase(r)
+      )(test, test, replay, replayIn, "WEBKIT");
+      expect(made).toHaveLength(1);
+      expect(made[0].name).toMatch(/^soak seed 1004: focus after key/);
+      expect(made[0].seq).toEqual(lib.sequenceOf(r));
+      expect(made[0].type).toBe(r.browser ? "WEBKIT" : undefined);
+    }
   });
   test("a record of WebKit or Firefox: a test that launches that browser; --browser picks the record of one browser", () => {
     const wk = { ...rec, engine: "chromium", browser: "webkit" };
     const t = lib.promoteCase(wk);
-    expect(t).toContain("await webkit.launch()");
-    expect(t).toContain("runChromium(browser");
-    expect(t).toContain("await browser.close()");
+    expect(t).toContain("replayIn(webkit, {");
     expect(t).toContain("(webkit)");
     expect(lib.promoteCase({ ...rec, engine: "chromium" })).not.toContain(
-      ".launch()"
+      "replayIn"
     );
     const cr = { ...rec, engine: "chromium", browser: "chromium", code: "(c)" };
     const old = { ...rec, engine: "chromium", code: "(o)" }; // (from before the field: Chromium)

@@ -3,12 +3,10 @@
  * Findings of the soak's `keys` op (doc/experiments/cm6-plain-mode.md, "keys triage"): a block-mode move of two blocks with a comment between
  * them, a move that re-indented the blank lines inside a string, shrink with no block focused, and moves next to a string that never closes.
  */
-import { removeChanges } from "../src/language/lezer";
-import { make } from "./helpers";
+import { removeChanges } from "../src/language/writing";
+import { make, text } from "./helpers";
 import { walk } from "../src/model/doc";
 import type { BNode } from "../src/model/types";
-
-const text = (ed: ReturnType<typeof make>) => ed.view.state.doc.toString();
 const press = (ed: ReturnType<typeof make>, init: KeyboardEventInit) => {
   const fn = ed.focusedNode();
   const el = fn ? ed.renderer.element(fn) : ed.view.contentDOM;

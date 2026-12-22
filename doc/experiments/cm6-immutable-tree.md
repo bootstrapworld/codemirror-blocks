@@ -218,7 +218,7 @@ as a snapshot, and either throw (a read) or fail `live`'s identity check, instea
 The jest suite with the detector on found, in the editor: nothing more than the sites above once those were converted (its first run: 499 failures,
 nearly all from `alive` / `current` / `placeOf` of the focus snapshot and the edit box; the second run, after 1-6: 61, from the box, the drag, the `act` target
 and `say`; the third, 5, all in tests). In the tests it found six places that held a node across an edit and read it (`snapshot()` of a
-state that was replaced on purpose, `last.from` of the old state in `state-purity`, `c.to` after a paste in `comment-audit`, `one.from` in `thirteenth`):
+state that was replaced on purpose, `last.from` of the old state in `state-purity`, `c.to` after a paste in `comment-audit`, `one.from` in `hash-cut-paste-define`):
 they now read before the edit, or use `ed.latest`, or `allowStale`.
 
 One thing that is NOT a finding but a limit: the detector sees `from`, `to` and `parent` only; a read of `slots`, `nodes` or `value` of a snapshot

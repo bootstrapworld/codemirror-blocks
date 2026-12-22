@@ -5,6 +5,9 @@
  * `@bootstrapworld/codemirror-lang-pyret`, which the table includes the way the Python mode includes `@lezer/python`.
  */
 import {
+  leaf,
+  list,
+  one,
   lezerLanguage,
   lineSeparator,
   statementsCss,
@@ -16,23 +19,6 @@ import { explainPyret, pyretErrors, pyretParser } from "./tree";
 
 export { pyretErrors, pyretParser, explainPyret };
 export { pyretEs, translateError } from "./spanish";
-
-const leaf = (kind: string, label: string, dataType?: string): BlockRow => ({
-  kind,
-  label,
-  leaf: true,
-  ...(dataType ? { dataType } : {}),
-});
-const list = (name: string, take: string[] | "*") => ({
-  name,
-  kind: "list" as const,
-  take,
-});
-const one = (name: string, take: string[]) => ({
-  name,
-  kind: "one" as const,
-  take,
-});
 
 /** one block: whichever no other slot took */
 const rest = (name: string) => ({

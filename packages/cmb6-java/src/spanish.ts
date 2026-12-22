@@ -2,11 +2,12 @@
  * Java's blocks in Spanish (what each block is called and what a screen reader says of it), as a `Locale` of the Java table, code `es`:
  * `withLocales(javaTable, { es: javaEs })`. Parse errors stay in English.
  */
-import { spanishTableWords, type Locale } from "@bootstrapworld/cm6-blocks";
-
-const L = (label: string, describe?: string) => ({ label, describe });
-const rows = (names: string[], label: string) =>
-  Object.fromEntries(names.map((n) => [n, L(label)]));
+import {
+  rowWords as L,
+  rows,
+  spanishTableWords,
+  type Locale,
+} from "@bootstrapworld/cm6-blocks";
 
 const MODS = "[?modifiers:${modifiers} ]";
 const params = "${params.length|parámetro|parámetros}";
@@ -54,7 +55,7 @@ export const javaEs: Locale = {
         "void",
         "var",
       ],
-      "tipo"
+      L("tipo")
     ),
     CatchType: L("tipo de excepción"),
     Wildcard: L("comodín"),
@@ -64,7 +65,7 @@ export const javaEs: Locale = {
     Modifiers: L("modificadores"),
     ...rows(
       ["ArithOp", "CompareOp", "LogicOp", "BitOp", "UpdateOp", "AssignOp"],
-      "operador"
+      L("operador")
     ),
     LineComment: L("comentario"),
     BlockComment: L("comentario"),

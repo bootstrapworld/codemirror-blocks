@@ -2,7 +2,7 @@
 // Structured mode: the edits it will not make, and the fold gutter (input/structured-edit.ts, input/structured.ts).
 import { runScopeHandlers } from "@codemirror/view";
 import { undoDepth } from "@codemirror/commands";
-import { make } from "./helpers";
+import { make, text } from "./helpers";
 import { walk } from "../src/model/doc";
 import { structureOf, type EditorInternals } from "../src/editor/lezer-view";
 import type { BNode } from "../src/model/types";
@@ -12,7 +12,6 @@ function structured(lang: string, text: string): EditorInternals {
   ed.setMode("structured");
   return ed;
 }
-const text = (ed: EditorInternals) => ed.view.state.doc.toString();
 /** select the node whose source is `src` */
 function select(ed: EditorInternals, src: string): void {
   let hit: BNode | undefined;

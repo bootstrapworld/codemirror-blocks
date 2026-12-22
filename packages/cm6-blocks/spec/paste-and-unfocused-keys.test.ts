@@ -1,5 +1,6 @@
 /** @jest-environment jsdom */
-// Twelfth round: difference 8 (paste beside a root, paste after the operator), difference 10 (native keys with no block focused)
+// 8: paste beside a root, paste after the operator; 10: native keys with no block focused; 12: the search keys from the text;
+// and what a paste of several blocks and a move of a collapsed one leave focused and collapsed (numbers: the list of differences from the old editor, doc/experiments/cm6-direct-tree.md)
 import { undo } from "@codemirror/commands";
 import { EditorInternals } from "../src/editor/lezer-view";
 import { checkBlockEditor } from "../src/editor/check";

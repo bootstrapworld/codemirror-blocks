@@ -16,6 +16,7 @@ import { uiWords } from "../feedback/messages";
 import type { EditorInternals } from "../editor/internals";
 import { keyOfNode } from "../language/lezer";
 import { modalOpen } from "./modal";
+import { drawable, kids } from "../model/doc";
 import type { BNode } from "../model/types";
 
 export interface TextSetting {
@@ -70,10 +71,6 @@ export const EMPTY_TEXT: TextSetting = {
   isExactMatch: false,
   isIgnoreCase: false,
 };
-
-const drawable = (n: BNode): boolean =>
-  n.kind !== "error" && n.kind !== "program";
-const kids = (n: BNode): BNode[] => n.slots.flatMap((s) => s.nodes);
 
 /** the regular expression of a text search, or null for one that matches nothing (a pattern that is not finished) */
 export function queryOf(s: TextSetting): RegExp | null {

@@ -2,11 +2,12 @@
  * SQL's blocks in Spanish (what each block is called and what a screen reader says of it), as a `Locale` of the SQL table, code `es`:
  * `withLocales(sqlTable, { es: sqlEs })`. SQL's keywords stay as they are written; parse errors stay in English.
  */
-import { spanishTableWords, type Locale } from "@bootstrapworld/cm6-blocks";
-
-const L = (label: string, describe?: string) => ({ label, describe });
-const rows = (names: string[], label: string) =>
-  Object.fromEntries(names.map((n) => [n, L(label)]));
+import {
+  rowWords as L,
+  rows,
+  spanishTableWords,
+  type Locale,
+} from "@bootstrapworld/cm6-blocks";
 const join = (label: string) =>
   L(
     label,
@@ -31,8 +32,8 @@ export const sqlEs: Locale = {
     SortOrder: L("sentido del orden"),
     IfExists: L("si existe"),
     IfNotExists: L("si no existe"),
-    ...rows(["ArithOp", "CompareOp", "LogicOp"], "operador"),
-    ...rows(["LikeOp", "InOp", "IsOp", "BetweenOp"], "prueba"),
+    ...rows(["ArithOp", "CompareOp", "LogicOp"], L("operador")),
+    ...rows(["LikeOp", "InOp", "IsOp", "BetweenOp"], L("prueba")),
     PrimaryKey: L("clave primaria"),
     NotNull: L("no nulo"),
     NullAllowed: L("admite nulo"),

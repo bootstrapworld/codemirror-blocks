@@ -1372,7 +1372,7 @@ export async function soakSeed(
   return { ...seq, steps, ...found, originalSteps: seq.steps.length };
 }
 
-/** replay a record: throws the violation's message (for the test `--promote` prints) */
+/** replay a record: throws the violation's message (spec/soak.test.ts, `--replay`) */
 export function replayJsdom(record: Sequence): void {
   const v = runJsdom(record);
   if (v)

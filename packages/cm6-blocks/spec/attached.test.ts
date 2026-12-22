@@ -3,7 +3,7 @@
    Thirty-seventh round: such a comment is not drawn as a block (no treeitem, not counted); the block shows it as a popup. */
 import { EditorInternals } from "../src/editor/lezer-view";
 import { checkBlockEditor } from "../src/editor/check";
-import { make } from "./helpers";
+import { make, text, key } from "./helpers";
 import type { BNode } from "../src/model/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
@@ -19,7 +19,6 @@ const PRE: Record<string, string> = {
   javascript: "//",
   python: "#",
 };
-const text = (ed: EditorInternals) => ed.view.state.doc.toString();
 const ok = (ed: EditorInternals) => expect(checkBlockEditor(ed)).toEqual([]);
 const root = (ed: EditorInternals, name: string): BNode =>
   ed
@@ -29,15 +28,6 @@ const root = (ed: EditorInternals, name: string): BNode =>
         r.kind !== "comment" &&
         new RegExp(`^[(]?${name}[( ]`).test(text(ed).slice(r.from, r.to))
     )!;
-const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
-  el.dispatchEvent(
-    new KeyboardEvent("keydown", {
-      key: k,
-      bubbles: true,
-      cancelable: true,
-      ...mods,
-    })
-  );
 const editKey = (ed: EditorInternals, n: BNode) => {
   ed.focusNode(n);
   key(ed.renderer.element(n), "]", {

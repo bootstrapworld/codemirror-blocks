@@ -10,9 +10,7 @@ import type { EditorInternals } from "../src/editor/lezer-view";
 import { chordMatches, DEFAULT_KEYS, KEYS } from "../src/input/keys";
 import type { SoundEvent } from "../src/feedback/sound";
 import type { BNode } from "../src/model/types";
-import { make, TEXT } from "./helpers";
-
-const text = (ed: EditorInternals) => ed.view.state.doc.toString();
+import { make, TEXT, text } from "./helpers";
 const at = (ed: EditorInternals, s: string): number => text(ed).indexOf(s);
 const selected = (ed: EditorInternals): string => {
   const r = ed.view.state.selection.main;

@@ -1,5 +1,6 @@
 /** @jest-environment jsdom */
-// Eleventh round: differences 4 (undo and redo focus), 7 (removing several arguments), 9 (dialogs hide the page)
+// 4: undo and redo focus; 7: removing several arguments; 9: dialogs hide the page
+// (numbers: the list of differences from the old editor, doc/experiments/cm6-direct-tree.md)
 import { redo, undo } from "@codemirror/commands";
 import { EditorInternals } from "../src/editor/lezer-view";
 import { checkBlockEditor } from "../src/editor/check";

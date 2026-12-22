@@ -1,15 +1,7 @@
 /** @jest-environment jsdom */
-import { walk } from "../src/model/doc";
 import { EditorInternals } from "../src/editor/lezer-view";
 import { checkBlockEditor } from "../src/editor/check";
-import { make } from "./helpers";
-import type { BNode } from "../src/model/types";
-
-const all = (ed: EditorInternals): BNode[] => {
-  const o: BNode[] = [];
-  ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
-  return o;
-};
+import { make, all } from "./helpers";
 const label = (ed: EditorInternals, kind: string): string =>
   ed.renderer
     .element(

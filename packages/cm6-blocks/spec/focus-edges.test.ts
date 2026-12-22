@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 // Focus follows a replaced block (user decision 2026-11-23): the edges. See spec/focus-api.test.ts for the rule itself.
-import { make } from "./helpers";
+import { make, text } from "./helpers";
 import type { EditorInternals } from "../src/editor/lezer-view";
 import type { BNode } from "../src/model/types";
 import { walk } from "../src/model/doc";
@@ -24,7 +24,6 @@ const all = (ed: EditorInternals): BNode[] => {
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o.filter((n) => n.kind !== "error");
 };
-const text = (ed: EditorInternals) => ed.view.state.doc.toString();
 const active = () => document.activeElement as HTMLElement;
 
 describe.each(["scheme", "wescheme", "javascript", "python"])(

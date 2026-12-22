@@ -2,7 +2,7 @@
 /* Seventh round, step 3: the announcements of the old editor that were missing (compared with its `say` calls). */
 import { redo, undo } from "@codemirror/commands";
 import { EditorInternals } from "../src/editor/lezer-view";
-import { make } from "./helpers";
+import { make, key } from "./helpers";
 import { walk } from "../src/model/doc";
 import type { BNode } from "../src/model/types";
 
@@ -21,15 +21,6 @@ const find = (ed: EditorInternals, src: string): BNode => {
   );
   return f!;
 };
-const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
-  el.dispatchEvent(
-    new KeyboardEvent("keydown", {
-      key: k,
-      bubbles: true,
-      cancelable: true,
-      ...mods,
-    })
-  );
 
 describe.each(LANGS)("announcements: %s", (l) => {
   beforeEach(() => jest.useFakeTimers());

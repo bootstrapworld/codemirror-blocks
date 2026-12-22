@@ -21,32 +21,17 @@
  */
 import { spanishWords, translateError } from "./spanish";
 import {
-  NodeProp,
-  NodeSet,
-  NodeType,
-  Parser,
-  Tree,
-  type Input,
-  type PartialParse,
-  type TreeFragment,
-} from "@lezer/common";
-import {
   explainBrackets,
   lezerLanguage,
+  readerParser,
   type BlockRow,
   type BlockTable,
   type Locale,
+  type ReadNode as N,
 } from "@bootstrapworld/cm6-blocks";
 import { schemeCss } from "@bootstrapworld/cmb6-scheme/css";
 
 // ---- the tree ----
-
-interface N {
-  type: string;
-  from: number;
-  to: number;
-  kids: N[];
-}
 
 const NAMES = [
   "Program",
@@ -97,34 +82,6 @@ const NAMES = [
   "Require",
   "Provide",
 ] as const;
-
-const TYPES = NAMES.map((name, id) =>
-  NodeType.define({
-    id,
-    name,
-    top: name === "Program",
-    error: name === "⚠",
-    props: [],
-  })
-);
-const ID = new Map<string, number>(NAMES.map((n, i) => [n, i]));
-const NODE_SET = new NodeSet(TYPES);
-void NodeProp;
-
-/** the node types as a post-order buffer of (type, from, to, size), the form `Tree.build` reads */
-function toBuffer(nodes: N[]): number[] {
-  const out: number[] = [];
-  const put = (n: N): number => {
-    const start = out.length;
-    for (const k of n.kids) put(k);
-    // (children first, then the node: its size counts its children's slots and its own four)
-    out.push(ID.get(n.type) as number, n.from, n.to, 0);
-    out[out.length - 1] = out.length - start;
-    return out.length - start;
-  };
-  for (const n of nodes) put(n);
-  return out;
-}
 
 // ---- the reader ----
 
@@ -564,39 +521,8 @@ function form(n: N, text: string): N {
 
 // ---- the Lezer parser ----
 
-class WeSchemeParse implements PartialParse {
-  parsedPos = 0;
-  stoppedAt: number | null = null;
-  constructor(private input: Input) {}
-  advance(): Tree {
-    const length = this.input.length;
-    const text = this.input.read(0, length);
-    const nodes = read(text);
-    this.parsedPos = length;
-    return Tree.build({
-      buffer: toBuffer(nodes),
-      nodeSet: NODE_SET,
-      topID: 0,
-      length,
-    });
-  }
-  stopAt(pos: number): void {
-    this.stoppedAt = pos;
-  }
-}
-
-/** a Lezer parser of our own: every parse reads the whole text (the fragments of an earlier tree are not used), which is what the adapter's `freshParseBelow` does for a small document anyway */
-class WeSchemeParser extends Parser {
-  createParse(
-    input: Input,
-    _fragments: readonly TreeFragment[],
-    _ranges: readonly { from: number; to: number }[]
-  ): PartialParse {
-    return new WeSchemeParse(input);
-  }
-}
-
-export const weschemeParser = new WeSchemeParser();
+/** a Lezer parser of our own: every parse reads the whole text */
+export const weschemeParser = readerParser(NAMES, read);
 
 // ---- the table ----
 

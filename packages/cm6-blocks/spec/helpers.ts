@@ -10,6 +10,7 @@ import {
 import type { EditorState } from "@codemirror/state";
 import { cssParser, cssTable } from "@bootstrapworld/cmb6-css";
 import { rustParser, rustTable } from "@bootstrapworld/cmb6-rust";
+import { walk } from "../src/model/doc";
 import type { BNode } from "../src/model/types";
 import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
 import {
@@ -76,6 +77,29 @@ export const TEXT: Record<string, string> = {
   pyret: "f(1, g(2), 3)\nh(4)\nk(5)",
   html: "<p>one <b>two</b> three</p>\n<ul><li>4</li></ul>\n<p>5</p>",
 };
+/** the document's text */
+export const text = (ed: EditorInternals): string =>
+  ed.view.state.doc.toString();
+/** every block of the document, a block before the blocks inside it */
+export const all = (ed: EditorInternals): BNode[] => {
+  const o: BNode[] = [];
+  ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
+  return o;
+};
+/** a keydown on `el`; false when something prevented the browser's own action */
+export const key = (
+  el: Element,
+  k: string,
+  mods: KeyboardEventInit = {}
+): boolean =>
+  el.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key: k,
+      bubbles: true,
+      cancelable: true,
+      ...mods,
+    })
+  );
 /**
  * A structural snapshot of a tree, for the test that a state's tree is never written to: every node's id, kind, offsets, the id of its
  * parent, the name of its slot, and the ids of its children, one line each.

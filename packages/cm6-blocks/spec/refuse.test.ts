@@ -1,20 +1,10 @@
 /** @jest-environment jsdom */
 // An insertion box refuses text that does not parse (as the old editor's edit boxes do); the messages.
-import { make } from "./helpers";
+import { make, key } from "./helpers";
 import { schemeTable, scheme } from "@bootstrapworld/cmb6-scheme";
 import { javascript } from "@bootstrapworld/cmb6-javascript";
 import { python } from "@bootstrapworld/cmb6-python";
 import { refusal, END_MESSAGE } from "../src/language/explain";
-
-const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
-  el.dispatchEvent(
-    new KeyboardEvent("keydown", {
-      key: k,
-      bubbles: true,
-      cancelable: true,
-      ...mods,
-    })
-  );
 const SIB: Record<string, [string, string]> = {
   scheme: ["(", "(g 7)"],
   wescheme: ["(", "(g 7)"],

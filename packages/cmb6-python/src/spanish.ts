@@ -2,9 +2,11 @@
  * Python's blocks in Spanish (what each block is called and what a screen reader says of it), as a `Locale` of the Python table, code
  * `es`: `withLocales(pythonTable, { es: pythonEs })`. Parse errors stay in English.
  */
-import { spanishTableWords, type Locale } from "@bootstrapworld/cm6-blocks";
-
-const L = (label: string, describe?: string) => ({ label, describe });
+import {
+  rowWords as L,
+  spanishTableWords,
+  type Locale,
+} from "@bootstrapworld/cm6-blocks";
 
 const comprehension = (label: string) =>
   L(label, `${label} con \${parts.length|parte|partes}`);

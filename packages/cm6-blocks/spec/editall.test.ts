@@ -2,18 +2,11 @@
 /* Fifth round, step 1b: Cmd-Enter (Mac) / Ctrl-Enter (elsewhere) edits a whole block as text. */
 import { EditorInternals } from "../src/editor/lezer-view";
 import { checkBlockEditor } from "../src/editor/check";
-import { walk } from "../src/model/doc";
-import { make } from "./helpers";
+import { make, text, all, key } from "./helpers";
 import type { BNode } from "../src/model/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
-const text = (ed: EditorInternals) => ed.view.state.doc.toString();
 const ok = (ed: EditorInternals) => expect(checkBlockEditor(ed)).toEqual([]);
-const all = (ed: EditorInternals): BNode[] => {
-  const o: BNode[] = [];
-  ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
-  return o;
-};
 const withText = (ed: EditorInternals, re: RegExp, kind?: string): BNode =>
   all(ed).filter(
     (n) =>
@@ -21,15 +14,6 @@ const withText = (ed: EditorInternals, re: RegExp, kind?: string): BNode =>
       n.slots.length > 0 &&
       (!kind || n.kind === kind)
   )[0];
-const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
-  el.dispatchEvent(
-    new KeyboardEvent("keydown", {
-      key: k,
-      bubbles: true,
-      cancelable: true,
-      ...mods,
-    })
-  );
 const box = (ed: EditorInternals) =>
   ed.view.dom.querySelector(
     "textarea.blocks-edit"

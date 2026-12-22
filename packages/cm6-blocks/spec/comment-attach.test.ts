@@ -4,7 +4,7 @@ import { redo, undo } from "@codemirror/commands";
 import { schemeParser, schemeTable } from "@bootstrapworld/cmb6-scheme";
 import type { BlockTable } from "../src/language/lezer";
 import type { EditorInternals } from "../src/editor/lezer-view";
-import { make } from "./helpers";
+import { make, text, key } from "./helpers";
 
 const before: BlockTable = {
   ...schemeTable,
@@ -12,18 +12,8 @@ const before: BlockTable = {
 };
 const mk = (src: string, table: BlockTable = before) =>
   make("scheme", src, { parser: schemeParser as never, table });
-const text = (ed: EditorInternals) => ed.view.state.doc.toString();
 const calls = (ed: EditorInternals) =>
   ed.roots().filter((r) => r.kind !== "comment");
-const key = (el: Element, k: string, o: KeyboardEventInit = {}) =>
-  el.dispatchEvent(
-    new KeyboardEvent("keydown", {
-      key: k,
-      bubbles: true,
-      cancelable: true,
-      ...o,
-    })
-  );
 const clip = (el: Element, type: "copy" | "cut") => {
   const e = new Event(type, { bubbles: true, cancelable: true }) as Event & {
     clipboardData: unknown;

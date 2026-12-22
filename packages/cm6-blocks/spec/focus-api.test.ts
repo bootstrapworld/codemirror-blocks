@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 // Focus rule (user decision 2026-11-23): when a block has the focus and an API call changes its contents, the block that replaces it (at its place) gets the focus.
-import { make } from "./helpers";
+import { make, text } from "./helpers";
 import type { EditorInternals } from "../src/editor/lezer-view";
 import type { BNode } from "../src/model/types";
 import { walk } from "../src/model/doc";
@@ -16,7 +16,6 @@ const all = (ed: EditorInternals): BNode[] => {
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o.filter((n) => n.kind !== "error");
 };
-const text = (ed: EditorInternals) => ed.view.state.doc.toString();
 const active = () => document.activeElement as HTMLElement;
 
 describe.each(["scheme", "wescheme", "javascript", "python"])(

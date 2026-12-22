@@ -4,6 +4,10 @@ import type { SyntaxNode } from "@lezer/common";
 import cssCss from "./css.css";
 import { namedColors } from "./colors";
 import {
+  leaf,
+  list,
+  one,
+  rows,
   lezerLanguage,
   BlockRow,
   BlockTable,
@@ -11,22 +15,6 @@ import {
   statementsCss,
 } from "@bootstrapworld/cm6-blocks";
 import { semicolonChanges, terminator } from "./semicolons";
-
-const leaf = (kind: string, label: string): BlockRow => ({
-  kind,
-  label,
-  leaf: true,
-});
-const list = (name: string, take: string[] | "*") => ({
-  name,
-  kind: "list" as const,
-  take,
-});
-const one = (name: string, take: string[]) => ({
-  name,
-  kind: "one" as const,
-  take,
-});
 
 // (a selector is one block, read and edited as its text: the space in `a b` is the combinator, so its parts cannot be moved about)
 const selectorNodes = [
@@ -55,8 +43,6 @@ const queryNodes = [
   "CallQuery",
   "PseudoQuery",
 ];
-const rows = (names: string[], row: BlockRow): Record<string, BlockRow> =>
-  Object.fromEntries(names.map((n) => [n, row]));
 
 const declaration: BlockRow = {
   kind: "declaration",

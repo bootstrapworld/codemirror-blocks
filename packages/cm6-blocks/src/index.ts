@@ -31,7 +31,6 @@ export type { LezerLanguage, LezerLanguage as Language } from "./editor/api";
 export const lezerLanguage: (parser: Parser, table: Table) => LezerLanguage =
   makeLanguage;
 export {
-  lineSeparator,
   localesOf,
   localized,
   withLocales,
@@ -40,6 +39,14 @@ export {
   type Locale,
   type Syntax,
 } from "./language/lezer";
+export { lineSeparator } from "./language/writing";
+export { leaf, list, one, rows, rowWords } from "./language/rows";
+export { readerParser, type ReadNode } from "./language/reader-parser";
+export { tagChanges } from "./language/tag-changes";
+export {
+  bracedEmptyChange,
+  type BracedRules,
+} from "./language/braced-empty-change";
 export {
   englishMessages,
   type EditorLocale,

@@ -4,7 +4,7 @@
  * "Fix the parse errors first", with a beep; nothing changes, nothing reaches the history). Text edits and read-only commands still work.
  */
 import { undoDepth, redoDepth } from "@codemirror/commands";
-import { make } from "./helpers";
+import { make, key } from "./helpers";
 import { structureOf, type EditorInternals } from "../src/editor/lezer-view";
 import { FIX_ERRORS } from "../src/input/edit-guard";
 import { walk } from "../src/model/doc";
@@ -62,11 +62,6 @@ const alt = (el: Element, k: string): void => {
       bubbles: true,
       cancelable: true,
     })
-  );
-};
-const key = (el: Element, k: string): void => {
-  el.dispatchEvent(
-    new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })
   );
 };
 

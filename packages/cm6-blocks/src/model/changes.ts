@@ -1,12 +1,11 @@
 import { walk } from "./doc";
 import {
-  insertChange,
   DEFAULT_BLANK,
-  insertEmptyChange,
   keyOfNode,
   type BlockTable,
   type LezerLanguage,
 } from "../language/lezer";
+import { insertChange, insertEmptyChange } from "../language/writing";
 import type { BNode, Slot, TextChange } from "./types";
 
 /** what the text edits are worked out from */

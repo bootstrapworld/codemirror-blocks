@@ -1,10 +1,8 @@
 /** @jest-environment jsdom */
-import { walk } from "../src/model/doc";
 import { EditorInternals } from "../src/editor/lezer-view";
 import { checkBlockEditor } from "../src/editor/check";
 import { DEFAULT_BLANK, hasError } from "../src/language/lezer";
-import { make, OPTS } from "./helpers";
-import type { BNode } from "../src/model/types";
+import { make, OPTS, all } from "./helpers";
 
 const CONTEXTS: Record<
   string,
@@ -25,11 +23,6 @@ const CONTEXTS: Record<
     fn: ["def f(a):\n    return a\n", "return a"],
     iff: ["if x:\n    y()\n", "y()"],
   },
-};
-const all = (ed: EditorInternals): BNode[] => {
-  const o: BNode[] = [];
-  ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
-  return o;
 };
 const textOf = (ed: EditorInternals) => ed.view.state.doc.toString();
 

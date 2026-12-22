@@ -7,19 +7,11 @@
  */
 import { EditorInternals } from "../src/editor/lezer-view";
 import { checkBlockEditor } from "../src/editor/check";
-import { make, TEXT } from "./helpers";
-import { walk } from "../src/model/doc";
-import type { BNode } from "../src/model/types";
+import { make, TEXT, text, all } from "./helpers";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
-const text = (ed: EditorInternals) => ed.view.state.doc.toString();
 const blocks = (ed: EditorInternals) =>
   ed.view.dom.querySelectorAll(".blocks-node").length;
-const all = (ed: EditorInternals): BNode[] => {
-  const o: BNode[] = [];
-  ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
-  return o;
-};
 const press = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
   el.dispatchEvent(
     new KeyboardEvent("keydown", {

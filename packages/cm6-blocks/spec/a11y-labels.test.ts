@@ -2,7 +2,7 @@
 /* What a screen reader needs beyond the blocks' own labels: every edit box has a name, and the words say which language they are in. */
 import { spanishEditor } from "../src/feedback/locales/es";
 import { walk } from "../src/model/doc";
-import { make } from "./helpers";
+import { make, key } from "./helpers";
 import type { BNode } from "../src/model/types";
 
 const open = (locale?: string) =>
@@ -19,15 +19,6 @@ const block = (ed: ReturnType<typeof make>, value: string): BNode => {
   );
   return found!;
 };
-const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
-  el.dispatchEvent(
-    new KeyboardEvent("keydown", {
-      key: k,
-      bubbles: true,
-      cancelable: true,
-      ...mods,
-    })
-  );
 const box = (ed: ReturnType<typeof make>) =>
   ed.view.dom.querySelector(".blocks-edit");
 

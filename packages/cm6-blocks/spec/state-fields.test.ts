@@ -2,7 +2,6 @@
 /* Selection and collapse as CodeMirror state: two immutable id sets (src/id-state.ts), read by the renderer, changed by effects. */
 import { EditorInternals } from "../src/editor/lezer-view";
 import { checkBlockEditor } from "../src/editor/check";
-import { walk } from "../src/model/doc";
 import {
   changeCollapsed,
   changeSelection,
@@ -12,14 +11,8 @@ import {
   setSelection,
 } from "../src/editor/id-state";
 import { setSoundsOn, soundField } from "../src/feedback/sound-state";
-import { make } from "./helpers";
+import { make, all } from "./helpers";
 import type { BNode } from "../src/model/types";
-
-const all = (ed: EditorInternals): BNode[] => {
-  const o: BNode[] = [];
-  ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
-  return o;
-};
 const calls = (ed: EditorInternals): BNode[] =>
   all(ed).filter((n) => n.slots.some((q) => q.name === "args"));
 const picked = (ed: EditorInternals): ReadonlySet<number> =>

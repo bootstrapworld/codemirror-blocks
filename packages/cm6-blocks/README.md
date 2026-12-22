@@ -129,16 +129,17 @@ Scheme mode) and [`cmb6-pyret`](../cmb6-pyret/).
 
 What a language package may import is `src/index.ts` (the package root):
 `createBlockEditor`, `mountModeToggle`, `lezerLanguage`, the `BlockTable`
-and `BlockRow` types, `explainError` and `explainBrackets`, and the shared
-stylesheet `statementsCss` (the Schemes' look, `schemeCss`, is
+and `BlockRow` types, what most tables are written with (`leaf`, `list`, `one`
+and `rows`, and `rowWords` for a locale: `src/language/rows.ts`),
+`explainError` and `explainBrackets`, and the shared stylesheet `statementsCss` (the Schemes' look, `schemeCss`, is
 exported by `cmb6-scheme`, which `cmb6-wescheme` takes it from).
 
 ### Adding a language
 
 Make it a package of its own (copy `packages/cmb6-python`), with a peer
-dependency on this one. You need a Lezer parser (an existing `@lezer/*` package, or one you generate
-with `@lezer/generator`) and a table (`BlockTable` in `src/language/lezer.ts`, with every
-field documented):
+dependency on this one. You need a Lezer parser (an existing `@lezer/*` package, one you generate
+with `@lezer/generator`, or a reader written by hand that `readerParser` makes one of) and a
+table (`BlockTable` in `src/language/lezer.ts`, with every field documented):
 
 - `nodes`: for each Lezer node type that is a block, a row with its `kind`, its
   spoken `label`, its `slots` (the children, picked by type name or position, as
@@ -157,7 +158,9 @@ field documented):
 - `syntax`: how comments, strings and brackets are written, for typing and
   pasting in structured mode.
 - `adjustChanges`: what to add to an edit so that no statement runs into its
-  neighbour (JavaScript's `;`).
+  neighbour (JavaScript's `;`). A language of tags has it ready made: `tagChanges`.
+- `emptyChange`: where a block goes that is written into an empty list, when that is
+  not before the closing bracket. For `name(...) { ... }` (Java, C#): `bracedEmptyChange`.
 - `messages` and `words`: what the editor says that is not in a row, in the
   language's own words (English when absent). `messages` is a `Partial<Messages>`
   (`src/feedback/messages.ts`): functions for what has words of the program in it ("changed
