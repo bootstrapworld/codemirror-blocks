@@ -391,7 +391,7 @@ const CLOSING = ")]}";
  */
 function closingBracket(
   text: string,
-  slot: ReadonlySlot,
+  slot: Slot,
   tree: Tree,
   table: BlockTable
 ): number {
