@@ -1,5 +1,8 @@
 /** @jest-environment jsdom */
-/* Two editors on one page. A refused box takes its focus back, but never from the other editor's box. */
+/*
+ * Two editors on one page. A refused box takes its focus back, but never from the other editor's box, nor again and again from a page that
+ * keeps the focus for itself. (Editors in shadow roots: e2e/two-editors.e2e.ts.)
+ */
 import { createBlockEditor } from "../src/editor/lezer-view";
 import { LANGUAGES } from "./languages";
 
@@ -55,4 +58,31 @@ test("a refused box in each of two editors: the focus stays where it was put", a
   }
   expect(moves).toBeLessThanOrEqual(3);
   expect([a.isConnected, b.isConnected]).toEqual([true, true]);
+});
+
+test("a field of the page that also takes the focus back: it goes to and fro once, not without end", async () => {
+  const box = refusedBox("f(a);\n", "))");
+  const field = document.body.appendChild(document.createElement("input"));
+  let moves = 0;
+  // (a stop, so that a failure ends)
+  field.addEventListener("blur", () => {
+    if (++moves <= 20) queueMicrotask(() => field.focus());
+  });
+  field.focus();
+  await new Promise((r) => setTimeout(r, 0));
+  expect(moves).toBe(1);
+  expect(document.activeElement).toBe(field);
+  expect(box.isConnected).toBe(true);
+  expect(box.value).toBe("))");
+});
+
+test("a refused box still takes the focus back from the rest of the page", async () => {
+  const box = refusedBox("f(a);\n", "))");
+  const button = document.body.appendChild(document.createElement("button"));
+  for (let i = 0; i < 2; i++) {
+    button.focus();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.activeElement).toBe(box);
+    await new Promise((r) => setTimeout(r, 120));
+  }
 });

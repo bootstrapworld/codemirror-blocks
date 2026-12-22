@@ -7,6 +7,13 @@ import type { BNode, Slot } from "../model/types";
 /** an edit box's element */
 export type Field = HTMLInputElement | HTMLTextAreaElement;
 
+/** the element that has the focus, also inside a shadow root (`activeElement` of the document is then the root's host) */
+const focusedElement = (d: Document): Element | null => {
+  let a = d.activeElement;
+  while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
+  return a;
+};
+
 /** what the edit boxes need from the interaction layer */
 export interface EditBoxHost {
   ed: EditorInternals;
@@ -149,6 +156,20 @@ export function createEditBoxes(host: EditBoxHost) {
         ed.act(log.action + "Cancel", target(), {}, finish);
       }
     }) as EventListener);
+    /**
+     * A box whose text is refused keeps the focus. But not from another editor's box, and not twice in a row: when both sides take the
+     * focus back at once (a refused box in each of two editors, a page that keeps the focus in a field of its own), it goes to and fro
+     * without end and the page is frozen. Whoever takes it from the box right after the box took it back may have it.
+     */
+    let tookBackAt = -Infinity;
+    const takeFocusBack = (): void => {
+      if (finished || !input.isConnected) return;
+      const a = focusedElement(input.ownerDocument);
+      if (a?.classList.contains("blocks-edit") && !view.dom.contains(a)) return;
+      if (performance.now() - tookBackAt < 100) return;
+      tookBackAt = performance.now();
+      input.focus();
+    };
     // (blur commits, as in the old editor, unless the text is empty: that cancels. Focus goes where the click put it)
     const onBlur = (e: Event): void => {
       if (finished) return;
@@ -157,13 +178,7 @@ export function createEditBoxes(host: EditBoxHost) {
       const message = t.trim() === "" ? null : (check?.(t) ?? null);
       if (message) {
         refuse(message);
-        queueMicrotask(() => {
-          // (not from another editor's box: a refused box in each would take the focus from the other without end)
-          const a = input.ownerDocument.activeElement;
-          const elsewhere =
-            !!a?.classList.contains("blocks-edit") && !view.dom.contains(a);
-          if (!finished && input.isConnected && !elsewhere) input.focus();
-        });
+        queueMicrotask(takeFocusBack);
         return;
       }
       finish();
