@@ -1579,8 +1579,7 @@ export async function runChromium(
             try {
               ed.insertText(q, Math.floor(a.b * (q.nodes.length + 1)), a.text);
             } catch (e) {
-              if (!/cannot|closing bracket|refus|inside/i.test(String(e)))
-                throw e;
+              if (!/cannot|no place|refus|inside/i.test(String(e))) throw e;
             }
           }, s as any);
         editsMade++;
