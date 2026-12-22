@@ -65,9 +65,7 @@ import {
   localesOf,
   localized,
   removeChanges,
-  separatorFor,
   joinItems,
-  terminatorOf,
   keyOfNode,
 } from "../language/lezer";
 import { Renderer } from "../draw/render";
@@ -81,6 +79,7 @@ import { firstIndex } from "../model/first-index";
 import { allowStale, supersede } from "../model/stale";
 export { allowStale, staleReads } from "../model/stale";
 import { createChanges } from "../model/changes";
+import { createMovePlanner } from "../model/move-plan";
 import { createFocusGuard, type FocusGuard } from "../input/focus-guard";
 import { createAnnouncer, describeChange } from "../feedback/announce";
 import { publicCopy } from "./public-api";
@@ -896,6 +895,18 @@ export function createBlockEditor(
   const currentText = () => view.state.doc.toString();
   /** the id of the block that last took the focus (looked up in the current state when it is asked for) */
   let lastId: number | null = null;
+  const edits = createChanges({
+    table,
+    language,
+    text: currentText,
+    docLength: () => view.state.doc.length,
+    roots: () => liveValue().roots,
+    topSlot: () => liveValue().prog.slots[0],
+    parentOf: (n) => parentOfN(n),
+    slotOf: (n) => slotOfN(n),
+    groupOf: (n) => groupOf(n),
+    tailOf: (n) => tailOf(n),
+  });
   const {
     changeFor,
     ownLineChange,
@@ -913,19 +924,15 @@ export function createBlockEditor(
     mergeChanges,
     pasteSpot,
     rootPasteChange,
-    isLineComment,
-    lineBefore,
-  } = createChanges({
+  } = edits;
+  const planMoveText = createMovePlanner({
     table,
-    language,
     text: currentText,
-    docLength: () => view.state.doc.length,
-    roots: () => liveValue().roots,
-    topSlot: () => liveValue().prog.slots[0],
     parentOf: (n) => parentOfN(n),
     slotOf: (n) => slotOfN(n),
-    groupOf: (n) => groupOf(n),
-    tailOf: (n) => tailOf(n),
+    ownerOf: (c) => ownerOf(c),
+    commentsOf: (n) => commentsOf(n),
+    edits,
   });
   /** Nodes are only good until the next change that rebuilds their root: refuse a stale one (throws). */
   const live = (n: BNode): void => {
@@ -1894,293 +1901,10 @@ export function createBlockEditor(
         if (!slotOfN(n)) throw new Error("not movable");
       }
       if (!nodes.length) return;
-      const sorted = [...nodes].sort((x, y) => x.from - y.from || x.to - y.to);
-      const node = sorted[0];
-      const dest =
-        "at" in target
-          ? null
-          : "blank" in target
-            ? target.blank
-            : target.slot.owner;
-      if (dest) {
-        live(dest);
-        for (const n of sorted)
-          for (let c: BNode | null = dest; c; c = parentOfN(c))
-            if (c === n) throw new Error("a block cannot go inside itself");
-      }
-      if (sorted.length > 1 && "blank" in target)
-        throw new Error("a hole takes one block");
-      if (sorted.length === 1) {
-        const i = slotOfN(node)!.nodes.indexOf(node);
-        if (
-          "slot" in target &&
-          target.slot === slotOfN(node) &&
-          (target.index === i || target.index === i + 1)
-        )
-          return; // where it is
-        if ("blank" in target && target.blank === node) return;
-      }
-      const t = currentText();
-      // (a comment directly above a block goes with it, as in the old editor; into a gap only)
-      const moved = [...sorted];
-      if (!("blank" in target))
-        for (const n of sorted) {
-          for (const c of commentsOf(n))
-            if (slotOfN(c) && !moved.includes(c)) moved.push(c);
-        }
-      moved.sort((x, y) => x.from - y.from || x.to - y.to);
-      // (a comment is moved as it is written: the lines inside a block comment are its text, and are not dedented or indented again. Seed 17602141)
-      // (and neither are the lines inside a string that runs over lines: they are the string's text)
-      const inside = moved.map((n) =>
-        n.kind === "comment"
-          ? new Set<number>()
-          : literalLines(t.slice(n.from, n.to))
-      );
-      const snippets = moved.map((n, i) =>
-        (n.kind === "comment"
-          ? t.slice(n.from, n.to)
-          : dedent(t.slice(n.from, n.to), indentAt(n.from), inside[i])
-        ).replace(/\s+$/, "")
-      );
-      const inList = (n: BNode): boolean =>
-        slotOfN(n)!.kind !== "one" && !slotOfN(n)!.pieces;
-      // (the comment after a block on its line goes after it on that line)
-      const glue = (i: number): string | null =>
-        moved[i + 1] &&
-        moved[i + 1].kind === "comment" &&
-        ownerOf(moved[i + 1]) === moved[i] &&
-        moved[i + 1].from >= moved[i].to &&
-        !t.slice(moved[i].to, moved[i + 1].from).includes("\n") &&
-        // (a Python statement owns its line break: a comment right after it is on the next line)
-        !t.slice(moved[i].from, moved[i].to).endsWith("\n")
-          ? " "
-          : null;
-      const emptied = emptiedLists(moved.filter(inList));
-      const gone0 = mergeChanges([
-        ...moved
-          .filter((n) => !inList(n))
-          .map((n): TextChange => ({
-            from: n.from,
-            to: n.to,
-            insert: blankOf(slotOfN(n)),
-          })),
-        ...emptied.changes,
-        ...removeChanges(
-          moved.filter((n) => inList(n) && !emptied.blanked.has(n)),
-          t
-        ),
-      ]);
-      // (a move is not a delete: a block that was alone on its line takes the line with it, and no blank line is left where it was. A
-      // delete keeps the line, as the old editor does. A last line with no break after it takes the break before it)
-      const gone = gone0.map((g): TextChange => {
-        if (!closeLine || g.insert !== "") return g;
-        let from = g.from;
-        let to = g.to;
-        while (from > 0 && (t[from - 1] === " " || t[from - 1] === "\t"))
-          from--;
-        if (from > 0 && t[from - 1] !== "\n") return g;
-        // (a Python statement owns its line break: the range ends after it)
-        if (t[to - 1] !== "\n") {
-          while (to < t.length && (t[to] === " " || t[to] === "\t")) to++;
-          if (to < t.length && t[to] !== "\n" && t[to] !== "\r") return g;
-          if (t[to] === "\r") to++;
-          if (t[to] === "\n") to++;
-          else if (from > 0) from--;
-        }
-        return { ...g, from, to };
-      });
-      let put: TextChange;
-      if ("at" in target) put = atChange(target.at, snippets.join("\n"));
-      else if ("blank" in target)
-        put = replaceChange(
-          target.blank,
-          reindent(snippets[0], indentAt(target.blank.from), inside[0])
-        );
-      else {
-        const sl = target.slot;
-        const ref =
-          sl.nodes[Math.min(target.index, sl.nodes.length - 1)] ?? null;
-        const ind = ref ? indentAt(ref.from) : "";
-        const sep = separatorFor(table, t, sl);
-        // (a comment that goes with the block is written with it: a line comment above a block goes on its line, one after it on its
-        // line stays there unless it would swallow what follows, and then it goes on a line of its own above the block: ownLineChange)
-        const own = (i: number): boolean =>
-          isLineComment(t.slice(moved[i].from, moved[i].to));
-        const build = (
-          above: Set<number>
-        ): { text: string; ends: number[]; firstOwnLine: boolean } => {
-          const parts: string[] = [];
-          const joins: string[] = [];
-          const ownLine: boolean[] = [];
-          const partOf: number[] = [];
-          for (let i = 0; i < moved.length; i++) {
-            const x =
-              moved[i].kind === "comment"
-                ? snippets[i]
-                : reindent(snippets[i], ind, inside[i]);
-            if (above.has(i)) {
-              // (the comment, a line break, the indentation, the block it came after)
-              const k = parts.length - 1;
-              parts[k] = x + "\n" + ind + parts[k];
-              ownLine[k] = true;
-              partOf[i] = k;
-              continue;
-            }
-            const startsLine =
-              own(i) && !!moved[i + 1] && ownerOf(moved[i]) === moved[i + 1];
-            const join =
-              i === 0
-                ? ""
-                : glue(i - 1) !== null
-                  ? " "
-                  : moved[i - 1].kind === "comment" &&
-                      ownerOf(moved[i - 1]) === moved[i] &&
-                      own(i - 1) &&
-                      !sep.includes("\n")
-                    ? "\n" + ind
-                    : sep;
-            // (a comment that starts a line: after another block on its line it would go with that block)
-            joins.push(
-              startsLine && i > 0 && !join.includes("\n")
-                ? join.replace(/[ \t]+$/, "") + "\n" + ind
-                : join
-            );
-            ownLine.push(startsLine);
-            parts.push(
-              x +
-                // (a comment block of its own keeps a blank line after it, or it would go with the block below)
-                (moved[i].kind === "comment" &&
-                !moved.includes(ownerOf(moved[i]) as BNode) &&
-                sep.includes("\n")
-                  ? "\n"
-                  : "")
-            );
-            partOf[i] = parts.length - 1;
-          }
-          let text = "";
-          const partEnd: number[] = [];
-          parts.forEach((x, k) => {
-            // (what the block before needs to stay apart from this one)
-            if (k) text += terminatorOf(table, sl, parts[k - 1]);
-            text += joins[k] + x;
-            partEnd.push(text.length);
-          });
-          return {
-            text,
-            ends: partOf.map((k) => partEnd[k]),
-            firstOwnLine: !!ownLine[0],
-          };
-        };
-        let above = new Set<number>();
-        let r = build(above);
-        let c = changeFor(sl, target.index, r.text);
-        const swallowed = (): number[] => {
-          const off = c.insert.indexOf(r.text);
-          const out: number[] = [];
-          for (let i = 1; i < moved.length; i++)
-            if (
-              glue(i - 1) !== null &&
-              own(i) &&
-              !above.has(i) &&
-              off >= 0 &&
-              (c.insert.slice(off + r.ends[i]) + t.slice(c.to))
-                .split("\n")[0]
-                .trim()
-            )
-              out.push(i);
-          return out;
-        };
-        const bad = swallowed();
-        if (bad.length) {
-          above = new Set(bad);
-          r = build(above);
-          c = changeFor(sl, target.index, r.text);
-        }
-        if (r.firstOwnLine) {
-          const at = c.insert.indexOf(r.text);
-          const prefix = lineBefore(t.slice(0, c.from) + c.insert.slice(0, at));
-          if (prefix.trim()) {
-            // (no space is left at the end of the line before the comment)
-            let from = c.from;
-            if (at === 0) while (/[ \t]/.test(t[from - 1] ?? "")) from--;
-            c = {
-              ...c,
-              from,
-              insert:
-                c.insert.slice(0, at).replace(/[ \t]+$/, "") +
-                "\n" +
-                ind +
-                c.insert.slice(at),
-            };
-          }
-        }
-        put = c;
-      }
-      // (put at the start of a line, with text after it on that line: the last statement of a block owns its line break, and it came after the
-      // new text; the new text then needs its own, or it is glued to what follows: `True` + `x = 2`. Seed 11502841)
-      if (
-        put.from === put.to &&
-        put.from > 0 &&
-        t[put.from - 1] === "\n" &&
-        put.insert &&
-        !put.insert.endsWith("\n") &&
-        !/^[ \t]*(\n|$)/.test(t.slice(put.from))
-      )
-        put = { ...put, insert: put.insert + "\n" };
-      // (put right after a word, or right before one, with no space between: the two would read as one atom, `(def` + `40` = `(def40`, since
-      // the position a comment abuts is where the block below it starts. Seed 14003230)
-      if (
-        put.insert &&
-        !gone.some((g) => g.from <= put.from && g.to >= put.from)
-      ) {
-        // (a list's own sign that needs no separator, a slice's `:`, is no part of a word)
-        const sign = "slot" in target ? target.slot.tight : undefined;
-        const word = {
-          test: (c: string): boolean => c !== sign && /[^\s()[\]{},;]/.test(c),
-        };
-        if (
-          put.from > 0 &&
-          word.test(t[put.from - 1]) &&
-          word.test(put.insert[0])
-        )
-          put = { ...put, insert: " " + put.insert };
-        if (
-          put.to < t.length &&
-          word.test(t[put.to]) &&
-          word.test(put.insert[put.insert.length - 1]) &&
-          !gone.some((g) => g.from === put.to)
-        )
-          put = { ...put, insert: put.insert + " " };
-      }
-      for (const g of gone)
-        if (put.from > g.from && put.from < g.to)
-          throw new Error("cannot move a block there");
-      const planned = [...gone, put].sort(
-        (a, b) => a.from - b.from || a.to - b.to
-      );
-      for (let i = 1; i < planned.length; i++)
-        if (planned[i - 1].to > planned[i].from)
-          throw new Error("cannot move a block there");
-      // (JavaScript without semicolons: a line that starts with `[`, `(` or a backtick would join the statement before it)
-      const both = table.adjustChanges?.(t, planned) ?? planned;
-      const put0 = put;
-      put =
-        both.find(
-          (c) =>
-            c.from === put0.from &&
-            c.to === put0.to &&
-            c.insert.startsWith(put0.insert)
-        ) ?? put;
-      // (the new text starts where the inserted text does, shifted by what was cut before it)
-      let shift0 = 0;
-      // (one added at the very place of the new text, such as CSS's `;`, comes before it too)
-      for (const g of both)
-        if (
-          g !== put &&
-          (g.from < put.from ||
-            (g.from === put.from && both.indexOf(g) < both.indexOf(put)))
-        )
-          shift0 += g.insert.length - (g.to - g.from);
+      if ("blank" in target) live(target.blank);
+      else if ("slot" in target) live(target.slot.owner);
+      const plan = planMoveText(nodes, target, closeLine);
+      if (!plan) return; // (where it is)
       // collapsed blocks inside the moved ones (each with its path down from the moved block) stay collapsed at the new place
       const pathDown = (top: BNode, n: BNode): number[] => {
         const p: number[] = [];
@@ -2192,7 +1916,7 @@ export function createBlockEditor(
           );
         return p;
       };
-      const folded = moved.map((m) =>
+      const folded = plan.moved.map(({ node: m }) =>
         renderer
           .collapsedNodes()
           .filter((c) => {
@@ -2206,38 +1930,22 @@ export function createBlockEditor(
       moving = true;
       try {
         view.dispatch({
-          changes: both,
+          changes: plan.changes,
           annotations: [isolateHistory.of("full")],
           userEvent: "input.block",
         });
       } finally {
         moving = false;
       }
-      if (folded.some((f) => f.length)) {
-        let cursor = 0;
-        moved.forEach((m, i) => {
-          const at =
-            put.from +
-            shift0 +
-            put.insert.indexOf(snippets[i].split("\n")[0], cursor);
-          cursor = put.insert.indexOf(snippets[i].split("\n")[0], cursor) + 1;
-          const top = blockAt(at, snippets[i].length);
-          if (!top) return;
-          for (const path of folded[i]) {
-            let n: BNode | undefined = top;
-            for (const k of path) n = n?.slots.flatMap((q) => q.nodes)[k];
-            if (n) renderer.setCollapsed(n, true);
-          }
-        });
-      }
-      // focus goes to the last block moved, as in the old editor
-      const j = moved.indexOf(sorted[sorted.length - 1]);
-      const upTo = j === 0 ? 0 : put.insert.indexOf(snippets[j - 1]) + 1;
-      const at =
-        put.from +
-        shift0 +
-        put.insert.indexOf(snippets[j].split("\n")[0], upTo);
-      const found = blockAt(at, snippets[j].length);
+      plan.moved.forEach(({ at, length }, i) => {
+        const top = folded[i].length ? blockAt(at, length) : null;
+        for (const path of top ? folded[i] : []) {
+          let n: BNode | undefined = top!;
+          for (const k of path) n = n?.slots.flatMap((q) => q.nodes)[k];
+          if (n) renderer.setCollapsed(n, true);
+        }
+      });
+      const found = blockAt(plan.focus.at, plan.focus.length);
       if (found) ed.focusDrawn(found);
     },
     change: dispatch,
