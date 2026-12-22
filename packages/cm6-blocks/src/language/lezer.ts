@@ -585,7 +585,11 @@ export function lezerLanguage(
       : (Object.create(c, { to: { value: to } }) as SyntaxNode);
   };
 
-  // eslint-disable-next-line complexity -- over the limit when the rule came in: split it when it next changes
+  /** an old block for a top-level node at [from, to), if the editor hands one back (see `fromTree`'s `skip`) */
+  const skipped = (top: boolean, from: number, to: number): BNode | null =>
+    top && topSkip ? topSkip(from, to) : null;
+
+  /** what the children of `n` give the blocks around it: the blocks they are, or those inside the ones that are none */
   function collect(
     n: SyntaxNode,
     path: string[],
@@ -593,39 +597,16 @@ export function lezerLanguage(
     text: string,
     top = false
   ): void {
-    // a run of text nodes (`table.textRuns`): from its first character that is not blank to its last
-    let runFrom = -1;
-    let runTo = -1;
-    const flush = (): void => {
-      if (runFrom < 0) return;
-      const key = (table.textRuns as { row: string }).row;
-      const node = {
-        from: runFrom,
-        to: runTo,
-        name: key,
-      } as unknown as SyntaxNode;
-      const pre = top && topSkip ? topSkip(runFrom, runTo) : null;
-      out.push(
-        pre
-          ? { node, key: "@pre", path, pre }
-          : { node, key, path: [...path, key] }
-      );
-      runFrom = -1;
+    const words = table.textRuns ? textRun(table.textRuns) : null;
+    const endWords = (): void => {
+      const cd = words?.end(path, top);
+      if (cd) out.push(cd);
     };
     // where a block that took the sign after it ends (`BlockRow.suffix`): the sign is no node of its own then
     let claimed = -1;
     for (let c = n.firstChild; c; c = c.nextSibling) {
-      if (c.to <= claimed) continue;
-      if (table.textRuns?.names.includes(c.name)) {
-        const s = text.slice(c.from, c.to);
-        const lead = s.length - s.trimStart().length;
-        if (lead < s.length) {
-          if (runFrom < 0) runFrom = c.from + lead;
-          runTo = c.from + s.trimEnd().length;
-        }
-        continue;
-      }
-      flush();
+      if (c.to <= claimed || words?.takes(c, text)) continue;
+      endWords();
       if (isDamage(table, c)) {
         out.push({ node: c, key: "@error", path });
         continue;
@@ -635,47 +616,92 @@ export function lezerLanguage(
       const row = table.nodes[key];
       const node = row?.trimEnd || row?.suffix ? ranged(c, row, text) : c;
       if (row?.suffix && node.to > c.to) claimed = node.to;
-      if (top && topSkip) {
-        const pre = topSkip(node.from, node.to);
-        if (pre) {
-          out.push({ node: c, key: "@pre", path, pre });
-          continue;
-        }
-      }
-      if (row?.split) {
-        splitCands(c, row.split.rest, path, out, text);
-        continue;
-      }
-      if (row?.through && c.nextSibling?.name === row.through) {
-        const from = c.from;
-        const members: Cand[] = [];
-        collect(c, [], members, text);
-        c = c.nextSibling;
-        const through = { from, to: c.to, name: "Through" };
-        out.push({
-          node: through as unknown as SyntaxNode,
-          key,
-          path: [...path, key],
-          members,
-        });
-      } else if (row && (!row.topLevelOnly || top))
-        out.push({ node, key, path: [...path, c.name, key] });
-      else if (row) {
-        // a comment inside a block: a candidate that no slot numbers or takes; build1 files it into a list
-        if (row.kind === "comment")
-          out.push({ node: c, key, path: [...path, c.name, key] });
-        continue;
-      } else if (table.opaque?.includes(c.name))
-        out.push({ node: c, key: "@opaque", path });
-      else if (c.firstChild) {
-        const pr = table.pairs?.[c.name];
-        const run = table.runs?.[c.name];
-        if (pr) pairCands(c, pr, [...path, c.name], out, text);
-        else if (run) runCands(c, run, [...path, c.name], out, text);
-        else collect(c, [...path, c.name], out, text);
-      }
+      const pre = skipped(top, node.from, node.to);
+      if (pre) out.push({ node: c, key: "@pre", path, pre });
+      else if (row) c = rowCands(c, node, key, path, out, text, top);
+      else innerCands(c, path, out, text);
     }
-    flush();
+    endWords();
+  }
+
+  /** a run of text nodes (`table.textRuns`): one leaf from its first character that is not blank to its last */
+  function textRun({ names, row }: NonNullable<BlockTable["textRuns"]>) {
+    let from = -1;
+    let to = -1;
+    return {
+      /** is `c` part of the run? */
+      takes(c: SyntaxNode, text: string): boolean {
+        if (!names.includes(c.name)) return false;
+        const s = text.slice(c.from, c.to);
+        const lead = s.length - s.trimStart().length;
+        if (lead < s.length) {
+          if (from < 0) from = c.from + lead;
+          to = c.from + s.trimEnd().length;
+        }
+        return true;
+      },
+      /** the run is over: its block, if it has one */
+      end(path: string[], top: boolean): Cand | null {
+        if (from < 0) return null;
+        const node = { from, to, name: row } as unknown as SyntaxNode;
+        const pre = skipped(top, from, to);
+        from = -1;
+        return pre
+          ? { node, key: "@pre", path, pre }
+          : { node, key: row, path: [...path, row] };
+      },
+    };
+  }
+
+  /** the candidates of `c`, a node with the row `key` (`node`: the same with the range of its block); returns the last sibling that is part of it */
+  function rowCands(
+    c: SyntaxNode,
+    node: SyntaxNode,
+    key: string,
+    path: string[],
+    out: Cand[],
+    text: string,
+    top: boolean
+  ): SyntaxNode {
+    const row = table.nodes[key];
+    const next = c.nextSibling;
+    if (row.split) splitCands(c, row.split.rest, path, out, text);
+    else if (row.through && next?.name === row.through) {
+      const members: Cand[] = [];
+      collect(c, [], members, text);
+      const through = { from: c.from, to: next.to, name: "Through" };
+      out.push({
+        node: through as unknown as SyntaxNode,
+        key,
+        path: [...path, key],
+        members,
+      });
+      return next;
+    } else if (!row.topLevelOnly || top)
+      out.push({ node, key, path: [...path, c.name, key] });
+    // a comment inside a block: a candidate that no slot numbers or takes; build1 files it into a list
+    else if (row.kind === "comment")
+      out.push({ node: c, key, path: [...path, c.name, key] });
+    return c;
+  }
+
+  /** the candidates in `c`, a node that is no block itself */
+  function innerCands(
+    c: SyntaxNode,
+    path: string[],
+    out: Cand[],
+    text: string
+  ): void {
+    if (table.opaque?.includes(c.name))
+      out.push({ node: c, key: "@opaque", path });
+    else if (c.firstChild) {
+      const within = [...path, c.name];
+      const pr = table.pairs?.[c.name];
+      const run = table.runs?.[c.name];
+      if (pr) pairCands(c, pr, within, out, text);
+      else if (run) runCands(c, run, within, out, text);
+      else collect(c, within, out, text);
+    }
   }
 
   /** the candidates of a node whose comma items `name = value` (and `name: type`) are blocks of their own (see `BlockTable.pairs`) */
