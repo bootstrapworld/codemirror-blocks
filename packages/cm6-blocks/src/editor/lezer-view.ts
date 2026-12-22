@@ -34,13 +34,14 @@ import {
   defaultKeymap,
   history,
   historyKeymap,
-  invertedEffects,
   isolateHistory,
 } from "@codemirror/commands";
 import type { SyntaxNode } from "@lezer/common";
 import { walk } from "../model/doc";
 import { aliveIds, idStateFields, setSelection } from "./id-state";
+import { createCommentPopup } from "../draw/comment-popup";
 import { foldSync } from "./fold-sync";
+import { createPlaces } from "./places";
 import {
   atomicLock,
   LOCKED,
@@ -49,7 +50,8 @@ import {
   type AtomicLockHost,
 } from "./atomic-lock";
 import { wholeNodes } from "../input/structured-motion";
-import { modeField, setMode, type Mode } from "./mode-state";
+import { asMode, modeField, setMode, type Mode } from "./mode-state";
+import { wrapCalls } from "./wrapped-calls";
 import {
   setSoundsOn,
   soundField,
@@ -79,6 +81,8 @@ export { allowStale, staleReads } from "../model/stale";
 import { createChanges } from "../model/changes";
 import { createMovePlanner } from "../model/move-plan";
 import { createFocusGuard, type FocusGuard } from "../input/focus-guard";
+import { createEditSnapshots } from "../input/edit-snapshot";
+import { createFocusHistory } from "../input/focus-history";
 import { createAnnouncer, describeChange } from "../feedback/announce";
 import { publicCopy } from "./public-api";
 import { attachInteraction } from "../input/interact";
@@ -186,15 +190,16 @@ export function createBlockEditor(
 ): EditorInternals;
 export function createBlockEditor(config: InternalOptions): EditorInternals;
 export function createBlockEditor(
-  a: HTMLElement | InternalOptions,
-  b?: string,
-  c?: InternalOptions
+  parentOrConfig: HTMLElement | InternalOptions,
+  givenText?: string,
+  givenOptions?: InternalOptions
 ): EditorInternals {
-  const options = (typeof b === "string" ? c : a) as InternalOptions;
+  const inParts = typeof givenText === "string";
+  const options = (inParts ? givenOptions : parentOrConfig) as InternalOptions;
   const parent =
-    (typeof b === "string" ? (a as HTMLElement) : options.parent) ??
+    (inParts ? (parentOrConfig as HTMLElement) : options.parent) ??
     document.createElement("div");
-  const text = typeof b === "string" ? b : String(options.doc ?? "");
+  const text = inParts ? givenText : String(options.doc ?? "");
   const { parser } = options;
   const baseTable = options.table;
   const localeList = localesOf(baseTable, options.editorLocales);
@@ -498,361 +503,48 @@ export function createBlockEditor(
 
   /* ---- focus */
 
-  /*
-   * "The node now at this place": ONE function for focus, selection (and collapsing). A place is the path from the program down to a
-   * node: at each step the owner, the slot's name, the index in it and how many nodes the slot held. After an edit, the place is
-   * walked again from the deepest owner that is still in the tree: the node at the same index of the same slot (clamped), then down
-   * the same path as far as it goes. `exact` is false when the place is gone: the slot got shorter (the block was removed), or the
-   * path could not be followed to its end.
-   */
-  interface Step {
-    /** the id of the block whose slot it is (a block is looked up by id in the current state: it may have been copied by an edit, or be gone) */
-    ownerId: number;
-    slot: string;
-    index: number;
-    count: number;
-  }
-  interface Snap {
-    /** the id of the focused block, null when the focus was in none */
-    id: number | null;
-    pos: number;
-    place: Step[];
-    /** the outermost selected blocks (by id), each with its place */
-    sel: { id: number; place: Step[] }[];
-    /** the outermost collapsed blocks (by id), each with its place */
-    folded: { id: number; place: Step[] }[];
-    /** the focus was in a box that is no block's (the pending box of top-level typing): where it was; an edit that removes the box gives the focus to a block there */
-    boxPos?: number;
-  }
-  function placeSteps(node: BNode): Step[] {
-    const steps: Step[] = [];
-    for (
-      let c: BNode | null = node;
-      c && parentOfN(c) && slotOfN(c);
-      c = parentOfN(c)
-    ) {
-      steps.unshift({
-        ownerId: parentOfN(c)!.id,
-        slot: slotOfN(c)!.name,
-        index: slotOfN(c)!.nodes.indexOf(c),
-        count: slotOfN(c)!.nodes.length,
-      });
-    }
-    return steps;
-  }
-  const alive = (n: BNode): boolean => byId(n.id) !== null;
-  function resolvePlace(steps: Step[]): { node: BNode | null; exact: boolean } {
-    let k = steps.length - 1;
-    while (k >= 0 && !byId(steps[k].ownerId)) k--;
-    if (k < 0) return { node: null, exact: false };
-    let owner = byId(steps[k].ownerId) as BNode;
-    let node: BNode | null = owner.kind === "program" ? null : owner;
-    for (let i = k; i < steps.length; i++) {
-      const st = steps[i];
-      const sl = owner.slots.find((q) => q.name === st.slot);
-      if (!sl || sl.nodes.length === 0) return { node, exact: false };
-      const idx = Math.min(Math.max(st.index, 0), sl.nodes.length - 1);
-      node = sl.nodes[idx];
-      if (i === steps.length - 1)
-        return {
-          node,
-          exact:
-            st.index >= 0 &&
-            st.index < sl.nodes.length &&
-            sl.nodes.length >= st.count,
-        };
-      owner = node;
-    }
-    return { node, exact: false };
-  }
-  /** a block that can be drawn, near `node`: itself, a neighbour in its slot, then up the parents */
-  function nearestDrawn(node: BNode | null): BNode | null {
-    let c = node;
-    while (c && c.kind !== "program") {
-      if (isDrawn(c)) return c;
-      const sibs = slotOfN(c) ? slotOfN(c)!.nodes : [];
-      const i = sibs.indexOf(c);
-      for (let d = 1; d < sibs.length; d++) {
-        for (const j of [i - d, i + d])
-          if (sibs[j] && isDrawn(sibs[j])) return sibs[j];
-      }
-      c = parentOfN(c);
-    }
-    return null;
-  }
-  const isDrawn = (n: BNode): boolean =>
-    drawn(n) &&
-    n.kind !== "program" &&
-    renderer.has(n) &&
-    renderer.element(n).isConnected &&
-    !isAttached(n) && // (a comment that goes with a block is not shown: it cannot take the focus)
-    !hiddenByFold(n);
-  /** is the block inside one that is collapsed (its element is in the page but not shown, and cannot take the focus)? */
-  function hiddenByFold(n: BNode): boolean {
-    for (let p = parentOfN(n); p && p.kind !== "program"; p = parentOfN(p))
-      if (renderer.isCollapsed(p)) return true;
-    return false;
-  }
-
-  /** the outermost nodes of a set: those whose parent is not in it, each with its place */
-  function outermost(set: BNode[]): { id: number; place: Step[] }[] {
-    const all = new Set(set.map((n) => n.id));
-    return set
-      .filter((n) => !(parentOfN(n) && all.has(parentOfN(n)!.id)))
-      .map((n) => ({ id: n.id, place: placeSteps(n) }));
-  }
-
-  function takeSnapshot(): Snap | null {
-    if (!view) return null;
-    const active = view.dom.ownerDocument.activeElement;
-    const node =
-      active && view.contentDOM.contains(active)
-        ? renderer.nodeOf(active)
-        : null;
-    const f = node && alive(node) ? node : null; // (nodeOf answers from the current state: alive is a check of the element's id)
-    const boxPos =
-      !node && active && view.dom.contains(active) && active !== view.contentDOM
-        ? (ed.pendingAt() ?? undefined)
-        : undefined;
-    const sel = renderer.selected().length
-      ? outermost(renderer.selected())
-      : [];
-    const folded = renderer.collapsedNodes().length
-      ? outermost(renderer.collapsedNodes())
-      : [];
-    if (!f && !sel.length && !folded.length && boxPos === undefined)
-      return null;
-    return {
-      id: f ? f.id : null,
-      pos: f ? f.from : 0,
-      place: f ? placeSteps(f) : [],
-      sel,
-      folded,
-      boxPos,
-    };
-  }
-
-  let moving = false;
-  /** after an edit: selection and collapsed state follow the blocks an edit replaced */
-  function carryMarks(s: Snap | null): void {
-    if (!s) return;
-    if (moving) s = { ...s, folded: [] }; // (a move puts the collapsed marks where the blocks went)
-    const follow = (
-      list: Snap["sel"],
-      has: (n: BNode) => boolean,
-      put: (n: BNode) => void
-    ): void => {
-      for (const m of list) {
-        if (byId(m.id)) continue; // kept
-        // (a block inside one that is gone has nowhere to follow: its marks do not land on a neighbour of the gone one)
-        if (m.place.length && !byId(m.place[m.place.length - 1].ownerId))
-          continue;
-        const r = resolvePlace(m.place);
-        if (r.node && r.exact && !has(r.node)) put(r.node);
-      }
-    };
-    follow(
-      s.sel,
-      (n) => renderer.isSelected(n),
-      (n) => renderer.setSelected(n, true)
-    );
-    follow(
-      s.folded,
-      (n) => renderer.isCollapsed(n),
-      (n) => renderer.setCollapsed(n, true)
-    );
-  }
-
-  /** the deepest node containing `pos`, else the nearest root before it */
-  function deepestAt(pos: number): BNode | null {
-    let owner: BNode = liveValue().prog;
-    let best: BNode | null = null;
-    for (;;) {
-      const kids = owner.slots.flatMap((s) => s.nodes);
-      const hit =
-        kids.find((k) => k.from <= pos && pos < k.to) ??
-        (owner.kind === "program"
-          ? ([...kids].reverse().find((k) => k.to <= pos) ?? kids[0])
-          : undefined);
-      if (!hit) return best;
-      best = hit;
-      if (!(hit.from <= pos && pos < hit.to)) return best;
-      owner = hit;
-    }
-  }
-
-  /**
-   * The last block went while a block had the focus: the focus goes to the editor itself (the text), as in the old editor
-   * (`focusAfterUndoOrRedo`: "with no block left to focus, keep keyboard focus in the editor"), not to the page body, where a
-   * screen reader user hears the editor vanish. Every way the last block can go ends here: it is a net under the transaction. The same
-   * when blocks remain but none is drawn yet (a document replaced while scrolled far down: CodeMirror draws the new one after the update).
-   */
-  function keepFocusInEditor(s: Snap | null): void {
-    if (
-      !s ||
-      (s.id === null && s.boxPos === undefined) ||
-      gone ||
-      !isBlockMode()
-    )
-      return;
-    const doc_ = view.dom.ownerDocument;
-    const active = doc_.activeElement;
-    if (active && active !== doc_.body && view.dom.contains(active)) return;
-    if (active && active !== doc_.body && active !== doc_.documentElement)
-      return; // (the focus went somewhere on purpose)
-    if (liveValue().roots.some((r) => r.kind !== "error" && isDrawn(r))) return;
-    view.contentDOM.focus({ preventScroll: true });
-  }
-
-  /**
-   * Focus and history. The old editor stores with each history item the block that had focus before the edit and the one that had it after
-   * (`actionFocus`, `commitChanges.ts`); an undo focuses the first, a redo the second (`focusAfterUndoOrRedo`). Here CodeMirror's own history
-   * keeps it: an edit's inverse carries an effect that holds the path of the focused block (`invertedEffects`), so the undo transaction brings
-   * the focus the edit started from, and the redo item made from it the focus the undo started from (what the edit left). No stacks of ours
-   * to keep in step: the history merges, drops and clears the effects with its items. A block is stored as a path (slot name and index at
-   * each level from the program), which means the same block in the same text, whatever the objects are by then.
-   */
-  interface PathStep {
-    slot: string;
-    index: number;
-  }
-  /** the focus around one edit: where it was before (an undo goes back to it) and, once the page settles, where the edit left it (a redo) */
-  interface FocusCell {
-    seq: number;
-    before: PathStep[] | null;
-    after: PathStep[] | null;
-  }
-  const focusCellEffect = StateEffect.define<FocusCell>();
-  let cellSeq = 0;
-  let pendingCells: FocusCell[] = [];
-  function pathOf(node: BNode): PathStep[] {
-    const steps: PathStep[] = [];
-    for (
-      let c: BNode | null = node;
-      c && parentOfN(c) && slotOfN(c);
-      c = parentOfN(c)
-    )
-      steps.unshift({
-        slot: slotOfN(c)!.name,
-        index: slotOfN(c)!.nodes.indexOf(c),
-      });
-    return steps;
-  }
-  function resolvePath(steps: PathStep[]): BNode | null {
-    let owner: BNode = liveValue().prog;
-    let node: BNode | null = null;
-    for (const st of steps) {
-      const sl = owner.slots.find((q) => q.name === st.slot);
-      const next = sl && sl.nodes[st.index];
-      if (!next) return null;
-      node = next;
-      owner = next;
-    }
-    return node;
-  }
-  function focusedPath(): PathStep[] | null {
-    const active = view.dom.ownerDocument.activeElement;
-    const node =
-      active && view.contentDOM.contains(active)
-        ? renderer.nodeOf(active)
-        : null;
-    return node ? pathOf(node) : null;
-  }
-  /** the next key or touch, or a microtask after the edit, settles which block the edit left focused: read it then, not while the edit is going */
-  function settleHistoryFocus(): void {
-    if (!pendingCells.length) return;
-    const at = focusedPath();
-    for (const c of pendingCells) c.after = at;
-    pendingCells = [];
-  }
-  /**
-   * An edit's inverse holds a cell with the focus the edit started from (the page's focus, read while the edit is being made: the DOM is
-   * not drawn yet); the undo transaction carries it, and the redo item made from that one carries the same cell.
-   */
-  const focusInHistory = invertedEffects.of((tr) => {
-    if (!tr.docChanged || !view || gone) return [];
-    if (tr.isUserEvent("undo") || tr.isUserEvent("redo"))
-      return tr.effects
-        .filter((e) => e.is(focusCellEffect))
-        .map((e) => focusCellEffect.of(e.value));
-    const cell: FocusCell = {
-      seq: ++cellSeq,
-      before: focusedPath(),
-      after: null,
-    };
-    pendingCells.push(cell);
-    return [focusCellEffect.of(cell)];
+  const places = createPlaces({
+    renderer,
+    program: () => liveValue().prog,
+    byId,
+    parentOf: parentOfN,
+    slotOf: slotOfN,
+    isAttached,
   });
-  /**
-   * The path an undo or redo transaction goes to, or undefined: an undo the "before" of the first edit of the item, a redo the "after" of
-   * the last (a run of typing that CodeMirror merges into one item keeps the first "before" and the last "after").
-   */
-  function historyTarget(
-    trs: readonly Transaction[]
-  ): PathStep[] | null | undefined {
-    let target: PathStep[] | null | undefined;
-    for (const t of trs) {
-      const undo = t.isUserEvent("undo");
-      if (!t.docChanged || !(undo || t.isUserEvent("redo"))) continue;
-      let pick: FocusCell | null = null;
-      for (const e of t.effects)
-        if (e.is(focusCellEffect)) {
-          const c = e.value;
-          if (!pick || (undo ? c.seq < pick.seq : c.seq > pick.seq)) pick = c;
-        }
-      if (pick) target = undo ? pick.before : pick.after;
-    }
-    return target;
-  }
-  /** an undo or redo puts focus on the block its history item remembers (when it is in the new text); false when there is none to go to */
-  function focusFromHistory(path: PathStep[] | null | undefined): boolean {
-    if (!path || gone || !isBlockMode()) return false;
-    const found = resolvePath(path);
-    const target = found && nearestDrawn(found);
-    if (!target || target.kind === "program") return false;
-    const el = renderer.element(target);
-    if (view.dom.ownerDocument.activeElement !== el) {
-      stats.focusRestores++;
-      el.focus();
-    }
-    return true;
-  }
-
+  const {
+    placeSteps,
+    resolvePlace,
+    alive,
+    isDrawn,
+    hiddenByFold,
+    nearestDrawn,
+  } = places;
+  /** a move is being dispatched */
+  let moving = false;
   /** an edit that puts focus where it wants (a removal) holds the generic restore back, so that focus does not visit the parent on the way */
   let holdFocus = false;
-  function restoreFocus(s: Snap | null, trs: readonly Transaction[]): void {
-    if (!s || gone || holdFocus) return;
-    const active = view.dom.ownerDocument.activeElement;
-    if (active && view.contentDOM.contains(active) && renderer.nodeOf(active))
-      return;
-    if (s.id === null) {
-      // the focus was in a box of the editor that is not a block's (the pending box): if the edit took the box away, a block at its place has it now
-      if (s.boxPos === undefined || (active && view.dom.contains(active)))
-        return;
-      let pos = s.boxPos;
-      for (const t of trs) pos = t.changes.mapPos(pos, 1);
-      const to = nearestDrawn(deepestAt(pos));
-      if (!to || to.kind === "program") return;
-      stats.focusRestores++;
-      renderer.element(to).focus();
-      return;
-    }
-    let target: BNode | null;
-    const kept = byId(s.id);
-    if (kept) target = kept;
-    else {
-      target = resolvePlace(s.place).node;
-      if (!target) {
-        let pos = s.pos;
-        for (const t of trs) pos = t.changes.mapPos(pos, 1);
-        target = deepestAt(pos);
-      }
-    }
-    target = nearestDrawn(target);
-    if (!target || target.kind === "program") return;
-    stats.focusRestores++;
-    renderer.element(target).focus();
-  }
+  const snapshots = createEditSnapshots({
+    renderer,
+    places,
+    view: () => view,
+    gone: () => gone,
+    isBlockMode,
+    roots: () => liveValue().roots,
+    byId,
+    parentOf: parentOfN,
+    pendingAt: () => ed.pendingAt(),
+    moving: () => moving,
+    holdFocus: () => holdFocus,
+    restored: () => void stats.focusRestores++,
+  });
+  const focusHistory = createFocusHistory({
+    renderer,
+    places,
+    view: () => view,
+    gone: () => gone,
+    isBlockMode,
+    restored: () => void stats.focusRestores++,
+  });
 
   /* ---- edits: all plain text changes */
 
@@ -1206,9 +898,6 @@ export function createBlockEditor(
           ]
         : own;
   }
-  const asMode = (m: Mode | boolean): Mode =>
-    m === true ? "blocks" : m === false ? "text" : m;
-
   // (the members of the view are added by `forwardView`, once the view exists; the three below are the editor's own: `forwardView` skips
   // the members the editor has)
   const ed: Omit<EditorInternals, Exclude<keyof ViewSurface, Overridden>> = {
@@ -2055,7 +1744,7 @@ export function createBlockEditor(
   /** what the block editor needs of a state, beside the page's own extensions (`userComp`) */
   const ownExtensions = (): Extension[] => [
     historyComp.of(history()),
-    focusInHistory,
+    focusHistory.extension,
     editGuardFilter(
       (s) => lstate(structuredHost.whole as EditorInternals, s).errs.length
     ),
@@ -2109,8 +1798,8 @@ export function createBlockEditor(
         return;
       }
       for (const t of trs) recorder.transaction(t);
-      if (trs.some((t) => t.docChanged)) settleHistoryFocus();
-      const snap = trs.some((t) => t.docChanged) ? takeSnapshot() : null;
+      if (trs.some((t) => t.docChanged)) focusHistory.settle();
+      const snap = trs.some((t) => t.docChanged) ? snapshots.take() : null;
       const before = v.state;
       // (a comment that has the focus may come to go with a block, and is then hidden: the focus goes to that block)
       const hadFocus = trs.some((t) => t.docChanged) ? focusedBlock() : null;
@@ -2129,8 +1818,8 @@ export function createBlockEditor(
           ),
           userEvent: "select.undo",
         });
-      const histTarget = historyTarget(trs);
-      if (pendingCells.length) queueMicrotask(settleHistoryFocus);
+      const histTarget = focusHistory.targetOf(trs);
+      focusHistory.settleSoon();
       // what undo and redo say they undid or redid: the words of the edit ("changed 22"), kept in two stacks in step with the history
       if (isBlockMode())
         for (const t of trs) {
@@ -2155,7 +1844,7 @@ export function createBlockEditor(
         const owner = isAttached(nowFocus) ? ownerOf(nowFocus) : null;
         if (owner && isDrawn(owner)) ed.focusDrawn(owner);
       }
-      carryMarks(snap);
+      snapshots.carryMarks(snap);
       // blocks that are new inside a selected block are selected with it
       if (trs.some((t) => t.docChanged)) {
         const add: BNode[] = [];
@@ -2165,8 +1854,8 @@ export function createBlockEditor(
           });
         renderer.setSelectedMany(add, true);
       }
-      if (!focusFromHistory(histTarget)) restoreFocus(snap, trs);
-      keepFocusInEditor(snap);
+      if (!focusHistory.focus(histTarget)) snapshots.restoreFocus(snap, trs);
+      snapshots.keepFocusInEditor(snap);
       // undo and redo scroll to the old selection (the top, for block edits): show what changed instead
       const last = trs.find(
         (t) => t.docChanged && (t.isUserEvent("undo") || t.isUserEvent("redo"))
@@ -2180,7 +1869,8 @@ export function createBlockEditor(
           v.dispatch({
             effects: EditorView.scrollIntoView(at, { y: "nearest" }),
           });
-          if (!focusFromHistory(histTarget)) restoreFocus(snap, trs);
+          if (!focusHistory.focus(histTarget))
+            snapshots.restoreFocus(snap, trs);
         }
       }
     },
@@ -2256,116 +1946,8 @@ export function createBlockEditor(
   );
   // the next key or touch of the pointer settles which block an edit left focused (a redo goes back to it)
   for (const type of ["keydown", "pointerdown", "mousedown", "touchstart"])
-    listen(view.dom, type, settleHistoryFocus as EventListener, true);
-  // the API entry points that change something are logged as actions of their own when called by a page or a test (inside a key or a mouse
-  // handler they are part of that action)
-  /**
-   * The public methods that are more than their implementation, in one table. `act`: the call is recorded in the activity log as an action
-   * (`ed.act`): the action's name, the block it is about and its detail, each worked out from the call's arguments. `blockOnly`: the method
-   * throws in text mode (the old editor's rule); `inAnyMode` gives the method without that check.
-   */
-  type Wrap = {
-    act?: {
-      action: (...a: never[]) => string;
-      target: (...a: never[]) => BNode | null;
-      detail?: (...a: never[]) => Record<string, unknown> | undefined;
-    };
-    blockOnly?: true;
-  };
-  const act = (
-    action: (...a: never[]) => string,
-    target: (...a: never[]) => BNode | null,
-    detail?: (...a: never[]) => Record<string, unknown> | undefined
-  ): Wrap => ({ act: { action, target, detail } });
-  const called = (s: string) => () => s;
-  const none = (): null => null;
-  const node = (n: BNode): BNode => n;
-  const first = (ns: BNode[]): BNode | null => ns[0] ?? null;
-  const templateName = (n: string) => ({ name: n });
-  const WRAPS: [keyof EditorInternals, Wrap][] = [
-    [
-      "insertTemplate",
-      act(
-        called("template"),
-        (_n: string, anchor?: BNode | null) => anchor ?? null,
-        templateName
-      ),
-    ],
-    [
-      "insertTemplateAt",
-      act(
-        called("templateAt"),
-        (
-          _n: string,
-          t: { slot: Slot; index: number } | { blank: BNode } | { at: number }
-        ) => ("at" in t ? null : "blank" in t ? t.blank : t.slot.owner),
-        templateName
-      ),
-    ],
-    [
-      "setMode",
-      act(called("mode"), none, (mode: Mode | boolean) => ({
-        mode: asMode(mode),
-      })),
-    ],
-    [
-      "collapse",
-      act((_n: BNode, on: boolean) => (on ? "collapse" : "expand"), node),
-    ],
-    [
-      "collapseAll",
-      act((on: boolean) => (on ? "collapseAll" : "expandAll"), none),
-    ],
-    [
-      "collapseRoot",
-      act(
-        (_n: BNode, on: boolean) => (on ? "collapseRoot" : "expandRoot"),
-        node
-      ),
-    ],
-    ["toggleSelect", act(called("toggleSelect"), node)],
-    ["clearSelection", act(called("clearSelection"), none)],
-    ["insertText", act(called("insertText"), (s: Slot) => s.owner)],
-    ["removeNode", act(called("removeNodes"), node)],
-    ["removeNodes", act(called("removeNodes"), first)],
-    ["replaceText", act(called("replaceText"), node)],
-    ["pasteText", act(called("pasteText"), (n: BNode | null) => n)],
-    ["pasteTexts", act(called("pasteTexts"), (n: BNode | null) => n)],
-    ["replaceWithTexts", act(called("replaceWithTexts"), node)],
-    ["moveNodes", act(called("moveNodes"), first)],
-    ["moveNode", act(called("moveNodes"), node)],
-    ["setComment", act(called("setComment"), node)],
-    ["roots", { blockOnly: true }],
-    ["focusedNode", { blockOnly: true }],
-    ["selection", { blockOnly: true }],
-    ["selectedBlocks", { blockOnly: true }],
-  ];
-  const unguarded: Record<string, () => unknown> = {};
-  for (const [key, w] of WRAPS) {
-    const methods = ed as unknown as Record<
-      string,
-      (...a: unknown[]) => unknown
-    >;
-    const orig = methods[key];
-    if (w.act) {
-      const { action, target, detail } = w.act as unknown as {
-        action: (...a: unknown[]) => string;
-        target: (...a: unknown[]) => BNode | null;
-        detail?: (...a: unknown[]) => Record<string, unknown> | undefined;
-      };
-      const bound = orig.bind(ed);
-      methods[key] = (...a: unknown[]) =>
-        ed.act(action(...a), target(...a), detail?.(...a), () => bound(...a));
-    }
-    if (w.blockOnly) {
-      unguarded[key] = orig as () => unknown;
-      methods[key] = () => {
-        if (!isBlockMode())
-          throw new Error(`${key}() is only available in block mode`);
-        return orig();
-      };
-    }
-  }
+    listen(view.dom, type, focusHistory.settle, true);
+  const unguarded = wrapCalls({ ed, isBlockMode });
   /**
    * `EditorView.setState`: another state, with another document. A state that is not one of this editor's (`EditorState.create(...)`) keeps
    * its own extensions and gets the editor's beside them, as a new editor would; the page's earlier ones go, as in CodeMirror. The mode is
@@ -2436,40 +2018,14 @@ export function createBlockEditor(
     if (id) view.scrollDOM.setAttribute("aria-activedescendent", id);
     else view.scrollDOM.removeAttribute("aria-activedescendent");
   };
+  const popup = createCommentPopup(view, () => gone);
   listen(view.dom, "focusout", ((e: FocusEvent) => {
     const to = (e as FocusEvent).relatedTarget as Element | null;
     if (!to || !renderer.nodeOf(to) || !view.contentDOM.contains(to))
       setActive(null);
-    placed?.classList.remove("blocks-comment-above");
-    placed = null;
+    popup.release();
   }) as EventListener);
-  /**
-   * The popup with a block's comment hangs from the top of the block; where that would put it below the bottom of the editor it is held at
-   * the block's bottom edge instead and grows upwards (unless that leaves it above the top too). Placed when a block gets focus, and again
-   * a frame later and when the editor scrolls.
-   */
-  let placed: HTMLElement | null = null;
-  const placePopup = (): void => {
-    if (gone) return;
-    const el = view.contentDOM.ownerDocument.activeElement;
-    const pop = el?.querySelector?.(
-      ":scope > .blocks-comment"
-    ) as HTMLElement | null;
-    // (the popup that was held at the bottom edge when its block had the focus is let go of when the focus is elsewhere: a block that kept
-    // its element through an undo or a drop keeps the class otherwise)
-    if (placed && placed !== pop)
-      placed.classList.remove("blocks-comment-above");
-    placed = pop;
-    if (!pop) return;
-    pop.classList.remove("blocks-comment-above");
-    const room = view.dom.getBoundingClientRect();
-    if (pop.getBoundingClientRect().bottom > room.bottom) {
-      pop.classList.add("blocks-comment-above");
-      if (pop.getBoundingClientRect().top < room.top)
-        pop.classList.remove("blocks-comment-above");
-    }
-  };
-  listen(view.scrollDOM, "scroll", placePopup);
+  listen(view.scrollDOM, "scroll", popup.place);
   listen(view.dom, "focusin", ((e: FocusEvent) => {
     const n = renderer.nodeOf(e.target as Element);
     // focus came to a block that holds the one that had it (Left, Up, a click on the parent): its reader may not read an ancestor's label, so it is said
@@ -2487,8 +2043,8 @@ export function createBlockEditor(
     const block = (e.target as Element).closest?.(".blocks-node[data-id]");
     setActive(n && block && view.contentDOM.contains(block) ? block.id : null);
     unqueue();
-    placePopup();
-    requestAnimationFrame(placePopup);
+    popup.place();
+    requestAnimationFrame(popup.place);
     // the old editor: a block that can be edited in place says so, after a moment, unless something else is said or the focus moves
     if (
       n &&
