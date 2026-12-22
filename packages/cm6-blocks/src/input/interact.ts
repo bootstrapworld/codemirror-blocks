@@ -34,12 +34,10 @@ import { createEditBoxes } from "./edit-boxes";
 import { createStructureSelection } from "./structure-selection";
 import { createDrag } from "./drag";
 import { rootOf } from "../model/node";
+import { drawable, kids } from "../model/doc";
 import type { BNode } from "../model/types";
 import type { SoundEvent } from "../feedback/sound";
 
-const kids = (n: BNode): BNode[] => n.slots.flatMap((s) => s.nodes);
-const drawable = (n: BNode): boolean =>
-  n.kind !== "error" && n.kind !== "program";
 /** the blocks the keyboard reaches: drawn, and not a comment that goes with a block (it is shown as a popup on that block) */
 type Hide = (n: BNode) => boolean;
 const none: Hide = () => false;

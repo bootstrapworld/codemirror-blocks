@@ -1,6 +1,7 @@
 import type { EditorInternals } from "../editor/internals";
 import { isOpenBody, moveNodesBy, type MoveInfo } from "./node-edit";
 import { refuseWhenDamaged, runGuarded } from "./edit-guard";
+import { drawable, kids } from "../model/doc";
 import type { BNode } from "../model/types";
 import {
   extendTarget,
@@ -10,10 +11,6 @@ import {
   type EyeHost,
 } from "./eye-siblings";
 import type { SoundEvent } from "../feedback/sound";
-
-const kids = (n: BNode): BNode[] => n.slots.flatMap((s) => s.nodes);
-const drawable = (n: BNode): boolean =>
-  n.kind !== "error" && n.kind !== "program";
 
 /** what selection by structure needs from the interaction layer */
 export interface StructureSelectionHost {
