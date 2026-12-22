@@ -39,6 +39,7 @@ import {
 import type { SyntaxNode } from "@lezer/common";
 import { walk } from "../model/doc";
 import { aliveIds, idStateFields, setSelection } from "./id-state";
+import { createCommentPopup } from "../draw/comment-popup";
 import { foldSync } from "./fold-sync";
 import { createPlaces } from "./places";
 import {
@@ -2127,40 +2128,14 @@ export function createBlockEditor(
     if (id) view.scrollDOM.setAttribute("aria-activedescendent", id);
     else view.scrollDOM.removeAttribute("aria-activedescendent");
   };
+  const popup = createCommentPopup(view, () => gone);
   listen(view.dom, "focusout", ((e: FocusEvent) => {
     const to = (e as FocusEvent).relatedTarget as Element | null;
     if (!to || !renderer.nodeOf(to) || !view.contentDOM.contains(to))
       setActive(null);
-    placed?.classList.remove("blocks-comment-above");
-    placed = null;
+    popup.release();
   }) as EventListener);
-  /**
-   * The popup with a block's comment hangs from the top of the block; where that would put it below the bottom of the editor it is held at
-   * the block's bottom edge instead and grows upwards (unless that leaves it above the top too). Placed when a block gets focus, and again
-   * a frame later and when the editor scrolls.
-   */
-  let placed: HTMLElement | null = null;
-  const placePopup = (): void => {
-    if (gone) return;
-    const el = view.contentDOM.ownerDocument.activeElement;
-    const pop = el?.querySelector?.(
-      ":scope > .blocks-comment"
-    ) as HTMLElement | null;
-    // (the popup that was held at the bottom edge when its block had the focus is let go of when the focus is elsewhere: a block that kept
-    // its element through an undo or a drop keeps the class otherwise)
-    if (placed && placed !== pop)
-      placed.classList.remove("blocks-comment-above");
-    placed = pop;
-    if (!pop) return;
-    pop.classList.remove("blocks-comment-above");
-    const room = view.dom.getBoundingClientRect();
-    if (pop.getBoundingClientRect().bottom > room.bottom) {
-      pop.classList.add("blocks-comment-above");
-      if (pop.getBoundingClientRect().top < room.top)
-        pop.classList.remove("blocks-comment-above");
-    }
-  };
-  listen(view.scrollDOM, "scroll", placePopup);
+  listen(view.scrollDOM, "scroll", popup.place);
   listen(view.dom, "focusin", ((e: FocusEvent) => {
     const n = renderer.nodeOf(e.target as Element);
     // focus came to a block that holds the one that had it (Left, Up, a click on the parent): its reader may not read an ancestor's label, so it is said
@@ -2178,8 +2153,8 @@ export function createBlockEditor(
     const block = (e.target as Element).closest?.(".blocks-node[data-id]");
     setActive(n && block && view.contentDOM.contains(block) ? block.id : null);
     unqueue();
-    placePopup();
-    requestAnimationFrame(placePopup);
+    popup.place();
+    requestAnimationFrame(popup.place);
     // the old editor: a block that can be edited in place says so, after a moment, unless something else is said or the focus moves
     if (
       n &&
