@@ -199,6 +199,7 @@ function read(text: string, errors: ReadError[] = []): N[] {
   };
 
   /** the datum at `pos` (not a comment, not a closer) */
+  // eslint-disable-next-line complexity -- flat: one case per kind of datum
   const one = (): N => {
     const from = pos;
     const ch = text[pos];
@@ -374,6 +375,7 @@ function retype(n: N, type: string): N {
 }
 
 /** a list that holds the head of a form: its type, and the types of its parts, as the old parser read the form (a list of the wrong shape stays a call) */
+// eslint-disable-next-line complexity -- flat: one case per form
 function form(n: N, text: string): N {
   if (n.type !== "ParenList") return n;
   const its = items(n);

@@ -242,6 +242,7 @@ export function removeChange(node: BNode, text?: string): TextChange {
  * separator before it, from the end of the kept block before it (`f(a)` from minus `b` and `c`; never `(+ 1 )` or `f(a, )`); a
  * run that is the whole list goes with the blanks before it on its line (`(h 4)` minus `4`: `(h)`).
  */
+// eslint-disable-next-line complexity -- over the limit when the rule came in: split it when it next changes
 export function removeChanges(nodes: BNode[], text?: string): TextChange[] {
   const out: TextChange[] = [];
   const roots = nodes.filter((n) => !n.slot);

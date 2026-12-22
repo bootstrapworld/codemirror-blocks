@@ -819,6 +819,7 @@ export const cppTable: BlockTable = {
     inits: ", ",
     roots: "\n",
   },
+  // eslint-disable-next-line complexity -- flat: one case per node type
   kindOf: (n: SyntaxNode, text: string) => {
     switch (n.name) {
       case "PreprocDirective":

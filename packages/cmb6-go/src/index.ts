@@ -651,6 +651,7 @@ export const goTable: BlockTable = {
     header: " ",
     roots: "\n",
   },
+  // eslint-disable-next-line complexity -- flat: one case per node type
   kindOf: (n: SyntaxNode, text: string) => {
     // (a declaration with no parentheses is ONE block: its spec is looked through)
     const single = (decl: string) =>

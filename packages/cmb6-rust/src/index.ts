@@ -754,6 +754,7 @@ export const rustTable: BlockTable = {
     arms: " ",
     roots: "\n",
   },
+  // eslint-disable-next-line complexity -- flat: one case per node type
   kindOf: (n: SyntaxNode, text: string) => {
     switch (n.name) {
       case "TypeIdentifier":

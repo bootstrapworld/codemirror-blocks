@@ -130,6 +130,7 @@ function folded(st: EditorState, r: Range): boolean {
 
 /** keep CodeMirror's folds and the collapsed blocks the same (see the top of this file) */
 export function foldSync(h: FoldSyncHost): Extension {
+  // eslint-disable-next-line complexity -- over the limit when the rule came in: split it when it next changes
   const extender = EditorState.transactionExtender.of((tr) => {
     const st = tr.startState;
     if (!st.field(foldState, false) || !h.ready()) return null;

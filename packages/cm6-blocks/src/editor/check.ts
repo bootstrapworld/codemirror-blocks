@@ -62,6 +62,7 @@ function domDiff(live: Element, fresh: Element, path = ""): string {
  * ranges); links and byId are right; decorations match the roots; the live DOM
  * equals a fresh drawing. Empty is fine.
  */
+// eslint-disable-next-line complexity -- flat: one check after another
 export function checkBlockEditor(ed: EditorInternals): string[] {
   const problems: string[] = [];
   const say = (m: string) => {

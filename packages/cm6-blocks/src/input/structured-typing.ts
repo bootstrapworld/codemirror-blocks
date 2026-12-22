@@ -61,6 +61,7 @@ interface Typed {
 }
 
 /** what typing `c` does at the range [from, to] of `state`: null for "the ordinary insertion" */
+// eslint-disable-next-line complexity -- over the limit when the rule came in: split it when it next changes
 export function typedAt(
   h: TypingHost,
   state: EditorState,

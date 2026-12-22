@@ -491,6 +491,7 @@ export function lezerLanguage(
       : (Object.create(c, { to: { value: to } }) as SyntaxNode);
   };
 
+  // eslint-disable-next-line complexity -- over the limit when the rule came in: split it when it next changes
   function collect(
     n: SyntaxNode,
     path: string[],
@@ -810,6 +811,7 @@ export function lezerLanguage(
       b.errored = true;
     return b;
   }
+  // eslint-disable-next-line complexity -- over the limit when the rule came in: split it when it next changes
   function build1(c: Cand, text: string, offset: number): BNode {
     if (c.key === "@error") return leaf("error", c.node, text, offset);
     if (c.key === "@opaque") return leaf("unknown", c.node, text, offset);

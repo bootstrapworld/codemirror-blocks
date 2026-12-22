@@ -57,6 +57,17 @@ export default tseslint.config(
     },
   },
   {
+    // what the packages ship. (The tests are left out: the functions they send to the browser use the names of the code around them on purpose,
+    // and the soak's runner is one long list of steps.) A function that is over the limit has an exception where it starts, with the reason; an
+    // exception that is not needed any more is an error, so that the list only gets shorter
+    files: ["packages/*/src/**"],
+    linterOptions: { reportUnusedDisableDirectives: "error" },
+    rules: {
+      "@typescript-eslint/no-shadow": "error",
+      complexity: ["error", 30],
+    },
+  },
+  {
     files: ["**/spec/**"],
     languageOptions: { globals: { ...globals.jest } },
     rules: {
