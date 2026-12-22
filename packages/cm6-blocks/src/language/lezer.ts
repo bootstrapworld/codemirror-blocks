@@ -371,6 +371,99 @@ interface Cand {
   members?: Cand[];
 }
 
+/** a block of `row` with nothing in its slots yet */
+function blockOf(row: BlockRow, extra: Partial<BNode>): BNode {
+  const slots = row.slots ?? [];
+  const b = makeNode(
+    row.kind,
+    slots.map((s) => [s.name, s.kind]),
+    extra
+  );
+  slots.forEach((sp, i) => {
+    if (sp.before?.trim()) b.slots[i].glue = sp.before.trim();
+    if (sp.pieces) b.slots[i].pieces = true;
+    if (sp.tight) b.slots[i].tight = sp.tight;
+  });
+  return b;
+}
+
+/** where the block of `n` is, and the words of its own: its keyword, modifiers and brackets */
+function headOf(
+  row: BlockRow,
+  n: SyntaxNode,
+  text: string,
+  offset: number
+): Partial<BNode> {
+  const head: Partial<BNode> = { from: n.from + offset, to: n.to + offset };
+  if (row.keyword) {
+    // (only inside the node: a keyword that may be left out, as the `|` of Pyret's first variant, would be found further down the
+    // document, and the block would then depend on text outside it. Soak seed 11629)
+    const src = text.slice(n.from, n.to);
+    // "$first": the node's own first word (`const`, `let`, `var`)
+    const word =
+      row.keyword === "$first"
+        ? (/^\w+/.exec(src) ?? [row.keyword])[0]
+        : row.keyword;
+    let at = src.indexOf(word);
+    // (a language that reads its keywords in any case, SQL: the table's `SELECT` is the source's `select`)
+    if (at < 0) at = src.toUpperCase().indexOf(word.toUpperCase());
+    head.keyword = word;
+    head.keywordTo = n.from + (at >= 0 ? at + word.length : 0) + offset;
+  }
+  if (row.modifiers) {
+    const words: string[] = [];
+    for (let part = n.firstChild; part; part = part.nextSibling)
+      if (row.modifiers.includes(part.name))
+        words.push(text.slice(part.from, part.to));
+    if (words.length) head.modifier = words.join(" ");
+  }
+  if (row.brackets) head.brackets = text[n.from] === "[" ? "[]" : "()";
+  return head;
+}
+
+type Groups = NonNullable<BlockRow["groups"]>;
+/** parts of a node that make one block together (a clause, an entry): `tok` is the token it starts with, if it is by tokens */
+interface Group {
+  tok?: SyntaxNode;
+  members: Cand[];
+}
+
+/** the parts `cands` of `n` that `g` puts in groups, and the rest, which go to the node's own slots */
+function groupsOf(
+  g: Groups,
+  n: SyntaxNode,
+  cands: readonly Cand[]
+): { rest: Cand[]; groups: Group[] } {
+  const { tokens } = g;
+  const inner = g.within ? n.getChild(g.within) : null;
+  const after = g.after ? n.getChild(g.after) : null;
+  const toks: SyntaxNode[] = [];
+  for (let part = (inner ?? n).firstChild; part; part = part.nextSibling)
+    if (tokens ? tokens.includes(part.name) : part.name === g.sep)
+      toks.push(part);
+  const groups: Group[] = toks.map((tok) => ({
+    tok: tokens && tok,
+    members: [],
+  }));
+  if (!tokens) groups.push({ members: [] }); // (one more than there are separators)
+  const isOwn = ({ node }: Cand): boolean =>
+    (!!inner && (node.from < inner.from || node.to > inner.to)) ||
+    (!!after && node.from < after.from) ||
+    !!g.own?.includes((node as unknown as { prev?: string }).prev ?? "\0");
+  const rest: Cand[] = [];
+  for (const cd of cands) {
+    if (tokens?.includes(cd.node.name)) continue; // the token itself (a keyword block by the table's kind rule)
+    const before = toks.filter((t) => t.from <= cd.node.from).length;
+    // (before the first token there is no group)
+    const group = groups[tokens ? before - 1 : before] as Group | undefined;
+    (group && !isOwn(cd) ? group.members : rest).push(cd);
+  }
+  return {
+    rest,
+    groups: tokens ? groups : groups.filter((x) => x.members.length),
+  };
+}
+
 /** the error a grammar whose top node needs content (HTML's, JSON's) puts in a text with nothing in it, empty or blank */
 const nothingThere = (n: SyntaxNode): boolean =>
   n.from === n.to &&
@@ -814,7 +907,6 @@ export function lezerLanguage(
       b.errored = true;
     return b;
   }
-  // eslint-disable-next-line complexity -- over the limit when the rule came in: split it when it next changes
   function build1(c: Cand, text: string, offset: number): BNode {
     if (c.key === "@error") return leaf("error", c.node, text, offset);
     if (c.key === "@opaque") return leaf("unknown", c.node, text, offset);
@@ -828,166 +920,124 @@ export function lezerLanguage(
         offset,
         row.dataType ? { dataType: row.dataType } : {}
       );
-    const extra: Partial<BNode> = { from: n.from + offset, to: n.to + offset };
-    if (row.keyword) {
-      // "$first": the node's own first word (`const`, `let`, `var`)
-      const kw =
-        row.keyword === "$first"
-          ? (/^\w+/.exec(text.slice(n.from, n.to)) ?? [row.keyword])[0]
-          : row.keyword;
-      extra.keyword = kw;
-      // (only inside the node: a keyword that may be left out, as the `|` of Pyret's first variant, would be found further down the
-      // document, and the block would then depend on text outside it. Soak seed 11629)
-      let at = text.slice(n.from, n.to).indexOf(kw);
-      // (a language that reads its keywords in any case, SQL: the table's `SELECT` is the source's `select`)
-      if (at < 0)
-        at = text.slice(n.from, n.to).toUpperCase().indexOf(kw.toUpperCase());
-      extra.keywordTo = n.from + (at >= 0 ? at + kw.length : 0) + offset;
-    }
-    if (row.modifiers) {
-      const ms: string[] = [];
-      for (let part = n.firstChild; part; part = part.nextSibling)
-        if (row.modifiers.includes(part.name))
-          ms.push(text.slice(part.from, part.to));
-      if (ms.length) extra.modifier = ms.join(" ");
-    }
-    if (row.brackets) extra.brackets = text[n.from] === "[" ? "[]" : "()";
-    const b = makeNode(
-      row.kind,
-      (row.slots ?? []).map((s) => [s.name, s.kind]),
-      extra
-    );
-    (row.slots ?? []).forEach((sp, i) => {
-      if (sp.before?.trim()) b.slots[i].glue = sp.before.trim();
-      if (sp.pieces) b.slots[i].pieces = true;
-      if (sp.tight) b.slots[i].tight = sp.tight;
-    });
+    const b = blockOf(row, headOf(row, n, text, offset));
     b.src = text.slice(n.from, n.to);
-    const all: Cand[] = [];
-    if (c.members) all.push(...c.members);
-    else if (row.chunks) chunkCands(n, row.chunks, all, text);
-    else collect(n, [], all, text);
-    if (innerKeep)
-      all.forEach(
-        (cd, i) =>
-          (cd.win = [
-            all[i - 1]?.node.from ?? n.from,
-            all[i + 1]?.node.to ?? n.to,
-          ])
-      );
-    const isComment = (cd: Cand): boolean =>
-      table.nodes[cd.key]?.kind === "comment";
-    const cands = all.filter((cd) => !isComment(cd));
-    // groups (clauses, entries): the blocks that belong to one are taken out of the node's own slots
-    let rest = cands;
-    const groups: { tok?: SyntaxNode; members: Cand[] }[] = [];
+    const parts = partsOf(c, row, text);
+    const blocks = parts.filter((cd) => !isComment(cd));
     const g = row.groups;
-    if (g) {
-      rest = [];
-      const toks: SyntaxNode[] = [];
-      const inner = g.within ? n.getChild(g.within) : null;
-      const after = g.after ? n.getChild(g.after) : null;
-      for (let part = (inner ?? n).firstChild; part; part = part.nextSibling)
-        if (g.tokens ? g.tokens.includes(part.name) : part.name === g.sep)
-          toks.push(part);
-      if (g.tokens) for (const t of toks) groups.push({ tok: t, members: [] });
-      else groups.push({ members: [] });
-      for (const cd of cands) {
-        if (g.tokens?.includes(cd.node.name)) continue; // the token itself (a keyword block by the table's kind rule)
-        if (
-          (inner && (cd.node.from < inner.from || cd.node.to > inner.to)) ||
-          (after && cd.node.from < after.from) ||
-          g.own?.includes(
-            (cd.node as unknown as { prev?: string }).prev ?? "\0"
-          )
-        ) {
-          rest.push(cd);
-          continue;
-        }
-        const before = toks.filter((t) => t.from <= cd.node.from).length;
-        if (g.tokens) {
-          if (before) groups[before - 1].members.push(cd);
-          else rest.push(cd);
-        } else {
-          while (groups.length <= before) groups.push({ members: [] });
-          groups[before].members.push(cd);
-        }
-      }
-    }
+    const { rest, groups } = g
+      ? groupsOf(g, n, blocks)
+      : { rest: blocks, groups: [] };
     fill(b, row, rest, n, text, offset);
     if (g) {
-      const gs = b.slots.find((q) => q.name === g.slot) as Slot;
-      const grow = table.nodes[g.row];
-      for (const gr of groups) {
-        if (!g.tokens && !gr.members.length) continue;
-        if (g.bare && gr.members.length === 1) {
-          const only = childOf(gr.members[0], text, offset);
-          only.parent = b;
-          only.slot = gs;
-          gs.nodes.push(only);
-          continue;
-        }
-        const first = gr.tok ? gr.tok.from : gr.members[0].node.from;
-        const last = gr.members.length
-          ? gr.members[gr.members.length - 1].node.to
-          : (gr.tok as SyntaxNode).to;
-        const gb = makeNode(
-          grow.kind,
-          (grow.slots ?? []).map(
-            (q) => [q.name, q.kind] as [string, "one" | "list"]
-          ),
-          { from: first + offset, to: last + offset }
-        );
-        if (gr.tok) {
-          gb.keyword = text.slice(gr.tok.from, gr.tok.to);
-          gb.keywordTo = gr.tok.to + offset;
-        }
-        (grow.slots ?? []).forEach((sp, i) => {
-          if (sp.before?.trim()) gb.slots[i].glue = sp.before.trim();
-        });
-        gb.src = text.slice(first, last);
-        gb.rowKey = g.row;
-        level++; // (a group is a block of its own between the node and its members)
-        fill(gb, grow, gr.members, n, text, offset);
-        level--;
-        blanks(gb, grow);
-        if (gb.slots.some((q) => q.nodes.some((k) => k.errored)))
-          gb.errored = true;
-        gb.parent = b;
-        gb.slot = gs;
-        gs.nodes.push(gb);
-      }
+      const slot = b.slots.find((q) => q.name === g.slot) as Slot;
+      for (const group of groups)
+        slot.nodes.push(adopt(b, slot, groupBlock(g, group, n, text, offset)));
     }
-    // comments inside the block: into the list slot they are in or next to (not one with a glue word)
-    for (const cd of all.filter(isComment)) {
-      let target: Slot | null = null;
-      let best = Infinity;
-      for (const s of b.slots) {
-        if (s.kind !== "list" || s.glue) continue;
-        if (row.slots?.some((q) => q.name === s.name && q.noComments)) continue;
-        const d = s.nodes.length
-          ? Math.max(
-              s.nodes[0].from - (cd.node.to + offset),
-              cd.node.from + offset - s.nodes[s.nodes.length - 1].to,
-              0
-            )
-          : table.statementSlots?.includes(s.name)
-            ? 1e9
-            : Infinity;
-        if (d < best) {
-          best = d;
-          target = s;
-        }
-      }
-      if (!target) continue;
-      const child = childOf(cd, text, offset);
-      child.parent = b;
-      child.slot = target;
-      const at = target.nodes.findIndex((k) => k.from > child.from);
-      target.nodes.splice(at < 0 ? target.nodes.length : at, 0, child);
-    }
+    for (const cd of parts)
+      if (isComment(cd)) fileComment(b, row, cd, text, offset);
     blanks(b, row);
     return b;
+  }
+
+  const isComment = (cd: Cand): boolean =>
+    table.nodes[cd.key]?.kind === "comment";
+
+  /** `child` is in `slot` of `b` now (its caller puts it in the list) */
+  function adopt(b: BNode, slot: Slot, child: BNode): BNode {
+    child.parent = b;
+    child.slot = slot;
+    return child;
+  }
+
+  /** what the block of `c` holds, its comments too, in the order of the text */
+  function partsOf(c: Cand, row: BlockRow, text: string): Cand[] {
+    const n = c.node;
+    const parts: Cand[] = [];
+    if (c.members) parts.push(...c.members);
+    else if (row.chunks) chunkCands(n, row.chunks, parts, text);
+    else collect(n, [], parts, text);
+    if (innerKeep)
+      parts.forEach(
+        (cd, i) =>
+          (cd.win = [
+            parts[i - 1]?.node.from ?? n.from,
+            parts[i + 1]?.node.to ?? n.to,
+          ])
+      );
+    return parts;
+  }
+
+  /** the block of a group of the parts of `n`: from its token, or its first part, to its last part */
+  function groupBlock(
+    g: Groups,
+    { tok, members }: Group,
+    n: SyntaxNode,
+    text: string,
+    offset: number
+  ): BNode {
+    if (g.bare && members.length === 1)
+      return childOf(members[0], text, offset);
+    const row = table.nodes[g.row];
+    const first = tok ?? members[0].node;
+    const last = members.length ? members[members.length - 1].node : first;
+    const b = blockOf(row, { from: first.from + offset, to: last.to + offset });
+    if (tok) {
+      b.keyword = text.slice(tok.from, tok.to);
+      b.keywordTo = tok.to + offset;
+    }
+    b.src = text.slice(first.from, last.to);
+    b.rowKey = g.row;
+    level++; // (a group is a block of its own between the node and its members)
+    fill(b, row, members, n, text, offset);
+    level--;
+    blanks(b, row);
+    if (b.slots.some((q) => q.nodes.some((k) => k.errored))) b.errored = true;
+    return b;
+  }
+
+  /** the list of `b` that a comment at [from, to] is in or nearest to; null: no list takes it (one with a glue word does not) */
+  function listForComment(
+    b: BNode,
+    row: BlockRow,
+    from: number,
+    to: number
+  ): Slot | null {
+    let nearest: Slot | null = null;
+    let best = Infinity;
+    for (const s of b.slots) {
+      if (s.kind !== "list" || s.glue) continue;
+      if (row.slots?.some((q) => q.name === s.name && q.noComments)) continue;
+      // (an empty list only where statements go, and only when no other list is there)
+      let away = table.statementSlots?.includes(s.name) ? 1e9 : Infinity;
+      if (s.nodes.length)
+        away = Math.max(
+          s.nodes[0].from - to,
+          from - s.nodes[s.nodes.length - 1].to,
+          0
+        );
+      if (away < best) {
+        best = away;
+        nearest = s;
+      }
+    }
+    return nearest;
+  }
+
+  /** a comment inside the block goes into one of its lists, at its place in the text */
+  function fileComment(
+    b: BNode,
+    row: BlockRow,
+    cd: Cand,
+    text: string,
+    offset: number
+  ): void {
+    const { from, to } = cd.node;
+    const list = listForComment(b, row, from + offset, to + offset);
+    if (!list) return;
+    const child = adopt(b, list, childOf(cd, text, offset));
+    const at = list.nodes.findIndex((k) => k.from > child.from);
+    list.nodes.splice(at < 0 ? list.nodes.length : at, 0, child);
   }
 
   /** the candidates go into the slots of `b` (a block of `row`) that take them */
@@ -1008,10 +1058,7 @@ export function lezerLanguage(
       if (si < 0) return;
       const slot = b.slots[si];
       if (slot.kind === "one" && slot.nodes.length) return; // a second one: left out
-      const child = childOf(cd, text, offset);
-      child.parent = b;
-      child.slot = slot;
-      slot.nodes.push(child);
+      slot.nodes.push(adopt(b, slot, childOf(cd, text, offset)));
     });
   }
 
