@@ -1283,7 +1283,6 @@ export function createTreeState(host: TreeHost) {
   return {
     field,
     stats,
-    holder,
     programId,
     doc,
     liveValue,

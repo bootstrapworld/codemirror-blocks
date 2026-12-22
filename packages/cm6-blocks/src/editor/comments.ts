@@ -179,5 +179,3 @@ export function createComments(host: CommentHost) {
     isAttached,
   };
 }
-
-export type Comments = ReturnType<typeof createComments>;

@@ -118,7 +118,6 @@ export interface EditorInternals extends BlockEditor {
   roots(): BNode[];
   selection(): BNode[];
   selectedBlocks(): BNode[];
-  commentOf(node: BNode): BNode | null;
   focusedNode(): BNode | null;
   lastFocused(): BNode | null;
   insertText(slot: Slot, index: number, snippet: string): void;
