@@ -11,6 +11,7 @@ import {
   BlockTable,
   lineSeparator,
   statementsCss,
+  afterElse,
 } from "@bootstrapworld/cm6-blocks";
 import { asiChanges } from "./asi";
 const stmts = (kind: string, label: string): BlockRow => ({
@@ -117,7 +118,7 @@ export const javascriptTable: BlockTable = {
       slots: [
         one("test", ["ParenthesizedExpression"]),
         one("then", ["#1"]),
-        { ...list("else", ["#2"]), before: " else " },
+        { ...list("else", ["#2"]), before: " else ", first: afterElse(";") },
       ],
     },
     WhileStatement: {
@@ -450,7 +451,7 @@ export const javascriptTable: BlockTable = {
       slots: [
         list("names", ["@before:ImportGroup"]),
         list("star", ["Star"]),
-        { ...list("alias", ["@after:as"]), before: "as" },
+        { ...list("alias", ["@after:as"]), before: "as", first: false },
         list("group", ["ImportGroup"]),
         { ...list("source", ["String"]), before: "from" },
       ],

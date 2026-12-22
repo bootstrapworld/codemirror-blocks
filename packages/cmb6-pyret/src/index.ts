@@ -13,6 +13,7 @@ import {
   statementsCss,
   type BlockRow,
   type BlockTable,
+  afterSign,
 } from "@bootstrapworld/cm6-blocks";
 import { pyret as pyretSupport } from "@bootstrapworld/codemirror-lang-pyret";
 import { explainPyret, pyretErrors, pyretParser } from "./tree";
@@ -91,7 +92,7 @@ const funSlots = (named: boolean) => [
   ...(named ? [one("name", ["Name", "Prop"])] : []),
   list("typeParams", ["TyParams"]),
   list("params", ["ParamList"]),
-  list("returns", ["ReturnAnn"]),
+  { ...list("returns", ["ReturnAnn"]), first: afterSign("->") },
   list("doc", ["Doc"]),
   one("body", BLOCK),
   list("where", ["Where"]),
@@ -346,7 +347,10 @@ export const pyretTable: BlockTable = {
       one("test", ["#0"]),
       one("then", BLOCK),
       list("elseIfs", ["ElseIf"]),
-      list("else", ["Else"]),
+      {
+        ...list("else", ["Else"]),
+        first: (s) => (/^else\b/.test(s) ? ` ${s}` : ` else: ${s}`),
+      },
     ]),
     ElseIf: keyed("if", "else if", "else if", "else if ${test}", [
       one("test", ["#0"]),
@@ -387,7 +391,7 @@ export const pyretTable: BlockTable = {
     For: keyed("for", "for", "for", "for ${iterator}", [
       one("iterator", ["#0"]),
       list("binds", ["ForBind"]),
-      list("returns", ["ReturnAnn"]),
+      { ...list("returns", ["ReturnAnn"]), first: afterSign("->") },
       one("body", BLOCK),
     ]),
     ForBind: {
@@ -535,8 +539,8 @@ export const pyretTable: BlockTable = {
       slots: [
         list("what", ["SpecKind"]),
         one("name", ["SpecName"]),
-        { ...list("as", ["Name"]), before: " as " },
-        { ...list("hidden", ["Hiding"]), before: " hiding " },
+        { ...list("as", ["Name"]), before: " as ", first: false },
+        { ...list("hidden", ["Hiding"]), before: " hiding ", first: false },
       ],
     },
     Hiding: {

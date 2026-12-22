@@ -536,8 +536,58 @@ function closingBracket(
 }
 
 /**
+ * Where the part of the block before the empty list `slot` ends, closing brackets and all (after the `)` of `def f(a)`, for what it returns);
+ * with nothing before it, after the word the block starts with (`return`). -1: neither.
+ */
+function endOfPartBefore(
+  text: string,
+  slot: Slot,
+  tree: Tree,
+  table: BlockTable
+): number {
+  const o = slot.owner;
+  const before = o.slots.slice(0, o.slots.indexOf(slot)).reverse();
+  let empty = false;
+  // (past the brackets that are the block's own: `catch (E e)`, or the `()` of an empty list on the way, `func f()`)
+  const pastBrackets = (end: number): number => {
+    const own = (empty ? /^\s*\([^()]*\)/ : /^\s*\)/).exec(
+      text.slice(end, o.to)
+    );
+    return own ? end + own[0].length : end;
+  };
+  for (const s of before) {
+    if (!s.nodes.length) {
+      const at = s.kind === "list" ? closingBracket(text, s, tree, table) : -1;
+      if (at >= 0) return at + 1;
+      empty = true;
+      continue;
+    }
+    // (out of the nodes that hold this part and nothing of the other slots: the `ParamList` around the parameters)
+    const others = o.slots.filter((x) => x !== s).flatMap((x) => x.nodes);
+    let end = s.nodes[s.nodes.length - 1].to;
+    let n = tree.resolveInner(end, -1);
+    while (
+      n.from >= o.from &&
+      n.to <= o.to &&
+      n.to - n.from < o.to - o.from &&
+      !others.some((x) => x.from < n.to && x.to > n.from)
+    ) {
+      end = Math.max(end, n.to);
+      if (!n.parent) break;
+      n = n.parent;
+    }
+    return pastBrackets(end);
+  }
+  const word = table.nodes[o.rowKey ?? ""]?.keyword;
+  return word && text.startsWith(word, o.from)
+    ? pastBrackets(o.from + word.length)
+    : -1;
+}
+
+/**
  * The text change that inserts `snippet` into an EMPTY list slot (`tree` is the parse of `text`): where the language says
- * (`BlockTable.emptyChange`), else before the closing bracket of the list. A list with no brackets of its own takes no first block: it throws.
+ * (`BlockTable.emptyChange`), else before the closing bracket of the list, else, with the signs it needs (`first`, `before`), after the part of
+ * the block before it. A list with neither takes no first block: it throws.
  */
 export function insertEmptyChange(
   text: string,
@@ -553,6 +603,14 @@ export function insertEmptyChange(
   if (table.nodes[o.rowKey ?? ""]?.openList)
     return { from: o.to, to: o.to, insert: " " + snippet };
   const at = closingBracket(text, slot, tree, table);
+  const row = rowOf(slot, table);
+  const first =
+    row?.first ??
+    (row?.before && !row.keepSign ? (s: string) => row.before + s : false);
+  if (at < 0 && first) {
+    const end = endOfPartBefore(text, slot, tree, table);
+    if (end >= 0) return { from: end, to: end, insert: first(snippet) };
+  }
   if (at < 0)
     throw new Error(
       `there is no place for a block in the empty ${slot.name} of a ${o.kind}`

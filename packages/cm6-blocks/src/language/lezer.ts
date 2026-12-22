@@ -43,6 +43,10 @@ export interface BlockRow {
     /** the text between the children is drawn as pieces (see `Slot.pieces`) */ pieces?: boolean;
     /** a sign in this list that needs no separator (see `Slot.tight`) */ tight?: string;
     /** text put before a node written into this slot when it was missing (`" = "`) */ before?: string;
+    /**
+     * how the first block is written into this list when it is empty and has no brackets of its own (first-block.ts), right after the part of
+     * the block before it; default: with the sign `before`, if there is one. `false`: the list takes no first block.
+     */ first?: ((snippet: string) => string) | false;
     /** the sign (`before`) is written also where the list is empty (`extend t using x: end`): it stays when the list is emptied */ keepSign?: boolean;
     /** no comment can be written between this list's items (the attributes of a tag), so none is filed here */ noComments?: boolean;
     /** a list that cannot be empty (a CSS rule's selectors): deleting all of it leaves the blank */ required?: boolean;

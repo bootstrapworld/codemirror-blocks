@@ -40,6 +40,13 @@ export {
   type Syntax,
 } from "./language/lezer";
 export { lineSeparator } from "./language/writing";
+export {
+  afterElse,
+  afterSign,
+  afterSpace,
+  afterWord,
+  between,
+} from "./language/first-block";
 export { leaf, list, one, rows, rowWords } from "./language/rows";
 export { readerParser, type ReadNode } from "./language/reader-parser";
 export { tagChanges } from "./language/tag-changes";

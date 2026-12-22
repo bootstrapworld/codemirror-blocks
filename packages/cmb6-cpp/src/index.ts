@@ -12,6 +12,8 @@ import {
   BlockTable,
   lineSeparator,
   statementsCss,
+  afterElse,
+  afterSign,
 } from "@bootstrapworld/cm6-blocks";
 import { cppChanges } from "./changes";
 
@@ -117,7 +119,11 @@ const fn = (body: boolean, sign: "" | "&" | "*"): BlockRow => {
       list("qualifiers", ["Qualifier", "VirtualSpecifier", "Noexcept"]),
       ...(body
         ? [
-            { ...list("inits", ["FieldInitializer"]), before: " : " },
+            {
+              ...list("inits", ["FieldInitializer"]),
+              before: " : ",
+              first: false as const,
+            },
             one("body", [
               "CompoundStatement",
               "DefaultMethodClause",
@@ -126,7 +132,13 @@ const fn = (body: boolean, sign: "" | "&" | "*"): BlockRow => {
             ]),
           ]
         : // (`= 0`, a pure virtual function)
-          [{ ...list("value", ["Number"]), before: " = " }]),
+          [
+            {
+              ...list("value", ["Number"]),
+              before: " = ",
+              first: false as const,
+            },
+          ]),
     ],
   };
 };
@@ -145,7 +157,7 @@ const classRow = (keyword: string, es: string): BlockRow => ({
       ...Object.keys(typeFamilies),
     ]),
     list("final", ["VirtualSpecifier"]),
-    list("base", ["BaseClassClause"]),
+    { ...list("base", ["BaseClassClause"]), first: afterSign(":") },
     one("body", ["FieldDeclarationList"]),
   ],
 });
@@ -157,9 +169,11 @@ const enumRow = (keyword: string): BlockRow => ({
   keyword,
   describe: "enum[?name: ${name}] with ${values.describe}",
   slots: [
-    list("name", ["TypeIdentifier", ...Object.keys(typeFamilies)]),
+    // (its name is the first of them: `enum class E : T`)
+    list("name", ["TypeIdentifier#0"]),
     {
       ...list("type", [
+        "TypeIdentifier#1",
         "PrimitiveType",
         "SizedTypeSpecifier",
         ...Object.keys(typeFamilies),
@@ -342,7 +356,12 @@ export const cppTable: BlockTable = {
       describe: "define ${name}[?value: as ${value}]",
       slots: [
         one("name", ["#0"]),
-        { ...list("params", "*"), before: "(", noComments: true },
+        {
+          ...list("params", "*"),
+          before: "(",
+          first: false as const,
+          noComments: true,
+        },
         { ...list("value", ["PreprocArg"]), noComments: true },
         list("note", ["LineComment", "BlockComment"]),
       ],
@@ -484,7 +503,11 @@ export const cppTable: BlockTable = {
           "ParameterDeclaration",
           "OptionalParameterDeclaration",
         ]),
-        { ...list("ret", ["TrailingReturnType"]), before: " " },
+        {
+          ...list("ret", ["TrailingReturnType"]),
+          before: " ",
+          first: afterSign("->"),
+        },
         one("body", ["CompoundStatement"]),
       ],
     },
@@ -555,7 +578,11 @@ export const cppTable: BlockTable = {
       slots: [
         one("test", ["#0"]),
         one("then", ["#1"]),
-        { ...list("else", ["@after:else"]), before: " else " },
+        {
+          ...list("else", ["@after:else"]),
+          before: " else ",
+          first: afterElse(";"),
+        },
       ],
     },
     WhileStatement: {

@@ -10,6 +10,7 @@ import {
   BlockTable,
   lineSeparator,
   statementsCss,
+  between,
   snapCss,
 } from "@bootstrapworld/cm6-blocks";
 
@@ -147,7 +148,7 @@ export const pythonTable: BlockTable = {
       keyword: "class",
       slots: [
         one("name", ["#0"]),
-        list("bases", ["ArgList"]),
+        { ...list("bases", ["ArgList"]), first: between("(", ")") },
         one("body", ["Body"]),
       ],
     },

@@ -10,6 +10,7 @@ import {
   snapCss,
   type BlockRow,
   type BlockTable,
+  between,
 } from "@bootstrapworld/cm6-blocks";
 import { parser } from "./parser";
 import { luaChanges } from "./changes";
@@ -38,7 +39,7 @@ const body = (label: string, keyword?: string): BlockRow => ({
 
 /** the parts of a function after its name */
 const funcSlots = [
-  list("generics", ["Generics"]),
+  { ...list("generics", ["Generics"]), first: between("<", ">") },
   list("params", ["ParamList"]),
   list("ret", ["ReturnType"], ": "),
   one("body", ["Block"]),
@@ -271,7 +272,7 @@ export const luaTable: BlockTable = {
       describe: "type ${name}: ${type}",
       slots: [
         one("name", ["DefName"]),
-        list("generics", ["Generics"]),
+        { ...list("generics", ["Generics"]), first: between("<", ">") },
         one("type", ["Type"], " = "),
       ],
     },

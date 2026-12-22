@@ -57,8 +57,6 @@ export const bracedEmptyChange =
         if (rules.initialized && !rules.initialized.includes(o.kind))
           return undefined;
         return at(o.to, " = " + snippet);
-      case "else":
-        return at(o.to, " else " + snippet);
       default:
         return undefined;
     }
