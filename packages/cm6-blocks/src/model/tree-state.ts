@@ -6,19 +6,16 @@ import { StateField, Transaction } from "@codemirror/state";
 import { Decoration, EditorView } from "@codemirror/view";
 import { TreeFragment } from "@lezer/common";
 import type { Parser } from "@lezer/common";
+import { createAnchors } from "./anchors";
 import { walk } from "./doc";
 import { editOf, oldRootsOf } from "./edit";
 import { checkErrors, errorsOf } from "./edit-errors";
-import { firstIndex } from "./first-index";
 import { IdMap } from "./persistent-index";
 import {
-  InnerCand,
   BlockTable,
-  isDamage,
   LezerLanguage,
   keyOfNode,
   hasError,
-  cloneTree,
 } from "../language/lezer";
 import { Renderer } from "../draw/render";
 import { RootWidget } from "../draw/root-widget";
@@ -47,18 +44,18 @@ export const count = (n: BNode): number => {
   walk(n, () => c++);
   return c;
 };
-/** every node of `n` that is not inside an anchor (a node of `skip`), and the anchors met */
+/** every node of `n` that is not inside an anchor, and the anchors met */
 export function walkFresh(
   n: BNode,
-  skip: Set<BNode>,
+  isAnchor: (m: BNode) => boolean,
   f: (m: BNode) => void,
   met?: (a: BNode) => void
 ): void {
   f(n);
   for (const sl of n.slots)
     for (const c of sl.nodes) {
-      if (skip.has(c)) met?.(c);
-      else walkFresh(c, skip, f, met);
+      if (isAnchor(c)) met?.(c);
+      else walkFresh(c, isAnchor, f, met);
     }
 }
 /** set every node's parent and slot link right again (after a failed reconcile moved some of them into the old tree) */
@@ -70,14 +67,6 @@ export function relink(n: BNode): void {
       relink(c);
     }
 }
-export function shiftTree(n: BNode, d: number): void {
-  walk(n, (m) => {
-    m.from += d;
-    m.to += d;
-    if (m.keywordTo !== undefined) m.keywordTo += d;
-  });
-}
-
 /** what the tree state reads from the editor */
 export interface TreeHost {
   options: InternalOptions;
@@ -466,138 +455,50 @@ export function createTreeState(host: TreeHost) {
         old,
         tree
       );
+      const anchors = createAnchors(
+        {
+          table,
+          stats,
+          use: options.reconcile !== false && options.anchors !== false,
+        },
+        e,
+        old,
+        tree,
+        errors
+      );
+      // The new roots. An old one is kept as it is (the new state SHARES it) where the tree can only say of it what the old tree did
       const kept = new Set<BNode>();
-      // Anchors: inside a touched root that holds a change, a block that no change is near (nor its neighbours), with no Lezer error in it, and
-      // that is in the old tree at the same place (mapped through the change) with the same table row, is NOT built again: the old node is
-      // taken as it is (its subtree moved by the change). Only the rest of the root is built and laid over the old root.
-      const anchored = new Set<BNode>();
-      const useAnchors =
-        options.reconcile !== false &&
-        options.anchors !== false &&
-        e.changes.length <= 8;
-      const touches = (a: number, b: number): boolean =>
-        e.changes.some((c) => c.fromB <= b && c.toB >= a);
-      // the Lezer error nodes in the root being built, read from the NEW tree (the editor's list of errors only has the new ones from the
-      // first change on: an error before it can be new, made by text after it)
-      let rootErrs: [number, number][] = [];
-      let errEnd: number[] = [];
-      const errorIn = (a: number, b: number): boolean => {
-        const after = firstIndex(rootErrs.length, (i) => rootErrs[i][0] > b);
-        for (let j = after - 1; j >= 0 && errEnd[j] >= a; j--)
-          if (rootErrs[j][1] >= a) return true;
-        return false;
-      };
-      // The old root that a touched root is laid over is COPIED (the old state is never written to): the copy is what the anchors are taken
-      // from and what `reconcile` changes, and what the new state holds.
-      const copies = new Map<BNode, BNode>();
-      const copyOf = (o: BNode): BNode => {
-        let c = copies.get(o);
-        if (!c) copies.set(o, (c = cloneTree(o, null, null, oldFrom(o))));
-        return c;
-      };
-      let cur: { o: BNode; idx: Map<string, BNode | null> | null } | null =
-        null;
-      const indexOf = (o: BNode): Map<string, BNode | null> => {
-        const idx = new Map<string, BNode | null>();
-        const visit = (n: BNode): void => {
-          for (const sl of n.slots)
-            for (const c of sl.nodes) {
-              const k = keyOfNode(c);
-              if (k !== undefined && c.kind !== "error") {
-                const id = `${tr.changes.mapPos(c.from, 1)}:${tr.changes.mapPos(c.to, -1)}:${k}`;
-                idx.set(id, idx.has(id) ? null : c);
-              }
-              visit(c);
-            }
-        };
-        visit(o);
-        return idx;
-      };
-      const enter = (from: number, to: number, key: string): void => {
-        cur = null;
-        if (!useAnchors) return;
+      const unchanged = (from: number, to: number): BNode | null => {
         const o = old.at(from);
-        if (!o || o.node.kind === "error" || keyOfNode(o.node) !== key) return;
-        cur = { o: copyOf(o.node), idx: null };
-        rootErrs = [];
-        tree.iterate({
-          from,
-          to,
-          enter: (n) => {
-            if (isDamage(table, n)) rootErrs.push([n.from, n.to]);
-          },
-        });
-        rootErrs.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
-        errEnd = [];
-        rootErrs.forEach(
-          (e, i) => (errEnd[i] = Math.max(e[1], errEnd[i - 1] ?? -1))
-        );
-        // (a root that is or was broken is built whole: how the parser recovers can change the reading of text far from the error, with no
-        // error in it, a Go call `a.b(c)` as a conversion to the type `a.b`)
-        if (rootErrs.length || hasError(o.node)) cur = null;
+        return !o ||
+          o.touched ||
+          o.to !== to ||
+          errors.inDoubt(from, to) ||
+          errors.errorBefore(from, to) ||
+          hasError(o.node)
+          ? null
+          : o.node;
       };
-      const inner = (c: InnerCand): BNode | null => {
-        if (
-          !cur ||
-          touches(c.win[0], c.win[1]) ||
-          errors.inDoubt(c.from, c.to) ||
-          errorIn(c.from, c.to)
-        )
-          return null;
-        const k = (cur.idx ??= indexOf(cur.o)).get(
-          `${c.from}:${c.to}:${c.key}`
-        );
-        if (!k || hasError(k) || anchored.has(k)) return null;
-        let lv = 0; // (the old level: the new tree puts it as deep as `c.level`)
-        for (
-          let p: BNode | null = k;
-          p && p.kind !== "program";
-          p = parentOfN(p)
-        )
-          lv++;
-        if (lv !== c.level) return null;
-        const d = c.from - k.from;
-        if (d !== 0) shiftTree(k, d);
-        anchored.add(k);
-        stats.nodesAnchored++;
-        return k;
+      const keepIf = (n: BNode | null, same: boolean): BNode | null => {
+        if (!n || !same) return null;
+        kept.add(n);
+        return n;
       };
       const roots = language.fromTree(
         tree,
         s,
         (from, to, key) => {
-          const o = old.at(from);
-          if (
-            !o ||
-            o.touched ||
-            errors.inDoubt(from, to) ||
-            errors.errorBefore(from, to) ||
-            o.to !== to ||
-            keyOfNode(o.node) !== key ||
-            hasError(o.node)
-          )
-            return null;
-          kept.add(o.node);
-          return o.node;
+          const n = unchanged(from, to);
+          return keepIf(n, !!n && keyOfNode(n) === key);
         },
-        enter,
-        inner,
+        anchors.enter,
+        anchors.inner,
+        // (with no error in the tree, a root that is kept is not even read)
         options.skipRoots === false || errors.errs.length > 0
           ? undefined
           : (from, to) => {
-              const o = old.at(from);
-              if (
-                !o ||
-                o.touched ||
-                errors.inDoubt(from, to) ||
-                errors.errorBefore(from, to) ||
-                o.to !== to ||
-                o.node.kind === "error" ||
-                hasError(o.node)
-              )
-                return null;
-              kept.add(o.node);
-              return o.node;
+              const n = unchanged(from, to);
+              return keepIf(n, n?.kind !== "error");
             }
       );
       const errs = errors.clean
@@ -607,7 +508,7 @@ export function createTreeState(host: TreeHost) {
         : errors.errs;
       // touched roots: the old nodes are kept as far as they are the same (reconcile.ts)
       const env: ReconcileEnv = {
-        anchored: (n) => anchored.has(n),
+        anchored: anchors.has,
         // (the patch reads the list as it was when the change was made: the later changes of the same list are made after it)
         apply: (c) => {
           const slot = c.slot;
@@ -618,7 +519,7 @@ export function createTreeState(host: TreeHost) {
         added: (n) =>
           walkFresh(
             n,
-            anchored,
+            anchors.has,
             () => {
               stats.nodesRebuilt++;
             },
@@ -629,7 +530,7 @@ export function createTreeState(host: TreeHost) {
         removed: (n) => {
           let hit = false;
           walk(n, (m) => {
-            if (anchored.has(m)) hit = true;
+            if (anchors.has(m)) hit = true;
           });
           if (hit) {
             ops.push(() => renderer.forget(n));
@@ -653,9 +554,9 @@ export function createTreeState(host: TreeHost) {
         )
           continue;
         let fresh = 0;
-        walkFresh(r, anchored, () => fresh++);
+        walkFresh(r, anchors.has, () => fresh++);
         stats.nodesCompared += fresh;
-        const target = copyOf(o.node);
+        const target = anchors.copyOf(o.node);
         const mark = ops.length;
         try {
           reconcile(target, r, env);
