@@ -31,6 +31,7 @@ import {
   type Extension,
   StateEffect,
   StateField,
+  type Transaction,
 } from "@codemirror/state";
 import { type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import type { BNode } from "../model/types";
@@ -88,21 +89,24 @@ function foldRangeFor(
   return to > line.to ? { from: line.to, to } : null;
 }
 
+/** where the edit of `tr` moves a range of the text before it; null: nothing of it is left */
+function placed(tr: Transaction, r: Range): Range | null {
+  if (!tr.docChanged) return r;
+  const from = tr.changes.mapPos(r.from, 1);
+  const to = tr.changes.mapPos(r.to, -1);
+  return from < to ? { from, to } : null;
+}
+
 /** the range each collapsed block was folded at (a fold that is the fold of two blocks is in it twice) */
 const foldMap = StateField.define<ReadonlyMap<number, Range>>({
   create: () => new Map(),
   update(m, tr) {
     const notes = tr.effects.filter((e) => e.is(noteFold));
-    const moved = tr.docChanged && m.size > 0;
-    if (!moved && !notes.length) return m;
+    if (!(tr.docChanged && m.size) && !notes.length) return m;
     const out = new Map<number, Range>();
     for (const [id, r] of m) {
-      if (!moved) out.set(id, r);
-      else {
-        const from = tr.changes.mapPos(r.from, 1);
-        const to = tr.changes.mapPos(r.to, -1);
-        if (from < to) out.set(id, { from, to });
-      }
+      const p = placed(tr, r);
+      if (p) out.set(id, p);
     }
     for (const e of notes) {
       const v = e.value as { id: number; range: Range | null };
@@ -128,125 +132,157 @@ function folded(st: EditorState, r: Range): boolean {
   return yes;
 }
 
+/** a transaction that is being looked at, and the effects it is to have besides its own */
+interface Sync {
+  h: FoldSyncHost;
+  tr: Transaction;
+  /** the state it starts from, the blocks that are collapsed there, and the ranges they were folded at */
+  st: EditorState;
+  have: ReadonlySet<number>;
+  recorded: ReadonlyMap<number, Range>;
+  out: StateEffect<unknown>[];
+}
+
+/** a fold or unfold of CodeMirror's: the block collapses or expands */
+function collapseWhatIsFolded({ h, tr, st, have, recorded, out }: Sync): void {
+  const add: number[] = [];
+  const remove: number[] = [];
+  for (const e of tr.effects) {
+    if (e.is(foldEffect)) {
+      const n = nodeForRange(h, st, e.value);
+      if (n && !have.has(n.id) && !add.includes(n.id)) {
+        add.push(n.id);
+        out.push(noteFold.of({ id: n.id, range: e.value }));
+      }
+    } else if (e.is(unfoldEffect)) {
+      // (every block folded at this range, and the one it is the fold of)
+      const ids = new Set<number>();
+      for (const [id, r] of recorded) if (same(r, e.value)) ids.add(id);
+      const n = nodeForRange(h, st, e.value);
+      if (n) ids.add(n.id);
+      for (const id of ids)
+        if (have.has(id) && !remove.includes(id)) {
+          remove.push(id);
+          out.push(noteFold.of({ id, range: null }));
+        }
+    }
+  }
+  if (add.length || remove.length)
+    out.push(changeCollapsed.of({ add, remove }));
+}
+
+/** the blocks that the transaction itself collapses, and those it expands */
+function collapsedBy({ tr, have }: Sync): {
+  collapse: number[];
+  expand: number[];
+} {
+  const collapse: number[] = [];
+  const expand: number[] = [];
+  for (const e of tr.effects) {
+    if (e.is(changeCollapsed)) {
+      for (const id of e.value.add ?? []) if (!have.has(id)) collapse.push(id);
+      for (const id of e.value.remove ?? []) if (have.has(id)) expand.push(id);
+    } else if (e.is(setCollapsed)) {
+      for (const id of e.value) if (!have.has(id)) collapse.push(id);
+      for (const id of have) if (!e.value.has(id)) expand.push(id);
+    }
+  }
+  return { collapse, expand };
+}
+
+/** the ranges of the blocks `collapse` fold; returns the range of each that has one */
+function foldBlocks(
+  { h, tr, st, out }: Sync,
+  collapse: readonly number[]
+): ReadonlyMap<number, Range> {
+  const toFold: Range[] = [];
+  const noted = new Map<number, Range>();
+  for (const id of collapse) {
+    const n = h.resolve(st, id);
+    const r = n && foldRangeFor(h, st, n);
+    const p = r && placed(tr, r);
+    if (!p) continue;
+    noted.set(id, p);
+    if (!folded(st, r) && !toFold.some((x) => same(x, p))) toFold.push(p);
+  }
+  // (sorted by position: CodeMirror adds the ranges of the folds of one transaction at once, and a range set is built in order)
+  toFold.sort((a, b) => a.from - b.from || a.to - b.to);
+  for (const p of toFold) out.push(foldEffect.of(p));
+  for (const [id, range] of noted) out.push(noteFold.of({ id, range }));
+  return noted;
+}
+
+/**
+ * The ranges of the blocks `expand` unfold, but for one that is also the fold of a block that is still collapsed: `stays` are all the
+ * blocks collapsed after the transaction, `noted` the ranges of those it collapses.
+ */
+function unfoldBlocks(
+  { tr, recorded, out }: Sync,
+  expand: readonly number[],
+  stays: ReadonlySet<number>,
+  noted: ReadonlyMap<number, Range>
+): void {
+  const off: Range[] = [];
+  for (const id of expand) {
+    const r = recorded.get(id);
+    out.push(noteFold.of({ id, range: null }));
+    if (!r) continue;
+    const shared = [...recorded, ...noted].some(
+      ([other, o]) => other !== id && stays.has(other) && same(o, r)
+    );
+    const p = placed(tr, r);
+    if (!shared && p && !off.some((x) => same(x, p))) off.push(p);
+  }
+  for (const p of off) out.push(unfoldEffect.of(p));
+}
+
+/**
+ * A cursor that this transaction puts inside a fold: CodeMirror drops that fold without an effect, so the blocks it is of expand in this
+ * transaction (`mend` does the same a moment later for what is not seen here, such as a delete).
+ */
+function expandAtCursor(
+  { tr, st, recorded, out }: Sync,
+  stays: ReadonlySet<number>,
+  noted: ReadonlyMap<number, Range>
+): void {
+  if (!tr.selection) return;
+  const head = tr.selection.main.head;
+  const inside = (r: Range): boolean => r.from < head && r.to > head;
+  const dropped: Range[] = [];
+  foldedRanges(st).between(0, st.doc.length, (from, to) => {
+    const p = placed(tr, { from, to });
+    if (p && inside(p)) dropped.push(p);
+  });
+  for (const e of [...tr.effects, ...out])
+    if (e.is(foldEffect) && inside(e.value)) dropped.push(e.value);
+  if (!dropped.length) return;
+  const isDropped = (r: Range | null): boolean =>
+    !!r && dropped.some((d) => same(d, r));
+  const ids = new Set<number>();
+  for (const [id, r] of recorded) if (isDropped(placed(tr, r))) ids.add(id);
+  for (const [id, r] of noted) if (isDropped(r)) ids.add(id);
+  const gone = [...ids].filter((id) => stays.has(id));
+  if (!gone.length) return;
+  for (const id of gone) out.push(noteFold.of({ id, range: null }));
+  out.push(changeCollapsed.of({ remove: gone }));
+}
+
 /** keep CodeMirror's folds and the collapsed blocks the same (see the top of this file) */
 export function foldSync(h: FoldSyncHost): Extension {
-  // eslint-disable-next-line complexity -- over the limit when the rule came in: split it when it next changes
   const extender = EditorState.transactionExtender.of((tr) => {
     const st = tr.startState;
     if (!st.field(foldState, false) || !h.ready()) return null;
     const have = st.field(collapsedField);
-    const recorded = st.field(foldMap);
     const out: StateEffect<unknown>[] = [];
-
-    // a fold or unfold of CodeMirror's: the block collapses or expands
-    if (!tr.docChanged && !tr.annotation(mended)) {
-      const add: number[] = [];
-      const remove: number[] = [];
-      for (const e of tr.effects) {
-        if (e.is(foldEffect)) {
-          const n = nodeForRange(h, st, e.value);
-          if (n && !have.has(n.id) && !add.includes(n.id)) {
-            add.push(n.id);
-            out.push(noteFold.of({ id: n.id, range: e.value }));
-          }
-        } else if (e.is(unfoldEffect)) {
-          // (every block folded at this range, and the one it is the fold of)
-          const ids = new Set<number>();
-          for (const [id, r] of recorded) if (same(r, e.value)) ids.add(id);
-          const n = nodeForRange(h, st, e.value);
-          if (n) ids.add(n.id);
-          for (const id of ids)
-            if (have.has(id) && !remove.includes(id)) {
-              remove.push(id);
-              out.push(noteFold.of({ id, range: null }));
-            }
-        }
-      }
-      if (add.length || remove.length)
-        out.push(changeCollapsed.of({ add, remove }));
-    }
-
-    // a collapse or expansion: the range folds or unfolds
-    const fold: number[] = [];
-    const unfold: number[] = [];
-    for (const e of tr.effects) {
-      if (e.is(changeCollapsed)) {
-        for (const id of e.value.add ?? []) if (!have.has(id)) fold.push(id);
-        for (const id of e.value.remove ?? [])
-          if (have.has(id)) unfold.push(id);
-      } else if (e.is(setCollapsed)) {
-        for (const id of e.value) if (!have.has(id)) fold.push(id);
-        for (const id of have) if (!e.value.has(id)) unfold.push(id);
-      }
-    }
-    const place = (r: Range): Range | null => {
-      if (!tr.docChanged) return r;
-      const from = tr.changes.mapPos(r.from, 1);
-      const to = tr.changes.mapPos(r.to, -1);
-      return from < to ? { from, to } : null;
-    };
-    // (sorted by position: CodeMirror adds the ranges of the folds of one transaction at once, and a range set is built in order)
-    const toFold: Range[] = [];
-    const noted = new Map<number, Range>();
-    for (const id of fold) {
-      const n = h.resolve(st, id);
-      if (!n) continue;
-      const r = foldRangeFor(h, st, n);
-      const p = r && place(r);
-      if (!p) continue;
-      noted.set(id, p);
-      if (!folded(st, r) && !toFold.some((x) => same(x, p))) toFold.push(p);
-    }
-    toFold.sort((a, b) => a.from - b.from || a.to - b.to);
-    for (const p of toFold) out.push(foldEffect.of(p));
-    for (const [id, range] of noted) out.push(noteFold.of({ id, range }));
-
-    // (a fold that two blocks share stays while one of them is collapsed)
+    const sync: Sync = { h, tr, st, have, recorded: st.field(foldMap), out };
+    if (!tr.docChanged && !tr.annotation(mended)) collapseWhatIsFolded(sync);
+    const { collapse, expand } = collapsedBy(sync);
+    const noted = foldBlocks(sync, collapse);
     const stays = new Set(have);
-    for (const id of unfold) stays.delete(id);
-    for (const id of fold) stays.add(id);
-    const off: Range[] = [];
-    for (const id of unfold) {
-      const r = recorded.get(id);
-      out.push(noteFold.of({ id, range: null }));
-      if (!r) continue;
-      let shared = false;
-      for (const [other, o] of recorded)
-        if (other !== id && stays.has(other) && same(o, r)) shared = true;
-      for (const [other, o] of noted)
-        if (stays.has(other) && same(o, r)) shared = true;
-      const p = place(r);
-      if (!shared && p && !off.some((x) => same(x, p))) off.push(p);
-    }
-    for (const p of off) out.push(unfoldEffect.of(p));
-
-    // a cursor that this transaction puts inside a fold: CodeMirror drops that fold without an effect, so the blocks it is of expand
-    // in this transaction (the plugin below does the same a moment later for what is not seen here, such as a delete)
-    if (tr.selection) {
-      const head = tr.selection.main.head;
-      const inside = (r: Range) => r.from < head && r.to > head;
-      const dropped: Range[] = [];
-      foldedRanges(st).between(0, st.doc.length, (from, to) => {
-        const p = place({ from, to });
-        if (p && inside(p)) dropped.push(p);
-      });
-      for (const e of [...tr.effects, ...out])
-        if (e.is(foldEffect) && inside(e.value)) dropped.push(e.value);
-      if (dropped.length) {
-        const ids = new Set<number>();
-        const members = [...recorded].map(
-          ([id, r]) => [id, place(r)] as [number, Range | null]
-        );
-        for (const [id, r] of noted) members.push([id, r]);
-        for (const [id, r] of members)
-          if (r && dropped.some((d) => same(d, r))) ids.add(id);
-        const gone = [...ids].filter((id) => stays.has(id));
-        if (gone.length) {
-          for (const id of gone) out.push(noteFold.of({ id, range: null }));
-          out.push(changeCollapsed.of({ remove: gone }));
-        }
-      }
-    }
+    for (const id of expand) stays.delete(id);
+    for (const id of collapse) stays.add(id);
+    unfoldBlocks(sync, expand, stays, noted);
+    expandAtCursor(sync, stays, noted);
     return out.length ? { effects: out } : null;
   });
 
