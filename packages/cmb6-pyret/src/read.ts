@@ -181,6 +181,7 @@ const PAREN_EXPR = new Set([
   ...OPS,
 ]);
 
+// eslint-disable-next-line complexity -- flat: one case per kind of token
 function tokenize(text: string): Tok[] {
   const toks: Tok[] = [];
   const end = text.length;
@@ -663,6 +664,7 @@ class Reader {
     return n;
   }
 
+  // eslint-disable-next-line complexity -- flat: one case per kind of statement
   stmt(into: N[]): N {
     this.flush(into);
     const t = this.tok.t;
@@ -1469,6 +1471,7 @@ class Reader {
     }
   }
 
+  // eslint-disable-next-line complexity -- flat: one case per kind of expression
   primary(): N {
     const tok = this.tok;
     const from = tok.from;

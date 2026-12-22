@@ -323,9 +323,9 @@ export function createEditBoxes(host: EditBoxHost) {
   function editComment(node: BNode): void {
     if (ed.language.table.noComments) return ed.say(ed.msg.noComments);
     // (a comment block is its own comment: the same box, on the words, and emptying it removes the block)
-    const host = node.kind === "comment" ? node : ed.commentHost(node);
-    if (renderer.isCollapsed(host)) ed.collapse(host, false);
-    const c = node.kind === "comment" ? node : ed.commentOf(host);
+    const commented = node.kind === "comment" ? node : ed.commentHost(node);
+    if (renderer.isCollapsed(commented)) ed.collapse(commented, false);
+    const c = node.kind === "comment" ? node : ed.commentOf(commented);
     const raw = c ? view.state.doc.sliceString(c.from, c.to) : "";
     const words = c ? plainComment(raw) : "";
     ed.say(
@@ -333,7 +333,7 @@ export function createEditBoxes(host: EditBoxHost) {
         ? ed.msg.editingComment(words)
         : "adding a comment.  Use Enter to save, and Alt-Q to cancel"
     );
-    const h = ed.hold(host);
+    const h = ed.hold(commented);
     box(
       { action: "comment", target: h, emptyEnterCommits: true },
       words,
@@ -348,8 +348,8 @@ export function createEditBoxes(host: EditBoxHost) {
               )
         );
         renderer
-          .element(host)
-          .insertBefore(input, renderer.element(host).firstChild);
+          .element(commented)
+          .insertBefore(input, renderer.element(commented).firstChild);
       },
       () => ed.focusHeld(h),
       (t) => {
@@ -481,13 +481,13 @@ export function createEditBoxes(host: EditBoxHost) {
   ): void {
     let at = from;
     ed.say("inserting.  Use Enter to save, and Alt-Q to cancel");
-    const host = ed.pendingHost(from);
+    const holder = ed.pendingHost(from);
     box(
       { action: "insert", target: null },
       text,
       (input) => {
         input.setAttribute("aria-label", insertingLabel());
-        host.appendChild(input);
+        holder.appendChild(input);
       },
       () => {
         at = ed.pendingAt() ?? at;

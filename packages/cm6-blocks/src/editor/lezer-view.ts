@@ -199,7 +199,7 @@ export function createBlockEditor(
   const parent =
     (inParts ? (parentOrConfig as HTMLElement) : options.parent) ??
     document.createElement("div");
-  const text = inParts ? givenText : String(options.doc ?? "");
+  const initialText = inParts ? givenText : String(options.doc ?? "");
   const { parser } = options;
   const baseTable = options.table;
   const localeList = localesOf(baseTable, options.editorLocales);
@@ -245,7 +245,7 @@ export function createBlockEditor(
     table,
     language,
     renderer,
-    text,
+    text: initialText,
     view: () => view,
     focusDrawn: (n) => ed.focusDrawn(n),
   });
@@ -713,7 +713,10 @@ export function createBlockEditor(
   }
   const sortedNodes = (ns: BNode[]): BNode[] =>
     ns.sort((a, b) => a.from - b.from || a.to - b.to);
-  const recorder = createRecorder(text, options.activityLimit ?? DEFAULT_LIMIT);
+  const recorder = createRecorder(
+    initialText,
+    options.activityLimit ?? DEFAULT_LIMIT
+  );
   /** are sounds on? (the state's field; the option, before there is a view) */
   const soundOn = (): boolean =>
     view ? view.state.field(soundField) : options.sounds !== false;
@@ -1143,7 +1146,7 @@ export function createBlockEditor(
       let inside = currentMode() === "structured"; // (structured mode: the selection is the nodes, the caret goes to their neighbour)
       for (let c: BNode | null = f; c; c = parentOfN(c))
         if (sorted.includes(c)) inside = true;
-      const place = placeSteps(node);
+      const firstPlace = placeSteps(node);
       const t = currentText();
       const inList = (n: BNode): boolean =>
         !!slotOfN(n) && slotOfN(n)!.kind !== "one" && !slotOfN(n)!.pieces;
@@ -1180,7 +1183,7 @@ export function createBlockEditor(
       if (currentMode() === "structured") {
         // (the neighbour at the place of the first removed node, as a caret at its start; an ancestor of the place is not a neighbour)
         const at = view.state.selection.main.head;
-        const near = resolvePlace(place).node;
+        const near = resolvePlace(firstPlace).node;
         if (
           near &&
           near.kind !== "program" &&
@@ -1192,7 +1195,7 @@ export function createBlockEditor(
           });
         return;
       }
-      const target = nearestDrawn(resolvePlace(place).node);
+      const target = nearestDrawn(resolvePlace(firstPlace).node);
       if (target && target.kind !== "program") ed.focusDrawn(target);
     },
     get search() {
@@ -1782,7 +1785,7 @@ export function createBlockEditor(
   view = new EditorView({
     parent,
     state: EditorState.create({
-      doc: text,
+      doc: initialText,
       extensions: [userComp.of(options.extensions ?? []), ...ownExtensions()],
     }),
     dispatchTransactions(trs, v) {
@@ -2491,15 +2494,15 @@ export function errorRangesIn(
   const endOf = (k: number): number =>
     v.starts.startOf(k) + (v.roots[k] as BlockNode).t;
   let i = firstIndex(v.roots.length, (k) => endOf(k) >= from);
-  const walk = (n: BNode, start: number): void => {
+  const errorsUnder = (n: BNode, start: number): void => {
     const b = n as BlockNode;
     if (n.kind === "error") out.push([b.f + start, b.t + start]);
-    for (const sl of n.slots) for (const c of sl.nodes) walk(c, start);
+    for (const sl of n.slots) for (const c of sl.nodes) errorsUnder(c, start);
   };
   for (; i < v.roots.length; i++) {
     const start = v.starts.startOf(i);
     if (start > to) break;
-    walk(v.roots[i], start);
+    errorsUnder(v.roots[i], start);
   }
   return out;
 }

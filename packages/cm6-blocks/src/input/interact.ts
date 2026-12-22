@@ -483,6 +483,7 @@ export function attachInteraction(ed: EditorInternals): {
     },
   };
 
+  // eslint-disable-next-line complexity -- over the limit when the rule came in: split it when it next changes
   function onKey(e: KeyboardEvent): void {
     const t = e.target as Element;
     if (t.closest?.(".blocks-edit")) return;

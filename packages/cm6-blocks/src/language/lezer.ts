@@ -491,6 +491,7 @@ export function lezerLanguage(
       : (Object.create(c, { to: { value: to } }) as SyntaxNode);
   };
 
+  // eslint-disable-next-line complexity -- over the limit when the rule came in: split it when it next changes
   function collect(
     n: SyntaxNode,
     path: string[],
@@ -556,9 +557,9 @@ export function lezerLanguage(
         const members: Cand[] = [];
         collect(c, [], members, text);
         c = c.nextSibling;
-        const node = { from, to: c.to, name: "Through" };
+        const through = { from, to: c.to, name: "Through" };
         out.push({
-          node: node as unknown as SyntaxNode,
+          node: through as unknown as SyntaxNode,
           key,
           path: [...path, key],
           members,
@@ -810,6 +811,7 @@ export function lezerLanguage(
       b.errored = true;
     return b;
   }
+  // eslint-disable-next-line complexity -- over the limit when the rule came in: split it when it next changes
   function build1(c: Cand, text: string, offset: number): BNode {
     if (c.key === "@error") return leaf("error", c.node, text, offset);
     if (c.key === "@opaque") return leaf("unknown", c.node, text, offset);
@@ -841,8 +843,9 @@ export function lezerLanguage(
     }
     if (row.modifiers) {
       const ms: string[] = [];
-      for (let c = n.firstChild; c; c = c.nextSibling)
-        if (row.modifiers.includes(c.name)) ms.push(text.slice(c.from, c.to));
+      for (let part = n.firstChild; part; part = part.nextSibling)
+        if (row.modifiers.includes(part.name))
+          ms.push(text.slice(part.from, part.to));
       if (ms.length) extra.modifier = ms.join(" ");
     }
     if (row.brackets) extra.brackets = text[n.from] === "[" ? "[]" : "()";
@@ -881,9 +884,9 @@ export function lezerLanguage(
       const toks: SyntaxNode[] = [];
       const inner = g.within ? n.getChild(g.within) : null;
       const after = g.after ? n.getChild(g.after) : null;
-      for (let c = (inner ?? n).firstChild; c; c = c.nextSibling)
-        if (g.tokens ? g.tokens.includes(c.name) : c.name === g.sep)
-          toks.push(c);
+      for (let part = (inner ?? n).firstChild; part; part = part.nextSibling)
+        if (g.tokens ? g.tokens.includes(part.name) : part.name === g.sep)
+          toks.push(part);
       if (g.tokens) for (const t of toks) groups.push({ tok: t, members: [] });
       else groups.push({ members: [] });
       for (const cd of cands) {

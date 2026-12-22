@@ -71,11 +71,11 @@ export function describeNode(table: BlockTable, node: BNode): string {
             return nodes.map((q) => short(q).replace(/;$/, "")).join(", ");
           // `.colons|word|`: the parts of a slice, "1 colon 2, 3": the word where a colon is, commas between the rest
           if (len === ".colons")
-            return nodes.reduce((said, q, i) => {
+            return nodes.reduce((soFar, q, i) => {
               const colon = short(q) === ":";
               const comma =
                 i > 0 && !colon && short(nodes[i - 1]) !== ":" ? "," : "";
-              return `${said}${comma}${i ? " " : ""}${colon ? one?.trim() : short(q)}`;
+              return `${soFar}${comma}${i ? " " : ""}${colon ? one?.trim() : short(q)}`;
             }, "");
           // `.joined|word|`: with the word between that the blocks leave out, "E from x"
           if (len === ".joined") return nodes.map(short).join(one ?? " ");

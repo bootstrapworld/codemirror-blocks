@@ -168,12 +168,12 @@ const keyworded = (
 const items = (
   name: string,
   label: string,
-  one: string,
-  many: string
+  singular: string,
+  plural: string
 ): BlockRow => ({
   kind: "item-list",
   label,
-  describe: `\${${name}.length|${one}|${many}}`,
+  describe: `\${${name}.length|${singular}|${plural}}`,
   slots: [list(name, "*")],
 });
 
@@ -754,6 +754,7 @@ export const rustTable: BlockTable = {
     arms: " ",
     roots: "\n",
   },
+  // eslint-disable-next-line complexity -- flat: one case per node type
   kindOf: (n: SyntaxNode, text: string) => {
     switch (n.name) {
       case "TypeIdentifier":

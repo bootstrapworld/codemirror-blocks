@@ -221,6 +221,7 @@ export const schemeTable: BlockTable = {
   // unbalanced brackets and quotes, by name (the first problem in the text)
   explain: explainBrackets,
   // "a list whose first element is the symbol define is a definition", checked for the arity wescheme demands
+  // eslint-disable-next-line complexity -- flat: one case per form
   kindOf(n: import("@lezer/common").SyntaxNode, text: string) {
     // the placeholder of the exercises (`...`) and the one a deletion leaves (`___`): blanks
     if (

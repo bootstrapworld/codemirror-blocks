@@ -220,8 +220,10 @@ function functionOf(
 function madeWith(n: SyntaxNode): boolean {
   if (!/^(CompoundStatement|CaseStatement)$/.test(n.parent?.name ?? ""))
     return false;
-  const list = n.getChild("FunctionDeclarator")?.getChild("ParameterList");
-  const params = list?.getChildren("ParameterDeclaration") ?? [];
+  const inParentheses = n
+    .getChild("FunctionDeclarator")
+    ?.getChild("ParameterList");
+  const params = inParentheses?.getChildren("ParameterDeclaration") ?? [];
   return (
     params.length > 0 &&
     params.every(
@@ -817,6 +819,7 @@ export const cppTable: BlockTable = {
     inits: ", ",
     roots: "\n",
   },
+  // eslint-disable-next-line complexity -- flat: one case per node type
   kindOf: (n: SyntaxNode, text: string) => {
     switch (n.name) {
       case "PreprocDirective":

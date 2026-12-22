@@ -128,22 +128,27 @@ const jump = (keyword: string, label = keyword): BlockRow => ({
   slots: [list("label", "*")],
 });
 
-const body = (kind: string, label: string, one: string, many: string) => ({
+const body = (
+  kind: string,
+  label: string,
+  singular: string,
+  plural: string
+) => ({
   kind,
   label,
-  describe: `\${body.length|${one}|${many}}`,
+  describe: `\${body.length|${singular}|${plural}}`,
   slots: [list("body", "*")],
 });
 
 const members = (
   name: string,
   label: string,
-  one: string,
-  many: string
+  singular: string,
+  plural: string
 ): BlockRow => ({
   kind: "item-list",
   label,
-  describe: `\${${name}.length|${one}|${many}}`,
+  describe: `\${${name}.length|${singular}|${plural}}`,
   slots: [list(name, "*")],
 });
 
@@ -646,6 +651,7 @@ export const goTable: BlockTable = {
     header: " ",
     roots: "\n",
   },
+  // eslint-disable-next-line complexity -- flat: one case per node type
   kindOf: (n: SyntaxNode, text: string) => {
     // (a declaration with no parentheses is ONE block: its spec is looked through)
     const single = (decl: string) =>
