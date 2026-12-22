@@ -8,8 +8,8 @@ import {
   BlockTable,
   lineSeparator,
   statementsCss,
+  tagChanges,
 } from "@bootstrapworld/cm6-blocks";
-import { adjustChanges } from "./adjust";
 import htmlCss from "./html.css";
 const tag = {
   name: "name",
@@ -72,7 +72,10 @@ export const htmlTable: BlockTable = {
     multiline: "",
   },
   css: statementsCss + htmlCss,
-  adjustChanges,
+  adjustChanges: tagChanges(
+    parser,
+    (a, b) => a.toLowerCase() === b.toLowerCase()
+  ),
   damaged,
   explain,
   textRuns: {
