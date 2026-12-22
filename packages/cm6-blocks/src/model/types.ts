@@ -2,7 +2,7 @@
  * The types the parts of this package share. Nothing here imports CodeMirror or touches the page.
  *
  * The text is the source of truth: every edit is a change of the text, Lezer parses what the text became, and the tree of the new state is
- * made from that parse (tree-state.ts). The nodes of a published state are never changed. A top-level block that no change is near is shared
+ * made from that parse (advance.ts). The nodes of a published state are never changed. A top-level block that no change is near is shared
  * with the state before; a touched one is copied, and the copy is laid over the new parse (reconcile.ts), so that a block keeps its id, and
  * its element on the page, as far as it is still the same block. The design record is doc/experiments/cm6-immutable-tree.md.
  */

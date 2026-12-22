@@ -162,7 +162,7 @@ export interface ParseEnv {
 
 /**
  * Whether `tree`, parsed incrementally from the old state's, shows a sign that a parse of the text from nothing would read it otherwise.
- * Being wrong costs one more parse. The cheaper signs come first.
+ * Being wrong costs one more parse.
  */
 function misread(env: ParseEnv, e: Edit, tree: Tree): boolean {
   const { v, tr, changes, s } = e;

@@ -2,7 +2,7 @@
  * The editor: `createBlockEditor` puts its parts together and makes the object a page holds.
  *
  * One StateField (tree-state.ts) holds the Lezer tree, the block roots and the decorations of the roots. After every transaction that
- * changes the document it:
+ * changes the document it (advance.ts):
  *   1. parses the new text: incrementally, or from nothing where the document is small or the incremental tree cannot be trusted;
  *   2. takes over the roots that no change is near as they are (the same objects, so the same elements), and builds the others;
  *   3. lays a root that was built over a copy of the old one (reconcile.ts), so that the blocks in it that are the same keep their ids;

@@ -333,7 +333,7 @@ export type LezerLanguage = Language & {
     keep?: (from: number, to: number, key: string) => BNode | null,
     /**
      * Called for a top-level node that `keep` did not take, before it is built; with `inner` also given, `inner` may then
-     * hand back an old node for a block INSIDE it (an "anchor": not built again, used as is), see tree-state.ts.
+     * hand back an old node for a block INSIDE it (an "anchor": not built again, used as is), see anchors.ts.
      */
     enter?: (from: number, to: number, key: string) => void,
     inner?: (c: InnerCand) => BNode | null,
