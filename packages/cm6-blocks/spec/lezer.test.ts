@@ -10,12 +10,8 @@ import {
   javascriptTable,
 } from "@bootstrapworld/cmb6-javascript";
 import { pythonParser, pythonTable } from "@bootstrapworld/cmb6-python";
-import {
-  insertChange,
-  lezerLanguage,
-  removeChange,
-  LezerLanguage,
-} from "../src/language/lezer";
+import { lezerLanguage, LezerLanguage } from "../src/language/lezer";
+import { insertChange, removeChange } from "../src/language/writing";
 import { wescheme } from "./support/wescheme/wescheme";
 import { applyChanges } from "../src/feedback/activity";
 import { Renderer } from "../src/draw/render";

@@ -31,7 +31,6 @@ export type { LezerLanguage, LezerLanguage as Language } from "./editor/api";
 export const lezerLanguage: (parser: Parser, table: Table) => LezerLanguage =
   makeLanguage;
 export {
-  lineSeparator,
   localesOf,
   localized,
   withLocales,
@@ -40,6 +39,7 @@ export {
   type Locale,
   type Syntax,
 } from "./language/lezer";
+export { lineSeparator } from "./language/writing";
 export {
   englishMessages,
   type EditorLocale,

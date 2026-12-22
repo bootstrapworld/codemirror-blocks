@@ -3,7 +3,7 @@
  * Findings of the soak's `keys` op (doc/experiments/cm6-plain-mode.md, "keys triage"): a block-mode move of two blocks with a comment between
  * them, a move that re-indented the blank lines inside a string, shrink with no block focused, and moves next to a string that never closes.
  */
-import { removeChanges } from "../src/language/lezer";
+import { removeChanges } from "../src/language/writing";
 import { make } from "./helpers";
 import { walk } from "../src/model/doc";
 import type { BNode } from "../src/model/types";

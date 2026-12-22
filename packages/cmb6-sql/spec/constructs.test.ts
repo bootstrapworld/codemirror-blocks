@@ -7,10 +7,8 @@ import { sqlParser, sqlTable } from "../src";
 import { drawn } from "../../cm6-blocks/spec/draw";
 import { type EditorInternals } from "../../cm6-blocks/src/editor/lezer-view";
 import { checkBlockEditor } from "../../cm6-blocks/src/editor/check";
-import {
-  lezerLanguage,
-  fillTemplate,
-} from "../../cm6-blocks/src/language/lezer";
+import { lezerLanguage } from "../../cm6-blocks/src/language/lezer";
+import { fillTemplate } from "../../cm6-blocks/src/language/writing";
 import type { BNode } from "../../cm6-blocks/src/model/types";
 
 const OPTIONS = { parser: sqlParser as never, table: sqlTable };
