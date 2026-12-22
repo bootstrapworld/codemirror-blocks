@@ -59,6 +59,26 @@ export function createChanges(host: ChangesHost) {
   /** the text on the line of `pos` before it, in the text as `before` ends with it */
   const lineBefore = (before: string): string =>
     before.slice(before.lastIndexOf("\n") + 1);
+  /** `change` with a line break before `snippet`, which it writes, when there is something before that on its line */
+  function onOwnLine(
+    change: TextChange,
+    snippet: string,
+    indent: string
+  ): TextChange {
+    const t = currentText();
+    const at = change.insert.indexOf(snippet);
+    const lead = change.insert.slice(0, at);
+    if (!lineBefore(t.slice(0, change.from) + lead).trim()) return change;
+    // (no space is left at the end of the line before it)
+    let from = change.from;
+    if (at === 0) while (/[ \t]/.test(t[from - 1] ?? "")) from--;
+    return {
+      ...change,
+      from,
+      insert:
+        lead.replace(/[ \t]+$/, "") + "\n" + indent + change.insert.slice(at),
+    };
+  }
   /**
    * Decision (TO BE REVISITED, doc/experiments/cm6-api-map.md): a block that goes with a line comment AFTER it on its line
    * (`x = 1  # c`) is written with the comment on its own line directly above the block (`# c`, a line break, the indentation, the
@@ -103,21 +123,7 @@ export function createChanges(host: ChangesHost) {
       "\n" +
       ind +
       snippet.slice(0, c.from).replace(/\s+$/, "");
-    const first = changeFor(slot, index, above);
-    const at = first.insert.indexOf(above);
-    const prefix = lineBefore(
-      t.slice(0, first.from) + first.insert.slice(0, at)
-    );
-    if (!prefix.trim()) return first;
-    // (the comment starts a line: no space is left at the end of the one before it)
-    const lead = first.insert.slice(0, at).replace(/[ \t]+$/, "");
-    let from = first.from;
-    if (at === 0) while (/[ \t]/.test(t[from - 1] ?? "")) from--;
-    return {
-      ...first,
-      from,
-      insert: lead + "\n" + ind + first.insert.slice(at),
-    };
+    return onOwnLine(changeFor(slot, index, above), above, ind);
   }
   /**
    * The change for text typed or pasted at the top level at `at`: exactly there when its line holds no block text (and no block
@@ -363,6 +369,7 @@ export function createChanges(host: ChangesHost) {
     isLineComment,
     lineBefore,
     changeFor,
+    onOwnLine,
     ownLineChange,
     topLevelChange,
     blankOf,
