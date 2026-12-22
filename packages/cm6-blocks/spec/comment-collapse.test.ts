@@ -1,22 +1,13 @@
 /** @jest-environment jsdom */
 // A comment block collapses like any block. Checked against the old code (twenty-third round): an orphan comment is a Node with expandable true and is not locked, so Left/Right, Collapse All, Collapse Current Root and a double click all work on it; collapsed it keeps only its emoji.
 import { undo } from "@codemirror/commands";
-import { make } from "./helpers";
+import { make, key } from "./helpers";
 
 const CFG: Record<string, { call: string; mark: string }> = {
   scheme: { call: "(f 1)", mark: ";" },
   javascript: { call: "f(1);", mark: "//" },
   python: { call: "f(1)", mark: "#" },
 };
-const key = (el: Element, k: string, o: KeyboardEventInit = {}) =>
-  el.dispatchEvent(
-    new KeyboardEvent("keydown", {
-      key: k,
-      bubbles: true,
-      cancelable: true,
-      ...o,
-    })
-  );
 describe.each(Object.keys(CFG))("collapsing a comment block: %s", (l) => {
   const { call, mark } = CFG[l];
   const src = `${call}\n\n${mark} apart\n\n${call}\n`;

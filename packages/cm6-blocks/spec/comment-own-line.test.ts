@@ -4,9 +4,7 @@
 import { EditorInternals } from "../src/editor/lezer-view";
 import { checkBlockEditor } from "../src/editor/check";
 import type { BNode } from "../src/model/types";
-import { make } from "./helpers";
-
-const text = (ed: EditorInternals) => ed.view.state.doc.toString();
+import { make, text } from "./helpers";
 const all = (ed: EditorInternals): BNode[] => {
   const out: BNode[] = [];
   const walk = (n: BNode) => {

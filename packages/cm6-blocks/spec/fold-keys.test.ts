@@ -2,19 +2,12 @@
 /* CodeMirror's fold keys are aliases in block mode: fold / unfold the focused block, fold all / unfold all. */
 import { EditorInternals } from "../src/editor/lezer-view";
 import { commandOf } from "../src/input/keys";
-import { walk } from "../src/model/doc";
-import { make } from "./helpers";
-import type { BNode } from "../src/model/types";
+import { make, all } from "./helpers";
 
 const key = (el: Element, init: KeyboardEventInit) =>
   el.dispatchEvent(
     new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init })
   );
-const all = (ed: EditorInternals): BNode[] => {
-  const o: BNode[] = [];
-  ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
-  return o;
-};
 const closed = (ed: EditorInternals) =>
   all(ed).filter(
     (n) =>

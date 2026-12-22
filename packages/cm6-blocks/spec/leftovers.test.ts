@@ -2,7 +2,7 @@
 /* Seventh round, step 2: cut and copy take the comment that goes with a block; comments inside blocks with no list (a Scheme define). */
 import { EditorInternals } from "../src/editor/lezer-view";
 import { checkBlockEditor } from "../src/editor/check";
-import { make } from "./helpers";
+import { make, text, key } from "./helpers";
 import type { BNode } from "../src/model/types";
 
 const LANGS = ["scheme", "wescheme", "javascript", "python"];
@@ -12,7 +12,6 @@ const TEXTS: Record<string, string> = {
   javascript: "// about f\nf(1);\ng(2);\nh(3); // about h\n",
   python: "# about f\nf(1)\ng(2)\nh(3)  # about h\n",
 };
-const text = (ed: EditorInternals) => ed.view.state.doc.toString();
 const ok = (ed: EditorInternals) => expect(checkBlockEditor(ed)).toEqual([]);
 const root = (ed: EditorInternals, name: string): BNode =>
   ed
@@ -22,15 +21,6 @@ const root = (ed: EditorInternals, name: string): BNode =>
         r.kind !== "comment" &&
         new RegExp(`^[(]?${name}[( ]`).test(text(ed).slice(r.from, r.to))
     )!;
-const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
-  el.dispatchEvent(
-    new KeyboardEvent("keydown", {
-      key: k,
-      bubbles: true,
-      cancelable: true,
-      ...mods,
-    })
-  );
 function clip(type: string, data: { v: string }): Event {
   const e = new Event(type, { bubbles: true, cancelable: true });
   Object.defineProperty(e, "clipboardData", {

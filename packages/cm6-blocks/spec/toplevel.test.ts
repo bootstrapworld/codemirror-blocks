@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 // Top-level typing (the old editor's quarantine): text typed or pasted where no block is goes into a pending box,
 // never into the document, until it parses.
-import { make } from "./helpers";
+import { make, key } from "./helpers";
 import type { EditorInternals } from "../src/editor/lezer-view";
 
 const START: Record<string, string> = {
@@ -35,10 +35,6 @@ const typeAt = async (
 const boxOf = (ed: EditorInternals) =>
   ed.view.dom.querySelector(".blocks-pending .blocks-edit") as
     HTMLInputElement | HTMLTextAreaElement | null;
-const key = (el: Element, k: string) =>
-  el.dispatchEvent(
-    new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })
-  );
 
 describe.each(["scheme", "wescheme", "javascript", "python"])(
   "top-level typing: %s",

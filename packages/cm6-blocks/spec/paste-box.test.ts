@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 // A paste that parses is committed and drawn; one that does not opens a red box holding it, with the message visible.
-import { make } from "./helpers";
+import { make, key } from "./helpers";
 import type { EditorInternals } from "../src/editor/lezer-view";
 
 const START: Record<string, string> = {
@@ -25,10 +25,6 @@ const docText = (ed: EditorInternals) => ed.view.state.doc.toString();
 const boxOf = (ed: EditorInternals) =>
   ed.view.dom.querySelector("input.blocks-edit, textarea.blocks-edit") as
     HTMLInputElement | HTMLTextAreaElement | null;
-const key = (el: Element, k: string) =>
-  el.dispatchEvent(
-    new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })
-  );
 const undo = (ed: EditorInternals) =>
   jest.requireActual("@codemirror/commands").undo(ed.view);
 const pasteOn = (el: Element, text: string) => {

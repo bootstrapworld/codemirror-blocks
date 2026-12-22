@@ -6,13 +6,11 @@ import { keyOfNode } from "../src/language/lezer";
 import { walk } from "../src/model/doc";
 import { checkBlockEditor } from "../src/editor/check";
 import { LANGS, mulberry32, randomStep } from "./steps";
-import { make, TEXT } from "./helpers";
+import { make, TEXT, text } from "./helpers";
 import { undoDepth } from "@codemirror/commands";
 import type { SoundEvent, SoundName } from "../src/feedback/sound";
 import type { EditorInternals } from "../src/editor/lezer-view";
 import type { BNode } from "../src/model/types";
-
-const text = (ed: EditorInternals) => ed.view.state.doc.toString();
 const lits = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));

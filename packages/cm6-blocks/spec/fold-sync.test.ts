@@ -14,10 +14,9 @@ import { checkBlockEditor } from "../src/editor/check";
 import { walk } from "../src/model/doc";
 import type { BNode } from "../src/model/types";
 import { pyret as pyretLang } from "../../cmb6-pyret/spec/language";
-import { make } from "./helpers";
+import { make, text } from "./helpers";
 
 const PYRET = "fun f(x):\n  x\nend\n\nfun g(y):\n  y\nend\n";
-const text = (ed: EditorInternals) => ed.view.state.doc.toString();
 const ok = (ed: EditorInternals) => expect(checkBlockEditor(ed)).toEqual([]);
 const folds = (ed: EditorInternals) => {
   const out: [number, number][] = [];

@@ -8,7 +8,7 @@ import { schemeTable } from "@bootstrapworld/cmb6-scheme";
  */
 import { EditorView, runScopeHandlers } from "@codemirror/view";
 import { undo } from "@codemirror/commands";
-import { make } from "./helpers";
+import { make, text } from "./helpers";
 import { mulberry32 } from "./steps";
 import { structureOf, type EditorInternals } from "../src/editor/lezer-view";
 import { balanceOf } from "../src/input/structured-typing";
@@ -43,7 +43,6 @@ const fresh = (l: string, text = "", mode = "structured") => {
   ed.view.dispatch({ selection: { anchor: text.length } });
   return ed;
 };
-const text = (ed: EditorInternals): string => ed.view.state.doc.toString();
 const sel = (ed: EditorInternals, a: number, b = a): void =>
   ed.view.dispatch({ selection: { anchor: a, head: b } });
 const paste = (ed: EditorInternals, ins: string): void => {

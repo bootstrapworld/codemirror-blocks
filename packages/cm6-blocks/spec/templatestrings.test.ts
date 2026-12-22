@@ -3,8 +3,7 @@
 import { EditorInternals } from "../src/editor/lezer-view";
 import { DEFAULT_BLANK } from "../src/language/lezer";
 import { checkBlockEditor } from "../src/editor/check";
-import { walk } from "../src/model/doc";
-import { make } from "./helpers";
+import { make, all } from "./helpers";
 import type { BNode } from "../src/model/types";
 
 const CASES: Record<string, { text: string; head: string }> = {
@@ -16,11 +15,6 @@ const CASES: Record<string, { text: string; head: string }> = {
     text: 's = f"a {x + 1} b {f(y)!r} c {z:>5}"\nt = f"plain"\nu = f"{a}{b}"\n',
     head: 'f"a {x + 1} b {f(y)!r} c {z:>5}"',
   },
-};
-const all = (ed: EditorInternals): BNode[] => {
-  const o: BNode[] = [];
-  ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
-  return o;
 };
 /** the text pieces drawn in the gaps of a template string's own list */
 const pieces = (ed: EditorInternals, n: BNode): string[] =>

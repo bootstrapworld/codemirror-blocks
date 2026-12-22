@@ -1,5 +1,4 @@
 /** @jest-environment jsdom */
-import { walk } from "../src/model/doc";
 import {
   createBlockEditor,
   EditorInternals,
@@ -14,22 +13,7 @@ import {
 } from "@bootstrapworld/cmb6-javascript";
 import { pythonParser, pythonTable } from "@bootstrapworld/cmb6-python";
 import type { BNode } from "../src/model/types";
-
-const zeroRect = {
-  x: 0,
-  y: 0,
-  width: 0,
-  height: 0,
-  top: 0,
-  left: 0,
-  right: 0,
-  bottom: 0,
-  toJSON: () => ({}),
-};
-if (!Range.prototype.getClientRects)
-  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
-if (!Range.prototype.getBoundingClientRect)
-  Range.prototype.getBoundingClientRect = () => zeroRect as DOMRect;
+import { all, key } from "./helpers";
 
 const LANGS: Record<
   string,
@@ -72,11 +56,6 @@ afterEach(() => {
   }
 });
 const textOf = (ed: EditorInternals) => ed.view.state.doc.toString();
-const all = (ed: EditorInternals): BNode[] => {
-  const o: BNode[] = [];
-  ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
-  return o;
-};
 const withText = (ed: EditorInternals, t: string, nth = 0): BNode => {
   const m = all(ed).filter(
     (n) => textOf(ed).slice(n.from, n.to) === t && n.kind !== "statement"
@@ -84,15 +63,6 @@ const withText = (ed: EditorInternals, t: string, nth = 0): BNode => {
   if (!m[nth]) throw new Error(`no node ${t}`);
   return m[nth];
 };
-const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
-  el.dispatchEvent(
-    new KeyboardEvent("keydown", {
-      key: k,
-      bubbles: true,
-      cancelable: true,
-      ...mods,
-    })
-  );
 /** select the block (Space), then Delete: the old editor deletes only what is selected */
 const del = (el: Element, k = "Delete") => {
   key(el, " ");

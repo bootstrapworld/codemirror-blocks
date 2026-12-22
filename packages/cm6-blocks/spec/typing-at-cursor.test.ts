@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 // Top-level typing writes the text AT the cursor when its line holds no block text (a blank line, an end of the document), as one
 // change with no added line break; next to a block on its line it stays a new root with a separator as needed.
-import { make } from "./helpers";
+import { make, key } from "./helpers";
 import type { EditorInternals } from "../src/editor/lezer-view";
 
 const A: Record<string, string> = {
@@ -26,10 +26,6 @@ const docText = (ed: EditorInternals) => ed.view.state.doc.toString();
 const boxOf = (ed: EditorInternals) =>
   ed.view.dom.querySelector(".blocks-pending .blocks-edit") as
     HTMLInputElement | HTMLTextAreaElement | null;
-const key = (el: Element, k: string) =>
-  el.dispatchEvent(
-    new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })
-  );
 const undo = (ed: EditorInternals) =>
   jest.requireActual("@codemirror/commands").undo(ed.view);
 /** type `text` at `pos` (as a box would hold it), commit with Enter */

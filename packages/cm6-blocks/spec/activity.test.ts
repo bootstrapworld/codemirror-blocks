@@ -4,26 +4,16 @@ import { createBlockEditor, EditorInternals } from "../src/editor/lezer-view";
 import { checkBlockEditor } from "../src/editor/check";
 import { replay, applyChanges } from "../src/feedback/activity";
 import { LANGS, mulberry32, randomStep } from "./steps";
-import { make, OPTS, TEXT, withCalls } from "./helpers";
+import { make, OPTS, TEXT, withCalls, key, text } from "./helpers";
 import { walk } from "../src/model/doc";
 import type { BNode } from "../src/model/types";
 
 const NAMES = ["scheme", "wescheme", "javascript", "python", "pyret"];
-const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
-  el.dispatchEvent(
-    new KeyboardEvent("keydown", {
-      key: k,
-      bubbles: true,
-      cancelable: true,
-      ...mods,
-    })
-  );
 const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o.filter((n) => n.kind !== "error");
 };
-const text = (ed: EditorInternals) => ed.view.state.doc.toString();
 const lit = (ed: EditorInternals, src: string): BNode =>
   all(ed).filter(
     (n) => n.kind === "literal" && text(ed).slice(n.from, n.to) === src

@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 /* Eighth round, step 1: search, modelled on the old editor's spec/search-test.tsx and spec/searchers-test.tsx. */
-import { make } from "./helpers";
+import { make, key, text } from "./helpers";
 import { walk } from "../src/model/doc";
 import { EditorInternals } from "../src/editor/lezer-view";
 import { checkBlockEditor } from "../src/editor/check";
@@ -15,21 +15,11 @@ const SRC: Record<string, string> = {
   javascript: "f(x);\ng(xy, x);\nx;",
   python: "f(x)\ng(xy, x)\nx",
 };
-const key = (el: Element, k: string, mods: Partial<KeyboardEventInit> = {}) =>
-  el.dispatchEvent(
-    new KeyboardEvent("keydown", {
-      key: k,
-      bubbles: true,
-      cancelable: true,
-      ...mods,
-    })
-  );
 const all = (ed: EditorInternals): BNode[] => {
   const o: BNode[] = [];
   ed.roots().forEach((r) => walk(r, (n) => o.push(n)));
   return o.filter((n) => n.kind !== "error");
 };
-const text = (ed: EditorInternals) => ed.view.state.doc.toString();
 
 function rig(l: string, src = SRC[l]) {
   const heard: [SoundName, SoundEvent][] = [];

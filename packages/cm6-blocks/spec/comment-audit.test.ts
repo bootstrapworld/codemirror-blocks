@@ -4,7 +4,7 @@
 import { redo, undo } from "@codemirror/commands";
 import { EditorInternals } from "../src/editor/lezer-view";
 import { checkBlockEditor } from "../src/editor/check";
-import { make } from "./helpers";
+import { make, key } from "./helpers";
 import type { BNode } from "../src/model/types";
 
 type Cfg = {
@@ -38,15 +38,6 @@ const CFG: Record<string, Cfg> = {
   },
 };
 const LANGS = Object.keys(CFG);
-const key = (el: Element, k: string, m: KeyboardEventInit = {}) =>
-  el.dispatchEvent(
-    new KeyboardEvent("keydown", {
-      key: k,
-      bubbles: true,
-      cancelable: true,
-      ...m,
-    })
-  );
 const clip = (el: Element, type: "copy" | "cut") => {
   const e = new Event(type, { bubbles: true, cancelable: true }) as Event & {
     clipboardData: unknown;
