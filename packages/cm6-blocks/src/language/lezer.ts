@@ -161,7 +161,7 @@ export interface BlockTable {
   textRuns?: { names: string[]; row: string };
   /**
    * OPTIONAL: the change that writes `snippet` into the EMPTY list `slot` (`text` is the source its offsets are of); undefined: the editor's
-   * own rule, before the closing bracket of the owner.
+   * own rule, before the closing bracket of the list. A list with no brackets of its own that has no rule here takes no block.
    */
   emptyChange?(
     slot: ReadonlySlot,

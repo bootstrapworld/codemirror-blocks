@@ -92,7 +92,12 @@ export function emptyChange(
     case "else": {
       // before the `else` that is there, else before the `if`'s own `end`
       const other = o.slots.find((s) => s.name === "else")?.nodes[0];
-      const end = slot.name === "elifs" && other ? other.from : o.to - 3;
+      let end = slot.name === "elifs" && other ? other.from : o.to - 3;
+      // (the `else` of a value, `if a then 1 else 2`, is not in the block after it)
+      const word = other
+        ? text.slice(after(), other.from).search(/\belse\b/)
+        : -1;
+      if (word >= 0) end = after() + word;
       const lineStart = text.lastIndexOf("\n", end - 1) + 1;
       const before = text.slice(lineStart, end);
       if (!before.trim()) return at(lineStart, before + snippet + "\n");

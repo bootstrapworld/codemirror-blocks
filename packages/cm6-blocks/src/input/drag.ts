@@ -70,7 +70,8 @@ export function createDrag(host: DragHost) {
     if (can) return { target: { trash: can }, mark: can };
     if (!el || !dom.contains(el)) return null;
     const gap = renderer.gapOf(el);
-    if (gap && gap.slot.pieces) return null;
+    // (the gap of a list that no block can be put into is not a target: the empty bases of `class A: …`, which has no brackets for them)
+    if (gap && !ed.hasPlace(gap.slot)) return null;
     if (gap) return { target: gap, mark: el.closest(".blocks-gap") as Element };
     const hit = renderer.nodeOf(el);
     if (!hit) {

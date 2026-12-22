@@ -590,6 +590,7 @@ export function createBlockEditor(
     language,
     text: currentText,
     docLength: () => view.state.doc.length,
+    tree: () => liveValue().tree,
     roots: () => liveValue().roots,
     topSlot: () => liveValue().prog.slots[0],
     parentOf: (n) => parentOfN(n),
@@ -971,6 +972,10 @@ export function createBlockEditor(
     pendingAt() {
       const it = view.state.field(pendingField, false)?.iter();
       return it?.value ? it.from : null;
+    },
+    hasPlace(slot) {
+      live(slot.owner);
+      return edits.hasPlace(slot);
     },
     refuseInsert(slot, index, snippet) {
       try {

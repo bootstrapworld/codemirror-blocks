@@ -1,3 +1,4 @@
+import type { Tree } from "@lezer/common";
 import { walk } from "./doc";
 import {
   DEFAULT_BLANK,
@@ -12,9 +13,10 @@ import type { BNode, Slot, TextChange } from "./types";
 export interface ChangesHost {
   table: BlockTable;
   language: LezerLanguage;
-  /** the document's text now, and its length */
+  /** the document's text now, its length, and its parse */
   text(): string;
   docLength(): number;
+  tree(): Tree;
   /** the roots of the state the view holds, and the program's one slot */
   roots(): BNode[];
   topSlot(): Slot;
@@ -49,9 +51,25 @@ export function createChanges(host: ChangesHost) {
           to: 0,
           insert: snippet + (host.docLength() ? "\n" : ""),
         };
-      return insertEmptyChange(currentText(), slot, snippet, table);
+      return insertEmptyChange(
+        currentText(),
+        slot,
+        snippet,
+        host.tree(),
+        table
+      );
     }
     return insertChange(table, currentText(), slot, index, snippet);
+  }
+  /** can a block be put into `slot`? Not into every empty list: a function with no `()` has no place for a parameter */
+  function hasPlace(slot: Slot): boolean {
+    if (slot.pieces) return false;
+    if (slot.nodes.length) return true;
+    try {
+      return !!changeFor(slot, 0, "x");
+    } catch {
+      return false;
+    }
   }
   /** a line comment (not a block comment: it ends at the line's end, which is what makes it swallow what follows) */
   const isLineComment = (text: string): boolean =>
@@ -369,6 +387,7 @@ export function createChanges(host: ChangesHost) {
     isLineComment,
     lineBefore,
     changeFor,
+    hasPlace,
     onOwnLine,
     ownLineChange,
     topLevelChange,

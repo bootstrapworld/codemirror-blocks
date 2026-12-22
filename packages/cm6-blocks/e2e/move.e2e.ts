@@ -125,3 +125,60 @@ for (const lang of Object.keys(SMALL)) {
     });
   });
 }
+
+test.describe("a drop on an empty list", () => {
+  const open = async (page: any, lang: string, program: string) => {
+    await page.goto(`/index.html?lang=${lang}`);
+    await page.waitForSelector(".cm-content [role=treeitem]");
+    await page.evaluate((t: string) => {
+      const { view } = (window as any).demo.ed;
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: t },
+      });
+    }, program);
+  };
+  /** drag the literal `what` onto the first gap of the list `slot`, with the mouse held; how many places are marked? */
+  const dragTo = async (
+    page: any,
+    what: string,
+    slot: string
+  ): Promise<number> => {
+    const centre = async (l: any): Promise<[number, number]> => {
+      const b = (await l.boundingBox())!;
+      return [b.x + b.width / 2, b.y + b.height / 2];
+    };
+    const [x, y] = await centre(
+      page.locator(".cm-content .blocks-literal", { hasText: what }).first()
+    );
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 12, y + 3, { steps: 3 });
+    await page.waitForSelector(".blocks-dragging");
+    const gap = page.locator(`.cm-content .blocks-gap[data-slot="${slot}"]`);
+    await page.mouse.move(...(await centre(gap.first())), { steps: 8 });
+    return page.locator(".blocks-drop-target").count();
+  };
+  const text = (page: any): Promise<string> =>
+    page.evaluate(() => (window as any).demo.ed.view.state.doc.toString());
+
+  test("goes into that list, not into the function's body", async ({
+    page,
+  }) => {
+    await open(page, "javascript", "function f() { g(); }\nzebra;\n");
+    expect(await dragTo(page, "zebra", "params")).toBe(1);
+    await page.mouse.up();
+    expect(await text(page)).toMatch(/^function f\(zebra\) \{ g\(\); \}/);
+    await page.keyboard.press("ControlOrMeta+z");
+    expect(await text(page)).toBe("function f() { g(); }\nzebra;\n");
+  });
+
+  test("changes nothing where the list has no place for a block", async ({
+    page,
+  }) => {
+    const program = "class A: g()\nzebra\n";
+    await open(page, "python", program);
+    expect(await dragTo(page, "zebra", "bases")).toBe(0);
+    await page.mouse.up();
+    expect(await text(page)).toBe(program);
+  });
+});
