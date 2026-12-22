@@ -372,43 +372,28 @@ const sequenceOf = (r) => ({
   ...(r.editor ? { editor: r.editor } : {}),
 });
 
-/** A regression test for the record, ready to paste (jsdom: into a spec file; Chromium: into an e2e file) */
+/** A regression test for the record, ready to paste into soak-regressions (jsdom: the spec file; Chromium, WebKit, Firefox: the e2e file) */
 function promoteCase(record) {
-  const seq = sequenceOf(record);
+  const browser = browserOf(record);
+  // (a record of WebKit or Firefox: the test launches that browser)
+  const own = browser && browser !== "chromium" ? browser : null;
   const title =
     `soak seed ${record.seed}: ${record.invariant} after ${record.op}: ${normalizeMessage(record.message)}`.slice(
       0,
       150
-    );
-  const indent = (text, by) => text.replace(/\n/g, "\n" + " ".repeat(by));
-  const body = indent(JSON.stringify(seq, null, 2), 6);
-  const browser = browserOf(record);
-  // (a record of WebKit or Firefox: the test launches that browser, as the WebKit cases of soak-regressions.e2e.ts do)
-  if (browser && browser !== "chromium")
-    return [
-      `// packages/cm6-blocks/e2e/soak-regressions.e2e.ts (needs: import { expect, test, ${browser} } from "@playwright/test"; import { runChromium } from "./soak-run";)`,
-      `test(${JSON.stringify(`${title} (${browser})`)}, async () => {`,
-      `  const browser = await ${browser}.launch();`,
-      `  const v = await runChromium(browser, ${indent(JSON.stringify(seq, null, 2), 2)}, { baseURL: \`http://127.0.0.1:\${process.env.CMB6_PORT || 8177}\` });`,
-      `  await browser.close();`,
-      `  expect(v).toBeNull();`,
-      `});`,
-    ].join("\n");
-  if (record.engine === "chromium")
-    return [
-      `// packages/cm6-blocks/e2e/soak-regressions.e2e.ts (needs: import { test } from "@playwright/test"; import { runChromium } from "./soak-run";)`,
-      `test(${JSON.stringify(title)}, async ({ browser }) => {`,
-      `  const v = await runChromium(browser, ${indent(JSON.stringify(seq, null, 2), 2)}, { baseURL: \`http://127.0.0.1:\${process.env.CMB6_PORT || 8177}\` });`,
-      `  expect(v).toBeNull();`,
-      `});`,
-    ].join("\n");
+    ) + (own ? ` (${own})` : "");
+  const seq = JSON.stringify(sequenceOf(record), null, 2).replace(
+    /\n/g,
+    "\n  "
+  );
   return [
-    `// packages/cm6-blocks/spec/soak-regressions.test.ts (needs: import { runJsdom } from "./soak-jsdom";)`,
-    `it(${JSON.stringify(title)}, () => {`,
-    `  expect(`,
-    `    runJsdom(${body.replace(/^ {6}/gm, "      ")})`,
-    `  ).toBeNull();`,
-    `}, 120_000);`,
+    record.engine === "chromium"
+      ? `// packages/cm6-blocks/e2e/soak-regressions.e2e.ts${own ? ` (needs: import { ${own} } from "./fixtures";)` : ""}`
+      : `// packages/cm6-blocks/spec/soak-regressions.test.ts`,
+    `${record.engine === "chromium" ? "test" : "it"}(`,
+    `  ${JSON.stringify(title)},`,
+    `  ${own ? `replayIn(${own}, ` : "replay("}${seq})`,
+    `);`,
   ].join("\n");
 }
 
