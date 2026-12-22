@@ -2,6 +2,7 @@
  * Writing: the text changes that put blocks into a list, take them out of it, and write a template. Each is a change of the text the blocks
  * were parsed from; nothing here changes a block.
  */
+import type { Tree } from "@lezer/common";
 import type { BNode, ReadonlySlot, Slot, TextChange } from "../model/types";
 import { DEFAULT_BLANK, type BlockTable } from "./lezer";
 
@@ -395,31 +396,77 @@ export function removeChanges(nodes: BNode[], text: string): TextChange[] {
   ];
 }
 
+const CLOSING = ")]}";
+
 /**
- * The text change that inserts `snippet` into an EMPTY list slot: before the closing
- * bracket of its owner (`f()`, `(f)`, `{}`, `[]`). One generic rule, no per-language
- * lines. An owner with no closing bracket (a Python body) cannot be done.
+ * Where the closing bracket of the empty list `slot` is, or -1: the list has no brackets, and nothing says where its first block goes.
+ * A slot that takes the items of a node (`ParamList`, `ArgList`, a CSS `Block`) has the brackets of that node, which the tree holds even
+ * when there is nothing in it; one that takes whatever the block has (`[]`, `{}`, `(f)`) has those of the block itself, unless they are
+ * another slot's (the `}` of `function f() { g(); }` is its body's).
+ */
+function closingBracket(
+  text: string,
+  slot: Slot,
+  tree: Tree,
+  table: BlockTable
+): number {
+  const { from, to, slots, rowKey } = slot.owner;
+  const rows = table.nodes[rowKey ?? ""]?.slots ?? [];
+  const own = rows.filter((s) => s.name === slot.name);
+  const other = rows.filter((s) => s.name !== slot.name);
+  const taken = slots.filter((s) => s !== slot).flatMap((s) => s.nodes);
+  /** the last bracket of the first node that `of` take their items from, not looking into the blocks of the other lists */
+  const bracketOf = (of: typeof rows): number => {
+    const names = of
+      .flatMap((s) => (s.take === "*" ? [] : s.take))
+      .map((t) => t.split("#")[0]);
+    let at = -1;
+    tree.iterate({
+      from,
+      to,
+      enter(n) {
+        if (at >= 0) return false;
+        if (n.from < from || n.to > to) return true; // (what is around the block)
+        if (taken.some((b) => b.from <= n.from && b.to >= n.to)) return false;
+        if (names.includes(n.name) && CLOSING.includes(text[n.to - 1]))
+          at = n.to - 1;
+        return at < 0;
+      },
+    });
+    return at;
+  };
+  if (own.some((s) => s.take !== "*")) return bracketOf(own);
+  const last = to - 1;
+  return CLOSING.includes(text[last]) &&
+    !taken.some((b) => b.from <= last && b.to >= to) &&
+    bracketOf(other) !== last
+    ? last
+    : -1;
+}
+
+/**
+ * The text change that inserts `snippet` into an EMPTY list slot (`tree` is the parse of `text`): where the language says
+ * (`BlockTable.emptyChange`), else before the closing bracket of the list. A list with no brackets of its own takes no first block: it throws.
  */
 export function insertEmptyChange(
   text: string,
   slot: Slot,
   snippet: string,
-  table?: BlockTable
+  tree: Tree,
+  table: BlockTable
 ): TextChange {
   const o = slot.owner;
-  const own = table?.emptyChange?.(slot, text, snippet);
+  const own = table.emptyChange?.(slot, text, snippet);
   if (own) return own;
   // a list with no brackets of its own (a `split`'s rest): right after its place, after a space
-  if (table && table.nodes[o.rowKey ?? ""]?.openList)
+  if (table.nodes[o.rowKey ?? ""]?.openList)
     return { from: o.to, to: o.to, insert: " " + snippet };
-  const close = text[o.to - 1];
-  if (!close || !")]}".includes(close))
+  const at = closingBracket(text, slot, tree, table);
+  if (at < 0)
     throw new Error(
-      `insert into an empty ${slot.name}: ${o.kind} has no closing bracket to go before`
+      `there is no place for a block in the empty ${slot.name} of a ${o.kind}`
     );
-  const prev = text[o.to - 2] ?? "";
-  const pad = prev === "" || /[\s([{]/.test(prev) ? "" : " ";
-  const at = o.to - 1;
+  const pad = /[\s([{]/.test(text[at - 1]) ? "" : " ";
   return { from: at, to: at, insert: pad + snippet };
 }
 

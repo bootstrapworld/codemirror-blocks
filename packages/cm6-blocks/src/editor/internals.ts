@@ -148,6 +148,8 @@ export interface EditorInternals extends BlockEditor {
   pendingHost(pos: number): HTMLElement;
   clearPending(): void;
   pendingAt(): number | null;
+  /** can a block be put into this list? An empty one with no brackets of its own has no place for one */
+  hasPlace(slot: Slot): boolean;
   /** the message that refuses `insertText` with these arguments (the text would not parse), or null */
   refuseInsert(slot: Slot, index: number, snippet: string): string | null;
   /**

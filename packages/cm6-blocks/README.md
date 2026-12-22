@@ -160,7 +160,8 @@ table (`BlockTable` in `src/language/lezer.ts`, with every field documented):
 - `adjustChanges`: what to add to an edit so that no statement runs into its
   neighbour (JavaScript's `;`). A language of tags has it ready made: `tagChanges`.
 - `emptyChange`: where a block goes that is written into an empty list, when that is
-  not before the closing bracket. For `name(...) { ... }` (Java, C#): `bracedEmptyChange`.
+  not before the closing bracket of that list. An empty list with no brackets and no
+  rule here takes no block: a drop there is refused. For `name(...) { ... }` (Java, C#): `bracedEmptyChange`.
 - `messages` and `words`: what the editor says that is not in a row, in the
   language's own words (English when absent). `messages` is a `Partial<Messages>`
   (`src/feedback/messages.ts`): functions for what has words of the program in it ("changed

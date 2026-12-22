@@ -371,6 +371,11 @@ export function createEditBoxes(host: EditBoxHost) {
     put: (input: Field) => void,
     pasted?: { text: string; message: string }
   ): void {
+    if (!ed.hasPlace(slot)) {
+      ed.sound("beep", "paste-refused");
+      ed.say("There is no place for a block here");
+      return;
+    }
     ed.say("inserting.  Use Enter to save, and Alt-Q to cancel");
     const a = ed.hold(anchor);
     const sh = ed.holdSlot(slot);

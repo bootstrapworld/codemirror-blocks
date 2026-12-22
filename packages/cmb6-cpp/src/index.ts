@@ -976,7 +976,14 @@ export const cppTable: BlockTable = {
       if (slot.name === "params") return put(open + 1, snippet);
       const body = owner.slots.find((s) => s.name === "body")?.nodes[0];
       const end = code().lastIndexOf(")", body ? body.from : owner.to);
-      if (slot.name === "inits") return put(end + 1, " : " + snippet);
+      if (slot.name === "inits") {
+        const nodesOf = (which: string) =>
+          owner.slots.find((s) => s.name === which)?.nodes ?? [];
+        // (only a constructor has them, and it returns nothing; they come after its `noexcept`)
+        if (nodesOf("ret").length) return undefined;
+        const signs = nodesOf("qualifiers").map((n) => n.to);
+        return put(Math.max(end + 1, ...signs), " : " + snippet);
+      }
     }
     if (owner.kind === "case" && slot.name === "body") {
       const value = owner.slots.find((s) => s.name === "value")?.nodes[0];

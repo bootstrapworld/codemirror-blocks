@@ -32,6 +32,7 @@ function program(lang: string, text: string, own: Partial<BlockTable> = {}) {
     ...comments,
     language,
     docLength: () => text.length,
+    tree: () => parser.parse(text),
     roots: () => roots,
     topSlot: () => top,
   });
