@@ -134,3 +134,11 @@ export function relativize(root: BNode, start: number, h: StartHolder): void {
   };
   go(root as BlockNode);
 }
+
+/** a root of a state (a node with no parent that is no program and no made-up comment): its parent and slot are the state's program node and its slot, which `parentOf` / `slotOf` give */
+export const isTop = (n: BNode): boolean =>
+  !n.parent && n.id >= 0 && n.kind !== "program";
+/** is this block drawn (it is not an error, and not a root with nothing in it)? */
+export const drawn = (n: BNode): boolean =>
+  n.kind !== "error" &&
+  !((n as BlockNode).t === (n as BlockNode).f && isTop(n));

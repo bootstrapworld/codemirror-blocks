@@ -2,7 +2,7 @@
  * The editor: `createBlockEditor` puts its parts together and makes the object a page holds.
  *
  * One StateField (tree-state.ts) holds the Lezer tree, the block roots and the decorations of the roots. After every transaction that
- * changes the document it:
+ * changes the document it (advance.ts):
  *   1. parses the new text: incrementally, or from nothing where the document is small or the incremental tree cannot be trusted;
  *   2. takes over the roots that no change is near as they are (the same objects, so the same elements), and builds the others;
  *   3. lays a root that was built over a copy of the old one (reconcile.ts), so that the blocks in it that are the same keep their ids;
@@ -75,14 +75,9 @@ import { createHeights } from "../draw/heights";
 export type { HeightStats } from "../draw/heights";
 /** the classes a drag puts on the editor (interact.ts): kept when CodeMirror writes its class attribute again */
 const DRAG_CLASSES = ["blocks-dragging", "blocks-touch-drag"];
-import {
-  createTreeState,
-  drawn,
-  isTop,
-  widgetNode,
-  type LState,
-  type PatchList,
-} from "../model/tree-state";
+import { createTreeState } from "../model/tree-state";
+import type { LState, PatchList } from "../model/state";
+import { firstIndex } from "../model/first-index";
 import { allowStale, supersede } from "../model/stale";
 export { allowStale, staleReads } from "../model/stale";
 import { createChanges } from "../model/changes";
@@ -92,7 +87,8 @@ import { publicCopy } from "./public-api";
 import { attachInteraction } from "../input/interact";
 import { createRecorder, DEFAULT_LIMIT } from "../feedback/activity";
 import { browserPlayer, SoundPlayer } from "../feedback/sound";
-import { BlockNode } from "../model/node";
+import { BlockNode, drawn, isTop } from "../model/node";
+import { widgetNode } from "../draw/root-widget";
 import {
   errorOf,
   RECENT_MS,
@@ -3050,16 +3046,7 @@ export function nodeAt(
   pos: number
 ): BNode | null {
   const v = lstate(ed, state);
-  let lo = 0;
-  let hi = v.roots.length - 1;
-  let i = -1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (v.starts.startOf(mid) <= pos) {
-      i = mid;
-      lo = mid + 1;
-    } else hi = mid - 1;
-  }
+  let i = firstIndex(v.roots.length, (k) => v.starts.startOf(k) > pos) - 1;
   while (i >= 0 && (v.roots[i] as BlockNode).t === 0) i--;
   if (i < 0) return null;
   const start = v.starts.startOf(i);
@@ -3239,18 +3226,9 @@ export function errorRangesIn(
   const v = lstate(ed, state);
   const out: [number, number][] = [];
   for (const [a, b] of v.errs) if (b >= from && a <= to) out.push([a, b]);
-  let lo = 0;
-  let hi = v.roots.length - 1;
-  let i = v.roots.length;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (v.starts.startOf(mid) + (v.roots[mid] as BlockNode).t < from)
-      lo = mid + 1;
-    else {
-      i = mid;
-      hi = mid - 1;
-    }
-  }
+  const endOf = (k: number): number =>
+    v.starts.startOf(k) + (v.roots[k] as BlockNode).t;
+  let i = firstIndex(v.roots.length, (k) => endOf(k) >= from);
   const walk = (n: BNode, start: number): void => {
     const b = n as BlockNode;
     if (n.kind === "error") out.push([b.f + start, b.t + start]);

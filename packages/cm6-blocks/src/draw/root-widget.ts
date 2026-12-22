@@ -1,4 +1,5 @@
 import { WidgetType } from "@codemirror/view";
+import type { Decoration } from "@codemirror/view";
 import { Renderer } from "./render";
 import { BNode } from "../model/types";
 
@@ -53,3 +54,7 @@ export class RootWidget extends WidgetType {
     });
   }
 }
+
+/** the root that the decoration `d` draws */
+export const widgetNode = (d: Decoration): BNode =>
+  (d.spec.widget as RootWidget).node;

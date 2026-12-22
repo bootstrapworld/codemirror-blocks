@@ -17,7 +17,7 @@ import { adoptMeta, keyOfNode, sourceOf } from "../language/lezer";
 import type { BNode, Slot, TreeChange } from "./types";
 
 /**
- * Thrown when the new tree holds an ANCHOR (an old node taken over as is, see tree-state.ts) that cannot be where the new tree
+ * Thrown when the new tree holds an ANCHOR (an old node taken over as is, see anchors.ts) that cannot be where the new tree
  * puts it (it is not in the paired slot, or it sits in a node that is new or removed). Nothing can be trusted then: the editor
  * drops the old root and uses the new one.
  */
