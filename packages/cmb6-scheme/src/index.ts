@@ -1,4 +1,4 @@
-// EXPERIMENT: Scheme blocks from the Lezer grammar `cm6-lezer-scheme-common-lang`.
+// Scheme blocks from the Lezer grammar `cm6-lezer-scheme-common-lang`.
 import { parser } from "cm6-lezer-scheme-common-lang";
 import {
   explainBrackets,

@@ -156,14 +156,14 @@ export function createHeights(host: HeightHost) {
     }
     return false;
   };
+  // (the main viewport only: lines CodeMirror draws for a far selection are not compared. Its private list of viewports was used until
+  // 2026-12-14; without it, 0 failures in 1,800 sequences per engine, and as many stale heights found)
+  const viewportsOf = (): { from: number; to: number }[] => [view.viewport];
   /**
    * CodeMirror's own heights of the lines it draws are older than the page: a line is taller than the height CodeMirror holds for it (a
    * block laid out again after a drop, with nothing that told the measure loop: soak seed 9057, `lineWrapping` on, a gutter 5 px off
    * for every line below the block, the numbers and the lines each drawn from a different height until the next scroll).
    */
-  // (the main viewport only: lines CodeMirror draws for a far selection are not compared. Its private list of viewports was used until
-  // 2026-12-14; without it, 0 failures in 1,800 sequences per engine, and as many stale heights found)
-  const viewportsOf = (): { from: number; to: number }[] => [view.viewport];
   const heightsStale = (): boolean => {
     const t0 = performance.now();
     const r = heightsStaleUntimed();

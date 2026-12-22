@@ -1279,7 +1279,6 @@ export function createTreeState(host: TreeHost) {
       };
     }
   }
-  /** the patches that are already made, and what the plugin does with the ones that are not */
   return {
     field,
     stats,

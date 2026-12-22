@@ -62,7 +62,7 @@ export interface BlockEditorOptions {
   /** what plays a sound; the default is the browser's Audio (sound.ts). A test passes one that records what was asked for which event */
   playSound?: SoundPlayer;
   /**
-   * The error notice's report form (forty-fourth round). NOTHING is sent by the editor. The form shows the report text (the error, the program,
+   * The error notice's report form. NOTHING is sent by the editor. The form shows the report text (the error, the program,
    * the activity log, the browser) for the person to copy; if `onReport` is given, it also has a "Send" button that calls it with the report.
    * Like the old editor's, the form also has a button that opens a new issue of the project's GitHub in a tab, the report in its body
    * (`reportRepo`): the person reads it there and submits it, or closes the tab; the editor sends nothing itself.

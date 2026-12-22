@@ -154,9 +154,9 @@ export function createDrag(host: DragHost) {
     d.ghost.style.left = `${d.cx + (d.touch ? 0 : 14)}px`;
     d.ghost.style.top = `${d.cy + (d.touch ? -52 : 14)}px`;
   }
-  /** while a finger drags: the holes (what a drop can replace) get a class, so that they can grow to a finger-sized target (a language's hole is a literal that says `...`, not a kind of its own) */
-  // (remembered, not looked up: an element that CodeMirror took out of the page during the drag (a scroll, a collapse) is kept by the renderer and drawn again later, and must not come back marked)
+  // the holes that are marked (remembered, not looked up: an element that CodeMirror took out of the page during the drag (a scroll, a collapse) is kept by the renderer and drawn again later, and must not come back marked)
   const holeMarked = new Set<Element>();
+  /** while a finger drags: the holes (what a drop can replace) get a class, so that they can grow to a finger-sized target (a language's hole is a literal that says `...`, not a kind of its own) */
   function markHoles(on: boolean): void {
     if (!on) {
       for (const el of Array.from(dom.querySelectorAll(".blocks-hole")))
@@ -182,7 +182,7 @@ export function createDrag(host: DragHost) {
     }
   }
   /*
-   * Auto-scroll (ninth round; the old editor has none). While a drag is on, a pointer within 40 px of an edge of the editor's scroller moves it;
+   * Auto-scroll (the old editor has none). While a drag is on, a pointer within 40 px of an edge of the editor's scroller moves it;
    * after every frame the drop target under the pointer is found again, and what a drag marks on DOM that was made after it began (holes,
    * the dragged blocks) is marked again.
    */

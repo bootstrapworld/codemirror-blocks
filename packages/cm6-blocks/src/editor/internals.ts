@@ -14,9 +14,9 @@ import type { Messages } from "../feedback/messages";
 import type { BNode, Doc, Slot, TextChange } from "../model/types";
 
 export interface InternalOptions extends BlockEditorOptions {
-  /** lay a touched root over its old nodes (reconcile.ts); false rebuilds it whole, as before the fourth round (for measuring) */
+  /** lay a touched root over its old nodes (reconcile.ts); false rebuilds it whole (for measuring) */
   reconcile?: boolean;
-  /** inside a touched root, take old nodes over without building them where the change is not near (the fifth round); false builds the whole root and compares it (for measuring) */
+  /** inside a touched root, take old nodes over without building them where the change is not near; false builds the whole root and compares it (for measuring) */
   anchors?: boolean;
   /** edits after a document with no parse error: look for errors in the roots built again only, not in the whole tree after the change; false walks it (for measuring) */
   fastErrors?: boolean;
@@ -102,9 +102,9 @@ export interface LezerStats {
 
 /**
  * The editor. It can stand where an `EditorView` is expected (`state`, `dispatch`, `dom`, `focus`, `requestMeasure`, `coordsAtPos`, ...
- * are the view's: see view-surface.ts); `view` is the real `EditorView`.
+ * are the view's: see view-surface.ts); `view` is the real `EditorView`. This is the object as the editor's own parts and its tests see it: the
+ * public `BlockEditor` (api.ts) and what is not part of it.
  */
-/** the editor object as the editor's own parts and its tests see it: the public `BlockEditor` (api.ts) and what is not part of it */
 export interface EditorInternals extends BlockEditor {
   /** `focusNode` for a block that is drawn: nothing happens, and nothing scrolls, for one that CodeMirror has not drawn */
   focusDrawn(node: BNode): void;
@@ -258,7 +258,7 @@ export interface EditorInternals extends BlockEditor {
     target: { slot: Slot; index: number } | { blank: BNode }
   ): void;
   /**
-   * Paste over a block (the old editor's `ReplaceNodeTarget`, thirteenth round): the block and the comment that goes with it are replaced by the
+   * Paste over a block (the old editor's `ReplaceNodeTarget`): the block and the comment that goes with it are replaced by the
    * text(s), as ONE text change. Several texts (several blocks copied together) are joined as separate elements and need a list slot; a place that
    * takes one block throws. The first pasted block is focused. Returns it, if found.
    */

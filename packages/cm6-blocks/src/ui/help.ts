@@ -1,5 +1,5 @@
 /*
- * EXPERIMENT. The help dialog (Shift-Ctrl-/): the keys of `keys.ts` in a table, in a modal box next to the editor. Escape or the button
+ * The help dialog (Shift-Ctrl-/): the keys of `keys.ts` in a table, in a modal box next to the editor. Escape or the button
  * closes it and the focus goes back to where it was. The old editor's dialog is the same list ("Keyboard Shortcuts").
  */
 import type { UiWords } from "../feedback/messages";

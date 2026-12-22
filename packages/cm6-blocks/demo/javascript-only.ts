@@ -1,4 +1,4 @@
-// EXPERIMENT: an entry with only the JavaScript table.
+// An entry with only the JavaScript table.
 import { createBlockEditor } from "../src/editor/lezer-view";
 import {
   javascriptParser,

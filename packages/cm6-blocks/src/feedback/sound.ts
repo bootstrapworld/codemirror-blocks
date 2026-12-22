@@ -1,5 +1,5 @@
 /*
- * EXPERIMENT (eighth round). The sounds of the old editor: a short beep for "no" and a rising sound for "the search wrapped around".
+ * The sounds of the old editor: a short beep for "no" and a rising sound for "the search wrapped around".
  * The audio is the old package's two MP3 files, copied unchanged (assets/sounds, inlined as data URLs in sounds.ts by
  * scripts/inline-sounds.js, so no bundler rule for audio is needed). The old editor plays them with `new Audio(url)` and `play()`; so does the
  * default player here, with the same interruption rule (a sound that is still playing is not started again).

@@ -1,4 +1,4 @@
-// EXPERIMENT (thirteenth round, difference 11): a content hash of a node, computed only when asked.
+// A content hash of a node, computed only when asked.
 import type { BNode } from "./types";
 
 const cache = new WeakMap<BNode, { version: unknown; hash: number }>();

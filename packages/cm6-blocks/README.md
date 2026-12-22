@@ -57,7 +57,7 @@ CodeMirror's own style also works: `createBlockEditor({ parent, doc,
 extensions, parser, table })`. `ed.view` is the `EditorView`, and the editor
 forwards the usual `EditorView` members (`state`, `dispatch`, `focus`, ...).
 
-Options (`BlockEditorOptions` in `src/api.ts`, each documented there) include
+Options (`BlockEditorOptions` in `src/editor/api.ts`, each documented there) include
 `collapseAll`, `sounds`, `focusToolbar` (what Shift-Tab calls), and the
 error-report hooks `onReport`, `onError`, `reportRepo` and
 `watchUncaughtErrors`. When something throws, the editor shows a notice with a
@@ -66,7 +66,7 @@ open as a GitHub issue; nothing is sent by the editor itself.
 
 ### The editor's API
 
-The public API is `BlockEditor` and `BlockEditorOptions` in `src/api.ts`, and the
+The public API is `BlockEditor` and `BlockEditorOptions` in `src/editor/api.ts`, and the
 forwarded `EditorView` members. The object has more (`EditorInternals`), which is
 the editor's own and may change.
 
@@ -137,7 +137,7 @@ exported by `cmb6-scheme`, which `cmb6-wescheme` takes it from).
 
 Make it a package of its own (copy `packages/cmb6-python`), with a peer
 dependency on this one. You need a Lezer parser (an existing `@lezer/*` package, or one you generate
-with `@lezer/generator`) and a table (`BlockTable` in `src/lezer.ts`, with every
+with `@lezer/generator`) and a table (`BlockTable` in `src/language/lezer.ts`, with every
 field documented):
 
 - `nodes`: for each Lezer node type that is a block, a row with its `kind`, its
@@ -160,7 +160,7 @@ field documented):
   neighbour (JavaScript's `;`).
 - `messages` and `words`: what the editor says that is not in a row, in the
   language's own words (English when absent). `messages` is a `Partial<Messages>`
-  (`src/messages.ts`): functions for what has words of the program in it ("changed
+  (`src/feedback/messages.ts`): functions for what has words of the program in it ("changed
   x", the program summary, "UNDID: ...", the search announcements, the joiner
   `and`), and `phrases`, a dictionary from a fixed English sentence ("Nothing
   selected") to its translation; a sentence that is not in it is said in English, so
@@ -170,13 +170,13 @@ field documented):
   and the `explain` rule, and what it leaves out is the table's (English). The editor's
   `locale` option and `ed.setLocale(code)` choose one; `ed.locales()` lists them for a
   menu. The editor's own words are not the language's: they are an `EditorLocale` pack
-  (`editorLocales: { es: spanishEditor }`, `src/locales/es.ts`), good for every
+  (`editorLocales: { es: spanishEditor }`, `src/feedback/locales/es.ts`), good for every
   language, picked by the same code. Every locale is a named export of its own and the
   package is `sideEffects: false`, so a bundle carries only the ones it imports
   (`withLocales(table, { es })` adds a language's). `packages/cmb6-wescheme` exports
   `weschemeEs` (`src/spanish.ts`) and is the example.
 - `css`: the language's own stylesheet, injected with the core one
-  (`src/css/core.css`), under the class `blocks-lang-<lang>` that the editor
+  (`src/draw/css/core.css`), under the class `blocks-lang-<lang>` that the editor
   gets from `lang`.
 
 The Scheme, JavaScript and Python packages are complete examples; a quick way in

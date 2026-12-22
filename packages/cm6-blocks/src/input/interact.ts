@@ -1,5 +1,5 @@
 /*
- * EXPERIMENT. Keyboard and mouse for the Lezer editor. Every change is a plain
+ * Keyboard and mouse. Every change is a plain
  * text change made by the editor (insertText, removeNode, replaceText); nothing
  * here touches the tree. Keys, with a block focused:
  *   ArrowDown / ArrowUp   next / previous block in document order (pre-order)

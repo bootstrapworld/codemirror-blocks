@@ -1,5 +1,5 @@
 /*
- * EXPERIMENT (eighth round). Search, as the old editor has it (src/ui/Search.tsx and src/ui/searchers/ there), without React:
+ * Search, as the old editor has it (src/ui/Search.tsx and src/ui/searchers/ there), without React:
  *   F3, Ctrl-F or Cmd-F        the Search Settings dialog (what should PageUp and PageDown search for?): a tab "Search by string" (the text, and
  *                              three options: ignore case, exact match = a whole word, regex) and a tab "Search by block" (a list of the types of block in the program)
  *   Enter in the dialog        close it and go to the first match after the focused block;  Escape (or Close) closes it and goes nowhere

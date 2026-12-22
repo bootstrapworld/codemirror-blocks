@@ -1,4 +1,4 @@
-// EXPERIMENT: making nodes (the test reader of spec/support/wescheme makes them the same way).
+// The nodes of the tree: their one shape, and making them (the test reader of spec/support/wescheme makes them the same way).
 import type { BNode, Slot } from "./types";
 
 let idCounter = 0;
@@ -11,7 +11,7 @@ export function nextId(): number {
  * Stage 2d (doc/experiments/cm6-immutable-tree.md): where a ROOT of a published state starts is not in its nodes. A node of a published root
  * holds its offsets relative to the start of its root; the root's start is in the state (`Starts`), and `from` / `to` / `keywordTo` of the
  * node add it, in THE STATE THE VIEW HOLDS. A node that is not part of a published root (one being built, a private copy that a reconcile
- * works on, a made-up comment, a node of the older direct-tree editor) holds ABSOLUTE offsets and has no `ro`.
+ * works on, a made-up comment) holds ABSOLUTE offsets and has no `ro`.
  */
 export interface RootRef {
   readonly id: number;
@@ -43,10 +43,6 @@ function startOf(ref: RootRef): number {
   return (ref.v = w);
 }
 
-/**
- * The one shape of a node. `from`, `to` and `keywordTo` are accessors over `f`, `t`, `kt`: absolute while `ro` is null, relative to the
- * start of the root `ro` otherwise. Every other field is a plain field, as it was.
- */
 /** the top-level block a block is in (itself, for a root) */
 export function rootOf(n: BNode): BNode {
   let r = n;
@@ -54,6 +50,10 @@ export function rootOf(n: BNode): BNode {
   return r;
 }
 
+/**
+ * The one shape of a node. `from`, `to` and `keywordTo` are accessors over `f`, `t`, `kt`: absolute while `ro` is null, relative to the
+ * start of the root `ro` otherwise. Every other field is a plain field.
+ */
 export class BlockNode implements BNode {
   kind: string;
   f = 0;
