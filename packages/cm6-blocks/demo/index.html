@@ -87,9 +87,6 @@
         display: flex;
         flex-direction: column;
       }
-      .views > .Editor[hidden] {
-        display: none;
-      }
       .views > .Editor + .Editor {
         border-left: 1px solid #ccc;
       }
@@ -188,13 +185,7 @@
         </div>
       </div>
       <!-- (another editor on the same document, with a mode of its own: a change in one is made in the other, see shared-document.ts) -->
-      <div
-        class="Editor"
-        id="app2"
-        role="region"
-        aria-label="Second view"
-        hidden
-      >
+      <div id="app2" role="region" aria-label="Second view" hidden>
         <div class="codemirror-pane">
           <div id="editor2" class="editor-host"></div>
         </div>
