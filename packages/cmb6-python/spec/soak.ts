@@ -78,9 +78,18 @@ export const soak: SoakLanguage = {
     const expr = (d: number): string => {
       if (d <= 0 || rnd() < 0.3) return atom();
       const r = rnd();
+      // (a comment after a comma, now and then: what comes after it is on the next line)
       const args = (k: number) =>
-        Array.from({ length: k }, () => expr(d - 1)).join(", ");
-      if (r < 0.4) return `${pick(rnd, NAMES)}(${args(int(rnd, 0, 3))})`;
+        Array.from({ length: k }, () => expr(d - 1)).reduce(
+          (all, a, i) =>
+            i ? `${all},${rnd() < 0.05 ? " # c\n  " : " "}${a}` : a,
+          ""
+        );
+      if (r < 0.4) {
+        const star = rnd() < 0.1 ? `*${pick(rnd, NAMES)}` : "";
+        const list = args(int(rnd, 0, 3));
+        return `${pick(rnd, NAMES)}(${star}${star && list ? ", " : ""}${list})`;
+      }
       if (r < 0.58)
         return `${operand(d - 1)} ${pick(rnd, ["+", "-", "*", "<", "=="])} ${operand(d - 1)}`;
       if (r < 0.7) return `[${args(int(rnd, 0, 3))}]`;
@@ -90,10 +99,12 @@ export const soak: SoakLanguage = {
       return `lambda ${pick(rnd, NAMES)}: ${expr(d - 1)}`;
     };
     const type = (): string => pick(rnd, ["int", "str", "list[int]", '"T"']);
-    const param = (): string =>
+    // (a starred one has no default)
+    const param = (star = ""): string =>
+      star +
       pick(rnd, NAMES) +
       (rnd() < 0.3 ? `: ${type()}` : "") +
-      (rnd() < 0.2 ? `=${atom()}` : "");
+      (!star && rnd() < 0.2 ? `=${atom()}` : "");
     const block = (d: number, inFn: boolean): string[] =>
       Array.from({ length: int(rnd, 1, 3) }, () => stmt(d, inFn))
         .flat()
@@ -114,7 +125,7 @@ export const soak: SoakLanguage = {
         ];
       if (d > 0 && r < 0.35)
         return [
-          `def ${pick(rnd, NAMES)}(${param()}, ${param()}):`,
+          `def ${pick(rnd, NAMES)}(${param()}, ${param(rnd() < 0.2 ? "*" : "")})${rnd() < 0.2 ? ` -> ${type()}` : ""}:`,
           ...block(d - 1, true),
         ];
       if (inFn && r < 0.42) return [`return ${expr(2)}`];
