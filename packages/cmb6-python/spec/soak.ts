@@ -39,6 +39,7 @@ export const soak: SoakLanguage = {
     "if x:\n    f(1)\nelif y:\n    g()\nelse:\n    h()\n[1, 2]",
     '# a comment\ntotal = 0\nfor x in [1, 2, 3]:\n    total = total + x\nprint(total, "done")\n',
     "class A:\n    def m(self):\n        return 1\nA().m()\n",
+    "limit: int = 3\ndef f(a: int, b, c: str = 2, *d: int) -> str:\n    n: int\n    return a\nf(1, 2)\n",
     "",
   ],
   comment: "#",
@@ -88,6 +89,11 @@ export const soak: SoakLanguage = {
         return `${pick(rnd, NAMES)}.${pick(rnd, NAMES)}(${args(int(rnd, 0, 2))})`;
       return `lambda ${pick(rnd, NAMES)}: ${expr(d - 1)}`;
     };
+    const type = (): string => pick(rnd, ["int", "str", "list[int]", '"T"']);
+    const param = (): string =>
+      pick(rnd, NAMES) +
+      (rnd() < 0.3 ? `: ${type()}` : "") +
+      (rnd() < 0.2 ? `=${atom()}` : "");
     const block = (d: number, inFn: boolean): string[] =>
       Array.from({ length: int(rnd, 1, 3) }, () => stmt(d, inFn))
         .flat()
@@ -108,10 +114,15 @@ export const soak: SoakLanguage = {
         ];
       if (d > 0 && r < 0.35)
         return [
-          `def ${pick(rnd, NAMES)}(${pick(rnd, NAMES)}, ${pick(rnd, NAMES)}):`,
+          `def ${pick(rnd, NAMES)}(${param()}, ${param()}):`,
           ...block(d - 1, true),
         ];
       if (inFn && r < 0.42) return [`return ${expr(2)}`];
+      if (r < 0.45)
+        return [
+          `${pick(rnd, NAMES)}: ${type()}` +
+            (rnd() < 0.7 ? ` = ${expr(2)}` : ""),
+        ];
       if (r < 0.65) return [`${pick(rnd, NAMES)} = ${expr(3)}`];
       return [expr(3)];
     };

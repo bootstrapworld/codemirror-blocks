@@ -221,8 +221,9 @@ export interface BlockTable {
    * Lezer nodes that are not blocks themselves but hold a comma list of items some of which are written `name [: type] OP value`
    * with no node of their own (Python's `ParamList`: `final=False`, `a: int = 1`). Keyed by the Lezer node name: such an item is ONE
    * block of table row `row` (its parts tagged "PairName", "PairType" (what came from a `TypeDef`), "PairValue" for the slots to take).
+   * `typed` is the row of an item that has a type and no OP (`a: int`); without it the name and the type are two items of the list.
    */
-  pairs?: Record<string, { op: string; row: string }>;
+  pairs?: Record<string, { op: string; row: string; typed?: string }>;
   /** EXPERIMENTAL (may change after 1.0).
    * Lezer nodes that are not blocks themselves but hold runs of children that the grammar gives no node (the steps of a CSS `@keyframes`:
    * selectors and their braces). Keyed by the Lezer node name: the blocks up to and including a child named `end` are ONE block of table
@@ -584,10 +585,10 @@ export function lezerLanguage(
     flush();
   }
 
-  /** the candidates of a node whose comma items `name = value` are blocks of their own (see `BlockTable.pairs`) */
+  /** the candidates of a node whose comma items `name = value` (and `name: type`) are blocks of their own (see `BlockTable.pairs`) */
   function pairCands(
     n: SyntaxNode,
-    pr: { op: string; row: string },
+    pr: { op: string; row: string; typed?: string },
     path: string[],
     out: Cand[],
     text: string
@@ -596,59 +597,61 @@ export function lezerLanguage(
     collect(n, path, sub, text);
     const commas: number[] = [];
     const ops: number[] = [];
+    const types: number[] = [];
     for (let c = n.firstChild; c; c = c.nextSibling) {
       if (c.name === ",") commas.push(c.from);
       else if (c.name === pr.op) ops.push(c.from);
+      else if (c.name === "TypeDef") types.push(c.from);
     }
     const itemOf = (pos: number): number =>
       commas.filter((k) => k <= pos).length;
-    const isCom = (cd: Cand): boolean =>
-      table.nodes[cd.key]?.kind === "comment";
-    const withOp = new Set(ops.map(itemOf));
-    const done = new Set<number>();
-    for (const cd of sub) {
-      const it = itemOf(cd.node.from);
-      if (isCom(cd) || cd.key === "@error" || !withOp.has(it)) {
-        out.push(cd);
-        continue;
-      }
-      if (done.has(it)) continue;
-      done.add(it);
-      const op = ops.find((o) => itemOf(o) === it) as number;
+    /** a comment or a parse error: an item of the list by itself, never a part of a pair */
+    const apart = (cd: Cand): boolean =>
+      cd.key === "@error" || table.nodes[cd.key]?.kind === "comment";
+    /** the block of item `it`, its parts tagged for the slots; null: a lone `name =` with no value, or a stray part, is no pair */
+    const pairOf = (it: number): Cand | null => {
+      const op = ops.find((o) => itemOf(o) === it);
       const members = sub
-        .filter(
-          (k) => !isCom(k) && k.key !== "@error" && itemOf(k.node.from) === it
-        )
+        .filter((k) => !apart(k) && itemOf(k.node.from) === it)
         .map((k) => ({
           ...k,
           path: [
             ...k.path,
-            k.node.from > op
+            op !== undefined && k.node.from > op
               ? "PairValue"
               : k.path.includes("TypeDef")
                 ? "PairType"
                 : "PairName",
           ],
         }));
-      // (a lone `name =` with no value, or a stray part: not a pair, its parts stay as they are)
+      const has = (part: string): boolean =>
+        members.some((k) => k.path.includes(part));
+      const key = op === undefined ? pr.typed : pr.row;
       if (
-        members.length < 2 ||
-        !members.some((k) => k.path.includes("PairName")) ||
-        !members.some((k) => k.path.includes("PairValue"))
-      ) {
-        out.push(...sub.filter((k) => itemOf(k.node.from) === it));
-        continue;
-      }
-      out.push({
+        !key ||
+        !has("PairName") ||
+        !has(op === undefined ? "PairType" : "PairValue")
+      )
+        return null;
+      return {
         node: {
           from: members[0].node.from,
           to: members[members.length - 1].node.to,
           name: "Pair",
         } as unknown as SyntaxNode,
-        key: pr.row,
+        key,
         path: [...path, "Pair"],
         members,
-      });
+      };
+    };
+    const pairs = new Map(
+      [...ops, ...types].map(itemOf).map((it) => [it, pairOf(it)])
+    );
+    for (const cd of sub) {
+      const pair = pairs.get(itemOf(cd.node.from));
+      if (!pair || apart(cd)) out.push(cd);
+      // (the other parts are in the block that goes in at the first)
+      else if (cd.node === pair.members![0].node) out.push(pair);
     }
   }
 
