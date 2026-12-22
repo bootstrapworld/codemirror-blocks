@@ -11,7 +11,7 @@ import {
 } from "@bootstrapworld/cmb6-javascript";
 import { pythonParser, pythonTable } from "@bootstrapworld/cmb6-python";
 import { lezerLanguage, LezerLanguage } from "../src/language/lezer";
-import { insertChange, removeChange } from "../src/language/writing";
+import { insertChange, removeChanges } from "../src/language/writing";
 import { wescheme } from "./support/wescheme/wescheme";
 import { applyChanges } from "../src/feedback/activity";
 import { Renderer } from "../src/draw/render";
@@ -844,7 +844,7 @@ describe("editing through the tree", () => {
       expect(t1).toBe(afterInsert);
       const slot2 = slotOf(lang, t1, path);
       expect(slot2.nodes.length).toBe(slot.nodes.length + 1);
-      const t2 = apply(lang, t1, removeChange(slot2.nodes[0]));
+      const t2 = apply(lang, t1, removeChanges([slot2.nodes[0]], t1)[0]);
       expect(t2).toBe(afterRemove);
       expect(slotOf(lang, t2, path).nodes.length).toBe(slot.nodes.length);
     }
