@@ -89,6 +89,7 @@ export const luaTable: BlockTable = {
   lang: "lua",
   syntax: {
     pairs: { quotes: "\"'`" },
+    blockComment: ["--[[", "]]"],
     strings: "\"'`",
   },
   lineComment: "--",
@@ -138,7 +139,7 @@ export const luaTable: BlockTable = {
       keyword: "local",
       describe: "local ${names}[?value:, set to ${value}]",
       slots: [
-        list("names", ["DefName", "TypedName"]),
+        { ...list("names", ["DefName", "TypedName"]), required: true },
         list("value", "*", " = "),
       ],
     },
@@ -146,7 +147,10 @@ export const luaTable: BlockTable = {
       kind: "assign",
       label: "assignment",
       describe: "set ${targets} to ${value}",
-      slots: [list("targets", ["@before:="]), list("value", "*", " = ")],
+      slots: [
+        { ...list("targets", ["@before:="]), required: true },
+        { ...list("value", "*", " = "), required: true },
+      ],
     },
     CompoundAssignment: {
       kind: "assign",
@@ -245,9 +249,9 @@ export const luaTable: BlockTable = {
       keyword: "for",
       describe: "for ${names} in ${values}: ${body.describe}",
       slots: [
-        list("names", ["@before:in"]),
+        { ...list("names", ["@before:in"]), required: true },
         one("body", ["DoBlock"]),
-        list("values", "*", " in "),
+        { ...list("values", "*", " in "), required: true },
       ],
     },
     BreakStatement: leaf("jump", "break"),

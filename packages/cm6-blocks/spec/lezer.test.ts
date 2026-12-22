@@ -844,7 +844,11 @@ describe("editing through the tree", () => {
       expect(t1).toBe(afterInsert);
       const slot2 = slotOf(lang, t1, path);
       expect(slot2.nodes.length).toBe(slot.nodes.length + 1);
-      const t2 = apply(lang, t1, removeChanges([slot2.nodes[0]], t1)[0]);
+      const t2 = apply(
+        lang,
+        t1,
+        removeChanges([slot2.nodes[0]], t1, lang.table)[0]
+      );
       expect(t2).toBe(afterRemove);
       expect(slotOf(lang, t2, path).nodes.length).toBe(slot.nodes.length);
     }

@@ -112,7 +112,8 @@ export function createMovePlanner(host: MoveHost) {
       ...emptied.changes,
       ...removeChanges(
         listed.filter((n) => !emptied.blanked.has(n)),
-        host.text()
+        host.text(),
+        table
       ),
     ]);
   }

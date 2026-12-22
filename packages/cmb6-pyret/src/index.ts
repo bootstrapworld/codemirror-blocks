@@ -634,13 +634,13 @@ export const pyretTable: BlockTable = {
       [
         one("source", ["#0"]),
         { ...list("using", ["Binding", "TupleBinding"]), before: " using " },
-        { ...list("fields", "*"), before: ": " },
+        { ...list("fields", "*"), before: ": ", keepSign: true },
       ]
     ),
     TableExtend: keyed("table", "extend", "extend", "extend ${source}", [
       one("source", ["#0"]),
       { ...list("using", ["Binding", "TupleBinding"]), before: " using " },
-      { ...list("fields", ["ExtendField"]), before: ": " },
+      { ...list("fields", ["ExtendField"]), before: ": ", keepSign: true },
     ]),
     ExtendField: {
       kind: "field",

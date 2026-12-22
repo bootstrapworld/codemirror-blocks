@@ -4,6 +4,7 @@
  * them, a move that re-indented the blank lines inside a string, shrink with no block focused, and moves next to a string that never closes.
  */
 import { removeChanges } from "../src/language/writing";
+import { javascriptTable } from "@bootstrapworld/cmb6-javascript";
 import { make, text } from "./helpers";
 import { walk } from "../src/model/doc";
 import type { BNode } from "../src/model/types";
@@ -28,7 +29,7 @@ test("removing a block, the comment after it and the block after that (one run a
   const src = '64;\nwhile (x) {\n  1;\n}\n// note\ny("s1");\n';
   const ed = make("javascript", src);
   const [, w, c, y] = ed.roots() as BNode[];
-  const cs = removeChanges([w, c, y], src);
+  const cs = removeChanges([w, c, y], src, javascriptTable);
   expect(cs.some((x) => x.from === w.from && x.to >= y.to - 1)).toBe(true);
 });
 
