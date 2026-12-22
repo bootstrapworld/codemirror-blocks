@@ -1,72 +1,28 @@
 /*
- * The editor's tree state: the CodeMirror state field that holds the blocks of each state (`LState`), the incremental reparse that makes
- * the next one (`advance`), and the lookups of nodes, parents, slots and comments in the state the view holds.
+ * The editor's tree state: the CodeMirror state field that holds the blocks of each state (`LState`; advance.ts makes the next one after an
+ * edit), and the lookups of nodes, parents, slots and comments in the state the view holds.
  */
 import { StateField, Transaction } from "@codemirror/state";
 import { Decoration, EditorView } from "@codemirror/view";
 import { TreeFragment } from "@lezer/common";
 import type { Parser } from "@lezer/common";
-import { createAnchors } from "./anchors";
+import { createAdvance } from "./advance";
+import type { AdvanceHost } from "./advance";
 import { walk } from "./doc";
-import { editOf, oldRootsOf } from "./edit";
-import { checkErrors, errorsOf } from "./edit-errors";
+import { errorsOf } from "./edit-errors";
 import { IdMap } from "./persistent-index";
-import {
-  BlockTable,
-  LezerLanguage,
-  keyOfNode,
-  hasError,
-} from "../language/lezer";
+import { BlockTable, LezerLanguage } from "../language/lezer";
 import { Renderer } from "../draw/render";
 import { RootWidget } from "../draw/root-widget";
 import { createComments } from "../editor/comments";
-import { BlockNode, nextId, relativize } from "./node";
+import { BlockNode, drawn, isTop, nextId, relativize } from "./node";
 import type { RootRef, StartHolder } from "./node";
-import { parseEdit } from "./parse-edit";
-import type { ParseEnv } from "./parse-edit";
 import { Starts } from "./persistent-starts";
-import { Bail, compatible, reconcile, ReconcileEnv } from "./reconcile";
 import type { LState } from "./state";
 import type { BNode, Doc, Slot } from "./types";
 import type { InternalOptions, LezerStats } from "../editor/internals";
 import { allowStale, staleAllowed, staleStart, watchStale } from "./stale";
 
-/** a root of a state (a node with no parent that is no program and no made-up comment): its parent and slot are the state's program node and its slot, which `parentOf` / `slotOf` give */
-export const isTop = (n: BNode): boolean =>
-  !n.parent && n.id >= 0 && n.kind !== "program";
-export const drawn = (n: BNode): boolean =>
-  n.kind !== "error" &&
-  !((n as BlockNode).t === (n as BlockNode).f && isTop(n));
-export const widgetNode = (d: Decoration): BNode =>
-  (d.spec.widget as RootWidget).node;
-export const count = (n: BNode): number => {
-  let c = 0;
-  walk(n, () => c++);
-  return c;
-};
-/** every node of `n` that is not inside an anchor, and the anchors met */
-export function walkFresh(
-  n: BNode,
-  isAnchor: (m: BNode) => boolean,
-  f: (m: BNode) => void,
-  met?: (a: BNode) => void
-): void {
-  f(n);
-  for (const sl of n.slots)
-    for (const c of sl.nodes) {
-      if (isAnchor(c)) met?.(c);
-      else walkFresh(c, isAnchor, f, met);
-    }
-}
-/** set every node's parent and slot link right again (after a failed reconcile moved some of them into the old tree) */
-export function relink(n: BNode): void {
-  for (const sl of n.slots)
-    for (const c of sl.nodes) {
-      c.parent = n;
-      c.slot = sl;
-      relink(c);
-    }
-}
 /** what the tree state reads from the editor */
 export interface TreeHost {
   options: InternalOptions;
@@ -375,6 +331,11 @@ export function createTreeState(host: TreeHost) {
     return Object.freeze(roots) as BNode[];
   };
 
+  const publish: AdvanceHost["publish"] = (roots, fresh, length) => {
+    for (const r of fresh) relativize(r, r.from, holder);
+    const frozen = freezeRoots(roots);
+    return { roots: frozen, prog: mkProg(frozen, length), stamp: ++stamps };
+  };
   const field = StateField.define<LState>({
     create(state) {
       const s = state.doc.toString();
@@ -386,15 +347,11 @@ export function createTreeState(host: TreeHost) {
         roots.filter(drawn).map((r) => decoFor(r).range(r.from, r.to)),
         true
       );
-      for (const r of roots) relativize(r, r.from, holder);
-      const frozen = freezeRoots(roots);
       return (created = {
-        prog: mkProg(frozen, s.length),
+        ...publish(roots, roots, s.length),
         starts,
-        stamp: ++stamps,
         tree,
         fragments: TreeFragment.addTree(tree),
-        roots: frozen,
         errs: errorsOf(table, tree),
         patches: null,
         ranks: IdMap.empty.batch((b) => {
@@ -416,305 +373,22 @@ export function createTreeState(host: TreeHost) {
       return advance(v, tr, tr.newDoc.toString());
     },
   });
-  /**
-   * The state after `tr`, a pure function of `v` and `tr` (`v` is not always the state the view holds: a test or a filter makes a state from
-   * an old one). The old roots' positions are read from `v` by rank (`fromAt`, `oldFrom`); the new roots are in no state yet: they hold
-   * absolute offsets until the end, where they are made relative to their starts. Nothing here reads the editor's held state.
-   */
+  const nextState = createAdvance({
+    options,
+    parser,
+    table,
+    language,
+    renderer,
+    stats,
+    decoFor,
+    publish,
+  });
   function advance(v: LState, tr: Transaction, s: string): LState {
     advancing++;
     try {
-      return advanceIn(v, tr, s);
+      return nextState(v, tr, s);
     } finally {
       advancing--;
-    }
-  }
-  const parseEnv: ParseEnv = {
-    parser,
-    table,
-    freshBelow: options.freshParseBelow ?? 10_000,
-    stats,
-  };
-  function advanceIn(v: LState, tr: Transaction, s: string): LState {
-    const e = editOf(v, tr, s);
-    const { fromOf: oldFrom, toOf: oldTo } = e;
-    {
-      stats.reparses++;
-      // The page is patched for what changed, but not here: a transaction that is made and dropped (a filter, a test) must leave the page
-      // as it is. The patches are kept with the new state and made once the view has taken it (`patchPage`, a plugin).
-      const ops: (() => void)[] = [];
-      let progSlot: Slot | null = null;
-      const { tree, fragments } = parseEdit(parseEnv, e);
-      const parsed = performance.now();
-
-      const old = oldRootsOf(e);
-      const errors = checkErrors(
-        table,
-        options.fastErrors !== false,
-        e,
-        old,
-        tree
-      );
-      const anchors = createAnchors(
-        {
-          table,
-          stats,
-          use: options.reconcile !== false && options.anchors !== false,
-        },
-        e,
-        old,
-        tree,
-        errors
-      );
-      // The new roots. An old one is kept as it is (the new state SHARES it) where the tree can only say of it what the old tree did
-      const kept = new Set<BNode>();
-      const unchanged = (from: number, to: number): BNode | null => {
-        const o = old.at(from);
-        return !o ||
-          o.touched ||
-          o.to !== to ||
-          errors.inDoubt(from, to) ||
-          errors.errorBefore(from, to) ||
-          hasError(o.node)
-          ? null
-          : o.node;
-      };
-      const keepIf = (n: BNode | null, same: boolean): BNode | null => {
-        if (!n || !same) return null;
-        kept.add(n);
-        return n;
-      };
-      const roots = language.fromTree(
-        tree,
-        s,
-        (from, to, key) => {
-          const n = unchanged(from, to);
-          return keepIf(n, !!n && keyOfNode(n) === key);
-        },
-        anchors.enter,
-        anchors.inner,
-        // (with no error in the tree, a root that is kept is not even read)
-        options.skipRoots === false || errors.errs.length > 0
-          ? undefined
-          : (from, to) => {
-              const n = unchanged(from, to);
-              return keepIf(n, n?.kind !== "error");
-            }
-      );
-      const errs = errors.clean
-        ? roots
-            .filter((r) => !kept.has(r))
-            .flatMap((r) => errorsOf(table, tree, r.from, r.to))
-        : errors.errs;
-      // touched roots: the old nodes are kept as far as they are the same (reconcile.ts)
-      const env: ReconcileEnv = {
-        anchored: anchors.has,
-        // (the patch reads the list as it was when the change was made: the later changes of the same list are made after it)
-        apply: (c) => {
-          const slot = c.slot;
-          const as: Slot = { ...slot, nodes: slot.nodes.slice() };
-          ops.push(() => renderer.apply({ ...c, slot: as }));
-        },
-        refresh: (n) => ops.push(() => renderer.refresh(n)),
-        added: (n) =>
-          walkFresh(
-            n,
-            anchors.has,
-            () => {
-              stats.nodesRebuilt++;
-            },
-            () => {
-              throw new Bail(); // an anchor inside a node that is new here: it cannot also be where it was
-            }
-          ),
-        removed: (n) => {
-          let hit = false;
-          walk(n, (m) => {
-            if (anchors.has(m)) hit = true;
-          });
-          if (hit) {
-            ops.push(() => renderer.forget(n));
-            throw new Bail(); // an anchor inside a node that leaves
-          }
-        },
-      };
-      /** the old roots that new ones were laid over, and their copies, which are in the new state */
-      const reconciled = new Map<BNode, BNode>();
-      for (let i = 0; i < roots.length; i++) {
-        const r = roots[i];
-        if (kept.has(r)) continue;
-        const o = old.at(r.from);
-        if (
-          options.reconcile === false ||
-          !o ||
-          reconciled.has(o.node) ||
-          o.node.kind === "error" ||
-          r.kind === "error" ||
-          !compatible(o.node, r)
-        )
-          continue;
-        let fresh = 0;
-        walkFresh(r, anchors.has, () => fresh++);
-        stats.nodesCompared += fresh;
-        const target = anchors.copyOf(o.node);
-        const mark = ops.length;
-        try {
-          reconcile(target, r, env);
-        } catch (e) {
-          if (!(e instanceof Bail)) throw e;
-          // an anchor could not be placed: the old root is dropped, the new one (anchors and all) is used as it is
-          stats.anchorBails++;
-          relink(r);
-          // (the patches made so far were for the copy, which is dropped with the old root: the root's elements go with it, below)
-          ops.length = mark;
-          continue;
-        }
-        reconciled.set(o.node, target);
-        roots[i] = target;
-        stats.rootsReconciled++;
-      }
-      const dropped = v.roots.filter((r) => !kept.has(r) && !reconciled.has(r));
-      for (const r of dropped) ops.push(() => renderer.forget(r));
-      const fresh: BNode[] = [];
-      const placed = new Set(reconciled.values());
-      for (let i = 0; i < roots.length; i++) {
-        const r = roots[i];
-        if (kept.has(r)) {
-          // (a kept root is SHARED, whether it is before the change or after it: its offsets are relative to its start, which the new state's
-          // `starts` has)
-          stats.rootsKept++;
-        } else if (!placed.has(r)) {
-          fresh.push(r);
-          const c = count(r);
-          stats.rootsRebuilt++;
-          stats.nodesRebuilt += c;
-          if (c > stats.maxRootNodes) stats.maxRootNodes = c;
-        }
-      }
-      if (dropped.length || fresh.length)
-        ops.push(() => renderer.renumberSlot(progSlot as Slot));
-
-      let decos = v.decos.map(tr.changes);
-      // (the widgets are looked up by the id of their root: a root that was copied is the same block)
-      const drop = new Set(dropped.filter(drawn).map((r) => r.id));
-      const add = fresh
-        .filter(drawn)
-        .map((r) => decoFor(r).range(r.from, r.to));
-      let lo = Infinity;
-      let hi = -Infinity;
-      for (const r of dropped) {
-        if (!drop.has(r.id)) continue;
-        lo = Math.min(lo, tr.changes.mapPos(oldFrom(r), -1));
-        hi = Math.max(hi, tr.changes.mapPos(oldTo(r), 1));
-      }
-      // a reconciled root keeps its widget, unless its range is no longer what the mapped decoration has
-      for (const [o, r] of reconciled) {
-        const from0 = oldFrom(o);
-        const to0 = oldTo(o);
-        // (two or more separate changes inside one widget: CodeMirror's tiles for the lines after it come out the wrong length, so the
-        // widget is set again then: a block moved into a block that is next to it, and the lines after them were not drawn)
-        let inside = 0;
-        tr.changes.iterChangedRanges((a, b) => {
-          if (a >= from0 && b <= to0) inside++;
-        });
-        if (
-          !drawn(r) ||
-          (inside < 2 &&
-            tr.changes.mapPos(from0, 1) === r.from &&
-            tr.changes.mapPos(to0, -1) === r.to)
-        )
-          continue;
-        drop.add(r.id);
-        add.push(decoFor(r).range(r.from, r.to));
-        lo = Math.min(lo, tr.changes.mapPos(from0, -1));
-        hi = Math.max(hi, tr.changes.mapPos(to0, 1), r.to);
-      }
-      if (drop.size || add.length) {
-        decos = decos.update({
-          add,
-          sort: true,
-          filter: drop.size
-            ? (_f, _t, d) => !drop.has(widgetNode(d).id)
-            : undefined,
-          filterFrom: drop.size ? lo : undefined,
-          filterTo: drop.size ? hi : undefined,
-        });
-      }
-      // The id index: the ids of the old roots that are gone or were read again come out (those that still point at them), the ids of the new
-      // and read-again roots go in. A root that was kept or only copied keeps all its ids and costs nothing here.
-      const ids = v.ids.batch((b) => {
-        const out = (r: BNode): void =>
-          walk(r, (n) => {
-            if (b.get(n.id) === r.id) {
-              b.delete(n.id);
-              stats.indexDeletes++;
-            }
-          });
-        for (const r of dropped) out(r);
-        for (const r of reconciled.keys()) out(r);
-        const into = (r: BNode): void =>
-          walk(r, (n) => {
-            b.set(n.id, r.id);
-            stats.indexSets++;
-          });
-        for (const r of fresh) into(r);
-        for (const r of placed) into(r);
-      });
-      // where each root is: only the roots that are not where they were (after an edit inside a root: none; after a root was added or
-      // removed: those after it)
-      const gone = new Set(dropped.map((r) => r.id));
-      const ranks = v.ranks.batch((b) => {
-        for (const id of gone) b.delete(id);
-        for (let i = 0; i < roots.length; i++)
-          if (v.roots[i]?.id !== roots[i].id || gone.has(roots[i].id)) {
-            b.set(roots[i].id, i);
-            stats.indexSets++;
-          }
-      });
-      // Where the roots start. The roots that are the same objects at the same places at the start and at the end of the list keep their entries;
-      // what is between (and the first root of the end, whose distance from the one before it changed) is worked out and spliced in. A kept root's
-      // new start is its old one mapped through the change (read in the state the view still holds: the old one); any other root is still in
-      // absolute offsets here, and is made relative below.
-      const old0 = v.roots;
-      const lim = Math.min(old0.length, roots.length);
-      let pre = 0;
-      while (pre < lim && old0[pre] === roots[pre]) pre++;
-      let suf = 0;
-      while (
-        suf < lim - pre &&
-        old0[old0.length - 1 - suf] === roots[roots.length - 1 - suf]
-      )
-        suf++;
-      const newEnd = roots.length - suf + (suf > 0 ? 1 : 0);
-      const oldEnd = old0.length - suf + (suf > 0 ? 1 : 0);
-      const advs: number[] = [];
-      let prevStart = pre > 0 ? v.starts.startOf(pre - 1) : 0;
-      for (let i = pre; i < newEnd; i++) {
-        const r = roots[i];
-        const st = kept.has(r) ? tr.changes.mapPos(oldFrom(r), 1) : r.from;
-        advs.push(st - prevStart);
-        prevStart = st;
-      }
-      const starts = v.starts.splice(pre, oldEnd - pre, advs);
-      for (const r of fresh) relativize(r, r.from, holder);
-      for (const r of placed) relativize(r, r.from, holder);
-      stats.restMs += performance.now() - parsed;
-      const frozen = freezeRoots(roots);
-      const prog = mkProg(frozen, s.length);
-      progSlot = prog.slots[0];
-      return {
-        prog,
-        starts,
-        stamp: ++stamps,
-        ranks,
-        ids,
-        tree,
-        fragments: TreeFragment.addTree(tree, fragments),
-        roots: frozen,
-        decos,
-        errs,
-        patches: ops.length ? { ops, prev: v.patches } : v.patches,
-      };
     }
   }
   return {
