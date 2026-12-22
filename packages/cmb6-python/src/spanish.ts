@@ -28,8 +28,14 @@ export const pythonEs: Locale = {
     BinaryExpression: L("operación", "${left} ${rest.spaced}"),
     UnaryExpression: L("operación unaria", "${op} ${value}"),
     AssignStatement: L("asignación", "asignar ${value} a ${target}"),
+    TypedAssignment: L(
+      "asignación",
+      "asignar ${value} a ${target}, de tipo ${annotation}"
+    ),
+    Declaration: L("declaración", "declarar ${target}, de tipo ${annotation}"),
     UpdateStatement: L("actualización", "${target} ${op} ${value}"),
     DefaultParam: L("parámetro por defecto", "${name} igual a ${value}"),
+    TypedParam: L("parámetro", "parámetro ${name}, de tipo ${annotation}"),
     PassStatement: L("pass"),
     BreakStatement: L("break"),
     ContinueStatement: L("continue"),

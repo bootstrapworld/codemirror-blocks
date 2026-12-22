@@ -61,6 +61,26 @@ export const pythonTable: BlockTable = {
         { ...list("value", ["@after:AssignOp"]), before: " = " },
       ],
     },
+    // `x: int = 5` and `x: int` are AssignStatements to the grammar (see `kindOf`): a plain `x = 5` has no empty place for a type in it
+    TypedAssignment: {
+      kind: "assign",
+      label: "assignment",
+      describe: "set ${target}, of type ${annotation}, to ${value}",
+      slots: [
+        { ...list("target", ["@before:TypeDef"]), required: true },
+        { ...list("annotation", ["TypeDef"]), before: ": " },
+        { ...list("value", ["@after:AssignOp"]), before: " = " },
+      ],
+    },
+    Declaration: {
+      kind: "declare",
+      label: "declaration",
+      describe: "declare ${target}, of type ${annotation}",
+      slots: [
+        { ...list("target", ["@before:TypeDef"]), required: true },
+        { ...list("annotation", ["TypeDef"]), before: ": " },
+      ],
+    },
     UpdateStatement: {
       kind: "assign",
       label: "update",
@@ -79,6 +99,15 @@ export const pythonTable: BlockTable = {
         one("name", ["PairName"]),
         { ...list("annotation", ["PairType"]), before: ": " },
         { ...list("value", ["PairValue"]), before: "=" },
+      ],
+    },
+    TypedParam: {
+      kind: "parameter",
+      label: "parameter",
+      describe: "parameter ${name}, of type ${annotation}",
+      slots: [
+        one("name", ["PairName"]),
+        { ...list("annotation", ["PairType"]), before: ": " },
       ],
     },
     PassStatement: leaf("statement", "pass"),
@@ -378,7 +407,9 @@ export const pythonTable: BlockTable = {
       slots: [list("elements", "*")],
     },
   },
-  pairs: { ParamList: { op: "AssignOp", row: "DefaultParam" } },
+  pairs: {
+    ParamList: { op: "AssignOp", row: "DefaultParam", typed: "TypedParam" },
+  },
   lineComment: "#",
   separators: {
     args: ", ",
@@ -406,7 +437,11 @@ export const pythonTable: BlockTable = {
                 : "Index"
               : n.name === "YieldStatement" && n.getChild("from")
                 ? "YieldFrom"
-                : undefined,
+                : n.name === "AssignStatement" && n.getChild("TypeDef")
+                  ? n.getChild("AssignOp")
+                    ? "TypedAssignment"
+                    : "Declaration"
+                  : undefined,
   separatorFor: (slot, text) => {
     const line = lineSeparator()(slot, text);
     if (line !== undefined) return line;
