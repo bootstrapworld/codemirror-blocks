@@ -4,7 +4,8 @@ jobs:
   e2e:
     name: Playwright (Chromium and WebKit)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # (the tests take 12 to 13 minutes; installing the browsers has taken up to 18 when the package downloads are slow)
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
 
