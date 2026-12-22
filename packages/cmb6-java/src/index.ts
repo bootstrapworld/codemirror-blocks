@@ -60,12 +60,12 @@ const MODS = "[?modifiers:${modifiers} ]";
 const stmts = (
   kind: string,
   label: string,
-  one: string,
-  many: string
+  singular: string,
+  plural: string
 ): BlockRow => ({
   kind,
   label,
-  describe: `\${body.length|${one}|${many}}`,
+  describe: `\${body.length|${singular}|${plural}}`,
   slots: [list("body", "*")],
 });
 

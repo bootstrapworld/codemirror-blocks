@@ -556,9 +556,9 @@ export function lezerLanguage(
         const members: Cand[] = [];
         collect(c, [], members, text);
         c = c.nextSibling;
-        const node = { from, to: c.to, name: "Through" };
+        const through = { from, to: c.to, name: "Through" };
         out.push({
-          node: node as unknown as SyntaxNode,
+          node: through as unknown as SyntaxNode,
           key,
           path: [...path, key],
           members,
@@ -841,8 +841,9 @@ export function lezerLanguage(
     }
     if (row.modifiers) {
       const ms: string[] = [];
-      for (let c = n.firstChild; c; c = c.nextSibling)
-        if (row.modifiers.includes(c.name)) ms.push(text.slice(c.from, c.to));
+      for (let part = n.firstChild; part; part = part.nextSibling)
+        if (row.modifiers.includes(part.name))
+          ms.push(text.slice(part.from, part.to));
       if (ms.length) extra.modifier = ms.join(" ");
     }
     if (row.brackets) extra.brackets = text[n.from] === "[" ? "[]" : "()";
@@ -881,9 +882,9 @@ export function lezerLanguage(
       const toks: SyntaxNode[] = [];
       const inner = g.within ? n.getChild(g.within) : null;
       const after = g.after ? n.getChild(g.after) : null;
-      for (let c = (inner ?? n).firstChild; c; c = c.nextSibling)
-        if (g.tokens ? g.tokens.includes(c.name) : c.name === g.sep)
-          toks.push(c);
+      for (let part = (inner ?? n).firstChild; part; part = part.nextSibling)
+        if (g.tokens ? g.tokens.includes(part.name) : part.name === g.sep)
+          toks.push(part);
       if (g.tokens) for (const t of toks) groups.push({ tok: t, members: [] });
       else groups.push({ members: [] });
       for (const cd of cands) {

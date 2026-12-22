@@ -175,11 +175,11 @@ export function createSearch(
             : (c) => (forward ? c.key >= at : c.key < at);
     else if (block) {
       const order = new Map(all().map((x, i) => [x.node, i]));
-      const at = order.get(focus) ?? -1;
+      const here = order.get(focus) ?? -1;
       after = (c) =>
         forward
-          ? (order.get(c.node) ?? -1) > at
-          : (order.get(c.node) ?? -1) < at;
+          ? (order.get(c.node) ?? -1) > here
+          : (order.get(c.node) ?? -1) < here;
     } else after = (c) => (forward ? c.key > focus.from : c.key < focus.from);
     const ok = (c: { node: BNode }) => c.node !== focus;
     const pickFirst = (cs: { node: BNode; key: number }[]) =>

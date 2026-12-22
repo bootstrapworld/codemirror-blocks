@@ -220,8 +220,10 @@ function functionOf(
 function madeWith(n: SyntaxNode): boolean {
   if (!/^(CompoundStatement|CaseStatement)$/.test(n.parent?.name ?? ""))
     return false;
-  const list = n.getChild("FunctionDeclarator")?.getChild("ParameterList");
-  const params = list?.getChildren("ParameterDeclaration") ?? [];
+  const inParentheses = n
+    .getChild("FunctionDeclarator")
+    ?.getChild("ParameterList");
+  const params = inParentheses?.getChildren("ParameterDeclaration") ?? [];
   return (
     params.length > 0 &&
     params.every(

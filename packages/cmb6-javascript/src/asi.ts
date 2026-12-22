@@ -56,9 +56,9 @@ export function asiChanges(
       // (a `//` comment on the line is not the end of the statement: the `;` goes before it)
       const ls = out.lastIndexOf("\n", p) + 1;
       const line = out.slice(ls, p + 1);
-      const at = lineCommentAt(line);
-      if (at < 0) break;
-      p = ls + at - 1;
+      const comment = lineCommentAt(line);
+      if (comment < 0) break;
+      p = ls + comment - 1;
     }
     if (!out.slice(p + 1, q).includes("\n")) return;
     if (/[;{},([:=+\-*/%&|<>?!.^~]/.test(out[p])) return;
