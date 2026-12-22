@@ -22,7 +22,9 @@ npm run build -w @bootstrapworld/cm6-blocks   # minified bundles in demo/
 
 The demo (`demo/demo.ts`, `demo/index.html`) has a language picker (every
 language of `spec/languages.ts`), the mode button (text, structured, blocks), a toolbar of
-templates to drag into the program, and a help dialog (Shift-Ctrl-/).
+templates to drag into the program, and a help dialog (Shift-Ctrl-/). "Second
+view" (or `?second` in the address) opens another editor on the same document,
+with a mode of its own; `demo/shared-document.ts` shows how a page links two.
 `demo/scheme-only.ts`, `javascript-only.ts` and `python-only.ts` are entries
 for one language, to measure what a single-language build weighs.
 
