@@ -2,9 +2,9 @@
  * The editor's tree state: the CodeMirror state field that holds the blocks of each state (`LState`), the incremental reparse that makes
  * the next one (`advance`), and the lookups of nodes, parents, slots and comments in the state the view holds.
  */
-import { ChangeDesc, StateField, Transaction } from "@codemirror/state";
-import { Decoration, DecorationSet, EditorView } from "@codemirror/view";
-import { Tree, TreeFragment } from "@lezer/common";
+import { StateField, Transaction } from "@codemirror/state";
+import { Decoration, EditorView } from "@codemirror/view";
+import { TreeFragment } from "@lezer/common";
 import type { Parser, SyntaxNode } from "@lezer/common";
 import { walk } from "./doc";
 import { IdMap } from "./persistent-index";
@@ -22,189 +22,15 @@ import { RootWidget } from "../draw/root-widget";
 import { createComments } from "../editor/comments";
 import { BlockNode, nextId, relativize } from "./node";
 import type { RootRef, StartHolder } from "./node";
+import { errorsOf, parseEdit } from "./parse-edit";
+import type { ChangedRange, ParseEnv } from "./parse-edit";
 import { Starts } from "./persistent-starts";
 import { Bail, compatible, reconcile, ReconcileEnv } from "./reconcile";
+import { rootPlaces } from "./state";
+import type { LState } from "./state";
 import type { BNode, Doc, Slot } from "./types";
 import type { InternalOptions, LezerStats } from "../editor/internals";
 import { allowStale, staleAllowed, staleStart, watchStale } from "./stale";
-
-export interface LState {
-  tree: Tree;
-  fragments: readonly TreeFragment[];
-  roots: BNode[];
-  decos: DecorationSet;
-  /** where the Lezer error nodes of the tree are, [from, to] (sorted by from) */
-  errs: [number, number][];
-  /** what is to be done to the page for the edits that made this state (and those before it that the page does not have yet), newest first */
-  patches: PatchList | null;
-  /** node id -> id of the root that holds it (persistent: shared with the state before, changed for the roots that an edit rebuilds) */
-  ids: IdMap;
-  /** root id -> where the root is in `roots` (persistent: changed for the roots that move, which is all those after a root that was added or removed) */
-  ranks: IdMap;
-  /** where each root starts (persistent: an edit changes the entries of the roots it touches and the one after them; the roots after that are shared as they are) */
-  starts: Starts;
-  /** a number that is this state's alone (a root's cached start says which state it was read for) */
-  stamp: number;
-  /** the program node OF THIS STATE: its one slot holds this state's roots (frozen with them), its range is the text of this state. Stage 2c */
-  prog: BNode;
-}
-export interface PatchList {
-  ops: (() => void)[];
-  prev: PatchList | null;
-}
-const errorsOf = (
-  table: BlockTable,
-  tree: Tree,
-  from = 0
-): [number, number][] => {
-  const out: [number, number][] = [];
-  tree.iterate({
-    from,
-    enter: (n) => {
-      if (isDamage(table, n)) out.push([n.from, n.to]);
-    },
-  });
-  return out;
-};
-
-/**
- * Whether the text has anything that is not blank between the top-level nodes of `tree` (before the first, between two, after the last):
- * a tree with no error covers all of the text that is not blank, so something is then missing from it (a fault of an incremental parse)
- */
-const lostText = (tree: Tree, text: string): boolean => {
-  const c = tree.cursor();
-  let at = 0;
-  const gap = (to: number): boolean => to > at && /\S/.test(text.slice(at, to));
-  if (c.firstChild()) {
-    do {
-      if (gap(c.from)) return true;
-      at = Math.max(at, c.to);
-    } while (c.nextSibling());
-  }
-  return gap(text.length);
-};
-
-/**
- * Whether the top-level nodes of `a` that end by `limit` are the top-level nodes of `b` at the same places (the same type, the same range):
- * the text before a change reads as it did, unless the incremental parse that made `b` went wrong
- */
-const sameBefore = (a: Tree, b: Tree, limit: number): boolean => {
-  const x = a.cursor();
-  if (!x.firstChild()) return true;
-  const y = b.cursor();
-  if (!y.firstChild()) return x.to > limit;
-  for (;;) {
-    if (x.to > limit) return true;
-    if (x.type !== y.type || x.from !== y.from || x.to !== y.to) return false;
-    if (!x.nextSibling()) return true;
-    if (!y.nextSibling()) return false;
-  }
-};
-
-/**
- * Whether the top-level nodes of `b` that start after the change (`toB`) are those of `a` that started after it (`toA`), moved by the change
- * (`map`): the same types, the same ranges. The text after a change reads as it did unless the change reaches into it (an unclosed bracket,
- * a changed indentation: then a fresh parse says how) or the incremental parse that made `b` went wrong
- */
-const sameAfter = (
-  a: Tree,
-  b: Tree,
-  toA: number,
-  toB: number,
-  map: ChangeDesc
-): boolean => {
-  const x = a.cursor();
-  const y = b.cursor();
-  let hx = x.childAfter(toA);
-  let hy = y.childAfter(toB);
-  while (hx && x.from <= toA) hx = x.nextSibling();
-  while (hy && y.from <= toB) hy = y.nextSibling();
-  while (hx && hy) {
-    if (
-      x.type !== y.type ||
-      y.from !== map.mapPos(x.from, 1) ||
-      y.to !== map.mapPos(x.to, -1)
-    )
-      return false;
-    hx = x.nextSibling();
-    hy = y.nextSibling();
-  }
-  return !hx && !hy;
-};
-
-/**
- * Whether a node around an edit (the node at each end of it and the nodes that hold it, but not the top node) has a child outside its own
- * range: a tree that cannot be, which Lezer's incremental parse makes when it reuses a token that an edit inside a comment changed the
- * extent of (`null` with an unclosed `/* open` typed in it, then an edit in that comment: the comment holds the identifier before it). A
- * fresh parse of the same text has the comment inside the identifier, as the other places where one sits. The cost is the children of the
- * few nodes that hold the edit, not the document
- */
-const malformedAround = (
-  tree: Tree,
-  changes: { fromB: number; toB: number }[]
-): boolean => {
-  for (const c of changes) {
-    for (const [pos, side] of [
-      [c.fromB, -1],
-      [c.fromB, 1],
-      [c.toB, -1],
-      [c.toB, 1],
-    ] as const) {
-      for (let n = tree.resolveInner(pos, side); n.parent; n = n.parent) {
-        for (let k = n.firstChild; k; k = k.nextSibling)
-          if (k.from < n.from || k.to > n.to) return true;
-      }
-    }
-  }
-  return false;
-};
-
-/**
- * Whether the top-level nodes around a change (the one before it, and the one that holds its end or comes after it) are other than a fresh
- * parse of just that stretch of text makes of them (`parse`): the types and ranges of ALL the nodes that lie in it, nested ones too (when one statement holds the stretch, its top level is the same whatever Lezer did inside it). Lezer reuses a node that ends
- * before the change though what follows it reaches it: a `function f() ` with no body, then a long comment, then a `{...}` pasted after the
- * comment is the body of a fresh parse and a separate block in the incremental one (the node's lookahead does not see past the comment). The
- * cost is a parse of the two statements and what is between them (and of the change), not of the document
- */
-const differsAround = (
-  tree: Tree,
-  text: string,
-  changes: { fromB: number; toB: number }[],
-  parse: (text: string) => Tree
-): boolean => {
-  for (const c of changes) {
-    const x = tree.cursor();
-    // (the node before the change, not the comments that come between it and the change)
-    let from = c.fromB;
-    if (x.childBefore(c.fromB)) {
-      while (/comment/i.test(x.name) && x.prevSibling());
-      from = x.from;
-    }
-    const y = tree.cursor();
-    const to = y.childAfter(c.toB) ? y.to : text.length;
-    if (to < from) continue;
-    const w = parse(text.slice(from, to)).cursor();
-    const z = tree.cursor();
-    let hz = z.childAfter(from);
-    while (hz && z.from < from) hz = z.nextSibling();
-    // every node of the stretch, not only the top-level ones: a statement that holds the whole stretch (one huge `({...` with a long
-    // comment in it) has the same top-level node however Lezer placed the comments and the nodes inside it
-    let hw = w.firstChild();
-    while (hw) {
-      if (
-        !hz ||
-        z.type !== w.type ||
-        z.from !== w.from + from ||
-        z.to !== w.to + from
-      )
-        return true;
-      hw = w.next();
-      hz = z.next();
-    }
-    if (hz && z.from < to) return true;
-  }
-  return false;
-};
 
 /** a root of a state (a node with no parent that is no program and no made-up comment): its parent and slot are the state's program node and its slot, which `parentOf` / `slotOf` give */
 export const isTop = (n: BNode): boolean =>
@@ -612,105 +438,33 @@ export function createTreeState(host: TreeHost) {
       advancing--;
     }
   }
+  const parseEnv: ParseEnv = {
+    parser,
+    table,
+    freshBelow: options.freshParseBelow ?? 10_000,
+    stats,
+  };
   function advanceIn(v: LState, tr: Transaction, s: string): LState {
-    // (the positions of the OLD roots are read from `v` by their rank: nothing here depends on which state the view holds)
-    const old = v.roots as BlockNode[];
-    // (a start is a walk of the persistent sums, O(log n): the binary searches over the roots ask the same ones again and again)
-    const startAt: number[] = new Array<number>(old.length);
-    const sAt = (i: number): number =>
-      startAt[i] ?? (startAt[i] = v.starts.startOf(i));
-    const fromAt = (i: number): number => sAt(i) + old[i].f;
-    const toAt = (i: number): number => sAt(i) + old[i].t;
-    const rankV = (r: BNode): number => v.ranks.get(r.id) as number;
-    const oldFrom = (r: BNode): number => fromAt(rankV(r));
-    const oldTo = (r: BNode): number => toAt(rankV(r));
+    const places = rootPlaces(v);
+    const { fromAt, toAt, fromOf: oldFrom, toOf: oldTo } = places;
     {
       stats.reparses++;
       // The page is patched for what changed, but not here: a transaction that is made and dropped (a filter, a test) must leave the page
       // as it is. The patches are kept with the new state and made once the view has taken it (`patchPage`, a plugin).
       const ops: (() => void)[] = [];
       let progSlot: Slot | null = null;
-      const cr: { fromA: number; toA: number; fromB: number; toB: number }[] =
-        [];
+      const cr: ChangedRange[] = [];
       tr.changes.iterChangedRanges((fromA, toA, fromB, toB) =>
         cr.push({ fromA, toA, fromB, toB })
       );
-      // (a small document is read from nothing, so the incremental parse's divergences cannot happen; its fresh tree still gives the fragments
-      // for the edit that takes the document past the threshold, and with no fragments the guards below are skipped)
-      const scratch = s.length < (options.freshParseBelow ?? 10_000);
-      if (scratch) stats.freshParses++;
-      let frags = scratch ? [] : TreeFragment.applyChanges(v.fragments, cr);
-      const tp = performance.now();
-      let tree = parser.parse(s, frags);
-      // (a tree that had an error and now has none: Lezer's incremental parse can keep the structure that the recovery gave to the text after
-      // the error, and the text that is now right reads differently from a fresh parse (a Python body that goes on past its dedent). It is
-      // read again from nothing: one parse, only in the edit that mends the text)
-      if (!scratch && v.errs.length) {
-        let bad = false;
-        tree.iterate({
-          enter: (n) => {
-            if (isDamage(table, n)) bad = true;
-            return !bad;
-          },
-        });
-        if (!bad) {
-          frags = [];
-          tree = parser.parse(s);
-        }
-      }
-      // (Lezer's incremental parse can also lose blocks: after an edit inside a long comment that follows other statements, the tree has the
-      // comment and what is after it, and nothing of the statements before it, though there is no error. Text that no top-level node covers
-      // is the sign; the cost of being wrong is one more parse)
-      if (frags.length && lostText(tree, s)) {
-        frags = [];
-        tree = parser.parse(s);
-      }
-      // (and it can read statements BEFORE the change differently, with no error: a Python body that goes on over the statements after it
-      // when an edit at the end of the document is undone. The top-level nodes that end before the roots next to the change are what they
-      // were, or the parse is read again from nothing: one more parse, the same as when the text is lost)
-      if (frags.length && cr.length) {
-        let first = Infinity;
-        for (const c of cr) first = Math.min(first, c.fromA);
-        let lo = 0;
-        let hi = v.roots.length;
-        while (lo < hi) {
-          const m = (lo + hi) >> 1;
-          if (toAt(m) >= first) hi = m;
-          else lo = m + 1;
-        }
-        if (lo > 1 && !sameBefore(v.tree, tree, fromAt(lo - 1))) {
-          frags = [];
-          tree = parser.parse(s);
-        }
-      }
-      // (and the statements AFTER the change: Lezer can reuse one of them with a body that it keeps from before, over what is now there,
-      // after an edit far above it. The top-level nodes after the change are those of the old tree moved by it, or the parse is read again
-      // from nothing: the same cost, and a real change of what follows (an unclosed bracket) is read the same way)
-      if (frags.length && cr.length) {
-        const last = cr[cr.length - 1];
-        if (!sameAfter(v.tree, tree, last.toA, last.toB, tr.changes.desc)) {
-          frags = [];
-          tree = parser.parse(s);
-        }
-      }
-      // (and a node around the change can come out malformed: a child that is not inside it, after an edit inside a comment. One more
-      // parse, only for a tree that cannot be right)
-      if (frags.length && cr.length && malformedAround(tree, cr)) {
-        frags = [];
-        tree = parser.parse(s);
-      }
-      // (and the nodes around the change read as a fresh parse of that stretch alone reads them: one parse of the two nodes and what is
-      // between them, and of the whole text only when they differ)
-      if (
-        frags.length &&
-        cr.length &&
-        differsAround(tree, s, cr, (t) => parser.parse(t))
-      ) {
-        frags = [];
-        tree = parser.parse(s);
-      }
-      const tq = performance.now();
-      stats.parseMs += tq - tp;
+      const { tree, fragments } = parseEdit(parseEnv, {
+        v,
+        places,
+        tr,
+        changes: cr,
+        s,
+      });
+      const parsed = performance.now();
 
       // Old roots, where they now are. A root is only kept if no change is in it or in its
       // neighbours: error recovery and the layout rules (Python's indentation, JS's automatic
@@ -1260,7 +1014,7 @@ export function createTreeState(host: TreeHost) {
       const starts = v.starts.splice(pre, oldEnd - pre, advs);
       for (const r of fresh) relativize(r, r.from, holder);
       for (const r of placed) relativize(r, r.from, holder);
-      stats.restMs += performance.now() - tq;
+      stats.restMs += performance.now() - parsed;
       const frozen = freezeRoots(roots);
       const prog = mkProg(frozen, s.length);
       progSlot = prog.slots[0];
@@ -1271,7 +1025,7 @@ export function createTreeState(host: TreeHost) {
         ranks,
         ids,
         tree,
-        fragments: TreeFragment.addTree(tree, frags),
+        fragments: TreeFragment.addTree(tree, fragments),
         roots: frozen,
         decos,
         errs,

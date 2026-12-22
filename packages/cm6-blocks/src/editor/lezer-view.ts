@@ -75,14 +75,8 @@ import { createHeights } from "../draw/heights";
 export type { HeightStats } from "../draw/heights";
 /** the classes a drag puts on the editor (interact.ts): kept when CodeMirror writes its class attribute again */
 const DRAG_CLASSES = ["blocks-dragging", "blocks-touch-drag"];
-import {
-  createTreeState,
-  drawn,
-  isTop,
-  widgetNode,
-  type LState,
-  type PatchList,
-} from "../model/tree-state";
+import { createTreeState, drawn, isTop, widgetNode } from "../model/tree-state";
+import type { LState, PatchList } from "../model/state";
 import { allowStale, supersede } from "../model/stale";
 export { allowStale, staleReads } from "../model/stale";
 import { createChanges } from "../model/changes";
