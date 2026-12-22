@@ -22,6 +22,7 @@
     "src",
     "spec",
     "demo",
-    "e2e"
+    "e2e",
+    "scripts"
   ]
 }
