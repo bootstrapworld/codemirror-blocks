@@ -34,14 +34,13 @@ import {
   defaultKeymap,
   history,
   historyKeymap,
-  invertedEffects,
   isolateHistory,
 } from "@codemirror/commands";
 import type { SyntaxNode } from "@lezer/common";
 import { walk } from "../model/doc";
 import { aliveIds, idStateFields, setSelection } from "./id-state";
 import { foldSync } from "./fold-sync";
-import { createPlaces, type PathStep, type Step } from "./places";
+import { createPlaces, type Step } from "./places";
 import {
   atomicLock,
   LOCKED,
@@ -80,6 +79,7 @@ export { allowStale, staleReads } from "../model/stale";
 import { createChanges } from "../model/changes";
 import { createMovePlanner } from "../model/move-plan";
 import { createFocusGuard, type FocusGuard } from "../input/focus-guard";
+import { createFocusHistory } from "../input/focus-history";
 import { createAnnouncer, describeChange } from "../feedback/announce";
 import { publicCopy } from "./public-api";
 import { attachInteraction } from "../input/interact";
@@ -511,8 +511,6 @@ export function createBlockEditor(
   const {
     placeSteps,
     resolvePlace,
-    pathOf,
-    resolvePath,
     alive,
     isDrawn,
     hiddenByFold,
@@ -623,90 +621,14 @@ export function createBlockEditor(
     view.contentDOM.focus({ preventScroll: true });
   }
 
-  /**
-   * Focus and history. The old editor stores with each history item the block that had focus before the edit and the one that had it after
-   * (`actionFocus`, `commitChanges.ts`); an undo focuses the first, a redo the second (`focusAfterUndoOrRedo`). Here CodeMirror's own history
-   * keeps it: an edit's inverse carries an effect that holds the path of the focused block (`invertedEffects`), so the undo transaction brings
-   * the focus the edit started from, and the redo item made from it the focus the undo started from (what the edit left). No stacks of ours
-   * to keep in step: the history merges, drops and clears the effects with its items. A block is stored as a path (slot name and index at
-   * each level from the program), which means the same block in the same text, whatever the objects are by then.
-   */
-  /** the focus around one edit: where it was before (an undo goes back to it) and, once the page settles, where the edit left it (a redo) */
-  interface FocusCell {
-    seq: number;
-    before: PathStep[] | null;
-    after: PathStep[] | null;
-  }
-  const focusCellEffect = StateEffect.define<FocusCell>();
-  let cellSeq = 0;
-  let pendingCells: FocusCell[] = [];
-  function focusedPath(): PathStep[] | null {
-    const active = view.dom.ownerDocument.activeElement;
-    const node =
-      active && view.contentDOM.contains(active)
-        ? renderer.nodeOf(active)
-        : null;
-    return node ? pathOf(node) : null;
-  }
-  /** the next key or touch, or a microtask after the edit, settles which block the edit left focused: read it then, not while the edit is going */
-  function settleHistoryFocus(): void {
-    if (!pendingCells.length) return;
-    const at = focusedPath();
-    for (const c of pendingCells) c.after = at;
-    pendingCells = [];
-  }
-  /**
-   * An edit's inverse holds a cell with the focus the edit started from (the page's focus, read while the edit is being made: the DOM is
-   * not drawn yet); the undo transaction carries it, and the redo item made from that one carries the same cell.
-   */
-  const focusInHistory = invertedEffects.of((tr) => {
-    if (!tr.docChanged || !view || gone) return [];
-    if (tr.isUserEvent("undo") || tr.isUserEvent("redo"))
-      return tr.effects
-        .filter((e) => e.is(focusCellEffect))
-        .map((e) => focusCellEffect.of(e.value));
-    const cell: FocusCell = {
-      seq: ++cellSeq,
-      before: focusedPath(),
-      after: null,
-    };
-    pendingCells.push(cell);
-    return [focusCellEffect.of(cell)];
+  const focusHistory = createFocusHistory({
+    renderer,
+    places,
+    view: () => view,
+    gone: () => gone,
+    isBlockMode,
+    restored: () => void stats.focusRestores++,
   });
-  /**
-   * The path an undo or redo transaction goes to, or undefined: an undo the "before" of the first edit of the item, a redo the "after" of
-   * the last (a run of typing that CodeMirror merges into one item keeps the first "before" and the last "after").
-   */
-  function historyTarget(
-    trs: readonly Transaction[]
-  ): PathStep[] | null | undefined {
-    let target: PathStep[] | null | undefined;
-    for (const t of trs) {
-      const undo = t.isUserEvent("undo");
-      if (!t.docChanged || !(undo || t.isUserEvent("redo"))) continue;
-      let pick: FocusCell | null = null;
-      for (const e of t.effects)
-        if (e.is(focusCellEffect)) {
-          const c = e.value;
-          if (!pick || (undo ? c.seq < pick.seq : c.seq > pick.seq)) pick = c;
-        }
-      if (pick) target = undo ? pick.before : pick.after;
-    }
-    return target;
-  }
-  /** an undo or redo puts focus on the block its history item remembers (when it is in the new text); false when there is none to go to */
-  function focusFromHistory(path: PathStep[] | null | undefined): boolean {
-    if (!path || gone || !isBlockMode()) return false;
-    const found = resolvePath(path);
-    const target = found && nearestDrawn(found);
-    if (!target || target.kind === "program") return false;
-    const el = renderer.element(target);
-    if (view.dom.ownerDocument.activeElement !== el) {
-      stats.focusRestores++;
-      el.focus();
-    }
-    return true;
-  }
 
   /** an edit that puts focus where it wants (a removal) holds the generic restore back, so that focus does not visit the parent on the way */
   let holdFocus = false;
@@ -1945,7 +1867,7 @@ export function createBlockEditor(
   /** what the block editor needs of a state, beside the page's own extensions (`userComp`) */
   const ownExtensions = (): Extension[] => [
     historyComp.of(history()),
-    focusInHistory,
+    focusHistory.extension,
     editGuardFilter(
       (s) => lstate(structuredHost.whole as EditorInternals, s).errs.length
     ),
@@ -1999,7 +1921,7 @@ export function createBlockEditor(
         return;
       }
       for (const t of trs) recorder.transaction(t);
-      if (trs.some((t) => t.docChanged)) settleHistoryFocus();
+      if (trs.some((t) => t.docChanged)) focusHistory.settle();
       const snap = trs.some((t) => t.docChanged) ? takeSnapshot() : null;
       const before = v.state;
       // (a comment that has the focus may come to go with a block, and is then hidden: the focus goes to that block)
@@ -2019,8 +1941,8 @@ export function createBlockEditor(
           ),
           userEvent: "select.undo",
         });
-      const histTarget = historyTarget(trs);
-      if (pendingCells.length) queueMicrotask(settleHistoryFocus);
+      const histTarget = focusHistory.targetOf(trs);
+      focusHistory.settleSoon();
       // what undo and redo say they undid or redid: the words of the edit ("changed 22"), kept in two stacks in step with the history
       if (isBlockMode())
         for (const t of trs) {
@@ -2055,7 +1977,7 @@ export function createBlockEditor(
           });
         renderer.setSelectedMany(add, true);
       }
-      if (!focusFromHistory(histTarget)) restoreFocus(snap, trs);
+      if (!focusHistory.focus(histTarget)) restoreFocus(snap, trs);
       keepFocusInEditor(snap);
       // undo and redo scroll to the old selection (the top, for block edits): show what changed instead
       const last = trs.find(
@@ -2070,7 +1992,7 @@ export function createBlockEditor(
           v.dispatch({
             effects: EditorView.scrollIntoView(at, { y: "nearest" }),
           });
-          if (!focusFromHistory(histTarget)) restoreFocus(snap, trs);
+          if (!focusHistory.focus(histTarget)) restoreFocus(snap, trs);
         }
       }
     },
@@ -2146,7 +2068,7 @@ export function createBlockEditor(
   );
   // the next key or touch of the pointer settles which block an edit left focused (a redo goes back to it)
   for (const type of ["keydown", "pointerdown", "mousedown", "touchstart"])
-    listen(view.dom, type, settleHistoryFocus as EventListener, true);
+    listen(view.dom, type, focusHistory.settle, true);
   // the API entry points that change something are logged as actions of their own when called by a page or a test (inside a key or a mouse
   // handler they are part of that action)
   /**
