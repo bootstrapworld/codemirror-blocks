@@ -186,15 +186,16 @@ export function createBlockEditor(
 ): EditorInternals;
 export function createBlockEditor(config: InternalOptions): EditorInternals;
 export function createBlockEditor(
-  a: HTMLElement | InternalOptions,
-  b?: string,
-  c?: InternalOptions
+  parentOrConfig: HTMLElement | InternalOptions,
+  givenText?: string,
+  givenOptions?: InternalOptions
 ): EditorInternals {
-  const options = (typeof b === "string" ? c : a) as InternalOptions;
+  const inParts = typeof givenText === "string";
+  const options = (inParts ? givenOptions : parentOrConfig) as InternalOptions;
   const parent =
-    (typeof b === "string" ? (a as HTMLElement) : options.parent) ??
+    (inParts ? (parentOrConfig as HTMLElement) : options.parent) ??
     document.createElement("div");
-  const text = typeof b === "string" ? b : String(options.doc ?? "");
+  const text = inParts ? givenText : String(options.doc ?? "");
   const { parser } = options;
   const baseTable = options.table;
   const localeList = localesOf(baseTable, options.editorLocales);
