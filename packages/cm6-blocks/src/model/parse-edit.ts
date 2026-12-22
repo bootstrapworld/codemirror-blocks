@@ -3,33 +3,14 @@
  * parse of the same text from nothing gives. `misread` looks for the signs of that, each a way it was seen to go wrong, and the text is then
  * read again from nothing.
  */
-import type { ChangeDesc, Transaction } from "@codemirror/state";
+import type { ChangeDesc } from "@codemirror/state";
 import { Tree, TreeFragment } from "@lezer/common";
 import type { Parser } from "@lezer/common";
 import type { LezerStats } from "../editor/internals";
-import { BlockTable, isDamage } from "../language/lezer";
+import type { BlockTable } from "../language/lezer";
+import type { ChangedRange, Edit } from "./edit";
+import { hasDamage } from "./edit-errors";
 import { firstIndex } from "./first-index";
-import type { LState, RootPlaces, Span } from "./state";
-
-/** one changed range of an edit: where it was in the old text (A) and where it is in the new one (B) */
-export interface ChangedRange {
-  fromA: number;
-  toA: number;
-  fromB: number;
-  toB: number;
-}
-
-/** where the damage in `tree` is, from `from` on: [from, to], sorted by from */
-export const errorsOf = (table: BlockTable, tree: Tree, from = 0): Span[] => {
-  const out: Span[] = [];
-  tree.iterate({
-    from,
-    enter: (n) => {
-      if (isDamage(table, n)) out.push([n.from, n.to]);
-    },
-  });
-  return out;
-};
 
 /**
  * Whether the text has anything that is not blank between the top-level nodes of `tree` (before the first, between two, after the last):
@@ -170,18 +151,6 @@ const differsAround = (
   return false;
 };
 
-/** Has `tree` no damage at all? */
-const isClean = (table: BlockTable, tree: Tree): boolean => {
-  let bad = false;
-  tree.iterate({
-    enter: (n) => {
-      if (isDamage(table, n)) bad = true;
-      return !bad;
-    },
-  });
-  return !bad;
-};
-
 /** what the parse reads from the editor */
 export interface ParseEnv {
   parser: Parser;
@@ -191,35 +160,23 @@ export interface ParseEnv {
   stats: LezerStats;
 }
 
-/** an edit that a new state is made for */
-export interface Edit {
-  /** the state before it, and where that state's roots are in its text */
-  v: LState;
-  places: RootPlaces;
-  tr: Transaction;
-  changes: readonly ChangedRange[];
-  /** the text after it */
-  s: string;
-}
-
 /**
  * Whether `tree`, parsed incrementally from the old state's, shows a sign that a parse of the text from nothing would read it otherwise.
  * Being wrong costs one more parse. The cheaper signs come first.
  */
 function misread(env: ParseEnv, e: Edit, tree: Tree): boolean {
-  const { v, places, tr, changes, s } = e;
+  const { v, tr, changes, s } = e;
   // A tree that had an error and now has none: Lezer's incremental parse can keep the structure that the recovery gave to the text after the
   // error, and the text that is now right reads differently from a fresh parse (a Python body that goes on past its dedent).
-  if (v.errs.length && isClean(env.table, tree)) return true;
+  if (v.errs.length && !hasDamage(env.table, tree)) return true;
   // Lost blocks: after an edit inside a long comment that follows other statements, the tree has the comment and what is after it, and
   // nothing of the statements before it, though there is no error. Text that no top-level node covers is the sign.
   if (lostText(tree, s)) return true;
   // Statements BEFORE the change read differently, with no error: a Python body that goes on over the statements after it when an edit at the
   // end of the document is undone. The top-level nodes that end before the roots next to the change should be what they were.
-  const first = Math.min(...changes.map((c) => c.fromA));
-  const near = firstIndex(v.roots.length, (i) => places.toAt(i) >= first);
-  if (near > 1 && !sameBefore(v.tree, tree, places.fromAt(near - 1)))
-    return true;
+  const { fromA } = changes[0];
+  const near = firstIndex(v.roots.length, (i) => e.toAt(i) >= fromA);
+  if (near > 1 && !sameBefore(v.tree, tree, e.fromAt(near - 1))) return true;
   // Statements AFTER the change: Lezer can reuse one of them with a body that it keeps from before, over what is now there, after an edit far
   // above it. The top-level nodes after the change should be those of the old tree moved by it. (A real change of what follows, an unclosed
   // bracket, is read again too.)

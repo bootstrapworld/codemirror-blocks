@@ -5,8 +5,10 @@
 import { StateField, Transaction } from "@codemirror/state";
 import { Decoration, EditorView } from "@codemirror/view";
 import { TreeFragment } from "@lezer/common";
-import type { Parser, SyntaxNode } from "@lezer/common";
+import type { Parser } from "@lezer/common";
 import { walk } from "./doc";
+import { editOf, oldRootsOf } from "./edit";
+import { checkErrors, errorsOf } from "./edit-errors";
 import { firstIndex } from "./first-index";
 import { IdMap } from "./persistent-index";
 import {
@@ -23,11 +25,10 @@ import { RootWidget } from "../draw/root-widget";
 import { createComments } from "../editor/comments";
 import { BlockNode, nextId, relativize } from "./node";
 import type { RootRef, StartHolder } from "./node";
-import { errorsOf, parseEdit } from "./parse-edit";
-import type { ChangedRange, ParseEnv } from "./parse-edit";
+import { parseEdit } from "./parse-edit";
+import type { ParseEnv } from "./parse-edit";
 import { Starts } from "./persistent-starts";
 import { Bail, compatible, reconcile, ReconcileEnv } from "./reconcile";
-import { rootPlaces } from "./state";
 import type { LState } from "./state";
 import type { BNode, Doc, Slot } from "./types";
 import type { InternalOptions, LezerStats } from "../editor/internals";
@@ -446,202 +447,25 @@ export function createTreeState(host: TreeHost) {
     stats,
   };
   function advanceIn(v: LState, tr: Transaction, s: string): LState {
-    const places = rootPlaces(v);
-    const { fromAt, toAt, fromOf: oldFrom, toOf: oldTo } = places;
+    const e = editOf(v, tr, s);
+    const { fromOf: oldFrom, toOf: oldTo } = e;
     {
       stats.reparses++;
       // The page is patched for what changed, but not here: a transaction that is made and dropped (a filter, a test) must leave the page
       // as it is. The patches are kept with the new state and made once the view has taken it (`patchPage`, a plugin).
       const ops: (() => void)[] = [];
       let progSlot: Slot | null = null;
-      const cr: ChangedRange[] = [];
-      tr.changes.iterChangedRanges((fromA, toA, fromB, toB) =>
-        cr.push({ fromA, toA, fromB, toB })
-      );
-      const { tree, fragments } = parseEdit(parseEnv, {
-        v,
-        places,
-        tr,
-        changes: cr,
-        s,
-      });
+      const { tree, fragments } = parseEdit(parseEnv, e);
       const parsed = performance.now();
 
-      // Old roots, where they now are. A root is only kept if no change is in it or in its
-      // neighbours: error recovery and the layout rules (Python's indentation, JS's automatic
-      // semicolons) let text after a root, or before it, change what is inside it.
-      const rs = v.roots;
-      const affected = new Set<number>();
-      for (const c of cr) {
-        const first = firstIndex(rs.length, (i) => toAt(i) >= c.fromA);
-        const after = firstIndex(rs.length, (i) => fromAt(i) > c.toA);
-        for (
-          let k = Math.max(0, first - 1);
-          k <= Math.min(rs.length - 1, after);
-          k++
-        )
-          affected.add(k);
-      }
-      // The old root at a new position, looked up when asked (not for all of them: that was a pass over every root of the document, with two
-      // mapPos each, for each edit). The new position is mapped back, the root found by binary search, and the answer checked the other way round.
-      type Old = {
-        node: BNode;
-        to: number;
-        touched: boolean;
-        from0: number;
-        to0: number;
-      };
-      const inv = tr.changes.desc.invertedDesc;
-      const found = new Map<number, Old | undefined>();
-      const old = {
-        get(nf: number): Old | undefined {
-          if (found.has(nf)) return found.get(nf);
-          const p = inv.mapPos(nf, 1);
-          const k = firstIndex(rs.length, (i) => fromAt(i) >= p);
-          let o: Old | undefined;
-          const r = rs[k];
-          if (r && fromAt(k) === p) {
-            const from = tr.changes.mapPos(fromAt(k), 1);
-            const to = tr.changes.mapPos(toAt(k), -1);
-            if (from === nf && to > from)
-              o = {
-                node: r,
-                to,
-                touched: affected.has(k),
-                from0: fromAt(k),
-                to0: toAt(k),
-              };
-          }
-          found.set(nf, o);
-          return o;
-        },
-      };
-      // Context: a change can alter how UNCHANGED text after it reads without touching it (an unclosed
-      // bracket makes the newlines after it mean nothing; a dedent moves a line out of a body). That
-      // always changes the error nodes after the change (found by the fuzzer on a larger program). So: if
-      // the error nodes beyond the last root the change touched are not the old ones (moved by the
-      // change), no root between the first change and the last error node is kept without being compared.
-      // A document that has errors but whose errors the change leaves alone keeps its fast path.
-      let firstChange = s.length;
-      let firstChangeA = s.length;
-      for (const c of cr) {
-        firstChange = Math.min(firstChange, c.fromB);
-        firstChangeA = Math.min(firstChangeA, c.fromA);
-      }
-      // A document with no Lezer error before the change: the errors of the new tree are found in the roots that are built again (the others are
-      // the old ones, which had none), instead of walking the whole tree after the change; a change that makes errors in roots it does not touch
-      // is not seen by this (the slow path below sees it; the fuzzers compare with a fresh parse).
-      let lastError = -1;
-      let lastAffected = -1;
-      affected.forEach((k) => (lastAffected = Math.max(lastAffected, k)));
-      // (an error that the change makes in the roots it touches can make the parser read the text after them differently, with no change
-      // there: zero-width error nodes where it recovers. The touched part of the new tree is looked at, which is small; no error in it, and
-      // none before: the rest is the old text read the same)
-      const touchedErr = (): boolean => {
-        let lo = firstChange;
-        let hi = 0;
-        for (const c of cr) hi = Math.max(hi, c.toB);
-        for (const k of affected) {
-          lo = Math.min(lo, tr.changes.mapPos(fromAt(k), 1));
-          hi = Math.max(hi, tr.changes.mapPos(toAt(k), -1));
-        }
-        // (the top-level node of the new tree that ends the touched part can be longer than the roots that were: an unclosed `(` makes the
-        // parser read on over the roots after it, to where it recovers, with a zero-width error at the start of the next statement. The
-        // touched part goes to the end of that node, and to the start of the one after it)
-        let end: SyntaxNode | null = tree.resolve(hi, -1);
-        while (end && end.parent && end.parent.parent) end = end.parent;
-        if (end && end.parent) {
-          hi = Math.max(hi, end.to);
-          const next = end.nextSibling;
-          if (next) hi = Math.max(hi, next.from);
-        }
-        let found = false;
-        // (one more at each end: a recovery node of no width at the end of the touched part, `(` + a comment + the recovery, is not inside it)
-        tree.iterate({
-          from: Math.max(0, lo - 1),
-          to: hi + 1,
-          enter: (n) => {
-            if (isDamage(table, n)) found = true;
-            return !found;
-          },
-        });
-        return found;
-      };
-      const noErrs =
-        options.fastErrors !== false && v.errs.length === 0 && !touchedErr();
-      let errs: [number, number][] = [];
-      if (!noErrs) {
-        const merged = new Map<string, [number, number]>();
-        // (all of the new tree's: an incremental parse can make an error before the first change, made by the text after it, in a root that no
-        // change touches; that root is then not kept)
-        for (const e of errorsOf(table, tree)) merged.set(e[0] + ":" + e[1], e);
-        errs = [...merged.values()].sort((x, y) => x[0] - y[0] || x[1] - y[1]);
-        const oldB = lastAffected >= 0 ? toAt(lastAffected) : firstChangeA;
-        const newB = tr.changes.mapPos(oldB, 1);
-        const oldBeyond = v.errs
-          .filter((e) => e[0] >= oldB)
-          .map((e) => [
-            tr.changes.mapPos(e[0], 1),
-            tr.changes.mapPos(e[1], -1),
-          ]);
-        const newBeyond = errs.filter((e) => e[0] >= newB);
-        const sameErrors =
-          oldBeyond.length === newBeyond.length &&
-          oldBeyond.every(
-            (e, i) => e[0] === newBeyond[i][0] && e[1] === newBeyond[i][1]
-          );
-        // (the roots between two touched ones, which a change in the first can make read differently: their errors, old and new)
-        let sameInside = true;
-        for (let k = 0; k < rs.length && sameInside; k++) {
-          if (affected.has(k) || toAt(k) < firstChangeA || k > lastAffected)
-            continue;
-          const a0 = tr.changes.mapPos(fromAt(k), 1);
-          const b0 = tr.changes.mapPos(toAt(k), -1);
-          const was = v.errs
-            .filter((e) => e[0] >= fromAt(k) && e[1] <= toAt(k))
-            .map((e) => [
-              tr.changes.mapPos(e[0], 1),
-              tr.changes.mapPos(e[1], -1),
-            ]);
-          const now = errs.filter((e) => e[0] >= a0 && e[1] <= b0);
-          sameInside =
-            was.length === now.length &&
-            was.every((e, i) => e[0] === now[i][0] && e[1] === now[i][1]);
-        }
-        // (an error in the touched part, old or new, even where the same ones are left beyond it: how the parser recovers can be read another way
-        // in the roots after it with no error of theirs moved, `[]` as an array or as a pattern)
-        const nearError =
-          errs.some((e) => e[0] <= newB && e[1] >= firstChange) ||
-          v.errs.some((e) => e[0] <= oldB && e[1] >= firstChangeA);
-        lastError =
-          sameErrors && sameInside && !nearError
-            ? -1
-            : errs.reduce((m, e) => Math.max(m, e[1]), -1);
-        // (the text is mended: a broken text can make the parser read a statement anywhere in it another way with no error inside it, a Rust
-        // `if x {}` as the struct value `x {}`, so no old root is kept without being read again)
-        if (v.errs.length && !errs.length) {
-          firstChange = 0;
-          lastError = s.length;
-        } else if (
-          // (mended in part: one of the old errors is gone while others stay, so the same can happen to the text after the change)
-          v.errs.some(
-            (e) =>
-              !merged.has(
-                tr.changes.mapPos(e[0], 1) + ":" + tr.changes.mapPos(e[1], -1)
-              )
-          )
-        )
-          lastError = s.length;
-      }
-      // an error of the new tree in an old root before the first change: the old node cannot be kept, it is not what the tree gives
-      const errBefore = (from: number, to: number): boolean => {
-        if (noErrs || to >= firstChange) return false;
-        const k = firstIndex(errs.length, (i) => errs[i][0] >= from);
-        return (
-          (k < errs.length && errs[k][0] <= to) ||
-          (k > 0 && errs[k - 1][1] >= from)
-        );
-      };
+      const old = oldRootsOf(e);
+      const errors = checkErrors(
+        table,
+        options.fastErrors !== false,
+        e,
+        old,
+        tree
+      );
       const kept = new Set<BNode>();
       // Anchors: inside a touched root that holds a change, a block that no change is near (nor its neighbours), with no Lezer error in it, and
       // that is in the old tree at the same place (mapped through the change) with the same table row, is NOT built again: the old node is
@@ -650,9 +474,9 @@ export function createTreeState(host: TreeHost) {
       const useAnchors =
         options.reconcile !== false &&
         options.anchors !== false &&
-        cr.length <= 8;
+        e.changes.length <= 8;
       const touches = (a: number, b: number): boolean =>
-        cr.some((c) => c.fromB <= b && c.toB >= a);
+        e.changes.some((c) => c.fromB <= b && c.toB >= a);
       // the Lezer error nodes in the root being built, read from the NEW tree (the editor's list of errors only has the new ones from the
       // first change on: an error before it can be new, made by text after it)
       let rootErrs: [number, number][] = [];
@@ -692,7 +516,7 @@ export function createTreeState(host: TreeHost) {
       const enter = (from: number, to: number, key: string): void => {
         cur = null;
         if (!useAnchors) return;
-        const o = old.get(from);
+        const o = old.at(from);
         if (!o || o.node.kind === "error" || keyOfNode(o.node) !== key) return;
         cur = { o: copyOf(o.node), idx: null };
         rootErrs = [];
@@ -716,7 +540,7 @@ export function createTreeState(host: TreeHost) {
         if (
           !cur ||
           touches(c.win[0], c.win[1]) ||
-          (lastError >= 0 && c.to >= firstChange && c.from <= lastError) ||
+          errors.inDoubt(c.from, c.to) ||
           errorIn(c.from, c.to)
         )
           return null;
@@ -742,12 +566,12 @@ export function createTreeState(host: TreeHost) {
         tree,
         s,
         (from, to, key) => {
-          const o = old.get(from);
+          const o = old.at(from);
           if (
             !o ||
             o.touched ||
-            (lastError >= 0 && to >= firstChange && from <= lastError) ||
-            errBefore(from, to) ||
+            errors.inDoubt(from, to) ||
+            errors.errorBefore(from, to) ||
             o.to !== to ||
             keyOfNode(o.node) !== key ||
             hasError(o.node)
@@ -758,15 +582,15 @@ export function createTreeState(host: TreeHost) {
         },
         enter,
         inner,
-        options.skipRoots === false || errs.length > 0
+        options.skipRoots === false || errors.errs.length > 0
           ? undefined
           : (from, to) => {
-              const o = old.get(from);
+              const o = old.at(from);
               if (
                 !o ||
                 o.touched ||
-                (lastError >= 0 && to >= firstChange && from <= lastError) ||
-                errBefore(from, to) ||
+                errors.inDoubt(from, to) ||
+                errors.errorBefore(from, to) ||
                 o.to !== to ||
                 o.node.kind === "error" ||
                 hasError(o.node)
@@ -776,16 +600,11 @@ export function createTreeState(host: TreeHost) {
               return o.node;
             }
       );
-      if (noErrs)
-        for (const r of roots)
-          if (!kept.has(r))
-            tree.iterate({
-              from: r.from,
-              to: r.to,
-              enter: (n) => {
-                if (isDamage(table, n)) errs.push([n.from, n.to]);
-              },
-            });
+      const errs = errors.clean
+        ? roots
+            .filter((r) => !kept.has(r))
+            .flatMap((r) => errorsOf(table, tree, r.from, r.to))
+        : errors.errs;
       // touched roots: the old nodes are kept as far as they are the same (reconcile.ts)
       const env: ReconcileEnv = {
         anchored: (n) => anchored.has(n),
@@ -818,16 +637,12 @@ export function createTreeState(host: TreeHost) {
           }
         },
       };
-      const reconciled = new Map<
-        BNode,
-        { from0: number; to0: number; node: BNode }
-      >();
-      /** old roots dropped after a failed reconcile: their own positions were overwritten, these are where they were */
-      const bailed = new Map<BNode, { from0: number; to0: number }>();
+      /** the old roots that new ones were laid over, and their copies, which are in the new state */
+      const reconciled = new Map<BNode, BNode>();
       for (let i = 0; i < roots.length; i++) {
         const r = roots[i];
         if (kept.has(r)) continue;
-        const o = old.get(r.from);
+        const o = old.at(r.from);
         if (
           options.reconcile === false ||
           !o ||
@@ -851,17 +666,16 @@ export function createTreeState(host: TreeHost) {
           relink(r);
           // (the patches made so far were for the copy, which is dropped with the old root: the root's elements go with it, below)
           ops.length = mark;
-          bailed.set(o.node, { from0: o.from0, to0: o.to0 });
           continue;
         }
-        reconciled.set(o.node, { from0: o.from0, to0: o.to0, node: target });
+        reconciled.set(o.node, target);
         roots[i] = target;
         stats.rootsReconciled++;
       }
       const dropped = v.roots.filter((r) => !kept.has(r) && !reconciled.has(r));
       for (const r of dropped) ops.push(() => renderer.forget(r));
       const fresh: BNode[] = [];
-      const placed = new Set(Array.from(reconciled.values(), (x) => x.node));
+      const placed = new Set(reconciled.values());
       for (let i = 0; i < roots.length; i++) {
         const r = roots[i];
         if (kept.has(r)) {
@@ -889,30 +703,30 @@ export function createTreeState(host: TreeHost) {
       let hi = -Infinity;
       for (const r of dropped) {
         if (!drop.has(r.id)) continue;
-        const b = bailed.get(r);
-        lo = Math.min(lo, tr.changes.mapPos(b ? b.from0 : oldFrom(r), -1));
-        hi = Math.max(hi, tr.changes.mapPos(b ? b.to0 : oldTo(r), 1));
+        lo = Math.min(lo, tr.changes.mapPos(oldFrom(r), -1));
+        hi = Math.max(hi, tr.changes.mapPos(oldTo(r), 1));
       }
       // a reconciled root keeps its widget, unless its range is no longer what the mapped decoration has
-      for (const p of reconciled.values()) {
-        const r = p.node;
+      for (const [o, r] of reconciled) {
+        const from0 = oldFrom(o);
+        const to0 = oldTo(o);
         // (two or more separate changes inside one widget: CodeMirror's tiles for the lines after it come out the wrong length, so the
         // widget is set again then: a block moved into a block that is next to it, and the lines after them were not drawn)
         let inside = 0;
         tr.changes.iterChangedRanges((a, b) => {
-          if (a >= p.from0 && b <= p.to0) inside++;
+          if (a >= from0 && b <= to0) inside++;
         });
         if (
           !drawn(r) ||
           (inside < 2 &&
-            tr.changes.mapPos(p.from0, 1) === r.from &&
-            tr.changes.mapPos(p.to0, -1) === r.to)
+            tr.changes.mapPos(from0, 1) === r.from &&
+            tr.changes.mapPos(to0, -1) === r.to)
         )
           continue;
         drop.add(r.id);
         add.push(decoFor(r).range(r.from, r.to));
-        lo = Math.min(lo, tr.changes.mapPos(p.from0, -1));
-        hi = Math.max(hi, tr.changes.mapPos(p.to0, 1), r.to);
+        lo = Math.min(lo, tr.changes.mapPos(from0, -1));
+        hi = Math.max(hi, tr.changes.mapPos(to0, 1), r.to);
       }
       if (drop.size || add.length) {
         decos = decos.update({

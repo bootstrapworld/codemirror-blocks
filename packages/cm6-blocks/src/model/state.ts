@@ -1,10 +1,8 @@
 /*
- * What one state of the editor holds of its blocks (`LState`, the value of the field in tree-state.ts), and where its roots are. A published
- * state is never changed.
+ * What one state of the editor holds of its blocks (`LState`, the value of the field in tree-state.ts). A published state is never changed.
  */
 import type { DecorationSet } from "@codemirror/view";
 import type { Tree, TreeFragment } from "@lezer/common";
-import type { BlockNode } from "./node";
 import type { IdMap } from "./persistent-index";
 import type { Starts } from "./persistent-starts";
 import type { BNode } from "./types";
@@ -35,31 +33,4 @@ export interface LState {
 export interface PatchList {
   ops: (() => void)[];
   prev: PatchList | null;
-}
-
-/** where the roots of a state are in its text */
-export interface RootPlaces {
-  /** by the root's place in `roots` */
-  fromAt(i: number): number;
-  toAt(i: number): number;
-  /** by the root */
-  fromOf(r: BNode): number;
-  toOf(r: BNode): number;
-}
-/** The places of the roots of `v`, read from `v` itself: nothing here depends on which state the view holds. */
-export function rootPlaces(v: LState): RootPlaces {
-  const roots = v.roots as BlockNode[];
-  // (a start is a walk of the persistent sums, O(log n): the binary searches over the roots ask the same ones again and again)
-  const starts: number[] = new Array<number>(roots.length);
-  const startAt = (i: number): number =>
-    starts[i] ?? (starts[i] = v.starts.startOf(i));
-  const fromAt = (i: number): number => startAt(i) + roots[i].f;
-  const toAt = (i: number): number => startAt(i) + roots[i].t;
-  const rank = (r: BNode): number => v.ranks.get(r.id) as number;
-  return {
-    fromAt,
-    toAt,
-    fromOf: (r) => fromAt(rank(r)),
-    toOf: (r) => toAt(rank(r)),
-  };
 }
