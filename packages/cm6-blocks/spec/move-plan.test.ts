@@ -264,11 +264,86 @@ describe("kept apart from the text beside it", () => {
   });
 });
 
+/*
+ * Any blocks of a list to any gap of it, also one beside or between them: what stays keeps its order, and the blocks come at the gap in theirs.
+ */
+describe("within a list, every choice of blocks to every gap", () => {
+  const items = ["a1", "b2", "c3", "d4"];
+  const choices = Array.from({ length: 15 }, (_, k) =>
+    items.filter((_, i) => (k + 1) & (1 << i))
+  );
+  test.each<[string, string, (list: string[]) => string]>([
+    ["scheme", "arguments", (l) => `(f ${l.join(" ")})\n`],
+    ["javascript", "arguments", (l) => `f(${l.join(", ")});\n`],
+    ["javascript", "a line each", (l) => `f(\n  ${l.join(",\n  ")}\n);\n`],
+    [
+      "javascript",
+      "statements",
+      (l) => `if (x) {\n${l.map((n) => `  ${n};\n`).join("")}}\n`,
+    ],
+    [
+      "python",
+      "statements",
+      (l) => `if x:\n${l.map((n) => `    ${n}\n`).join("")}y\n`,
+    ],
+    ["css", "values", (l) => `a { b: ${l.join(" ")}; }\n`],
+  ])("%s, %s", (lang, layout, write) => {
+    const text = write(items);
+    // (a statement has its `;`)
+    const named = (n: string): string =>
+      text.includes(`${n};`) && text.startsWith("if") ? `${n};` : n;
+    for (const chosen of choices)
+      for (let gap = 0; gap <= items.length; gap++) {
+        const p = program(lang, text);
+        const where = gap
+          ? `after ${named(items[gap - 1])}`
+          : `before ${named(items[0])}`;
+        const said = `${chosen.join(" ")} ${where}`;
+        const stay = (l: string[]): string[] =>
+          l.filter((n) => !chosen.includes(n));
+        const want = write([
+          ...stay(items.slice(0, gap)),
+          ...chosen,
+          ...stay(items.slice(gap)),
+        ]);
+        const plan = p.move(chosen.map(named), where, true);
+        // (blocks that come together in a list with a line for each are on one line: only their order counts there)
+        const flat = (t: string): string =>
+          layout === "a line each" ? t.replace(/\s+/g, " ") : t;
+        const got = flat(plan ? apply(text, plan) : text);
+        expect([said, got]).toEqual([said, flat(want)]);
+        if (!plan) continue;
+        const after = apply(text, plan);
+        for (const { node, at } of plan.moved)
+          expect(after.slice(at)).toMatch(new RegExp(`^${p.textOf(node)}`));
+      }
+  });
+
+  test("with a comment that goes with one of them", () => {
+    const text = "f(\n  a, // of a\n  b,\n  c\n);\n";
+    expect(moved("javascript", text, ["a", "c"], "after b")).toContain(
+      "// of a"
+    );
+    expect(moved("javascript", text, ["a", "c"], "after b")).toMatch(
+      /b,[^]*a[^]*c/
+    );
+  });
+
+  test("the whole list, and a block from elsewhere, into its middle: there is nothing to put them beside", () => {
+    const p = program("scheme", "(f 1 2)\n(g 3)");
+    expect(() => p.move(["1", "2", "3"], "after 1")).toThrow(
+      "cannot move a block there"
+    );
+  });
+});
+
 describe("no plan", () => {
   test("where it is", () => {
     const p = program("scheme", "(f 1 2)");
     expect(p.move("1", "before 1")).toBeNull();
     expect(p.move("1", "after 1")).toBeNull();
+    for (const where of ["before 1", "after 1", "after 2"])
+      expect(p.move(["1", "2"], where)).toBeNull();
   });
 
   test.each([
@@ -277,8 +352,6 @@ describe("no plan", () => {
     ["1", "into 1", "a block cannot go inside itself"],
     [["1", "2"], "into 3", "a hole takes one block"],
     ["(g 2 3)", 2, "not between blocks"],
-    // (the gap is in the text that one of them takes with it: refused as things are, though it could be done)
-    [["2", "3"], "after 2", "cannot move a block there"],
   ])("%j %s: %s", (what, where, why) => {
     const p = program("scheme", "(f 1)\n(g 2 3)");
     expect(() => p.move(what, where)).toThrow(why);

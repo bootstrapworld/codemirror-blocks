@@ -81,6 +81,32 @@ export function createMovePlanner(host: MoveHost) {
     return target.index === i || target.index === i + 1;
   }
 
+  /** are the blocks to move (with their comments) neighbours in the target's list, and the gap beside or between them? Then they stay */
+  function areThere(moving: BNode[], target: MoveTarget): boolean {
+    if (!("slot" in target)) return false;
+    const at = moving.map((n) => target.slot.nodes.indexOf(n));
+    return (
+      at.every((i, k) => i >= 0 && (k === 0 || i === at[k - 1] + 1)) &&
+      target.index >= at[0] &&
+      target.index <= at[at.length - 1] + 1
+    );
+  }
+
+  /** the same gap in the list as it is without the blocks to move; null: none of its blocks stays */
+  function amongKept(target: MoveTarget, moving: BNode[]): MoveTarget | null {
+    if (!("slot" in target)) return null;
+    const { slot, index } = target;
+    const kept = (nodes: BNode[]): BNode[] =>
+      nodes.filter((n) => !moving.includes(n));
+    const nodes = kept(slot.nodes);
+    return nodes.length
+      ? {
+          slot: { ...slot, nodes },
+          index: kept(slot.nodes.slice(0, index)).length,
+        }
+      : null;
+  }
+
   /** the blocks, and the comments that go with them (as in the old editor; into a hole goes the block alone), in the order of the text */
   function withComments(nodes: BNode[], target: MoveTarget): BNode[] {
     const comments =
@@ -327,21 +353,32 @@ export function createMovePlanner(host: MoveHost) {
     if (asked.length === 1 && isThere(asked[0], target)) return null;
 
     const moving = withComments(asked, target);
+    if (areThere(moving, target)) return null;
     const pieces = moving.map(pieceOf);
     const taken = takeOut(moving);
     const gone = closeLine ? taken.map(withItsLine) : taken;
-    const written =
-      "at" in target
-        ? atPlace(target.at, pieces)
-        : "blank" in target
-          ? inPlaceOf(target.blank, pieces[0])
-          : intoGap(target.slot, target.index, pieces);
-    const put = keptApart(written.change, gone, target);
-    if (gone.some((g) => put.from > g.from && put.from < g.to))
-      throw new Error(REFUSED);
-    const planned = [...gone, put].sort(byPlace);
-    if (planned.some((c, i) => i > 0 && planned[i - 1].to > c.from))
-      throw new Error(REFUSED);
+    /** the text written at `to`, with the change that does it and all the changes in order; null: it would be in text that goes */
+    const writeAt = (
+      to: MoveTarget
+    ): { written: Written; put: TextChange; planned: TextChange[] } | null => {
+      const written =
+        "at" in to
+          ? atPlace(to.at, pieces)
+          : "blank" in to
+            ? inPlaceOf(to.blank, pieces[0])
+            : intoGap(to.slot, to.index, pieces);
+      const put = keptApart(written.change, gone, to);
+      if (gone.some((g) => put.from > g.from && put.from < g.to)) return null;
+      const planned = [...gone, put].sort(byPlace);
+      return planned.some((c, i) => i > 0 && planned[i - 1].to > c.from)
+        ? null
+        : { written, put, planned };
+    };
+    // (the gap can be in the text that a block takes with it: `(f 1 2 3)`, 1 and 3 to the gap after 2, where 3 takes the space before it)
+    const rest = amongKept(target, moving);
+    const plan = writeAt(target) ?? (rest && writeAt(rest));
+    if (!plan) throw new Error(REFUSED);
+    const { written, put, planned } = plan;
 
     // (JavaScript without semicolons: a line that starts with `[`, `(` or a backtick would join the statement before it)
     const changes = table.adjustChanges?.(host.text(), planned) ?? planned;
