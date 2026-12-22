@@ -50,7 +50,8 @@ import {
   type AtomicLockHost,
 } from "./atomic-lock";
 import { wholeNodes } from "../input/structured-motion";
-import { modeField, setMode, type Mode } from "./mode-state";
+import { asMode, modeField, setMode, type Mode } from "./mode-state";
+import { wrapCalls } from "./wrapped-calls";
 import {
   setSoundsOn,
   soundField,
@@ -897,9 +898,6 @@ export function createBlockEditor(
           ]
         : own;
   }
-  const asMode = (m: Mode | boolean): Mode =>
-    m === true ? "blocks" : m === false ? "text" : m;
-
   // (the members of the view are added by `forwardView`, once the view exists; the three below are the editor's own: `forwardView` skips
   // the members the editor has)
   const ed: Omit<EditorInternals, Exclude<keyof ViewSurface, Overridden>> = {
@@ -1949,115 +1947,7 @@ export function createBlockEditor(
   // the next key or touch of the pointer settles which block an edit left focused (a redo goes back to it)
   for (const type of ["keydown", "pointerdown", "mousedown", "touchstart"])
     listen(view.dom, type, focusHistory.settle, true);
-  // the API entry points that change something are logged as actions of their own when called by a page or a test (inside a key or a mouse
-  // handler they are part of that action)
-  /**
-   * The public methods that are more than their implementation, in one table. `act`: the call is recorded in the activity log as an action
-   * (`ed.act`): the action's name, the block it is about and its detail, each worked out from the call's arguments. `blockOnly`: the method
-   * throws in text mode (the old editor's rule); `inAnyMode` gives the method without that check.
-   */
-  type Wrap = {
-    act?: {
-      action: (...a: never[]) => string;
-      target: (...a: never[]) => BNode | null;
-      detail?: (...a: never[]) => Record<string, unknown> | undefined;
-    };
-    blockOnly?: true;
-  };
-  const act = (
-    action: (...a: never[]) => string,
-    target: (...a: never[]) => BNode | null,
-    detail?: (...a: never[]) => Record<string, unknown> | undefined
-  ): Wrap => ({ act: { action, target, detail } });
-  const called = (s: string) => () => s;
-  const none = (): null => null;
-  const node = (n: BNode): BNode => n;
-  const first = (ns: BNode[]): BNode | null => ns[0] ?? null;
-  const templateName = (n: string) => ({ name: n });
-  const WRAPS: [keyof EditorInternals, Wrap][] = [
-    [
-      "insertTemplate",
-      act(
-        called("template"),
-        (_n: string, anchor?: BNode | null) => anchor ?? null,
-        templateName
-      ),
-    ],
-    [
-      "insertTemplateAt",
-      act(
-        called("templateAt"),
-        (
-          _n: string,
-          t: { slot: Slot; index: number } | { blank: BNode } | { at: number }
-        ) => ("at" in t ? null : "blank" in t ? t.blank : t.slot.owner),
-        templateName
-      ),
-    ],
-    [
-      "setMode",
-      act(called("mode"), none, (mode: Mode | boolean) => ({
-        mode: asMode(mode),
-      })),
-    ],
-    [
-      "collapse",
-      act((_n: BNode, on: boolean) => (on ? "collapse" : "expand"), node),
-    ],
-    [
-      "collapseAll",
-      act((on: boolean) => (on ? "collapseAll" : "expandAll"), none),
-    ],
-    [
-      "collapseRoot",
-      act(
-        (_n: BNode, on: boolean) => (on ? "collapseRoot" : "expandRoot"),
-        node
-      ),
-    ],
-    ["toggleSelect", act(called("toggleSelect"), node)],
-    ["clearSelection", act(called("clearSelection"), none)],
-    ["insertText", act(called("insertText"), (s: Slot) => s.owner)],
-    ["removeNode", act(called("removeNodes"), node)],
-    ["removeNodes", act(called("removeNodes"), first)],
-    ["replaceText", act(called("replaceText"), node)],
-    ["pasteText", act(called("pasteText"), (n: BNode | null) => n)],
-    ["pasteTexts", act(called("pasteTexts"), (n: BNode | null) => n)],
-    ["replaceWithTexts", act(called("replaceWithTexts"), node)],
-    ["moveNodes", act(called("moveNodes"), first)],
-    ["moveNode", act(called("moveNodes"), node)],
-    ["setComment", act(called("setComment"), node)],
-    ["roots", { blockOnly: true }],
-    ["focusedNode", { blockOnly: true }],
-    ["selection", { blockOnly: true }],
-    ["selectedBlocks", { blockOnly: true }],
-  ];
-  const unguarded: Record<string, () => unknown> = {};
-  for (const [key, w] of WRAPS) {
-    const methods = ed as unknown as Record<
-      string,
-      (...a: unknown[]) => unknown
-    >;
-    const orig = methods[key];
-    if (w.act) {
-      const { action, target, detail } = w.act as unknown as {
-        action: (...a: unknown[]) => string;
-        target: (...a: unknown[]) => BNode | null;
-        detail?: (...a: unknown[]) => Record<string, unknown> | undefined;
-      };
-      const bound = orig.bind(ed);
-      methods[key] = (...a: unknown[]) =>
-        ed.act(action(...a), target(...a), detail?.(...a), () => bound(...a));
-    }
-    if (w.blockOnly) {
-      unguarded[key] = orig as () => unknown;
-      methods[key] = () => {
-        if (!isBlockMode())
-          throw new Error(`${key}() is only available in block mode`);
-        return orig();
-      };
-    }
-  }
+  const unguarded = wrapCalls({ ed, isBlockMode });
   /**
    * `EditorView.setState`: another state, with another document. A state that is not one of this editor's (`EditorState.create(...)`) keeps
    * its own extensions and gets the editor's beside them, as a new editor would; the page's earlier ones go, as in CodeMirror. The mode is

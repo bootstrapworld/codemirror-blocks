@@ -25,3 +25,7 @@ export const modeField = StateField.define<ModeState>({
     return next;
   },
 });
+
+/** a mode as the API takes it: `true` is blocks, `false` is text */
+export const asMode = (m: Mode | boolean): Mode =>
+  m === true ? "blocks" : m === false ? "text" : m;
