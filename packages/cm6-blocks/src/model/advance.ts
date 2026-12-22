@@ -7,8 +7,8 @@
  *   5. bring the decorations and the indexes along: only the entries of the roots that changed
  * So an edit is paid for by the roots near it, not by the document.
  */
-import type { Transaction } from "@codemirror/state";
-import type { Decoration } from "@codemirror/view";
+import type { Range, Transaction } from "@codemirror/state";
+import type { Decoration, DecorationSet } from "@codemirror/view";
 import { TreeFragment } from "@lezer/common";
 import type { Parser, Tree } from "@lezer/common";
 import { widgetNode } from "../draw/root-widget";
@@ -25,6 +25,8 @@ import { checkErrors, errorsOf } from "./edit-errors";
 import type { ErrorCheck } from "./edit-errors";
 import { drawn } from "./node";
 import { parseEdit } from "./parse-edit";
+import type { IdMap } from "./persistent-index";
+import type { Starts } from "./persistent-starts";
 import { Bail, compatible, reconcile } from "./reconcile";
 import type { ReconcileEnv } from "./reconcile";
 import type { LState } from "./state";
@@ -83,6 +85,115 @@ function relink(n: BNode): void {
       c.slot = sl;
       relink(c);
     }
+}
+
+/** The decorations after the edit: a root that stayed keeps its widget, at the place the edit moved it to. */
+function moveDecos(
+  e: Edit,
+  next: NewRoots,
+  decoFor: AdvanceHost["decoFor"]
+): DecorationSet {
+  const { tr, fromOf, toOf } = e;
+  const add: Range<Decoration>[] = [];
+  const put = (r: BNode): number => add.push(decoFor(r).range(r.from, r.to));
+  // (the widgets to take out are found by the id of their root, a copy of a root being the same block, in the stretch [lo, hi])
+  const drop = new Set<number>();
+  let lo = Infinity;
+  let hi = -Infinity;
+  const takeOut = (o: BNode): void => {
+    drop.add(o.id);
+    lo = Math.min(lo, tr.changes.mapPos(fromOf(o), -1));
+    hi = Math.max(hi, tr.changes.mapPos(toOf(o), 1));
+  };
+  next.dropped.filter(drawn).forEach(takeOut);
+  next.fresh.filter(drawn).forEach(put);
+  // a reconciled root keeps its widget, unless its range is no longer what the mapped decoration has
+  for (const [o, r] of next.reconciled) {
+    const [from, to] = e.moved(fromOf(o), toOf(o));
+    // (two or more separate changes inside one widget: CodeMirror's tiles for the lines after it come out the wrong length, so the widget is
+    // set again then: a block moved into a block that is next to it, and the lines after them were not drawn)
+    const inside = e.changes.filter(
+      (c) => c.fromA >= fromOf(o) && c.toA <= toOf(o)
+    ).length;
+    if (!drawn(r) || (inside < 2 && from === r.from && to === r.to)) continue;
+    takeOut(o);
+    put(r);
+    hi = Math.max(hi, r.to);
+  }
+  const moved = e.v.decos.map(tr.changes);
+  if (!drop.size) return add.length ? moved.update({ add, sort: true }) : moved;
+  return moved.update({
+    add,
+    sort: true,
+    filter: (_f, _t, d) => !drop.has(widgetNode(d).id),
+    filterFrom: lo,
+    filterTo: hi,
+  });
+}
+
+/**
+ * The id index after the edit: the ids of the old roots that are gone or were read again come out (those that still point at them), the ids of
+ * the new and read-again roots go in. A root that was kept keeps all its ids and costs nothing here.
+ */
+function moveIds(v: LState, next: NewRoots, stats: LezerStats): IdMap {
+  return v.ids.batch((b) => {
+    for (const r of [...next.dropped, ...next.reconciled.keys()])
+      walk(r, (n) => {
+        if (b.get(n.id) !== r.id) return;
+        b.delete(n.id);
+        stats.indexDeletes++;
+      });
+    for (const r of [...next.fresh, ...next.reconciled.values()])
+      walk(r, (n) => {
+        b.set(n.id, r.id);
+        stats.indexSets++;
+      });
+  });
+}
+
+/**
+ * Where each root is in the list after the edit: only the roots that are not where they were (after an edit inside a root: none; after a root
+ * was added or removed: those after it).
+ */
+function moveRanks(v: LState, next: NewRoots, stats: LezerStats): IdMap {
+  const gone = new Set(next.dropped.map((r) => r.id));
+  return v.ranks.batch((b) => {
+    for (const id of gone) b.delete(id);
+    next.roots.forEach((r, i) => {
+      if (v.roots[i]?.id === r.id && !gone.has(r.id)) return;
+      b.set(r.id, i);
+      stats.indexSets++;
+    });
+  });
+}
+
+/**
+ * Where the roots start after the edit. The roots that are the same objects at the same places at the start and at the end of the list keep
+ * their entries; what is between (and the first root of the end, whose distance from the one before it changed) is worked out and spliced in.
+ * A kept root's new start is its old one mapped through the change; any other root is still in absolute offsets here.
+ */
+function moveStarts(e: Edit, { roots, kept }: NewRoots): Starts {
+  const { v, tr, fromOf } = e;
+  const was = v.roots;
+  const most = Math.min(was.length, roots.length);
+  let before = 0;
+  while (before < most && was[before] === roots[before]) before++;
+  let after = 0;
+  while (
+    after < most - before &&
+    was[was.length - 1 - after] === roots[roots.length - 1 - after]
+  )
+    after++;
+  // (the first of the roots after the change is among those worked out)
+  const kepts = Math.max(0, after - 1);
+  const distances: number[] = [];
+  let previous = before > 0 ? v.starts.startOf(before - 1) : 0;
+  for (const r of roots.slice(before, roots.length - kepts)) {
+    const start = kept.has(r) ? tr.changes.mapPos(fromOf(r), 1) : r.from;
+    distances.push(start - previous);
+    previous = start;
+  }
+  return v.starts.splice(before, was.length - kepts - before, distances);
 }
 
 export function createAdvance(
@@ -252,111 +363,10 @@ export function createAdvance(
     // is. The patches are kept with the new state and made once the view has taken it (`patchPage`, a plugin).
     const ops: (() => void)[] = [];
     const next = layOver(e, built, kept, old, anchors, ops);
-    const { roots, reconciled, dropped, fresh } = next;
-    const placed = new Set(reconciled.values());
-    const { fromOf: oldFrom, toOf: oldTo } = e;
-    let decos = v.decos.map(tr.changes);
-    // (the widgets are looked up by the id of their root: a root that was copied is the same block)
-    const drop = new Set(dropped.filter(drawn).map((r) => r.id));
-    const add = fresh
-      .filter(drawn)
-      .map((r) => host.decoFor(r).range(r.from, r.to));
-    let lo = Infinity;
-    let hi = -Infinity;
-    for (const r of dropped) {
-      if (!drop.has(r.id)) continue;
-      lo = Math.min(lo, tr.changes.mapPos(oldFrom(r), -1));
-      hi = Math.max(hi, tr.changes.mapPos(oldTo(r), 1));
-    }
-    // a reconciled root keeps its widget, unless its range is no longer what the mapped decoration has
-    for (const [o, r] of reconciled) {
-      const from0 = oldFrom(o);
-      const to0 = oldTo(o);
-      // (two or more separate changes inside one widget: CodeMirror's tiles for the lines after it come out the wrong length, so the
-      // widget is set again then: a block moved into a block that is next to it, and the lines after them were not drawn)
-      let inside = 0;
-      tr.changes.iterChangedRanges((a, b) => {
-        if (a >= from0 && b <= to0) inside++;
-      });
-      if (
-        !drawn(r) ||
-        (inside < 2 &&
-          tr.changes.mapPos(from0, 1) === r.from &&
-          tr.changes.mapPos(to0, -1) === r.to)
-      )
-        continue;
-      drop.add(r.id);
-      add.push(host.decoFor(r).range(r.from, r.to));
-      lo = Math.min(lo, tr.changes.mapPos(from0, -1));
-      hi = Math.max(hi, tr.changes.mapPos(to0, 1), r.to);
-    }
-    if (drop.size || add.length) {
-      decos = decos.update({
-        add,
-        sort: true,
-        filter: drop.size
-          ? (_f, _t, d) => !drop.has(widgetNode(d).id)
-          : undefined,
-        filterFrom: drop.size ? lo : undefined,
-        filterTo: drop.size ? hi : undefined,
-      });
-    }
-    // The id index: the ids of the old roots that are gone or were read again come out (those that still point at them), the ids of the new
-    // and read-again roots go in. A root that was kept or only copied keeps all its ids and costs nothing here.
-    const ids = v.ids.batch((b) => {
-      const out = (r: BNode): void =>
-        walk(r, (n) => {
-          if (b.get(n.id) === r.id) {
-            b.delete(n.id);
-            stats.indexDeletes++;
-          }
-        });
-      for (const r of dropped) out(r);
-      for (const r of reconciled.keys()) out(r);
-      const into = (r: BNode): void =>
-        walk(r, (n) => {
-          b.set(n.id, r.id);
-          stats.indexSets++;
-        });
-      for (const r of fresh) into(r);
-      for (const r of placed) into(r);
-    });
-    // where each root is: only the roots that are not where they were (after an edit inside a root: none; after a root was added or
-    // removed: those after it)
-    const gone = new Set(dropped.map((r) => r.id));
-    const ranks = v.ranks.batch((b) => {
-      for (const id of gone) b.delete(id);
-      for (let i = 0; i < roots.length; i++)
-        if (v.roots[i]?.id !== roots[i].id || gone.has(roots[i].id)) {
-          b.set(roots[i].id, i);
-          stats.indexSets++;
-        }
-    });
-    // Where the roots start. The roots that are the same objects at the same places at the start and at the end of the list keep their entries;
-    // what is between (and the first root of the end, whose distance from the one before it changed) is worked out and spliced in. A kept root's
-    // new start is its old one mapped through the change (read in the state the view still holds: the old one); any other root is still in
-    // absolute offsets here, and is made relative below.
-    const old0 = v.roots;
-    const lim = Math.min(old0.length, roots.length);
-    let pre = 0;
-    while (pre < lim && old0[pre] === roots[pre]) pre++;
-    let suf = 0;
-    while (
-      suf < lim - pre &&
-      old0[old0.length - 1 - suf] === roots[roots.length - 1 - suf]
-    )
-      suf++;
-    const newEnd = roots.length - suf + (suf > 0 ? 1 : 0);
-    const oldEnd = old0.length - suf + (suf > 0 ? 1 : 0);
-    const advs: number[] = [];
-    let prevStart = pre > 0 ? v.starts.startOf(pre - 1) : 0;
-    for (let i = pre; i < newEnd; i++) {
-      const r = roots[i];
-      const st = kept.has(r) ? tr.changes.mapPos(oldFrom(r), 1) : r.from;
-      advs.push(st - prevStart);
-      prevStart = st;
-    }
-    const starts = v.starts.splice(pre, oldEnd - pre, advs);
+    const decos = moveDecos(e, next, host.decoFor);
+    const ids = moveIds(v, next, stats);
+    const ranks = moveRanks(v, next, stats);
+    const starts = moveStarts(e, next);
     const held = host.publish(
       next.roots,
       [...next.fresh, ...next.reconciled.values()],
