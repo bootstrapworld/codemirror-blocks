@@ -34,8 +34,13 @@ export const pythonEs: Locale = {
     ),
     Declaration: L("declaración", "declarar ${target}, de tipo ${annotation}"),
     UpdateStatement: L("actualización", "${target} ${op} ${value}"),
-    DefaultParam: L("parámetro por defecto", "${name} igual a ${value}"),
+    DefaultParam: L(
+      "parámetro por defecto",
+      "${name}[?annotation:, de tipo ${annotation},] igual a ${value}"
+    ),
     TypedParam: L("parámetro", "parámetro ${name}, de tipo ${annotation}"),
+    Starred: L("valor con asterisco", "asterisco ${value}"),
+    DoubleStarred: L("valor con dos asteriscos", "dos asteriscos ${value}"),
     PassStatement: L("pass"),
     BreakStatement: L("break"),
     ContinueStatement: L("continue"),
@@ -53,6 +58,10 @@ export const pythonEs: Locale = {
     FunctionDefinition: L(
       "función",
       "función ${name} con ${params.length|parámetro|parámetros}"
+    ),
+    TypedFunction: L(
+      "función",
+      "función ${name} con ${params.length|parámetro|parámetros}, devuelve ${returns}"
     ),
     IfStatement: L("si", "si ${test}"),
     Branch: L("rama", "${keyword} ${head.spaced}"),
