@@ -41,6 +41,7 @@ import type { SyntaxNode } from "@lezer/common";
 import { walk } from "../model/doc";
 import { aliveIds, idStateFields, setSelection } from "./id-state";
 import { foldSync } from "./fold-sync";
+import { createPlaces, type PathStep, type Step } from "./places";
 import {
   atomicLock,
   LOCKED,
@@ -499,20 +500,25 @@ export function createBlockEditor(
 
   /* ---- focus */
 
-  /*
-   * "The node now at this place": ONE function for focus, selection (and collapsing). A place is the path from the program down to a
-   * node: at each step the owner, the slot's name, the index in it and how many nodes the slot held. After an edit, the place is
-   * walked again from the deepest owner that is still in the tree: the node at the same index of the same slot (clamped), then down
-   * the same path as far as it goes. `exact` is false when the place is gone: the slot got shorter (the block was removed), or the
-   * path could not be followed to its end.
-   */
-  interface Step {
-    /** the id of the block whose slot it is (a block is looked up by id in the current state: it may have been copied by an edit, or be gone) */
-    ownerId: number;
-    slot: string;
-    index: number;
-    count: number;
-  }
+  const places = createPlaces({
+    renderer,
+    program: () => liveValue().prog,
+    byId,
+    parentOf: parentOfN,
+    slotOf: slotOfN,
+    isAttached,
+  });
+  const {
+    placeSteps,
+    resolvePlace,
+    pathOf,
+    resolvePath,
+    alive,
+    isDrawn,
+    hiddenByFold,
+    nearestDrawn,
+    deepestAt,
+  } = places;
   interface Snap {
     /** the id of the focused block, null when the focus was in none */
     id: number | null;
@@ -525,76 +531,6 @@ export function createBlockEditor(
     /** the focus was in a box that is no block's (the pending box of top-level typing): where it was; an edit that removes the box gives the focus to a block there */
     boxPos?: number;
   }
-  function placeSteps(node: BNode): Step[] {
-    const steps: Step[] = [];
-    for (
-      let c: BNode | null = node;
-      c && parentOfN(c) && slotOfN(c);
-      c = parentOfN(c)
-    ) {
-      steps.unshift({
-        ownerId: parentOfN(c)!.id,
-        slot: slotOfN(c)!.name,
-        index: slotOfN(c)!.nodes.indexOf(c),
-        count: slotOfN(c)!.nodes.length,
-      });
-    }
-    return steps;
-  }
-  const alive = (n: BNode): boolean => byId(n.id) !== null;
-  function resolvePlace(steps: Step[]): { node: BNode | null; exact: boolean } {
-    let k = steps.length - 1;
-    while (k >= 0 && !byId(steps[k].ownerId)) k--;
-    if (k < 0) return { node: null, exact: false };
-    let owner = byId(steps[k].ownerId) as BNode;
-    let node: BNode | null = owner.kind === "program" ? null : owner;
-    for (let i = k; i < steps.length; i++) {
-      const st = steps[i];
-      const sl = owner.slots.find((q) => q.name === st.slot);
-      if (!sl || sl.nodes.length === 0) return { node, exact: false };
-      const idx = Math.min(Math.max(st.index, 0), sl.nodes.length - 1);
-      node = sl.nodes[idx];
-      if (i === steps.length - 1)
-        return {
-          node,
-          exact:
-            st.index >= 0 &&
-            st.index < sl.nodes.length &&
-            sl.nodes.length >= st.count,
-        };
-      owner = node;
-    }
-    return { node, exact: false };
-  }
-  /** a block that can be drawn, near `node`: itself, a neighbour in its slot, then up the parents */
-  function nearestDrawn(node: BNode | null): BNode | null {
-    let c = node;
-    while (c && c.kind !== "program") {
-      if (isDrawn(c)) return c;
-      const sibs = slotOfN(c) ? slotOfN(c)!.nodes : [];
-      const i = sibs.indexOf(c);
-      for (let d = 1; d < sibs.length; d++) {
-        for (const j of [i - d, i + d])
-          if (sibs[j] && isDrawn(sibs[j])) return sibs[j];
-      }
-      c = parentOfN(c);
-    }
-    return null;
-  }
-  const isDrawn = (n: BNode): boolean =>
-    drawn(n) &&
-    n.kind !== "program" &&
-    renderer.has(n) &&
-    renderer.element(n).isConnected &&
-    !isAttached(n) && // (a comment that goes with a block is not shown: it cannot take the focus)
-    !hiddenByFold(n);
-  /** is the block inside one that is collapsed (its element is in the page but not shown, and cannot take the focus)? */
-  function hiddenByFold(n: BNode): boolean {
-    for (let p = parentOfN(n); p && p.kind !== "program"; p = parentOfN(p))
-      if (renderer.isCollapsed(p)) return true;
-    return false;
-  }
-
   /** the outermost nodes of a set: those whose parent is not in it, each with its place */
   function outermost(set: BNode[]): { id: number; place: Step[] }[] {
     const all = new Set(set.map((n) => n.id));
@@ -664,24 +600,6 @@ export function createBlockEditor(
     );
   }
 
-  /** the deepest node containing `pos`, else the nearest root before it */
-  function deepestAt(pos: number): BNode | null {
-    let owner: BNode = liveValue().prog;
-    let best: BNode | null = null;
-    for (;;) {
-      const kids = owner.slots.flatMap((s) => s.nodes);
-      const hit =
-        kids.find((k) => k.from <= pos && pos < k.to) ??
-        (owner.kind === "program"
-          ? ([...kids].reverse().find((k) => k.to <= pos) ?? kids[0])
-          : undefined);
-      if (!hit) return best;
-      best = hit;
-      if (!(hit.from <= pos && pos < hit.to)) return best;
-      owner = hit;
-    }
-  }
-
   /**
    * The last block went while a block had the focus: the focus goes to the editor itself (the text), as in the old editor
    * (`focusAfterUndoOrRedo`: "with no block left to focus, keep keyboard focus in the editor"), not to the page body, where a
@@ -713,10 +631,6 @@ export function createBlockEditor(
    * to keep in step: the history merges, drops and clears the effects with its items. A block is stored as a path (slot name and index at
    * each level from the program), which means the same block in the same text, whatever the objects are by then.
    */
-  interface PathStep {
-    slot: string;
-    index: number;
-  }
   /** the focus around one edit: where it was before (an undo goes back to it) and, once the page settles, where the edit left it (a redo) */
   interface FocusCell {
     seq: number;
@@ -726,31 +640,6 @@ export function createBlockEditor(
   const focusCellEffect = StateEffect.define<FocusCell>();
   let cellSeq = 0;
   let pendingCells: FocusCell[] = [];
-  function pathOf(node: BNode): PathStep[] {
-    const steps: PathStep[] = [];
-    for (
-      let c: BNode | null = node;
-      c && parentOfN(c) && slotOfN(c);
-      c = parentOfN(c)
-    )
-      steps.unshift({
-        slot: slotOfN(c)!.name,
-        index: slotOfN(c)!.nodes.indexOf(c),
-      });
-    return steps;
-  }
-  function resolvePath(steps: PathStep[]): BNode | null {
-    let owner: BNode = liveValue().prog;
-    let node: BNode | null = null;
-    for (const st of steps) {
-      const sl = owner.slots.find((q) => q.name === st.slot);
-      const next = sl && sl.nodes[st.index];
-      if (!next) return null;
-      node = next;
-      owner = next;
-    }
-    return node;
-  }
   function focusedPath(): PathStep[] | null {
     const active = view.dom.ownerDocument.activeElement;
     const node =
