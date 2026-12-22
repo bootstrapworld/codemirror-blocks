@@ -77,6 +77,7 @@ export type { HeightStats } from "../draw/heights";
 const DRAG_CLASSES = ["blocks-dragging", "blocks-touch-drag"];
 import { createTreeState, drawn, isTop, widgetNode } from "../model/tree-state";
 import type { LState, PatchList } from "../model/state";
+import { firstIndex } from "../model/first-index";
 import { allowStale, supersede } from "../model/stale";
 export { allowStale, staleReads } from "../model/stale";
 import { createChanges } from "../model/changes";
@@ -3044,16 +3045,7 @@ export function nodeAt(
   pos: number
 ): BNode | null {
   const v = lstate(ed, state);
-  let lo = 0;
-  let hi = v.roots.length - 1;
-  let i = -1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (v.starts.startOf(mid) <= pos) {
-      i = mid;
-      lo = mid + 1;
-    } else hi = mid - 1;
-  }
+  let i = firstIndex(v.roots.length, (k) => v.starts.startOf(k) > pos) - 1;
   while (i >= 0 && (v.roots[i] as BlockNode).t === 0) i--;
   if (i < 0) return null;
   const start = v.starts.startOf(i);
@@ -3233,18 +3225,9 @@ export function errorRangesIn(
   const v = lstate(ed, state);
   const out: [number, number][] = [];
   for (const [a, b] of v.errs) if (b >= from && a <= to) out.push([a, b]);
-  let lo = 0;
-  let hi = v.roots.length - 1;
-  let i = v.roots.length;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (v.starts.startOf(mid) + (v.roots[mid] as BlockNode).t < from)
-      lo = mid + 1;
-    else {
-      i = mid;
-      hi = mid - 1;
-    }
-  }
+  const endOf = (k: number): number =>
+    v.starts.startOf(k) + (v.roots[k] as BlockNode).t;
+  let i = firstIndex(v.roots.length, (k) => endOf(k) >= from);
   const walk = (n: BNode, start: number): void => {
     const b = n as BlockNode;
     if (n.kind === "error") out.push([b.f + start, b.t + start]);

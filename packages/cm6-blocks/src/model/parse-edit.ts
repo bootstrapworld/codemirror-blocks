@@ -8,6 +8,7 @@ import { Tree, TreeFragment } from "@lezer/common";
 import type { Parser } from "@lezer/common";
 import type { LezerStats } from "../editor/internals";
 import { BlockTable, isDamage } from "../language/lezer";
+import { firstIndex } from "./first-index";
 import type { LState, RootPlaces, Span } from "./state";
 
 /** one changed range of an edit: where it was in the old text (A) and where it is in the new one (B) */
@@ -216,14 +217,9 @@ function misread(env: ParseEnv, e: Edit, tree: Tree): boolean {
   // Statements BEFORE the change read differently, with no error: a Python body that goes on over the statements after it when an edit at the
   // end of the document is undone. The top-level nodes that end before the roots next to the change should be what they were.
   const first = Math.min(...changes.map((c) => c.fromA));
-  let lo = 0;
-  let hi = v.roots.length;
-  while (lo < hi) {
-    const m = (lo + hi) >> 1;
-    if (places.toAt(m) >= first) hi = m;
-    else lo = m + 1;
-  }
-  if (lo > 1 && !sameBefore(v.tree, tree, places.fromAt(lo - 1))) return true;
+  const near = firstIndex(v.roots.length, (i) => places.toAt(i) >= first);
+  if (near > 1 && !sameBefore(v.tree, tree, places.fromAt(near - 1)))
+    return true;
   // Statements AFTER the change: Lezer can reuse one of them with a body that it keeps from before, over what is now there, after an edit far
   // above it. The top-level nodes after the change should be those of the old tree moved by it. (A real change of what follows, an unclosed
   // bracket, is read again too.)

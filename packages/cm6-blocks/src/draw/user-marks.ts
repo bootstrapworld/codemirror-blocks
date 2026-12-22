@@ -6,6 +6,7 @@
  */
 import { EditorView, Decoration, DecorationSet } from "@codemirror/view";
 import type { BNode } from "../model/types";
+import { firstIndex } from "../model/first-index";
 import type { Renderer } from "./render";
 
 interface Applied {
@@ -20,14 +21,8 @@ function blockWith(
   from: number,
   to: number
 ): BNode | null {
-  let lo = 0;
-  let hi = roots.length;
-  while (lo < hi) {
-    const m = (lo + hi) >> 1;
-    if (roots[m].from <= from) lo = m + 1;
-    else hi = m;
-  }
-  let list: readonly BNode[] = roots.slice(Math.max(0, lo - 1), lo);
+  const after = firstIndex(roots.length, (i) => roots[i].from > from);
+  let list: readonly BNode[] = roots.slice(Math.max(0, after - 1), after);
   for (;;) {
     const n = list.find((c) => c.from <= from && to <= c.to);
     if (!n) return null;

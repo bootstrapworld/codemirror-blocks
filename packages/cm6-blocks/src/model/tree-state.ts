@@ -7,6 +7,7 @@ import { Decoration, EditorView } from "@codemirror/view";
 import { TreeFragment } from "@lezer/common";
 import type { Parser, SyntaxNode } from "@lezer/common";
 import { walk } from "./doc";
+import { firstIndex } from "./first-index";
 import { IdMap } from "./persistent-index";
 import {
   InnerCand,
@@ -472,25 +473,11 @@ export function createTreeState(host: TreeHost) {
       const rs = v.roots;
       const affected = new Set<number>();
       for (const c of cr) {
-        let lo = 0;
-        let hi = rs.length;
-        while (lo < hi) {
-          const m = (lo + hi) >> 1;
-          if (toAt(m) >= c.fromA) hi = m;
-          else lo = m + 1;
-        }
-        const first = lo;
-        lo = 0;
-        hi = rs.length;
-        while (lo < hi) {
-          const m = (lo + hi) >> 1;
-          if (fromAt(m) > c.toA) hi = m;
-          else lo = m + 1;
-        }
-        const last = lo - 1;
+        const first = firstIndex(rs.length, (i) => toAt(i) >= c.fromA);
+        const after = firstIndex(rs.length, (i) => fromAt(i) > c.toA);
         for (
           let k = Math.max(0, first - 1);
-          k <= Math.min(rs.length - 1, last + 1);
+          k <= Math.min(rs.length - 1, after);
           k++
         )
           affected.add(k);
@@ -510,25 +497,19 @@ export function createTreeState(host: TreeHost) {
         get(nf: number): Old | undefined {
           if (found.has(nf)) return found.get(nf);
           const p = inv.mapPos(nf, 1);
-          let lo = 0;
-          let hi = rs.length;
-          while (lo < hi) {
-            const m = (lo + hi) >> 1;
-            if (fromAt(m) >= p) hi = m;
-            else lo = m + 1;
-          }
+          const k = firstIndex(rs.length, (i) => fromAt(i) >= p);
           let o: Old | undefined;
-          const r = rs[lo];
-          if (r && fromAt(lo) === p) {
-            const from = tr.changes.mapPos(fromAt(lo), 1);
-            const to = tr.changes.mapPos(toAt(lo), -1);
+          const r = rs[k];
+          if (r && fromAt(k) === p) {
+            const from = tr.changes.mapPos(fromAt(k), 1);
+            const to = tr.changes.mapPos(toAt(k), -1);
             if (from === nf && to > from)
               o = {
                 node: r,
                 to,
-                touched: affected.has(lo),
-                from0: fromAt(lo),
-                to0: toAt(lo),
+                touched: affected.has(k),
+                from0: fromAt(k),
+                to0: toAt(k),
               };
           }
           found.set(nf, o);
@@ -655,16 +636,10 @@ export function createTreeState(host: TreeHost) {
       // an error of the new tree in an old root before the first change: the old node cannot be kept, it is not what the tree gives
       const errBefore = (from: number, to: number): boolean => {
         if (noErrs || to >= firstChange) return false;
-        let lo = 0;
-        let hi = errs.length;
-        while (lo < hi) {
-          const m = (lo + hi) >> 1;
-          if (errs[m][0] < from) lo = m + 1;
-          else hi = m;
-        }
+        const k = firstIndex(errs.length, (i) => errs[i][0] >= from);
         return (
-          (lo < errs.length && errs[lo][0] <= to) ||
-          (lo > 0 && errs[lo - 1][1] >= from)
+          (k < errs.length && errs[k][0] <= to) ||
+          (k > 0 && errs[k - 1][1] >= from)
         );
       };
       const kept = new Set<BNode>();
@@ -683,14 +658,8 @@ export function createTreeState(host: TreeHost) {
       let rootErrs: [number, number][] = [];
       let errEnd: number[] = [];
       const errorIn = (a: number, b: number): boolean => {
-        let lo = 0;
-        let hi = rootErrs.length;
-        while (lo < hi) {
-          const m = (lo + hi) >> 1;
-          if (rootErrs[m][0] <= b) lo = m + 1;
-          else hi = m;
-        }
-        for (let j = lo - 1; j >= 0 && errEnd[j] >= a; j--)
+        const after = firstIndex(rootErrs.length, (i) => rootErrs[i][0] > b);
+        for (let j = after - 1; j >= 0 && errEnd[j] >= a; j--)
           if (rootErrs[j][1] >= a) return true;
         return false;
       };
