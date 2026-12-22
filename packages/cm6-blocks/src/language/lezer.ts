@@ -1,5 +1,5 @@
 /*
- * EXPERIMENT. ONE adapter from any Lezer parser to the block tree, driven by a
+ * ONE adapter from any Lezer parser to the block tree, driven by a
  * table (see doc/experiments/cm6-direct-tree.md, "Second idea"). Nothing here
  * knows a language. A Lezer node type that is in the table is a block; one that
  * is not is looked through (its children go to the parent's slots) unless it is
@@ -89,7 +89,7 @@ export interface BlockRow {
    */
   through?: string;
   /** EXPERIMENTAL (may change after 1.0).
-   * The node is NOT a block: it is spread into its parent's candidates (thirteenth round, the head of a Scheme `define`: `(f a b)`).
+   * The node is NOT a block: it is spread into its parent's candidates (the head of a Scheme `define`: `(f a b)`).
    * Its first child (comments aside) goes to the parent as itself, marked "SplitHead"; the children after it are wrapped in ONE block of
    * table row `rest` (marked "SplitRest"), whose range is from the first of them to the end of the last (zero width at the end of the first
    * child when there are none), and which is not written with brackets of its own.
@@ -333,7 +333,7 @@ export type LezerLanguage = Language & {
     keep?: (from: number, to: number, key: string) => BNode | null,
     /**
      * Called for a top-level node that `keep` did not take, before it is built; with `inner` also given, `inner` may then
-     * hand back an old node for a block INSIDE it (an "anchor": not built again, used as is), see lezer-view.ts.
+     * hand back an old node for a block INSIDE it (an "anchor": not built again, used as is), see tree-state.ts.
      */
     enter?: (from: number, to: number, key: string) => void,
     inner?: (c: InnerCand) => BNode | null,

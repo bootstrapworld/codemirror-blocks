@@ -1,4 +1,4 @@
-// EXPERIMENT: a page that runs the Lezer block editor in a browser.
+// The demo: a page that runs the block editor in a browser.
 import { LANGUAGES, perLanguage } from "../spec/languages";
 import { redo, undo } from "@codemirror/commands";
 import { StateEffect, StateField } from "@codemirror/state";

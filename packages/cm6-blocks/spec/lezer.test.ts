@@ -17,7 +17,7 @@ import {
   LezerLanguage,
 } from "../src/language/lezer";
 import { wescheme } from "./support/wescheme/wescheme";
-import { applyText } from "../src/model/doc";
+import { applyChanges } from "../src/feedback/activity";
 import { Renderer } from "../src/draw/render";
 import type { BNode, Slot } from "../src/model/types";
 
@@ -785,7 +785,7 @@ describe("editing through the tree", () => {
     text: string,
     ch: { from: number; to: number; insert: string }
   ) => {
-    const t = applyText(text, ch);
+    const t = applyChanges(text, [ch]);
     lang.parse(t);
     return t;
   };

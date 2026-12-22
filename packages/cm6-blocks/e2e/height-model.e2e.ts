@@ -1,4 +1,4 @@
-// The heights CodeMirror holds for the roots it has not drawn (`heights` in lezer-view.ts; doc/experiments/cm6-height-measurement.md). A
+// The heights CodeMirror holds for the roots it has not drawn (heights.ts; doc/experiments/cm6-height-measurement.md). A
 // root is one line to CodeMirror, estimated as one line of text: 5 to 6 times too low. A collapse of everything after the whole program had
 // been scrolled through (every root measured once, expanded) then changed the heights of thousands of lines CodeMirror does not draw,
 // its measure loop found them a viewport at a time, and it gave up ("Viewport failed to stabilize", dropping the update of its last

@@ -64,7 +64,7 @@ export function createClipboard(host: ClipboardHost) {
     const node = copyActive(e);
     if (!node) return;
     if (cut && !ed.selectedBlocks().length) {
-      // CHANGED from the old editor, which says "Nothing selected" without a sound (thirteenth round, the owner): cut takes only the
+      // CHANGED from the old editor, which says "Nothing selected" without a sound (a decision of the owner): cut takes only the
       // selected blocks, and with none it says so, beeps, and does nothing (the clipboard and the text stay as they are, no history entry)
       e.preventDefault();
       e.stopPropagation();

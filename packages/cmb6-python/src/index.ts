@@ -1,4 +1,4 @@
-// EXPERIMENT: Python blocks from @lezer/python. Raw trees: spec/lezer.test.ts "raw trees".
+// Python blocks from @lezer/python. Raw trees: spec/lezer.test.ts "raw trees".
 import { parser } from "@lezer/python";
 import type { SyntaxNode } from "@lezer/common";
 import {

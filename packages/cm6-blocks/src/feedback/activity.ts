@@ -1,5 +1,5 @@
 /*
- * EXPERIMENT (eighth round). The activity log: what a person did to the editor, kept in a bounded list that a page can read
+ * The activity log: what a person did to the editor, kept in a bounded list that a page can read
  * (`ed.activityLog()`), clear (`ed.clearActivityLog()`) and send with a bug report (`ed.exportActivity()`), and that `replay` applies to a
  * fresh editor to get the same text again. The old editor's log is `src/state/activityLog.ts` (`recordEvent`, a Redux middleware that also
  * logs every reducer action, at most 200 entries, with the document as of the oldest kept one so that a replay knows where it starts).

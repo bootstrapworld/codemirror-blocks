@@ -1,4 +1,4 @@
-// EXPERIMENT: JavaScript blocks from @lezer/javascript. Raw trees: spec/lezer.test.ts "raw trees".
+// JavaScript blocks from @lezer/javascript. Raw trees: spec/lezer.test.ts "raw trees".
 import { parser } from "@lezer/javascript";
 import type { SyntaxNode } from "@lezer/common";
 import javascriptCss from "./javascript.css";

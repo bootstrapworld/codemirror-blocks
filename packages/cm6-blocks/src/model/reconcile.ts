@@ -1,8 +1,9 @@
 /*
- * EXPERIMENT. Node-level reuse: when a root is touched, the new block tree (built whole from
- * the new Lezer tree, which is cheap) is laid over the OLD one, and the old `BNode` objects
- * (and so their elements) are kept wherever the two agree. Only where they differ is the old
- * tree changed, by insert / remove / replace `TreeChange`s that the renderer patches; ancestors
+ * Node-level reuse: when a root is touched, the new block tree (built from the new Lezer tree,
+ * which is cheap) is laid over a private COPY of the old root, whose nodes have the old ids (the
+ * old root itself belongs to a published state, and is never changed). The copy's nodes, and so
+ * the elements drawn for their ids, are kept wherever the two agree. Only where they differ is the
+ * copy changed, by insert / remove / replace `TreeChange`s that the renderer patches; ancestors
  * of a change are updated in place.
  *
  * The rule that makes this safe is that nothing is assumed from "the range and text did not
@@ -16,7 +17,7 @@ import { adoptMeta, keyOfNode, sourceOf } from "../language/lezer";
 import type { BNode, Slot, TreeChange } from "./types";
 
 /**
- * Thrown when the new tree holds an ANCHOR (an old node taken over as is, see lezer-view.ts) that cannot be where the new tree
+ * Thrown when the new tree holds an ANCHOR (an old node taken over as is, see tree-state.ts) that cannot be where the new tree
  * puts it (it is not in the paired slot, or it sits in a node that is new or removed). Nothing can be trusted then: the editor
  * drops the old root and uses the new one.
  */

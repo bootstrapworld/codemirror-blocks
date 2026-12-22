@@ -1,8 +1,9 @@
 /*
- * EXPERIMENT (stage C of doc/experiments/cm6-plain-mode.md). Structural motion and selection for structured mode: pure functions
+ * Structural motion and selection for structured mode: pure functions
  * `(state, selection) -> selection | null` over the state-addressed queries (so they follow the node model of every language, comments
  * attached to a node count as part of its range), a small selection history for grow / shrink in a StateField, and the keymap made from the
  * `STRUCTURED_KEYS` table of `keys.ts`. The result of a motion is always whole nodes; at an edge of the tree it is null (a no-op, not an error).
+ * The design record is stage C of doc/experiments/cm6-plain-mode.md.
  */
 import {
   EditorSelection,

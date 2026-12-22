@@ -1,5 +1,5 @@
 /*
- * EXPERIMENT. The keys of the editor, as DATA: one table says which key is which command, what it is called, and how it is
+ * The keys of the editor, as DATA: one table says which key is which command, what it is called, and how it is
  * written for a person. `interact.ts` finds the command of a key press here and has one handler for each command (its type is
  * `Record<Command, ...>`, so a command without a handler does not compile), and the help dialog is made from the same table:
  * neither can fall behind the other.

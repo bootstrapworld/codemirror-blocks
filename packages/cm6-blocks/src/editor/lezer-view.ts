@@ -1,25 +1,17 @@
 /*
- * EXPERIMENT. The editor with Lezer as the source of the tree (compare view.ts,
- * which keeps its own tree with hand-made operations).
+ * The editor: `createBlockEditor` puts its parts together and makes the object a page holds.
  *
- * One StateField holds the Lezer tree (reparsed incrementally with
- * `TreeFragment.applyChanges`), the block roots, and the decorations of the
- * roots. After EVERY transaction that changes the document the field:
- *   1. reparses incrementally;
- *   2. builds blocks only for the top-level Lezer nodes that are new or changed;
- *      an old root keeps its BNode (and so its element) when its range, mapped
- *      through the change, equals a new top-level node's range and its source
- *      text is unchanged (Lezer gives no identity to statements: they live in
- *      buffers). A changed root is rebuilt whole;
- *   3. fixes the positions of the kept roots (absolute offsets: a walk of the
- *      roots after the change), maps the decorations and adds/drops only the
- *      ones that changed.
- * Every edit made through the editor (insertText, removeNode, replaceText) is a
- * plain text change computed from node ranges and the table's separators,
- * dispatched as an ordinary transaction. There is no separate path for them.
+ * One StateField (tree-state.ts) holds the Lezer tree, the block roots and the decorations of the roots. After every transaction that
+ * changes the document it:
+ *   1. parses the new text: incrementally, or from nothing where the document is small or the incremental tree cannot be trusted;
+ *   2. takes over the roots that no change is near as they are (the same objects, so the same elements), and builds the others;
+ *   3. lays a root that was built over a copy of the old one (reconcile.ts), so that the blocks in it that are the same keep their ids;
+ *   4. updates the decorations and the indexes (where each root starts, which root holds which id) for the roots that changed or moved only.
+ * No node of a published state is changed, so a state that `state.update` computes and nobody applies leaves the editor as it was. What
+ * the new state asks of the page is kept with it as patches, which `patchPage` makes once the view has taken that state.
  *
- * Caveat: the field mutates BNodes in place (positions of kept roots), so a
- * state computed by `state.update` and then dropped has already changed them.
+ * Every edit made through the editor (insertText, removeNode, replaceText) is a plain text change computed from node ranges and the
+ * table's separators, dispatched as an ordinary transaction. There is no separate path for them.
  */
 import {
   Compartment,
@@ -134,10 +126,6 @@ import coreCss from "../draw/css/core.css";
 import statementsCssText from "../draw/css/statements.css";
 
 /**
- * The editor's sheets go into the root its element is in (the document, or a shadow root), once each: a `<style data-cm6-blocks="core">` and
- * one for the language (`table.css`). Nothing else in the page is touched.
- */
-/**
  * `css` with every selector under `:where(scope)`: the same specificity, but for that language only. The sheet of the statement languages
  * (`statementsCss`) is part of each of their sheets, and the sheets of the languages a page has used stay in it, so a rule of it that was not
  * scoped drew every other language too (a Scheme definition was a block, not a grid, once C++ had been on the page). No at-rules in it.
@@ -153,6 +141,10 @@ export function scopeCss(css: string, scope: string): string {
   );
 }
 
+/**
+ * The editor's sheets go into the root its element is in (the document, or a shadow root), once each: a `<style data-cm6-blocks="core">` and
+ * one for the language (`table.css`). Nothing else in the page is touched.
+ */
 export function injectSheets(
   el: Element,
   table: { lang?: string; css?: string }
@@ -973,7 +965,6 @@ export function createBlockEditor(
     if (found) ed.edit(found);
     return found;
   }
-  /** the drawn block that starts at `pos` and is longest (the one written there) */
   /** the last of the outermost blocks (comments aside) that lie wholly inside [from, to): where focus goes after several blocks go in, as in the old editor */
   function lastBlockIn(from: number, to: number): BNode | null {
     const inside = new Set<BNode>();
@@ -3123,7 +3114,6 @@ export function checkerAccess(ed: EditorInternals): {
 /** is this root drawn as a widget (not an error, not an empty root)? */
 export { drawn as isDrawnRoot, widgetNode };
 
-/** the queries of the structured mode's presentation, for the editor `get()` returns (read at call time) */
 /**
  * Block mode: a selection that is whole blocks selects them, as `toggleSelect` does, each with what is inside it.
  * - A selection a page dispatches (one with no `userEvent`): every range must be a block or a run of siblings; any other selection moves
@@ -3210,6 +3200,7 @@ function blocksCovering(
     ? nodes
     : null;
 }
+/** the queries of the structured mode's presentation, for the editor `get0()` returns (read at call time) */
 function structureHost(get0: () => EditorInternals | undefined): Host {
   const get = (): EditorInternals => get0() as EditorInternals;
   const host: Host = {

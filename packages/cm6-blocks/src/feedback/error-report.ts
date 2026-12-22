@@ -1,5 +1,5 @@
 /**
- * The error notice's report, and the watcher of uncaught errors (forty-fourth round). The old editor (`ui/ErrorNotice.tsx`, `ui/bugReport.ts`) listened for
+ * The error notice's report, and the watcher of uncaught errors. The old editor (`ui/ErrorNotice.tsx`, `ui/bugReport.ts`) listened for
  * `error` and `unhandledrejection` on the window, counted one only if a person had used the editor in the last 2 seconds, showed "Something went wrong"
  * with a "Report this problem" button, and that button opened a new GitHub issue (a URL of the project, the report in its body) in a new tab.
  *

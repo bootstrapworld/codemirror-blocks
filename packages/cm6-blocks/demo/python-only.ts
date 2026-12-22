@@ -1,4 +1,4 @@
-// EXPERIMENT: an entry with only the Python table.
+// An entry with only the Python table.
 import { createBlockEditor } from "../src/editor/lezer-view";
 import { pythonParser, pythonTable } from "@bootstrapworld/cmb6-python";
 

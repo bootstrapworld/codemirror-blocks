@@ -123,7 +123,7 @@ for the two Page keys)
 | Alt-Home / Alt-End                 | First / last node                                              |
 
 The bindings are defined in
-[`packages/cm6-blocks/src/keys.ts`](packages/cm6-blocks/src/keys.ts).
+[`packages/cm6-blocks/src/input/keys.ts`](packages/cm6-blocks/src/input/keys.ts).
 
 ### Screen readers
 

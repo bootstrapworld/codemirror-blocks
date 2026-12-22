@@ -1,5 +1,5 @@
 /*
- * EXPERIMENT. The text/blocks toggle of the old editor: its button (`.blocks-toggle-btn`, "Switch to text mode" / "Switch to blocks mode"), the
+ * The text/blocks toggle of the old editor: its button (`.blocks-toggle-btn`, "Switch to text mode" / "Switch to blocks mode"), the
  * classes the editor's element carries (`Editor`, and `blocks` or `text`), the toolbar that closes in text mode, and the dialog that explains why a
  * text that does not parse cannot be shown as blocks. The switch itself is `ed.setMode` (lezer-view.ts); the animation is morph.ts.
  *
@@ -89,11 +89,11 @@ export function openModeError(
   return { close: finish };
 }
 
-/** where the structures of `ed` are, in text and in blocks (morph.ts): the nodes in view, parents before children */
 /** the class a node's block is built with (render.ts) */
 const classOf = (n: BNode): string =>
   `blocks-node blocks-${n.kind} ${n.slots.length ? "blocks-compound" : "blocks-value"}`;
 
+/** where the structures of `ed` are, in text and in blocks (morph.ts): the nodes in view, parents before children */
 function outlineSource(
   ed: BlockEditor,
   looks: Map<string, Look>

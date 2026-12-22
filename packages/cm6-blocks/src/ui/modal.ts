@@ -1,5 +1,5 @@
 /*
- * EXPERIMENT. What the old editor's dialogs get from react-modal (`components/Dialog.tsx`), for the dialogs of this package (help, search):
+ * What the old editor's dialogs get from react-modal (`components/Dialog.tsx`), for the dialogs of this package (help, search):
  * while a dialog is open the rest of the page is hidden from screen readers (react-modal puts `aria-hidden="true"` on the app element;
  * here the app element is not known, so every sibling of the dialog and of its ancestors gets it, which is the whole page but the
  * dialog) and cannot be reached (`inert`, where the browser has it), the focus stays inside the dialog, and everything is put back as

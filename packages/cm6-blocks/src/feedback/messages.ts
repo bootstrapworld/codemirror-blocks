@@ -87,7 +87,6 @@ export const englishMessages: Messages = {
       : parts.join(" and "),
 };
 
-/** the messages of a table: its own over the English ones */
 /**
  * The editor's words in one spoken language, whatever programming language it is used with: a pack of its own (an optional package, not part
  * of the editor), given to the editor as `editorLocales: { es: pack }`. A programming language's own `Locale` (blocks, descriptions, error
@@ -114,6 +113,7 @@ export const mergeMessages = (
   return out;
 };
 
+/** the messages of a table: its own over the English ones */
 export const messagesOf = (own?: Partial<Messages>): Messages =>
   own ? { ...englishMessages, ...own } : englishMessages;
 

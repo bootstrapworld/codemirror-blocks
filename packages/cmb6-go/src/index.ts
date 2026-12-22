@@ -43,11 +43,6 @@ const typeNodes = [
   "UnderlyingType",
 ];
 
-/**
- * The type families (the colour of a pin in the stylesheet): a type block carries the family as its text's class (`blocks-literal-int`, ...).
- * The name of a type is one row per family (`TypeInt`, ...), picked by `kindOf` from its text, so that the stylesheet can tell `int` from
- * `string` without reading text; the other kinds of type have a family of their own by what they are (`*T`, `[]T`, `chan T`).
- */
 /** an `if` that does nothing but hand an error on: no `else`, and one `return` on one line (with no braces deeper than one) */
 const errorCheck =
   /^if\s+(?:[^{};\n]*;\s*)?\w*[eE]rr\w*\s*!=\s*nil\s*\{\s*return\b(?:[^{}\n]|\{[^{}\n]*\})*\n?\s*\}$/;
@@ -65,6 +60,11 @@ const ifRow: BlockRow = {
   ],
 };
 
+/**
+ * The type families (the colour of a pin in the stylesheet): a type block carries the family as its text's class (`blocks-literal-int`, ...).
+ * The name of a type is one row per family (`TypeInt`, ...), picked by `kindOf` from its text, so that the stylesheet can tell `int` from
+ * `string` without reading text; the other kinds of type have a family of their own by what they are (`*T`, `[]T`, `chan T`).
+ */
 export const typeFamilies: Record<string, string> = {
   TypeInt: "int",
   TypeFloat: "float",

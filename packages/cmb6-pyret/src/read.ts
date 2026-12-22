@@ -385,8 +385,6 @@ class PErr {
   ) {}
 }
 
-/** tokens that end a run of statements */
-/** the tokens that open a form closed by `end` (for error recovery; a guess, never a parse) */
 /** tokens that start an expression and cannot go on the one before them: where a method's body starts when its colon is missing */
 const BODY_START = new Set([
   "NAME",
@@ -403,6 +401,7 @@ const BODY_START = new Set([
   "method",
   "block:",
 ]);
+/** the tokens that open a form closed by `end` (for error recovery; a guess, never a parse) */
 const OPENERS = new Set([
   "fun",
   "lam",
@@ -424,6 +423,7 @@ const OPENERS = new Set([
   "table:",
   "provide:",
 ]);
+/** tokens that end a run of statements */
 const STOP = new Set([
   "end",
   "where:",
@@ -536,9 +536,9 @@ class Reader {
     return kids;
   }
 
-  /** a statement, or an error node for what could not be read */
   /** the token of the last method shorthand read without its colon (-1: none), for the recovery in `safe` */
   noColonAt = -1;
+  /** a statement, or an error node for what could not be read */
   safe(into: N[], top: boolean): void {
     this.flush(into);
     const startI = this.i;
@@ -964,7 +964,6 @@ class Reader {
       );
   }
 
-  /** tokens up to and with the first `t` (for forms with no `end` inside) */
   /** a module's name, with its dots (`a.b`) */
   moduleRef(into: N[]): N {
     this.flush(into);

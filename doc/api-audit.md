@@ -1,7 +1,7 @@
 # Public API audit (draft for #462)
 
-Status: **done** (2026-12-07). The lists live in the code: the public API is `packages/cm6-blocks/src/api.ts`, everything else on the
-editor object is `EditorInternals` / `InternalOptions` in `lezer-view.ts`, which the package root does not export.
+Status: **done** (2026-12-07). The lists live in the code: the public API is `packages/cm6-blocks/src/editor/api.ts`, everything else on the
+editor object is `EditorInternals` / `InternalOptions` in `internals.ts`, which the package root does not export.
 
 ## Decided
 

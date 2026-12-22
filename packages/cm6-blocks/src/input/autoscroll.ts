@@ -1,5 +1,5 @@
 /**
- * Auto-scroll while a drag is in progress (ninth round). The old editor has none: a drop target that is off screen could not be reached.
+ * Auto-scroll while a drag is in progress. The old editor has none: a drop target that is off screen could not be reached.
  *
  * While the pointer is within `zone` px of an edge of the scroller (inside its box), the scroller moves toward that edge, faster the closer the
  * pointer is to the edge: `minSpeed` px/s at the zone's inner border up to `maxSpeed` at the edge itself. It runs on animation frames, using the

@@ -24,17 +24,17 @@ export function createEditBoxes(host: EditBoxHost) {
   const { view, renderer } = ed;
   const dom = view.dom;
   let open: { cancel(): void; commit(): void } | null = null;
-  /** a text box, placed by `put`; Enter or blur calls `commit(text)` (an empty text on blur does not), Escape or Alt-Q cancels */
-  /** `emptyEnterCommits`: Enter on an empty box commits (the comment box: emptying it removes the comment, a feature of this editor) */
   type Log = {
     action: string;
     /** the block the box belongs to (held by id: an edit elsewhere may copy it or take it away) */
     target: Held | null;
+    /** Enter on an empty box commits (the comment box: emptying it removes the comment, a feature of this editor) */
     emptyEnterCommits?: boolean;
   };
   const insertingLabel = (): string =>
     phrase(ed.msg, "inserting.  Use Enter to save, and Alt-Q to cancel");
 
+  /** a text box, placed by `put`; Enter or blur calls `commit(text)` (an empty text on blur does not), Escape or Alt-Q cancels */
   function box(
     log: Log,
     initial: string,
@@ -462,7 +462,6 @@ export function createEditBoxes(host: EditBoxHost) {
     );
   }
 
-  /** focus the first block that a top level insert wrote (as before) */
   /** after several blocks were written, the focus goes to the last, as in the old editor */
   function focusLast(r: { from: number; to: number }): void {
     const made = ed.roots().filter((n) => n.from >= r.from && n.to <= r.to);

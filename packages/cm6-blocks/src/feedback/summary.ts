@@ -17,17 +17,6 @@ export interface Kind {
   orphan?: boolean;
 }
 
-/** the plural of a table label: `call` -> `calls`, `class` -> `classes` */
-export const pluralOf = (label: string): string =>
-  /(s|x|sh|ch)$/.test(label) ? label + "es" : label + "s";
-
-/** "a", "a and b", "a, b, and c" */
-export function joinWithAnd(parts: readonly string[]): string {
-  return parts.length > 2
-    ? parts.slice(0, -1).join(", ") + ", and " + parts[parts.length - 1]
-    : parts.join(" and ");
-}
-
 type Orphans = { orphans?: "count" | "skip" };
 
 /**

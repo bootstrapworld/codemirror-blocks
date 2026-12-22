@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "sideEffects": false,
-  "description": "EXPERIMENT: blocks on CodeMirror 6, without React, by direct edits of one tree (see doc/experiments/cm6-direct-tree.md)",
+  "description": "A block editor on CodeMirror 6 and Lezer, without a UI framework",
   "main": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc -p . --noEmit",

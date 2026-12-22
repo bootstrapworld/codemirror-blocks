@@ -1,5 +1,5 @@
 /*
- * EXPERIMENT. Draws nodes as plain DOM and patches the page for one TreeChange.
+ * Draws nodes as plain DOM and patches the page for one TreeChange.
  * No framework, no virtual DOM: an operation says what changed and only that
  * is touched.
  */
@@ -76,7 +76,7 @@ function drawnIn(slot: Slot): BNode[] {
 }
 
 export class Renderer {
-  /** the comment that goes with a block (the editor says which: see `commentOf` in lezer-view.ts) */
+  /** the comment that goes with a block (the editor says which: see `commentOf` in comments.ts) */
   attached: (node: BNode) => BNode | null = () => null;
   /** has the block something that collapsing it would hide? (the editor says) */
   foldable: (node: BNode) => boolean = (n) =>
@@ -87,10 +87,10 @@ export class Renderer {
   isAttached: (node: BNode) => boolean = () => false;
   /** does the block hold comments that are no blocks (it has no list to hold them)? Its children are repainted after each edit. */
   mayHaveStrays: (node: BNode) => boolean = () => false;
-  /** a root's element is drawn / taken out of the page: the editor watches its height (see `heightWatch` in lezer-view.ts) */
+  /** a root's element is drawn / taken out of the page: the editor watches its height (see `heightWatch` in heights.ts) */
   watch?: (el: HTMLElement) => void;
   unwatch?: (el: HTMLElement) => void;
-  /** the height CodeMirror should assume for a root it has not drawn (`RootWidget.estimatedHeight`; see `heights` in lezer-view.ts), -1 for its own */
+  /** the height CodeMirror should assume for a root it has not drawn (`RootWidget.estimatedHeight`; see heights.ts), -1 for its own */
   estimate?: (node: BNode) => number;
   /** the element of a drawn block, by the block's id (a block that an edit copies keeps its id, and its element) */
   private els = new Map<number, HTMLElement>();

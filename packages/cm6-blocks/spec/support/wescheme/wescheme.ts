@@ -1,7 +1,7 @@
 /*
- * The WeScheme language for the experiment: text -> BNode (with the vendored
- * reader's lexer, which is plain JS and does not touch React), BNode -> one
- * line of text, and a few words for a screenreader.
+ * A WeScheme reader written by hand, that lezer.test.ts compares the Lezer
+ * tables with: text -> BNode (with the vendored reader's lexer, which is plain
+ * JS), BNode -> one line of text, and a few words for a screenreader.
  *
  * The lexer's locations: `location.startChar` is a 0-based offset in the string
  * and `location.span` its length in characters (tabs and newlines count as one;
@@ -13,7 +13,7 @@
  */
 import { lexWithComments } from "./reader/lex";
 import { symbolExpr, literal } from "./reader/structures";
-import { BNode, Language, ParseError, Slot } from "../../../src/model/types";
+import type { BNode, Language, Slot } from "../../../src/model/types";
 
 import { makeNode } from "../../../src/model/node";
 
@@ -62,7 +62,7 @@ function parseText(text: string, offset: number): BNode[] {
   try {
     sexps = lexWithComments(text).sexps as Sexp[];
   } catch (e) {
-    throw new ParseError(lexMessage(e));
+    throw new Error(lexMessage(e), { cause: e });
   }
   return sexps.map((s) => convert(s, text, offset));
 }
@@ -283,15 +283,6 @@ function describe(node: BNode): string {
 export const wescheme: Language = {
   parse: (text: string, offset = 0) => parseText(text, offset),
   print,
-  parseAs(kind, text, offset) {
-    if (kind !== "clause") return null;
-    // a clause is only a clause inside a cond
-    const wrap = "(cond ";
-    const [cond] = parseText(wrap + text + ")", offset - wrap.length);
-    if (!cond || cond.kind !== "cond") return null;
-    const clauses = cond.slots[0].nodes;
-    return clauses.length === 1 ? clauses[0] : null;
-  },
   blank: () => makeNode("blank", [], { value: "..." }),
   describe,
 };

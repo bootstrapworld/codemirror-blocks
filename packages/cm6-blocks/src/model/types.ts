@@ -1,13 +1,10 @@
 /*
- * EXPERIMENT (see doc/experiments/cm6-direct-tree.md). The contract between the
- * parts of this package. Nothing here imports React, CodeMirror 5 or the
- * `codemirror-blocks` package.
+ * The types the parts of this package share. Nothing here imports CodeMirror or touches the page.
  *
- * The idea being tried: ONE tree, kept for the life of the document, that is
- * changed in place by a few explicit operations. Each operation says exactly
- * what changed, so the text, the positions and the page are each patched for
- * that change only. Nothing parses the whole document again after an edit and
- * nothing compares an old tree with a new one.
+ * The text is the source of truth: every edit is a change of the text, Lezer parses what the text became, and the tree of the new state is
+ * made from that parse (tree-state.ts). The nodes of a published state are never changed. A top-level block that no change is near is shared
+ * with the state before; a touched one is copied, and the copy is laid over the new parse (reconcile.ts), so that a block keeps its id, and
+ * its element on the page, as far as it is still the same block. The design record is doc/experiments/cm6-immutable-tree.md.
  */
 
 /**
@@ -43,18 +40,16 @@ export interface ReadonlySlot {
   readonly nodes: readonly ReadonlyNode[];
 }
 
-/** the editor's own view of a node (it changes nodes in place). Not exported by the package. */
+/** the editor's own view of a node (writable: it fills in the nodes of a state it is making). Not exported by the package. */
 export interface BNode {
   readonly id: number;
   /**
-   * What it is: "literal", "blank", "call", "define", "lambda", "cond",
-   * "clause", "if", "unknown" (a list that is none of those), "program" (the
-   * one root: its only slot is the list "roots"). ADDED: "error", a top-level
-   * node with no slots that stands for text that does not parse (`value` is
-   * the text, trimmed). It is never drawn as a block: the editor shows its text.
+   * What it is: the `kind` of its row in the language's table ("literal", "call", "if", ...), "blank", "unknown" (what the table has no
+   * row for), "program" (the node over the top-level blocks: its only slot is the list "roots") or "error" (a top-level node with no slots
+   * that stands for text that does not parse; it is never drawn as a block: the editor shows its text).
    */
   kind: string;
-  /** Offsets in the document. Kept right by `shift` after every change. */
+  /** Offsets in the document (kept relative to the top-level block the node is in: see `RootRef` in node.ts). */
   from: number;
   to: number;
   parent: BNode | null;
@@ -67,8 +62,7 @@ export interface BNode {
   /** for a literal: "number" | "string" | "symbol" | "boolean" | "char" | "other" */
   dataType?: string;
   /**
-   * ADDED by the model core: for a node with a `keyword`, the offset where the
-   * keyword ends in the text (so a child can be put right after it, however much
+   * For a node with a `keyword`, the offset where the keyword ends in the text (so a child can be put right after it, however much
    * space or comment the source has between the bracket and the keyword).
    */
   keywordTo?: number;
@@ -107,10 +101,8 @@ export interface Slot {
 }
 
 /**
- * ADDED by the editor layer: the text of the document, read by ranges. A
- * string is one, and so is any adapter over a rope (CodeMirror's `Text`:
- * `{ length: doc.length, slice: (a, b) => doc.sliceString(a, b) }`), so that
- * `settle` and `reparseChange` never need the document as one string.
+ * The text of the document, read by ranges, for code that should not need it as one string. A string is one, and so is any adapter over
+ * a rope (CodeMirror's `Text`: `{ length: doc.length, slice: (a, b) => doc.sliceString(a, b) }`).
  */
 export interface TextSource {
   readonly length: number;
@@ -124,53 +116,34 @@ export interface TextChange {
   insert: string;
 }
 
-/**
- * What an operation did. One operation makes ONE text change and one of three
- * changes to the tree, which is all a listener (the page, the editor) needs in
- * order to patch itself.
- */
+/** One change of the tree, as `reconcile` finds it: all that the renderer needs in order to patch the page for it. */
 export type TreeChange =
   | { type: "insert"; node: BNode; slot: Slot; index: number }
   | { type: "remove"; node: BNode; slot: Slot; index: number }
   /** `old` is out of the tree, `node` is where it was (same slot, same index) */
   | { type: "replace"; old: BNode; node: BNode; slot: Slot; index: number };
 
-export interface OpResult {
-  text: TextChange;
-  tree: TreeChange;
-}
-
 /** A language: how text becomes nodes, and how a node is written. */
 export interface Language {
   /**
    * Parse `text` (a whole document, or a part of one that starts and ends
    * between top-level forms). Offsets of the nodes are offsets in `text` plus
-   * `offset`. Throws `ParseError` if the text is not a sequence of whole forms.
-   * Comments are skipped: they stay in the text, and no node holds them.
+   * `offset`. Text that does not parse becomes nodes of the kind "error".
    */
   parse(text: string, offset?: number): BNode[];
-  /** The text of a node that is not in a document yet (it is written on one line). */
+  /** The text of a node, as it is written. */
   print(node: BNode): string;
   /** A blank: what is left where a node that has to be there is deleted. */
   blank(): BNode;
-  /**
-   * ADDED by the model core (optional): read `text` as a node of the given
-   * `kind` that is not a form of its own (a cond clause `[a 1]` reads as a call
-   * on its own), with offsets plus `offset`. Null if it cannot. Used to place a
-   * node that was written alone.
-   */
-  parseAs?(kind: string, text: string, offset: number): BNode | null;
   /** What a screenreader says of the node. */
   describe(node: BNode): string;
 }
-
-export class ParseError extends Error {}
 
 /** The document: the program node and the text it stands for. */
 export interface Doc {
   readonly language: Language;
   /** kind "program", from 0 to the length of the text, one list slot "roots" */
   readonly program: BNode;
-  /** every node in the tree, by id (kept up to date by the operations) */
+  /** every node in the tree, by id */
   readonly byId: Map<number, BNode>;
 }

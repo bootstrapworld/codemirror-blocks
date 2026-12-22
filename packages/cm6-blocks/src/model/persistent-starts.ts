@@ -1,11 +1,12 @@
 /*
- * EXPERIMENT (doc/experiments/cm6-immutable-tree.md, stage 2d). Where each root of the tree starts, as a PERSISTENT sequence of numbers with
+ * Where each root of the tree starts, as a PERSISTENT sequence of numbers with
  * sums: entry i is the distance from the start of root i-1 to the start of root i (entry 0: the start of root 0), so the start of root i is
  * the sum of the first i+1 entries. An edit inside a root changes one entry (the one of the root after it); a root added or removed is a
  * splice. Both cost O(log n) new tree nodes, and the version before is not touched (it shares everything that did not change).
  *
  * The shape is an AVL tree by position (no keys), each node holding the size, height and sum of its subtree, joined and split by the
- * classic `join`-based algorithms, so that `splice` is split + build + two joins.
+ * classic `join`-based algorithms, so that `splice` is split + build + two joins. The design record is stage 2d of
+ * doc/experiments/cm6-immutable-tree.md.
  */
 
 interface N {
