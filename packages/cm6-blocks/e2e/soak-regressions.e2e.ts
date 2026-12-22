@@ -4039,3 +4039,98 @@ test(
     },
   })
 );
+
+test(
+  "seed 7800484: a key that scrolls a long program with wrapped lines, where CodeMirror's measure loop gives up on a new viewport: the viewport is drawn, not an empty page",
+  replay({
+    engine: "chromium",
+    seed: 7800484,
+    language: "scheme",
+    code: '(let ([lst (lambda (lst) (f \'a (g #f)))]) (cond [91 #f] [else 51]))\n(define (y fact) #t)\n; note\n(define (g h) (if #f (lambda (total) (g 79)) (< \'a (let ([y h]) \'a))))\n(let ([x (y)]) (total (y)))\n(define acc "s7")\n; TODO\n(define (y y) 9)\n(g (if (let ([lst (cond [66 "s1"] [else \'a])]) #t) (if x 86 (lst \'a)) (if (let ([lst #t]) #t) \'(#t #t 7) (if acc #f 58))) (+ \'a (f)))\n(define lst (if (n (g "s4" #t) (cond [#t 93] [else 89]) (lambda (acc) "s7")) (f (if #f #t #t) (acc 28)) (cond [(cond [\'a #f] [else \'a]) 73] [else \'a])))\n[]\n\'a\n; TODO\n(define acc (n (if #t (let ([lst #f]) total) \'a) \'((= \'a \'a) (let ([h lst]) "s6")) (- g #f)))\n; TODO\n(define x (f \'a (cond [\'(#f #f) 22] [else (total \'a #f "s0")])))\n; a b c\n#t\n(f (n) (lambda (n) (+ (cond [h h] [else "s0"]) (total "s7" \'a #f))) (fact #f (* "s3" (n)) (fact (cond [fact "s8"] [else #t]))))\n(y y)\n; TODO\n#f\n(* (= (y \'a (if "s2" \'a #f) (lambda (y) 11)) (if #t (acc) (if h #f 60))) (if (total (total 71 75 "s9")) "s5" (cond [\'(31) (fact)] [else fact])))\n; TODO\n(g (y \'((fact g 35 #f)) (g (x "s4") \'a (if 29 "s1" #t))) (< #f (lambda (f) #f)) (lambda (y) (+ (cond ["s2" n] [else #t]) (total \'a #f))))\n\n(define (h y) #t)\n(define (n fact) g)\n(define x 5)\n(f 1 2)\n(if (> x 1) 2 3)\n\n; note\n(define lst 5)\n(define n (< (if (lambda (acc) #t) #f (acc)) "s7"))\n(define h \'a)\n; a b c\n(lambda (f) \'(\'((cond [81 total] [else \'a])) \'a))\n\n; note\n(define acc #f)\n\n; a b c\n(define (total fact) (n))\nlst\n(define total (x "s1" (acc "s8" #t) (h (x "s1"))))\n(y (< (let ([g #t]) (cond [67 \'a] [else "s0"])) (f)))\n(let ([a 1] [b 2]) (+ a b))\n(lambda (x) x)\n\'(1 2 3)\n[]\n(define (x total) (if #f (if (* #t "s1") #f (fact)) (y (x #t "s2" #t) (cond [\'a 82] [else "s6"]))))\n; a b c\n(define (n fact) (= (let ([total fact]) (total #f #t)) acc))\n"s5"\n\n(+ #t (lst (x (lambda (x) \'a) "s6") (if (h \'a) (= #t \'a) (lambda (h) #t))))\n#f\n; TODO\n(if (if #f 53 (fact x)) g (lambda (g) 94))\n(define (y fact) (lst #f (g (lambda (y) 87) (if 95 #t "s4") #f) (fact (lst #t #t))))\n(define (g h) (cond [(acc (lst #f 19 \'a) (< x acc) (= #t #f)) (cond [\'a (n #t #t)] [else (h 76 #f n)])] [else (let ([n #f]) \'a)]))\n\n(define acc x)\n(define lst (lambda (lst) 51))\n(define (acc f) (n (x (total n #f) (fact total #t "s4"))))\n\n(define x (y))\n; a comment\n(define (fact n)\n  (if (<= n 1)\n      1\n      (* n (fact (- n 1)))))\n(fact 5)\n[]\n\n(define (n acc) (= (y "s9" (let ([total #t]) #t) (x \'a)) "s4"))\n(define y (g \'a \'a (g (fact acc))))\n; TODO\n(define f (n (f (cond [#t \'a] [else "s4"]) \'a) (cond [(g total #t) (total #t #t)] [else (cond [fact #f] [else "s9"])])))\n; a b c\n(define (x x) (total (acc "s3" (- "s4" "s6") (lambda (acc) total)) (+ y (let ([g acc]) \'a)) (lambda (lst) \'(52))))\n(define h "s5")\n\n(define (g fact) (let ([y (f "s7" (h 91 #t \'a) acc)]) (let ([x (if #t 94 #t)]) #f)))\n; TODO\n(define total (total (g "s5" f)))\n\n(define (acc h) (lambda (g) (total (if \'a "s5" #t) (cond [\'a #t] [else #t]) (g))))\n\n(define (f x) "s0")\n(lambda (h) 64)\n(define x (lst))\n; a b c\n(define acc "s5")\n; a b c\n(fact (f) (f \'((f #f 14 5) (n #f #f "s7"))) (y (* \'a (acc)) (lambda (y) #t) (cond [(lambda (fact) y) (lst)] [else (h f)])))\n(h (x (cond [#f \'a] [else (cond [3 \'a] [else \'a])]) (y (total "s0" #t) (total \'a #f) #f) #t) (- #f 91))\n(define (total fact) (n (g) "s1" lst))\n\'((+ "s4" (- #f (= "s9" 44))) (h (x) (lst) (h #t (y acc))))\n\'(53 "s6")\n(define (y n) (total (= (lst \'a #t x) (if 99 "s0" #t)) (if (cond [\'a #t] [else 77]) (if \'a #t #t) \'(\'a 49 #f))))\n\n; note\n"s9"\n(define y (if \'(fact) \'((if #t 42 25) (if \'a g 53) (let ([fact #t]) 97)) (* #t (g #f))))\n(define lst #t)\n; TODO\n(* (fact (lambda (f) 55)) (h #t))\n; a b c\n(define (total h) "s4")\n(define acc (- (lambda (y) (< 34 "s8")) (lst (< "s9" #f))))\n\n(define fact \'a)\n(define x (let ([y (acc \'(#t #t))]) 99))\n\n[]\n\n[]\n[]\n(y (* #t 13) (n))\n(let ([a 1] [b 2]) (+ a b))\n(lambda (x) x)\n\'(1 2 3)\n\n(define f (- #f "s1"))\n(define (g lst) (lambda (n) g))\n(define (fact f) (let ([lst (if (y "s9") (lambda (total) #f) (if #t "s7" 49))]) #f))\n\n; TODO\n(define lst (acc 34))\n\n(define fact (cond [(n \'a) (total)] [else (let ([g (h #f "s8")]) (fact))]))\n(define h (lambda (n) #t))\n(define lst (x (f (< acc total) (lambda (f) 56))))\n(define (lst h) "s6")\n(let ([y (fact (f (h "s6")) (if (x #f) (let ([h #t]) lst) (fact)))]) #t)\n(fact #t (total (lambda (h) (+ 90 #f)) (y) f))\n(< #t (= (f (cond [#f #t] [else \'a])) \'((acc #f f #f))))\n(define y (if \'a #t (lambda (y) n)))\n(define (h h) (acc \'((g \'a lst) (* \'a #t) (h #f 45 total)) (- \'a acc)))\n(define (total acc) (cond ["s8" (h (h \'a))] [else (y (cond [\'a #t] [else #t]))]))\n\n(define fact (n))\n\n#t\n; a b c\n(define (h lst) 99)\n(define (g y) (if lst 35 "s8"))\n(let ([total (< (n #f (lambda (g) #f) 72) (acc (cond [\'a #f] [else #t]) #t))]) (n (h (lambda (h) x) (if #t #f #t)) 94))\n(define f (= #t 26))\n(if (x (f (total #t 92 \'a)) (cond [(fact acc "s5" #f) \'(#t "s7" \'a)] [else 40]) #t) (g) #f)\n; a b c\n(define n lst)\n; note\n(acc (if (g) (h) (acc (< 2 #t) (h x \'a))) (if #t \'((y #f)) (if 74 (if 45 "s0" "s9") (f "s8" "s9" 21))) "s0")\n\n(define (f g) (g (< (n #t \'a \'a) \'a) (n 72 \'a lst)))\n; a b c\n(define (n f) #f)\n\n(define g (x))\n[]\n(define (total acc) "s9")\n\n; a b c\n(define total (let ([y "s5"]) (let ([n (< 54 75)]) (< "s4" x))))\n(define fact (cond [(let ([n (x \'a x #f)]) "s0") \'a] [else (lambda (total) \'a)]))\n(define (x x) (f))\n[]\n(define x 5)\n(f 1 2)\n(if (> x 1) 2 3)\n[]\n; TODO\n(define (lst x) #t)\n(let ([y fact]) (f))\n(define (acc lst) (lambda (acc) (let ([x (< \'a "s1")]) \'("s2" \'a h))))\ntotal\n; note\n#f\n(lambda (acc) #f)\n; a b c\n(define n #f)\n(define (fact y) (lst (= (x fact \'a) (g "s4")) (if (= #f lst) \'(#t #f \'a) (n \'a)) #f))\n\n; note\n(define (n x) (lst))\n(y)\nx\n(total)\n(define f (y 36 (cond [(g) (let ([x f]) #f)] [else (= total 92)]) #f))\n(define total \'((total (y g)) (x \'("s8" "s8") (x "s9" "s7"))))\n(define y (acc (lambda (x) \'a) (lambda (fact) #f)))\n\n',
+    steps: [
+      {
+        op: "editBox",
+        a: 0.05585339409299195,
+        text: "",
+        accept: true,
+      },
+      {
+        op: "click",
+        a: 0.514017199864611,
+        shift: false,
+      },
+      {
+        op: "scrollKey",
+        a: 0.43943706643767655,
+        key: "ArrowDown",
+      },
+      {
+        op: "keys",
+        a: 0.004981248406693339,
+        mode: "structured",
+        presses: [
+          {
+            c: "out",
+            o: true,
+            p: true,
+          },
+          {
+            c: "next",
+            o: false,
+            p: true,
+          },
+          {
+            c: "extendNext",
+            o: true,
+            p: true,
+          },
+          {
+            c: "into",
+            o: false,
+            p: false,
+          },
+          {
+            c: "previous",
+            o: true,
+            p: false,
+          },
+        ],
+      },
+      {
+        op: "keys",
+        a: 0.8309832189697772,
+        mode: "structured",
+        presses: [
+          {
+            c: "noise",
+            o: false,
+            p: false,
+            k: "Alt",
+          },
+          {
+            c: "previous",
+            o: true,
+            p: false,
+          },
+        ],
+      },
+      {
+        op: "key",
+        key: "Shift+ArrowRight",
+        a: 0.5707322633825243,
+      },
+    ],
+    motion: "full",
+    editor: {
+      lineNumbers: true,
+      lineWrapping: true,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+      freshParseBelow: 0,
+    },
+  })
+);

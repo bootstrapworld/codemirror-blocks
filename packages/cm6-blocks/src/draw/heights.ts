@@ -1,9 +1,9 @@
 /**
  * The heights of the editor's lines as CodeMirror holds them, kept in step with the page (doc/experiments/cm6-height-measurement.md):
- * the estimates of the roots CodeMirror has not drawn, the re-measure a change of a root's size asks for, and the check that compares
- * the gutter's numbers with the lines and repairs them when CodeMirror's measure loop gave up.
+ * the estimates of the roots CodeMirror has not drawn, the re-measure a change of a root's size asks for, and what is left to do when
+ * CodeMirror's measure loop gives up: draw the viewport it chose last, and draw the gutter's numbers beside their lines again.
  */
-import { EditorView } from "@codemirror/view";
+import { BlockType, EditorView } from "@codemirror/view";
 import type { Renderer } from "./render";
 import type { BNode } from "../model/types";
 import { walk } from "../model/doc";
@@ -36,6 +36,8 @@ export interface HeightStats {
   cappedStale: number;
   /** gutter redraws (`syncGutters`) the check made, when only the numbers disagreed with the lines */
   gutterSyncs: number;
+  /** times a measure loop gave up and left lines of its last viewport off the page, and they were drawn (`drawViewport`) */
+  redraws: number;
   /**
    * checks skipped because the editor is not in view (`view.inView`): CodeMirror measures nothing then, by design, so the page's lines
    * always disagree with its heights. Before this guard such an editor (0 px high, below a narrow zoomed window whose toolbar fills it) made
@@ -82,6 +84,7 @@ export function createHeights(host: HeightHost) {
     capped: 0,
     cappedStale: 0,
     gutterSyncs: 0,
+    redraws: 0,
     outOfView: 0,
     privateFailures: 0,
   };
@@ -159,6 +162,31 @@ export function createHeights(host: HeightHost) {
   // (the main viewport only: lines CodeMirror draws for a far selection are not compared. Its private list of viewports was used until
   // 2026-12-14; without it, 0 failures in 1,800 sequences per engine, and as many stale heights found)
   const viewportsOf = (): { from: number; to: number }[] => [view.viewport];
+  /** a line of the viewport is not on the page (a line that a host's own widget stands for is not looked for) */
+  const viewportUndrawn = (): boolean =>
+    view.viewportLineBlocks.some((b) => {
+      if (b.type !== BlockType.Text) return false;
+      const { node } = view.domAtPos(b.from);
+      const el = node instanceof HTMLElement ? node : node.parentElement;
+      return !el?.closest(".cm-line");
+    });
+  /**
+   * Draws the viewport when a measure left it undrawn. CodeMirror's measure loop chooses a viewport and then draws it; when it gives up
+   * ("Viewport failed to stabilize"), it has chosen one and draws nothing. The page keeps the lines of the viewport before, which can all be
+   * off the screen: an empty editor, and it stays empty until the next scroll or edit, because a later measure finds the viewport right
+   * and has nothing to report (soak seed 7800484). An update of nothing draws it.
+   * To be called when a measure's update is over, at once: CodeMirror also measures inside its own `posAtCoords`, which then reads the page
+   * and throws when the line is not there (Pyret soak seed 10121). A layout that never settles is held to the repairs' tokens.
+   */
+  const drawViewport = (): void => {
+    if (host.gone() || !view.inView || !viewportUndrawn()) return;
+    if (!takeRepairToken()) {
+      retryCheckLater(false, REPAIR_REFILL_MS);
+      return;
+    }
+    hstats.redraws++;
+    view.dispatch({});
+  };
   /**
    * CodeMirror's own heights of the lines it draws are older than the page: a line is taller than the height CodeMirror holds for it (a
    * block laid out again after a drop, with nothing that told the measure loop: soak seed 9057, `lineWrapping` on, a gutter 5 px off
@@ -292,6 +320,11 @@ export function createHeights(host: HeightHost) {
       return;
     }
     hstats.checks++;
+    // (only when `drawViewport` had no token left: it comes before this)
+    if (viewportUndrawn()) {
+      afterMeasure(drawViewport);
+      return;
+    }
     if (!heightsOld && !gutterStale()) {
       gutterRepairs = 0;
       return;
@@ -614,6 +647,8 @@ export function createHeights(host: HeightHost) {
     remeasure: remeasureHeights,
     /** compare the gutter with the lines after the next measure */
     checkLater: checkGutterLater,
+    /** a measure is over: draw what it left undrawn */
+    drawViewport,
     /** the same, with the cap of repairs reset (a new action: a press ended, the mode changed) */
     checkAfresh(): void {
       gutterRepairs = 0;
