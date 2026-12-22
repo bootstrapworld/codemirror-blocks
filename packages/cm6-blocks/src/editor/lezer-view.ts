@@ -1937,15 +1937,15 @@ export function createBlockEditor(
       } finally {
         moving = false;
       }
-      plan.moved.forEach(({ at, length }, i) => {
-        const top = folded[i].length ? blockAt(at, length) : null;
+      plan.moved.forEach(({ at }, i) => {
+        const top = folded[i].length ? blockAt(at, 0) : null;
         for (const path of top ? folded[i] : []) {
           let n: BNode | undefined = top!;
           for (const k of path) n = n?.slots.flatMap((q) => q.nodes)[k];
           if (n) renderer.setCollapsed(n, true);
         }
       });
-      const found = blockAt(plan.focus.at, plan.focus.length);
+      const found = blockAt(plan.focus, 0);
       if (found) ed.focusDrawn(found);
     },
     change: dispatch,

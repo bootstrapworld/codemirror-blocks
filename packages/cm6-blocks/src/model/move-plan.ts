@@ -12,17 +12,12 @@ import type { BNode, Slot, TextChange } from "./types";
 export type MoveTarget =
   { slot: Slot; index: number } | { blank: BNode } | { at: number };
 
-/** where the text of a moved block starts once the changes are made, and how long it was when it was taken out */
-export interface Landing {
-  at: number;
-  length: number;
-}
 export interface MovePlan {
   changes: TextChange[];
-  /** all that moves (the blocks asked for, and the comments that go with them), in the order of the text */
-  moved: ({ node: BNode } & Landing)[];
-  /** the last of the blocks asked for: it gets the focus, as in the old editor */
-  focus: Landing;
+  /** all that moves (the blocks asked for, and the comments that go with them), in the order of the text, and where each starts afterwards */
+  moved: { node: BNode; at: number }[];
+  /** where the last of the blocks asked for starts afterwards: it gets the focus, as in the old editor */
+  focus: number;
 }
 
 export interface MoveHost {
@@ -47,12 +42,27 @@ interface Piece {
   literal: Set<number>;
 }
 
+/** the change that writes the pieces, the text it writes them as, and where in that text each starts */
+interface Written {
+  change: TextChange;
+  text: string;
+  starts: number[];
+}
+
 const byPlace = (
   a: { from: number; to: number },
   b: { from: number; to: number }
 ): number => a.from - b.from || a.to - b.to;
 const firstLine = (text: string): string => text.split("\n")[0];
 const REFUSED = "cannot move a block there";
+
+/** where each character of `own` is in `grown`, which is the same text with signs added in it by the language; null when it is another text */
+function placesIn(own: string, grown: string): number[] | null {
+  const places: number[] = [];
+  for (let i = 0; i < grown.length && places.length < own.length; i++)
+    if (grown[i] === own[places.length]) places.push(i);
+  return places.length === own.length ? places : null;
+}
 
 export function createMovePlanner(host: MoveHost) {
   const { table, parentOf, slotOf, ownerOf, commentsOf, edits } = host;
@@ -66,8 +76,7 @@ export function createMovePlanner(host: MoveHost) {
 
   /** is the target where the block `n` already is? */
   function isThere(n: BNode, target: MoveTarget): boolean {
-    if ("blank" in target) return target.blank === n;
-    if ("at" in target || target.slot !== slotOf(n)) return false;
+    if (!("slot" in target) || target.slot !== slotOf(n)) return false;
     const i = target.slot.nodes.indexOf(n);
     return target.index === i || target.index === i + 1;
   }
@@ -130,12 +139,33 @@ export function createMovePlanner(host: MoveHost) {
     return { ...gone, from, to };
   }
 
+  /** the pieces at a bare place between the top-level blocks, each on a line of its own */
+  function atPlace(at: number, pieces: Piece[]): Written {
+    let text = "";
+    const starts = pieces.map((p, i) => {
+      if (i) text += "\n";
+      text += p.text;
+      return text.length - p.text.length;
+    });
+    return { change: edits.atChange(at, text), text, starts };
+  }
+
+  /** the one piece in the place of a block or a hole */
+  function inPlaceOf(blank: BNode, piece: Piece): Written {
+    const text = edits.reindent(
+      piece.text,
+      indentAt(blank.from),
+      piece.literal
+    );
+    return { change: edits.replaceChange(blank, text), text, starts: [0] };
+  }
+
   /**
    * The change that writes the pieces into a gap of a list. A comment that goes with a block is written with it: one above the block on its own
    * line, one after the block on its line. The last stays there unless it would swallow what follows, and then it goes on a line of its own
    * above the block (as `ownLineChange` does for a paste).
    */
-  function intoGap(slot: Slot, index: number, pieces: Piece[]): TextChange {
+  function intoGap(slot: Slot, index: number, pieces: Piece[]): Written {
     const t = host.text();
     const ref = slot.nodes[Math.min(index, slot.nodes.length - 1)];
     const indent = ref ? indentAt(ref.from) : "";
@@ -172,16 +202,26 @@ export function createMovePlanner(host: MoveHost) {
     /** the pieces as one text, with the comments in `above` on a line of their own above the block they came after */
     const write = (
       above: ReadonlySet<number>
-    ): { text: string; ends: number[]; startsLine: boolean } => {
+    ): {
+      text: string;
+      starts: number[];
+      ends: number[];
+      startsLine: boolean;
+    } => {
+      // (a part is a piece, with the comment that goes above it; `at` is where a piece starts in its part)
       const parts: { text: string; join: string; startsLine: boolean }[] = [];
-      const partOf = pieces.map((p, i) => {
+      const places: { part: number; at: number }[] = [];
+      pieces.forEach((p, i) => {
         const text = p.isComment
           ? p.text
           : edits.reindent(p.text, indent, p.literal);
         if (above.has(i)) {
           const block = parts[parts.length - 1];
-          block.text = text + newLine + block.text;
+          const lead = text + newLine;
+          block.text = lead + block.text;
           block.startsLine = true;
+          for (const q of places)
+            if (q.part === parts.length - 1) q.at += lead.length;
         } else {
           // (a comment block of its own keeps a blank line after it, or it would go with the block below)
           const alone =
@@ -192,7 +232,7 @@ export function createMovePlanner(host: MoveHost) {
             startsLine: heads[i],
           });
         }
-        return parts.length - 1;
+        places.push({ part: parts.length - 1, at: 0 });
       });
       let text = "";
       const ends = parts.map((part, k) => {
@@ -203,7 +243,10 @@ export function createMovePlanner(host: MoveHost) {
       });
       return {
         text,
-        ends: partOf.map((k) => ends[k]),
+        starts: places.map(
+          ({ part, at }) => ends[part] - parts[part].text.length + at
+        ),
+        ends: places.map(({ part }) => ends[part]),
         startsLine: parts[0].startsLine,
       };
     };
@@ -222,9 +265,9 @@ export function createMovePlanner(host: MoveHost) {
       written = write(above);
       change = edits.changeFor(slot, index, written.text);
     }
-    return written.startsLine
-      ? edits.onOwnLine(change, written.text, indent)
-      : change;
+    if (written.startsLine)
+      change = edits.onOwnLine(change, written.text, indent);
+    return { change, text: written.text, starts: written.starts };
   }
 
   /** `put` with what it needs to stay apart from the text on either side of it */
@@ -288,18 +331,11 @@ export function createMovePlanner(host: MoveHost) {
     const gone = closeLine ? taken.map(withItsLine) : taken;
     const written =
       "at" in target
-        ? edits.atChange(target.at, pieces.map((p) => p.text).join("\n"))
+        ? atPlace(target.at, pieces)
         : "blank" in target
-          ? edits.replaceChange(
-              target.blank,
-              edits.reindent(
-                pieces[0].text,
-                indentAt(target.blank.from),
-                pieces[0].literal
-              )
-            )
+          ? inPlaceOf(target.blank, pieces[0])
           : intoGap(target.slot, target.index, pieces);
-    const put = keptApart(written, gone, target);
+    const put = keptApart(written.change, gone, target);
     if (gone.some((g) => put.from > g.from && put.from < g.to))
       throw new Error(REFUSED);
     const planned = [...gone, put].sort(byPlace);
@@ -308,40 +344,24 @@ export function createMovePlanner(host: MoveHost) {
 
     // (JavaScript without semicolons: a line that starts with `[`, `(` or a backtick would join the statement before it)
     const changes = table.adjustChanges?.(host.text(), planned) ?? planned;
-    const final =
-      changes.find(
-        (c) =>
-          c.from === put.from &&
-          c.to === put.to &&
-          c.insert.startsWith(put.insert)
-      ) ?? put;
-    // where the inserted text starts once all is changed: shifted by what was changed before it (a change at its very place, such as the `;`
-    // that CSS adds, comes before it too)
-    let start = final.from;
-    changes.forEach((c, i) => {
-      const before =
-        c.from < final.from ||
-        (c.from === final.from && i < changes.indexOf(final));
-      if (c !== final && before) start += c.insert.length - (c.to - c.from);
-    });
-    const find = (p: Piece, after: number): number =>
-      final.insert.indexOf(firstLine(p.text), after);
-    let after = 0;
-    const moved = pieces.map((p) => {
-      const at = find(p, after);
-      after = at + 1;
-      return { node: p.node, at: start + at, length: p.text.length };
-    });
-    const last = moving.indexOf(asked[asked.length - 1]);
-    const afterPrevious =
-      last > 0 ? final.insert.indexOf(pieces[last - 1].text) + 1 : 0;
-    return {
-      changes,
-      moved,
-      focus: {
-        at: start + find(pieces[last], afterPrevious),
-        length: pieces[last].text.length,
-      },
-    };
+    const nth = changes.findIndex(
+      (c) =>
+        c.from === put.from && c.to === put.to && placesIn(put.insert, c.insert)
+    );
+    // the new text starts there once all is changed: shifted by the changes before it (one at its very place, such as the `;` that CSS adds,
+    // comes before it too)
+    const start = changes
+      .slice(0, Math.max(nth, 0))
+      .reduce((at, c) => at + c.insert.length - (c.to - c.from), put.from);
+    // (a language that wrote something else in its place: as if it had written this)
+    const places = placesIn(put.insert, changes[nth]?.insert ?? put.insert)!;
+    // (before the pieces are only signs and spaces: what `changeFor` and the others put there)
+    const lead = put.insert.indexOf(written.text);
+    const moved = moving.map((node, i) => ({
+      node,
+      at: start + places[lead + written.starts[i]],
+    }));
+    const last = moved.find((m) => m.node === asked[asked.length - 1])!;
+    return { changes, moved, focus: last.at };
   };
 }
