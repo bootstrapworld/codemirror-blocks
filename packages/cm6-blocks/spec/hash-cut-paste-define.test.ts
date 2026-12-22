@@ -1,5 +1,6 @@
 /** @jest-environment jsdom */
-// Thirteenth round: difference 11 (content hash), cut with nothing selected, finding 13, paste over a selection, the define shape
+// 11: the content hash; cut with nothing selected; paste over a selection; the shape of a Scheme `define`
+// (numbers: the list of differences from the old editor, doc/experiments/cm6-direct-tree.md)
 import { undo } from "@codemirror/commands";
 import { contentHash } from "../src/model/hash";
 import { keyOfNode } from "../src/language/lezer";
