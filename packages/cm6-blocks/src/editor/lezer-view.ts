@@ -1780,6 +1780,8 @@ export function createBlockEditor(
       renderer.setLocked(lockedIds(lockHost, u.state));
       if (u.heightChanged || u.viewportChanged || u.geometryChanged)
         heights.checkLater();
+      // (an update without a transaction is a measure's; one with a transaction has drawn its viewport)
+      if (!u.transactions.length) heights.drawViewport();
     }),
   ];
   view = new EditorView({

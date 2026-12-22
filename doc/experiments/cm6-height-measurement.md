@@ -587,6 +587,15 @@ times in 3. The same soak (seed 1, 1,800 sequences per engine), from the first f
 (A run between these, with the fix for 1123 but not for 1202, gave up twice in Chromium, on 1202 and 1741, and never in WebKit.) Jest:
 3,772 passed. Browser suite: 437 passed.
 
+**A give-up can leave the page empty (2026-12-22).** "Nothing stays wrong", above, was true of the seeds looked at then, not in general. In
+soak seed 7800484 (Scheme, long, wrapped lines) the loop spent six rounds learning heights, corrected the scroll position in the last of them,
+and so chose a new viewport in the round it gives up in. It draws nothing then. The page kept the lines of the viewport before, all of them off
+the screen, and the editor was empty until the next scroll or edit: a later measure finds the viewport right and has nothing to report.
+`checkDrawnLater` and `redrawIfUndrawn`, removed on 2026-12-13, were for this. One of them is back, in a smaller form without private fields
+(`drawViewport` in `heights.ts`): when a measure's update is over and a line of `viewportLineBlocks` is not on the page, an update of nothing
+draws it, in the same frame. The soak counts these (`redraws`). `e2e/undrawn-viewport.e2e.ts` makes the loop give up on purpose, so it does not
+depend on the heights of one program.
+
 **Still open.** Seed 1741 (HTML, a text edit at step 13) gave up in Chromium in the last two soaks, and never on replay: in every replay,
 in both engines, each loop settled within its rounds. It depends on timing, and none of the four causes above applies to the one run
 traced. Seed 439 in WebKit ("Measure loop restarted" after an unfold) is the same. The estimates still miss by 1.1 to 1.3 times at the
