@@ -152,16 +152,9 @@ function endsInLineComment(table: BlockTable, snippet: string): boolean {
  * taken too when a space or the end of the line follows it, and a space after it when it is first on its line.
  * A comment right before a block that goes as well (cut takes the comment with the block) goes in one piece with it.
  */
-export function rootRemovals(
-  roots: BNode[],
-  text?: string
-): Map<BNode, TextChange> {
+function rootRemovals(roots: BNode[], text: string): Map<BNode, TextChange> {
   const sorted = [...roots].sort((a, b) => a.from - b.from || a.to - b.to);
   const out = new Map<BNode, TextChange>();
-  if (!text) {
-    for (const n of sorted) out.set(n, { from: n.from, to: n.to, insert: "" });
-    return out;
-  }
   const gone: [number, number][] = []; // what earlier blocks took, in the text's own positions
   const isGone = (i: number): boolean => gone.some(([a, b]) => i >= a && i < b);
   const before = (pos: number): string => {
@@ -222,15 +215,163 @@ export function rootRemovals(
   return out;
 }
 
-/** The text change that removes a list element and one separator. */
-export function removeChange(node: BNode, text?: string): TextChange {
-  return (
-    removeChanges([node], text)[0] ?? {
-      from: node.from,
-      to: node.from,
-      insert: "",
-    }
-  );
+/** neighbours in one list that go together, as one change */
+interface Run {
+  slot: Slot;
+  first: BNode;
+  last: BNode;
+  /** the blocks of the list before and after them */
+  prev?: BNode;
+  next?: BNode;
+  /** the owner's blocks in its other slots */
+  others: BNode[];
+}
+
+/**
+ * Only blanks and commas may lie between two blocks that go together or between a block and its separator: anything else (a bracket the
+ * grammar does not make a block of, a stray token) is not ours to take.
+ */
+const separatorOnly = (text: string, from: number, to: number): boolean =>
+  /^[\s,]*$/.test(text.slice(from, to));
+
+/** the blocks of `slot` that are in `go`, in runs */
+function runsOf(slot: Slot, go: Set<BNode>, text: string): Run[] {
+  const ns = slot.nodes;
+  const others = slot.owner.slots
+    .filter((q) => q !== slot)
+    .flatMap((q) => q.nodes);
+  const runs: Run[] = [];
+  for (let i = 0; i < ns.length; i++) {
+    if (!go.has(ns[i])) continue;
+    let j = i;
+    while (
+      j + 1 < ns.length &&
+      go.has(ns[j + 1]) &&
+      separatorOnly(text, ns[j].to, ns[j + 1].from)
+    )
+      j++;
+    runs.push({
+      slot,
+      first: ns[i],
+      last: ns[j],
+      prev: ns[i - 1],
+      next: ns[j + 1],
+      others,
+    });
+    i = j;
+  }
+  return runs;
+}
+
+/**
+ * A list with a sign that needs no separator: what is left of the gap is a comma between two items, nothing beside the sign. Undefined: there
+ * is more than a separator around the run, and the ordinary rules apply.
+ */
+function removeBesideSign(run: Run, text: string): TextChange | undefined {
+  const { slot, first, last, prev, next } = run;
+  if (!prev && !next) return undefined;
+  const from = prev ? prev.to : first.from;
+  const to = next ? next.from : last.to;
+  if (
+    !separatorOnly(text, from, first.from) ||
+    !separatorOnly(text, last.to, to)
+  )
+    return undefined;
+  const comma =
+    prev && next && !isTight(text, slot, prev) && !isTight(text, slot, next);
+  return { from, to, insert: comma ? ", " : "" };
+}
+
+/** with [from, to) gone, would what is before it run into what is after it (a comment right after a block: `7; c`)? */
+function wouldTouch(text: string, from: number, to: number): boolean {
+  if (from === 0 || to >= text.length) return false;
+  return !/[\s([{,;]/.test(text[from - 1]) && !/[\s)\]}]/.test(text[to]);
+}
+
+/** a run with a block after it: up to that block, but not over another block of the owner (a comment before the operator) or a stray token */
+function removeUpTo(next: BNode, run: Run, text: string): TextChange {
+  const { first, last, others } = run;
+  // (a text that does not parse can list recovered blocks out of order: the next one may start before this one ends)
+  let to = Math.max(last.to, next.from);
+  for (const o of others) if (o.from >= last.to && o.from < to) to = o.from;
+  const stray = text.slice(last.to, to).search(/[^\s,]/);
+  if (stray >= 0) to = last.to + stray;
+  const { from } = first;
+  return { from, to, insert: wouldTouch(text, from, to) ? " " : "" };
+}
+
+/** a run at the end of its list: from the end of the block before it, or of another block of the owner or a stray token between them */
+function removeAfter(prev: BNode, run: Run, text: string): TextChange {
+  const { first, last, others } = run;
+  // (a compound statement owns its line break: it goes with its whole lines, or the line before would run into the next one)
+  if (last.to > first.from && text[last.to - 1] === "\n") {
+    const line = blanksBefore(text, first.from);
+    if (line === 0 || text[line - 1] === "\n")
+      return { from: line, to: last.to, insert: "" };
+  }
+  let from = prev.to;
+  for (const o of others) if (o.to <= first.from && o.to > from) from = o.to;
+  const stray = text.slice(from, first.from).search(/[^\s,][\s,]*$/);
+  if (stray >= 0) from += stray + 1;
+  // (a node that is not after the one before it in the list: a recovered error block of no width, a comment found inside a neighbour)
+  from = Math.min(from, first.from);
+  // (the block before ends with its own newline (a statement): the run takes its newline too)
+  const ownLine =
+    text[last.to] === "\n" && (from === 0 || text[from - 1] === "\n");
+  return { from, to: last.to + (ownLine ? 1 : 0), insert: "" };
+}
+
+/** where the spaces and tabs before `pos` begin */
+function blanksBefore(text: string, pos: number): number {
+  while (pos > 0 && (text[pos - 1] === " " || text[pos - 1] === "\t")) pos--;
+  return pos;
+}
+
+/** all there is between the brackets around [from, to) (`f(\n    x\n)`), or null when something else is there, or no brackets */
+function betweenBrackets(
+  text: string,
+  from: number,
+  to: number
+): { from: number; to: number } | null {
+  while (from > 0 && /\s/.test(text[from - 1])) from--;
+  while (to < text.length && /[\s,]/.test(text[to])) to++;
+  return from > 0 && "([{".includes(text[from - 1]) && ")]}".includes(text[to])
+    ? { from, to }
+    : null;
+}
+
+/** a run that is its whole list: with the sign or the blanks before it, or all there is between its brackets (`f()`) */
+function removeWholeList(run: Run, text: string): TextChange {
+  const { slot, first, last, others } = run;
+  const inner = slot.glue ? null : betweenBrackets(text, first.from, last.to);
+  if (inner) return { ...inner, insert: "" };
+  let { from } = first;
+  if (slot.glue && !slot.owner.keyword) {
+    // a part that is written with a sign of its own (`final=False`, `a: int`): the sign goes with it, back to the part before
+    let at = -1;
+    for (const o of others)
+      if (o.to <= from && o.to > at && o.kind !== "comment") at = o.to;
+    if (at >= 0 && /^[\s=:]*$/.test(text.slice(at, from))) from = at;
+  } else {
+    // the blanks before it on the same line (`(h 4)` -> `(h)`), only where what follows closes or ends it: not in `t=>ue`, where the blank
+    // is the one before the `=`
+    const blanks = blanksBefore(text, from);
+    if (
+      blanks > 0 &&
+      text[blanks - 1] !== "\n" &&
+      /^(?:$|[)\]}\n;,:\s])/.test(text.slice(last.to, last.to + 1))
+    )
+      from = blanks;
+  }
+  return { from, to: last.to, insert: "" };
+}
+
+function removeRun(run: Run, text: string): TextChange {
+  const beside = run.slot.tight ? removeBesideSign(run, text) : undefined;
+  if (beside) return beside;
+  if (run.next) return removeUpTo(run.next, run, text);
+  if (run.prev) return removeAfter(run.prev, run, text);
+  return removeWholeList(run, text);
 }
 
 /**
@@ -242,142 +383,16 @@ export function removeChange(node: BNode, text?: string): TextChange {
  * separator before it, from the end of the kept block before it (`f(a)` from minus `b` and `c`; never `(+ 1 )` or `f(a, )`); a
  * run that is the whole list goes with the blanks before it on its line (`(h 4)` minus `4`: `(h)`).
  */
-// eslint-disable-next-line complexity -- over the limit when the rule came in: split it when it next changes
-export function removeChanges(nodes: BNode[], text?: string): TextChange[] {
-  const out: TextChange[] = [];
+export function removeChanges(nodes: BNode[], text: string): TextChange[] {
   const roots = nodes.filter((n) => !n.slot);
-  if (roots.length) out.push(...rootRemovals(roots, text).values());
-  const rest = nodes.filter((n) => !!n.slot);
-  const slots = new Set(rest.map((n) => n.slot!));
-  for (const slot of slots) {
-    const ns = slot.nodes;
-    const go = new Set(rest.filter((n) => n.slot === slot));
-    // only blanks and commas may lie between two blocks that go together or between a block and its separator: anything else
-    // (a bracket the grammar does not make a block of, a stray token) is not ours to take
-    const sepOnly = (a: number, b: number): boolean =>
-      !text || /^[\s,]*$/.test(text.slice(a, b));
-    const others = slot.owner.slots
-      .filter((q) => q !== slot)
-      .flatMap((q) => q.nodes);
-    for (let i = 0; i < ns.length; i++) {
-      if (!go.has(ns[i])) continue;
-      let j = i;
-      while (
-        j + 1 < ns.length &&
-        go.has(ns[j + 1]) &&
-        sepOnly(ns[j].to, ns[j + 1].from)
-      )
-        j++;
-      const first = ns[i];
-      const last = ns[j];
-      // (a list with a sign that needs no separator: what is left of the gap is a comma between two items, nothing beside the sign)
-      if (slot.tight && text) {
-        const prev = ns[i - 1];
-        const next = ns[j + 1];
-        const from = prev ? prev.to : first.from;
-        const to = next ? next.from : last.to;
-        if (
-          (prev || next) &&
-          sepOnly(from, first.from) &&
-          sepOnly(last.to, to)
-        ) {
-          const comma =
-            prev &&
-            next &&
-            !isTight(text, slot, prev) &&
-            !isTight(text, slot, next);
-          out.push({ from, to, insert: comma ? ", " : "" });
-          i = j;
-          continue;
-        }
-      }
-      if (j + 1 < ns.length) {
-        // up to the next block of the list, but not over another block of the owner (a comment before the operator) or a stray token
-        // (a text that does not parse can list recovered blocks out of order: the next one may start before this one ends)
-        let to = Math.max(last.to, ns[j + 1].from);
-        for (const o of others)
-          if (o.from >= last.to && o.from < to) to = o.from;
-        if (text) {
-          const gap = text.slice(last.to, to);
-          const k = gap.search(/[^\s,]/);
-          if (k >= 0) to = last.to + k;
-        }
-        // (a block that sat right against what is before it (a comment after a block: `7; c`) must not end up against the next one)
-        const prevCh = text ? text[first.from - 1] : undefined;
-        const nextCh = text ? text[to] : undefined;
-        const glue =
-          prevCh !== undefined &&
-          nextCh !== undefined &&
-          !/[\s([{]/.test(prevCh) &&
-          !/[\s)\]}]/.test(nextCh) &&
-          prevCh !== "," &&
-          prevCh !== ";";
-        out.push({ from: first.from, to, insert: glue ? " " : "" });
-      } else if (i > 0) {
-        // the last of a list whose previous element ends with its own newline (a statement): take the node's newline too
-        let from = ns[i - 1].to;
-        for (const o of others)
-          if (o.to <= first.from && o.to > from) from = o.to;
-        if (text) {
-          const gap = text.slice(from, first.from);
-          const k = gap.search(/[^\s,][\s,]*$/);
-          if (k >= 0) from += k + 1;
-        }
-        // (a node that is not after the one before it in the list: a recovered error block of no width, a comment found inside a neighbour)
-        from = Math.min(from, first.from);
-        // (a compound statement owns its line break: it goes with its whole lines, or the line before would run into the next one)
-        if (text && last.to > first.from && text[last.to - 1] === "\n") {
-          let ls = first.from;
-          while (ls > 0 && /[ \t]/.test(text[ls - 1])) ls--;
-          if (ls === 0 || text[ls - 1] === "\n") {
-            out.push({ from: ls, to: last.to, insert: "" });
-            continue;
-          }
-        }
-        const lastLine =
-          !!text &&
-          text[last.to] === "\n" &&
-          (from === 0 || text[from - 1] === "\n");
-        out.push({ from, to: last.to + (lastLine ? 1 : 0), insert: "" });
-      } else {
-        // the whole list: also the blanks before it on the same line (`(h 4)` -> `(h)`)
-        let from = first.from;
-        if (text && slot.glue && !slot.owner.keyword) {
-          // a part that is written with a sign of its own (`final=False`, `a: int`): the sign goes with it, back to the part before
-          let at = -1;
-          for (const o of others)
-            if (o.to <= from && o.to > at && o.kind !== "comment") at = o.to;
-          if (at >= 0 && /^[\s=:]*$/.test(text.slice(at, from))) from = at;
-        } else if (text) {
-          let a = from;
-          while (a > 0 && (text[a - 1] === " " || text[a - 1] === "\t")) a--;
-          // (only where what follows closes or ends it: not in `t=>ue`, where the blank is the one before the `=`)
-          const next = text[last.to];
-          if (
-            a > 0 &&
-            text[a - 1] !== "\n" &&
-            (next === undefined || /[)\]}\n;,:\s]/.test(next))
-          )
-            from = a;
-        }
-        let to = last.to;
-        if (text && !slot.glue) {
-          // the only element, on a line of its own between its brackets (`f(\n    x\n)`): nothing is left between them (`f()`)
-          let a = first.from;
-          while (a > 0 && /\s/.test(text[a - 1])) a--;
-          let b = last.to;
-          while (b < text.length && /[\s,]/.test(text[b])) b++;
-          if (a > 0 && "([{".includes(text[a - 1]) && ")]}".includes(text[b])) {
-            from = a;
-            to = b;
-          }
-        }
-        out.push({ from, to, insert: "" });
-      }
-      i = j;
-    }
-  }
-  return out;
+  const listed = new Set(nodes.filter((n) => !!n.slot));
+  const slots = new Set([...listed].map((n) => n.slot!));
+  return [
+    ...rootRemovals(roots, text).values(),
+    ...[...slots]
+      .flatMap((slot) => runsOf(slot, listed, text))
+      .map((run) => removeRun(run, text)),
+  ];
 }
 
 /**
