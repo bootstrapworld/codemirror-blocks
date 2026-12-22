@@ -59,6 +59,21 @@ export function createDrag(host: DragHost) {
   let drag: Drag | null = null;
   let swallowClick = false;
 
+  /**
+   * The first gap of `under` (the elements at a point, topmost first) whose list can take a block. Some cannot (the empty bases of `class A: …`,
+   * which has no brackets for them), and the gaps of two lists side by side overlap during a drag: one of those can lie over one that can.
+   */
+  function openGap(
+    under: readonly Element[]
+  ): { target: AnyTarget; mark: Element } | null {
+    for (const el of under) {
+      const mark = el.closest(".blocks-gap");
+      const gap = mark && renderer.gapOf(mark);
+      if (gap && ed.hasPlace(gap.slot)) return { target: gap, mark };
+    }
+    return null;
+  }
+
   /** what a drop at (x, y) would mean: a gap, a blank or a value, or bare whitespace; anything else (a compound block outside its gaps, even a top-level one) is not a target, as in the old editor */
   function targetAt(
     x: number,
@@ -70,9 +85,8 @@ export function createDrag(host: DragHost) {
     if (can) return { target: { trash: can }, mark: can };
     if (!el || !dom.contains(el)) return null;
     const gap = renderer.gapOf(el);
-    // (the gap of a list that no block can be put into is not a target: the empty bases of `class A: …`, which has no brackets for them)
-    if (gap && !ed.hasPlace(gap.slot)) return null;
-    if (gap) return { target: gap, mark: el.closest(".blocks-gap") as Element };
+    if (gap && gap.slot.pieces) return null;
+    if (gap) return openGap([el, ...(doc.elementsFromPoint?.(x, y) ?? [])]);
     const hit = renderer.nodeOf(el);
     if (!hit) {
       // not over any block: bare whitespace of the editor, a drop there writes the block at that spot (edited: the old editor's drop on whitespace)

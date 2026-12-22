@@ -172,6 +172,16 @@ test.describe("a drop on an empty list", () => {
     expect(await text(page)).toBe("function f() { g(); }\nzebra;\n");
   });
 
+  test("goes into the list that takes it, where the gap of one that does not lies over it", async ({
+    page,
+  }) => {
+    // (the gap of the return type, which has no place without its `->`, covers most of that of the parameters)
+    await open(page, "pyret", "fun f(): g() end\nzebra\n");
+    expect(await dragTo(page, "zebra", "params")).toBe(1);
+    await page.mouse.up();
+    expect(await text(page)).toMatch(/^fun f\(zebra\): g\(\) end/);
+  });
+
   test("changes nothing where the list has no place for a block", async ({
     page,
   }) => {
