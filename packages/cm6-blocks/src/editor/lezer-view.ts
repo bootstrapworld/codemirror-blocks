@@ -1179,7 +1179,8 @@ export function createBlockEditor(
       const cs: TextChange[] = [
         ...emptied.changes,
         ...sorted
-          .filter((n) => !inList(n))
+          // (a hole that is not in the text, the value of `let x;`: there is nothing to take out, and nothing to leave)
+          .filter((n) => !inList(n) && n.kind !== "blank")
           .map((n): TextChange =>
             !slotOfN(n)
               ? strayRemoval(n)
@@ -1200,7 +1201,7 @@ export function createBlockEditor(
             slotOfN(n) && (slotOfN(n)!.kind === "one" || slotOfN(n)!.pieces)
         );
       try {
-        dispatchAll(mergeChanges(cs));
+        if (cs.length) dispatchAll(mergeChanges(cs));
         if (leaves) ed.sound("beep", "left-blank");
       } finally {
         holdFocus = false;
