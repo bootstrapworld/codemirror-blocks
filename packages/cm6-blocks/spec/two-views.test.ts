@@ -155,10 +155,16 @@ describe.each(MODES)("blocks changed beside a view in %s mode", (mode) => {
   });
 });
 
-// a person at each view, who types, deletes, undoes and changes the mode at random
-test.each(LANGUAGES.map((l) => l.id))("at random: %s", async (lang) => {
-  const l = LANGUAGES.find((x) => x.id === lang)!;
-  for (let seed = 1; seed <= 3; seed++) {
+// a person at each view, who types, deletes, undoes and changes the mode at random (a test for each program: one that is cut off for being slow
+// runs on, and must have nothing left to do to the editors of the next)
+test.each(
+  LANGUAGES.flatMap((l) =>
+    [1, 2, 3].map((seed): [string, number] => [l.id, seed])
+  )
+)(
+  "at random: %s, program %i",
+  async (lang, seed) => {
+    const l = LANGUAGES.find((x) => x.id === lang)!;
     const rnd = mulberry32(seed);
     const src = l.soak.program(rnd);
     const eds = views(lang, src, pick(rnd, PAIRS));
@@ -193,6 +199,6 @@ test.each(LANGUAGES.map((l) => l.id))("at random: %s", async (lang) => {
       ]);
     }
     expectBoth(eds, text(eds[0]));
-    made.splice(0).forEach((ed) => ed.destroy());
-  }
-});
+  },
+  60000
+);
