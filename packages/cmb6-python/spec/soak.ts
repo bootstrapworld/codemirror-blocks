@@ -78,11 +78,14 @@ export const soak: SoakLanguage = {
     const expr = (d: number): string => {
       if (d <= 0 || rnd() < 0.3) return atom();
       const r = rnd();
-      // (a comment after a comma, now and then: what comes after it is on the next line)
+      // (a comment after a comma, or before one, now and then: what comes after it is on the next line)
+      const comma = (): string => {
+        const r = rnd();
+        return r < 0.05 ? ", # c\n  " : r < 0.08 ? " # c\n  , " : ", ";
+      };
       const args = (k: number) =>
         Array.from({ length: k }, () => expr(d - 1)).reduce(
-          (all, a, i) =>
-            i ? `${all},${rnd() < 0.05 ? " # c\n  " : " "}${a}` : a,
+          (all, a, i) => (i ? all + comma() + a : a),
           ""
         );
       if (r < 0.4) {

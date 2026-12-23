@@ -188,11 +188,52 @@ export function createMovePlanner(host: MoveHost) {
   }
 
   /**
+   * The change that writes `text` into a gap of a list with commas, when no block after the gap stays and `gone` takes the comma before it
+   * (`f(b, /* c *\/ d)`, `d` to the gap before the comment): the new block is the last one, and has its comma before it. Undefined: any other gap.
+   */
+  function asLast(
+    slot: Slot,
+    index: number,
+    text: string,
+    nodes: BNode[],
+    gone: TextChange[]
+  ): TextChange | undefined {
+    const sep = separatorFor(table, host.text(), slot);
+    const isBlock = (n: BNode): boolean => n.kind !== "comment";
+    const after = slot.nodes.slice(index).filter(isBlock);
+    if (!sep.includes(",") || !after.length) return undefined;
+    if (after.some((n) => !nodes.includes(n))) return undefined;
+    const at = slot.nodes[index].from;
+    const kept = slot.nodes
+      .slice(0, index)
+      .filter((n) => isBlock(n) && !nodes.includes(n))
+      .pop();
+    if (!kept)
+      return table.trailingComma || isLineComment(text)
+        ? undefined
+        : { from: at, to: at, insert: text + " " };
+    const takesComma = gone.some((g) =>
+      host
+        .text()
+        .slice(Math.max(g.from, kept.to), Math.min(g.to, at))
+        .includes(",")
+    );
+    return takesComma
+      ? { from: kept.to, to: kept.to, insert: sep + text }
+      : undefined;
+  }
+
+  /**
    * The change that writes the pieces into a gap of a list. A comment that goes with a block is written with it: one above the block on its own
    * line, one after the block on its line. The last stays there unless it would swallow what follows, and then it goes on a line of its own
    * above the block (as `ownLineChange` does for a paste).
    */
-  function intoGap(slot: Slot, index: number, pieces: Piece[]): Written {
+  function intoGap(
+    slot: Slot,
+    index: number,
+    pieces: Piece[],
+    gone: TextChange[]
+  ): Written {
     const t = host.text();
     const ref = slot.nodes[Math.min(index, slot.nodes.length - 1)];
     const indent = ref ? indentAt(ref.from) : "";
@@ -277,8 +318,11 @@ export function createMovePlanner(host: MoveHost) {
         startsLine: parts[0].startsLine,
       };
     };
+    const changeFor = (text: string): TextChange =>
+      asLast(slot, index, text, nodes, gone) ??
+      edits.changeFor(slot, index, text);
     let written = write(new Set());
-    let change = edits.changeFor(slot, index, written.text);
+    let change = changeFor(written.text);
     const start = change.insert.indexOf(written.text);
     const swallows = (i: number): boolean =>
       trails[i] &&
@@ -290,7 +334,7 @@ export function createMovePlanner(host: MoveHost) {
     const above = new Set(pieces.map((_, i) => i).filter(swallows));
     if (above.size) {
       written = write(above);
-      change = edits.changeFor(slot, index, written.text);
+      change = changeFor(written.text);
     }
     if (written.startsLine)
       change = edits.onOwnLine(change, written.text, indent);
@@ -366,7 +410,7 @@ export function createMovePlanner(host: MoveHost) {
           ? atPlace(to.at, pieces)
           : "blank" in to
             ? inPlaceOf(to.blank, pieces[0])
-            : intoGap(to.slot, to.index, pieces);
+            : intoGap(to.slot, to.index, pieces, gone);
       const put = keptApart(written.change, gone, to);
       if (gone.some((g) => put.from > g.from && put.from < g.to)) return null;
       const planned = [...gone, put].sort(byPlace);

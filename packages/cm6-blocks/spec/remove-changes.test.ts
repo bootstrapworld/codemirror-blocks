@@ -127,6 +127,9 @@ describe("the sign a part is written with", () => {
       "def f(a=()):\n    pass\n"
     );
   });
+  test("stays before a word that stays (Python's `yield`)", () => {
+    expect(without("python", "x = yield z\n", ["z"])).toBe("x = yield\n");
+  });
   test("goes, where only a comment is between the two", () => {
     for (const [source, want] of [
       ["let y = /* c */ 5;", "let y /* c */;"],
