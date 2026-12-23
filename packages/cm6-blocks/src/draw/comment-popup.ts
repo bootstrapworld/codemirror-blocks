@@ -1,4 +1,5 @@
 import type { EditorView } from "@codemirror/view";
+import { focusedElement } from "./focus";
 
 /**
  * The popup with a block's comment hangs from the top of the block; where that would put it below the bottom of the editor it is held at
@@ -9,7 +10,7 @@ export function createCommentPopup(view: EditorView, gone: () => boolean) {
   let placed: HTMLElement | null = null;
   const place = (): void => {
     if (gone()) return;
-    const el = view.contentDOM.ownerDocument.activeElement;
+    const el = focusedElement(view.dom);
     const pop = el?.querySelector?.(
       ":scope > .blocks-comment"
     ) as HTMLElement | null;

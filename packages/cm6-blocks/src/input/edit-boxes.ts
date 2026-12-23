@@ -1,18 +1,12 @@
 import type { Held, EditorInternals } from "../editor/internals";
 import { LOCKED } from "../editor/atomic-lock";
+import { focusedElement, innermostFocused } from "../draw/focus";
 import { plainComment } from "../draw/render";
 import { phrase } from "../feedback/messages";
 import type { BNode, Slot } from "../model/types";
 
 /** an edit box's element */
 export type Field = HTMLInputElement | HTMLTextAreaElement;
-
-/** the element that has the focus, also inside a shadow root (`activeElement` of the document is then the root's host) */
-const focusedElement = (d: Document): Element | null => {
-  let a = d.activeElement;
-  while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
-  return a;
-};
 
 /** what the edit boxes need from the interaction layer */
 export interface EditBoxHost {
@@ -164,7 +158,7 @@ export function createEditBoxes(host: EditBoxHost) {
     let tookBackAt = -Infinity;
     const takeFocusBack = (): void => {
       if (finished || !input.isConnected) return;
-      const a = focusedElement(input.ownerDocument);
+      const a = innermostFocused(dom);
       if (a?.classList.contains("blocks-edit") && !view.dom.contains(a)) return;
       if (performance.now() - tookBackAt < 100) return;
       tookBackAt = performance.now();
@@ -200,16 +194,14 @@ export function createEditBoxes(host: EditBoxHost) {
     const lost = new MutationObserver(() => {
       if (finished) return lost.disconnect();
       if (input.isConnected) seen = true;
-      const d = input.ownerDocument;
-      if (
-        seen &&
-        !input.isConnected &&
-        (!d.activeElement || d.activeElement === d.body)
-      ) {
+      const nowhere = (): boolean => {
+        const a = focusedElement(dom);
+        return !a || a === dom.ownerDocument.body;
+      };
+      if (seen && !input.isConnected && nowhere()) {
         input.dispatchEvent(new FocusEvent("blur"));
         // (the box is closed or refused: the focus is not left on the page body, it stays in the editor, as Chromium leaves it)
-        const a = d.activeElement;
-        if (!a || a === d.body) view.contentDOM.focus({ preventScroll: true });
+        if (nowhere()) view.contentDOM.focus({ preventScroll: true });
       }
     });
     lost.observe(dom, { childList: true, subtree: true });

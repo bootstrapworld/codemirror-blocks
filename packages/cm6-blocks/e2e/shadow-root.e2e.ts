@@ -1,0 +1,457 @@
+// The editor in a shadow root does what it does in the plain page. There `document.activeElement` is the root's host, never the block or box
+// that has the focus, and an event that reaches the document names the host as its target. Every test runs in both places, with real keys
+// and presses.
+import * as path from "path";
+import { buildSync } from "esbuild";
+import {
+  chromium,
+  expect,
+  test,
+  webkit,
+  type Browser,
+  type Page,
+} from "./fixtures";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const page_ = buildSync({
+  stdin: {
+    contents: `
+      import { schemeParser, schemeTable } from "../../cmb6-scheme/src";
+      import { createBlockEditor } from "../src/editor/lezer-view";
+      import { mountModeToggle } from "../src/ui/mode";
+      const roots = new Map(); // (a closed root cannot be asked of its host)
+      const shadow = (into, mode) => {
+        const host = document.createElement("div");
+        into.appendChild(host);
+        const root = host.attachShadow({ mode });
+        roots.set(host, root);
+        return root;
+      };
+      const add = (into, tag, id, text = "") => {
+        const el = document.createElement(tag);
+        el.id = id;
+        el.textContent = text;
+        into.appendChild(el);
+        return el;
+      };
+      const focused = () => {
+        let a = document.activeElement;
+        while (roots.get(a)?.activeElement) a = roots.get(a).activeElement;
+        return a;
+      };
+      const slice = (n) => ed.view.state.doc.sliceString(n.from, n.to);
+      const all = (list) =>
+        list.flatMap((n) => [n, ...all(n.slots.flatMap((s) => s.nodes))]);
+      const find = (text) => all(ed.roots()).find((n) => slice(n) === text);
+      let ed;
+      window.t = {
+        start(where, text, height) {
+          add(document.body, "p", "label", "a label");
+          add(document.body, "input", "outside");
+          add(document.body, "div", "trash", "trash").className = "TrashCan";
+          const into =
+            where === "page"
+              ? document.body
+              : where === "open"
+                ? shadow(document.body, "open")
+                : shadow(shadow(document.body, "open"), "closed");
+          this.island = add(shadow(document.body, "open"), "input", "island");
+          add(into, "input", "beside");
+          const app = add(into, "div", "app");
+          const parent = add(app, "div", "editor");
+          parent.style.height = height + "px";
+          ed = createBlockEditor(parent, text, { parser: schemeParser, table: schemeTable });
+          ed.view.dom.style.height = "100%";
+          this.ed = ed;
+          this.into = into;
+          this.toggle = mountModeToggle(ed, app, { outlines: false });
+          this.toggle.button.id = "toggle";
+        },
+        add,
+        find,
+        focused,
+        text: () => ed.view.state.doc.toString(),
+        selected: () => ed.selectedBlocks().map(slice),
+        /** what has the focus, in words */
+        where() {
+          const a = focused();
+          if (!a || a === document.body) return "nothing";
+          if (a === ed.view.contentDOM) return "the text";
+          if (a.matches(".blocks-edit")) return "box: " + a.value;
+          const n = ed.mode === "blocks" && ed.view.contentDOM.contains(a) && ed.renderer.nodeOf(a);
+          if (n) return slice(n);
+          return a.id || a.name || a.textContent || a.className;
+        },
+        /** the point of a block to press: the middle of its left edge, where a compound block has no other block */
+        point(text) {
+          const r = ed.renderer.element(find(text)).getBoundingClientRect();
+          return [r.left + 3, r.top + r.height / 2];
+        },
+        middle(el) {
+          const r = el.getBoundingClientRect();
+          return [r.left + r.width / 2, r.top + r.height / 2];
+        },
+        /** a clipboard event as the browser sends it: at what has the focus (WebKit's real keys would write the clipboard of this computer) */
+        clip(type, data = "", at = focused() ?? document.body) {
+          const e = new ClipboardEvent(type, {
+            bubbles: true, cancelable: true, composed: true, clipboardData: new DataTransfer(),
+          });
+          e.clipboardData.setData("text/plain", data);
+          at.dispatchEvent(e);
+          return e.clipboardData.getData("text/plain");
+        },
+      };`,
+    resolveDir: path.join(__dirname),
+    loader: "ts",
+  },
+  bundle: true,
+  format: "iife",
+  loader: { ".css": "text" },
+  write: false,
+}).outputFiles[0].text;
+
+const PLACES = {
+  "the page": "page",
+  "a shadow root": "open",
+  "a closed shadow root in another": "nested",
+};
+
+/** a comment whose popup has several lines */
+const LONG = "word ".repeat(40).trim();
+const PROGRAM = "(f x y)\n(g 1 2)\n(h 3)\n";
+
+/** the editor under test, in one of the places */
+class Editor {
+  constructor(readonly page: Page) {}
+  /** run `body` (the source of an expression) in the page; `t` is what the page's script gives */
+  run = (body: string): Promise<any> => this.page.evaluate(body);
+  where = (): Promise<string> => this.run("t.where()");
+  text = (): Promise<string> => this.run("t.text()");
+  /** the program, its lines joined */
+  async expect(text: string, where: string): Promise<void> {
+    await expect
+      .poll(
+        async () => [
+          (await this.text()).trim().replace(/\n/g, " | "),
+          await this.where(),
+        ],
+        { timeout: 2000 }
+      )
+      .toEqual([text, where]);
+    // (and it stays so: what gives the focus back does it a moment later, and a refused box only when 100 ms have passed since the last time)
+    await this.page.waitForTimeout(120);
+    expect(await this.where()).toBe(where);
+  }
+  /** (a person holds the button for a moment: a box that is refused takes the focus back in between) */
+  async press(x: number, y: number): Promise<void> {
+    await this.page.mouse.click(x, y, { delay: 120 });
+  }
+  async click(block: string): Promise<void> {
+    const [x, y] = await this.run(`t.point(${JSON.stringify(block)})`);
+    await this.press(x, y);
+  }
+  async clickOn(element: string): Promise<void> {
+    const [x, y] = await this.run(`t.middle(${element})`);
+    await this.press(x, y);
+  }
+  async focus(block: string): Promise<void> {
+    await this.run(`void t.ed.focusNode(t.find(${JSON.stringify(block)}))`);
+    expect(await this.where()).toBe(block);
+  }
+  async keys(...keys: string[]): Promise<void> {
+    for (const k of keys) await this.page.keyboard.press(k);
+  }
+  type = (text: string): Promise<void> => this.page.keyboard.type(text);
+}
+
+/** what is done in every place: the name of the test, its steps, and the program and height of the editor when not the usual ones */
+const STEPS: Record<
+  string,
+  { program?: string; height?: number; steps(e: Editor): Promise<void> }
+> = {
+  "a click focuses a block, and its box is written": {
+    async steps(e) {
+      await e.click("(f x y)");
+      await e.expect("(f x y) | (g 1 2) | (h 3)", "(f x y)");
+      expect(await e.run("t.ed.hasFocus")).toBe(true);
+      await e.click("y");
+      await e.expect("(f x y) | (g 1 2) | (h 3)", "box: y");
+      await e.type("why");
+      await e.keys("Enter");
+      await e.expect("(f x why) | (g 1 2) | (h 3)", "why");
+      // (left by a press elsewhere, the box is written too)
+      await e.click("x");
+      await e.type("ex");
+      await e.click("(g 1 2)");
+      await e.expect("(f ex why) | (g 1 2) | (h 3)", "(g 1 2)");
+    },
+  },
+  "a refused box keeps the focus": {
+    async steps(e) {
+      await e.click("y");
+      await e.type("(a");
+      await e.keys("Enter");
+      await e.expect("(f x y) | (g 1 2) | (h 3)", "box: (a");
+      await e.click("(g 1 2)");
+      await e.expect("(f x y) | (g 1 2) | (h 3)", "box: (a");
+      await e.clickOn("t.into.querySelector('#beside')");
+      await e.expect("(f x y) | (g 1 2) | (h 3)", "box: (a");
+      await e.keys("Escape");
+      await e.expect("(f x y) | (g 1 2) | (h 3)", "y");
+    },
+  },
+  "delete, undo and redo": {
+    async steps(e) {
+      await e.focus("x");
+      await e.keys("Space");
+      await e.focus("y");
+      await e.keys("Delete");
+      await e.expect("(f y) | (g 1 2) | (h 3)", "y");
+      await e.focus("(h 3)");
+      await e.keys("ControlOrMeta+z");
+      await e.expect("(f x y) | (g 1 2) | (h 3)", "y");
+      await e.focus("(h 3)");
+      await e.keys("ControlOrMeta+Shift+z");
+      await e.expect("(f y) | (g 1 2) | (h 3)", "y");
+    },
+  },
+  "copy, cut and paste": {
+    async steps(e) {
+      const real = e.page.context().browser()?.browserType() === chromium;
+      const clip = async (key: string, type: string, data = "") =>
+        real
+          ? e.keys(`ControlOrMeta+${key}`)
+          : e.run(`t.clip("${type}", ${JSON.stringify(data)})`);
+      await e.focus("y");
+      await clip("c", "copy");
+      await e.focus("1");
+      await clip("v", "paste", "y");
+      await e.expect("(f x y) | (g 1 y 2) | (h 3)", "y");
+      await e.focus("x");
+      await e.keys("Space");
+      await clip("x", "cut");
+      await e.expect("(f y) | (g 1 y 2) | (h 3)", "y");
+    },
+  },
+  "a copy of something outside is the focused block's": {
+    async steps(e) {
+      const copied = (at: string) =>
+        e.run(`t.clip("copy", "as it was", ${at})`);
+      const label = "document.querySelector('#label')";
+      const beside = "t.into.querySelector('#beside')";
+      await e.focus("(g 1 2)");
+      expect(await copied(label)).toBe("(g 1 2)");
+      expect(await copied(beside)).toBe("(g 1 2)");
+      // (one that is on a block is that block's)
+      expect(await copied(`t.ed.renderer.element(t.find("1"))`)).toBe("1");
+      // (with the focus in a box or outside the editor it is the browser's)
+      await e.click("y");
+      expect(await copied(label)).toBe("as it was");
+      expect(await copied("t.focused()")).toBe("as it was");
+      await e.keys("Escape");
+      await e.clickOn(beside);
+      expect(await copied(label)).toBe("as it was");
+      expect(await copied(beside)).toBe("as it was");
+    },
+  },
+  "a comment is edited, and its popup stays in the editor": {
+    program: `(f x y)\n(g 1 2)\n(h 3) ; ${LONG}\n`,
+    height: 200,
+    async steps(e) {
+      const above = () =>
+        e.run(`!!t.ed.view.dom.querySelector(".blocks-comment-above")`);
+      await e.focus("(h 3)");
+      await expect.poll(above).toBe(true);
+      await e.focus("x");
+      await expect.poll(above).toBe(false);
+      await e.focus("(h 3)");
+      await e.keys("Shift+Control+BracketRight");
+      await e.expect(`(f x y) | (g 1 2) | (h 3) ; ${LONG}`, `box: ${LONG}`);
+      await e.type("four");
+      await e.keys("Enter");
+      await e.expect("(f x y) | (g 1 2) | (h 3) ; four", "(h 3)");
+    },
+  },
+  "the mode is switched": {
+    async steps(e) {
+      const mode = () => e.run("t.ed.mode");
+      await e.focus("(g 1 2)");
+      await e.run(`void t.ed.setMode("text")`);
+      await e.expect("(f x y) | (g 1 2) | (h 3)", "the text");
+      await e.type("7 ");
+      await e.expect("(f x y) | 7 (g 1 2) | (h 3)", "the text");
+      await e.run(`void t.ed.setMode("blocks")`);
+      await e.focus("7");
+      await e.clickOn("t.toggle.button");
+      await expect.poll(mode).toBe("text");
+      // (WebKit gives a pressed button no focus: it is the button's or the text's, whichever comes first, in the plain page too)
+      await e.page.waitForTimeout(300);
+      expect(["toggle", "the text"]).toContain(await e.where());
+      expect(await e.text()).toBe("(f x y)\n7 (g 1 2)\n(h 3)\n");
+    },
+  },
+  "the dialog of a program that cannot be blocks": {
+    async steps(e) {
+      const beside = "t.into.querySelector('#beside')";
+      await e.run(`void t.ed.setMode("text")`);
+      await e.run(`t.ed.view.dispatch({ changes: { from: 0, insert: "(" } })`);
+      const text = "((f x y) | (g 1 2) | (h 3)";
+      for (const [field, name] of [
+        [beside, "beside"],
+        ["document.querySelector('#outside')", "outside"],
+      ]) {
+        await e.run(`void ${field}.focus()`);
+        await e.run("t.toggle.toggle()");
+        await e.expect(text, "Close");
+        await e.keys("Tab");
+        await e.expect(text, "Close");
+        // (something of the page that is added now, and takes the focus, does not keep it)
+        await e.run(`void t.add(t.into, "input", "late").focus()`);
+        await e.expect(text, "Close");
+        await e.keys("Escape");
+        await e.expect(text, name);
+      }
+    },
+  },
+  "the dialog gives the focus back to a field in another shadow root": {
+    async steps(e) {
+      const text = "((f x y) | (g 1 2) | (h 3)";
+      await e.run(`void t.ed.setMode("text")`);
+      await e.run(`t.ed.view.dispatch({ changes: { from: 0, insert: "(" } })`);
+      await e.run("void t.island.focus()");
+      await e.expect(text, "island");
+      await e.run("t.toggle.toggle()");
+      await e.expect(text, "Close");
+      await e.keys("Escape");
+      await e.expect(text, "island");
+    },
+  },
+  "help and search": {
+    async steps(e) {
+      const text = "(f x y) | (g 1 2) | (h 3)";
+      await e.focus("(g 1 2)");
+      await e.keys("Shift+Control+Slash");
+      await e.expect(text, "Close");
+      await e.keys("Escape");
+      await e.expect(text, "(g 1 2)");
+      await e.keys("F3");
+      await e.expect(text, "searchString");
+      await e.type("3");
+      await e.keys("Tab", "Tab");
+      await e.expect(text, "isExactMatch");
+      await e.keys("Enter");
+      await e.expect(text, "3");
+    },
+  },
+  "an edit made elsewhere replaces the focused block": {
+    async steps(e) {
+      const change = (from: number, to: string, insert: string) =>
+        e.run(
+          `t.ed.view.dispatch({ changes: { from: ${from}, to: ${to}, insert: "${insert}" } })`
+        );
+      await e.focus("y");
+      await change(5, "6", "(k z)");
+      await e.expect("(f x (k z)) | (g 1 2) | (h 3)", "(k z)");
+      await change(0, "t.text().length", "");
+      await e.expect("", "the text");
+    },
+  },
+  "the focus stays when its block is hidden or scrolled away": {
+    program: "(f x y)\n" + "(g 1 2)\n".repeat(60),
+    async steps(e) {
+      const text = await e.run("t.text().trim().replaceAll('\\n', ' | ')");
+      await e.focus("y");
+      await e.run(`t.ed.collapse(t.find("(f x y)"), true)`);
+      await e.expect(text, "(f x y)");
+      // (CodeMirror keeps the line of the text cursor drawn: the cursor goes to the end first)
+      await e.run(
+        `t.ed.view.dispatch({ selection: { anchor: t.text().length } })`
+      );
+      await e.run("t.ed.view.scrollDOM.scrollTop = 1e6");
+      await e.expect(text, "the text");
+    },
+  },
+  "a key redraws the focused block": {
+    async steps(e) {
+      const text = "(f x y) | (g 1 2) | (h 3)";
+      await e.focus("y");
+      await e.keys("Shift+ArrowLeft");
+      await e.expect(text, "(f x y)");
+      await e.keys("Shift+ArrowRight");
+      await e.expect(text, "(f x y)");
+      await e.keys("ArrowRight", "ArrowRight");
+      await e.expect(text, "f");
+      // (the block around it is selected, the focus stays)
+      await e.keys("Alt+Equal", "Alt+Equal");
+      await e.expect(text, "f");
+      expect(await e.run("t.selected()")).toEqual(["(f x y)"]);
+    },
+  },
+  "a focus that is lost right after a press in the editor comes back": {
+    async steps(e) {
+      const text = "(f x y) | (g 1 2) | (h 3)";
+      await e.run(
+        `addEventListener("click", () => setTimeout(() => t.focused().blur()), { once: true })`
+      );
+      const [x, y] = await e.run(`t.point("(g 1 2)")`);
+      await e.page.mouse.click(x, y);
+      await e.expect(text, "(g 1 2)");
+      // (after a press elsewhere the user has left)
+      await e.focus("(g 1 2)");
+      await e.clickOn("document.querySelector('#label')");
+      await e.expect(text, "nothing");
+    },
+  },
+  "the editor is given the focus": {
+    async steps(e) {
+      const text = "(f x y) | (g 1 2) | (h 3)";
+      await e.focus("(g 1 2)");
+      await e.clickOn("document.querySelector('#outside')");
+      expect(await e.run("t.ed.hasFocus")).toBe(false);
+      await e.run("void t.ed.focus()");
+      await e.expect(text, "(g 1 2)");
+      expect(await e.run("t.ed.hasFocus")).toBe(true);
+    },
+  },
+  "a block is dragged to the trash can": {
+    async steps(e) {
+      const [x, y] = await e.run(`t.point("(g 1 2)")`);
+      const to = await e.run("t.middle(document.querySelector('#trash'))");
+      await e.click("y");
+      await e.type("why");
+      await e.page.mouse.move(x, y);
+      await e.page.mouse.down();
+      await e.page.mouse.move(x + 20, y + 5, { steps: 3 });
+      await e.page.mouse.move(to[0], to[1], { steps: 5 });
+      await e.page.mouse.up();
+      await e.expect("(f x why) |  | (h 3)", "(h 3)");
+    },
+  },
+};
+
+for (const engine of [chromium, webkit])
+  test.describe(engine.name(), () => {
+    let browser: Browser;
+    test.beforeAll(async () => {
+      browser = await engine.launch();
+    });
+    test.afterAll(() => browser.close());
+    for (const [name, { program, height, steps }] of Object.entries(STEPS))
+      for (const [place, where] of Object.entries(PLACES))
+        test(`${engine.name()}, ${place}: ${name}`, async () => {
+          const page = await browser.newPage({
+            viewport: { width: 1100, height: 800 },
+          });
+          const errors: string[] = [];
+          page.on("pageerror", (e) => errors.push(e.message));
+          await page.setContent("<!doctype html><body></body>");
+          await page.addScriptTag({ content: page_ });
+          await page.evaluate(
+            ([where, text, h]) => (window as any).t.start(where, text, h),
+            [where, program ?? PROGRAM, height ?? 300] as const
+          );
+          await steps(new Editor(page));
+          expect(errors).toEqual([]);
+          await page.close();
+        });
+  });

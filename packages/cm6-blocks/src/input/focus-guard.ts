@@ -1,4 +1,5 @@
 import { EditorView } from "@codemirror/view";
+import { focusedElement } from "../draw/focus";
 import type { Renderer } from "../draw/render";
 import type { BNode } from "../model/types";
 
@@ -61,7 +62,7 @@ export function createFocusGuard(host: FocusGuardHost) {
       return false;
     }
     const d = view.dom.ownerDocument;
-    const a = d.activeElement;
+    const a = focusedElement(view.dom);
     if (
       a &&
       a !== d.body &&
@@ -91,7 +92,7 @@ export function createFocusGuard(host: FocusGuardHost) {
     lostBlock = null;
     host.restored();
     renderer.element(n).focus({ preventScroll: true });
-    return d.activeElement === renderer.element(n);
+    return focusedElement(view.dom) === renderer.element(n);
   }
   function keepFocusOnScroll(): void {
     if (refocusLostBlock()) return;
@@ -106,10 +107,10 @@ export function createFocusGuard(host: FocusGuardHost) {
       !host.held()
     ) {
       const d = view.dom.ownerDocument;
-      const a = d.activeElement;
+      const a = focusedElement(view.dom);
       if (!a || a === d.body || a === d.documentElement) {
         focusedEl.focus({ preventScroll: true });
-        if (d.activeElement === focusedEl) return;
+        if (focusedElement(view.dom) === focusedEl) return;
       }
     }
     if (!lostBlockFocus) return;
@@ -117,7 +118,7 @@ export function createFocusGuard(host: FocusGuardHost) {
     focusedEl = null;
     if (host.gone() || !host.blockMode() || host.held()) return;
     const d = view.dom.ownerDocument;
-    const a = d.activeElement;
+    const a = focusedElement(view.dom);
     if (a && a !== d.body && a !== d.documentElement && a.isConnected) return;
     view.contentDOM.focus({ preventScroll: true });
   }
@@ -188,13 +189,28 @@ export function createFocusGuard(host: FocusGuardHost) {
    */
   let lastLeaveGesture = -1e9;
   const leaveWin = view.dom.ownerDocument;
+  /** the press that was noted last, and the gesture before it */
+  let noted: { press: Event; before: number } | null = null;
   const noteLeave = (e: Event): void => {
     if (e.type === "keydown" && (e as KeyboardEvent).key !== "Tab") return;
     if (e.type !== "keydown" && view.dom.contains(e.target as Node)) return;
+    if (e.type !== "keydown") noted = { press: e, before: lastLeaveGesture };
     lastLeaveGesture = performance.now();
   };
   for (const type of ["keydown", "pointerdown", "mousedown", "touchstart"])
     listen(leaveWin, type, noteLeave, true);
+  // (the document hears a press before the editor does, and for an editor in a shadow root the press is on the root's host, wherever it is in
+  // the root: one that then comes to the editor was in it, and is no leaving)
+  for (const type of ["pointerdown", "mousedown", "touchstart"])
+    listen(
+      view.dom,
+      type,
+      (e) => {
+        if (noted?.press === e) lastLeaveGesture = noted.before;
+        noted = null;
+      },
+      true
+    );
   /** the last key pressed in the editor: a block that is out of the viewport after a COMMAND is scrolled back to; after a scroll by the user it is not */
   let lastKeyAt = -1e9;
   for (const type of ["keydown", "pointerdown", "mousedown", "touchstart"])
@@ -212,7 +228,7 @@ export function createFocusGuard(host: FocusGuardHost) {
     setTimeout(() => {
       if (host.gone() || !host.blockMode() || host.held()) return;
       const d = view.dom.ownerDocument;
-      const a = d.activeElement;
+      const a = focusedElement(view.dom);
       if (a && a !== d.body && a !== d.documentElement && a.isConnected) return;
       for (
         let el: HTMLElement | null = t;
@@ -222,7 +238,7 @@ export function createFocusGuard(host: FocusGuardHost) {
         if (!el.isConnected || !holdsFocus(el) || !el.getClientRects().length)
           continue;
         el.focus({ preventScroll: true });
-        if (d.activeElement === el) return;
+        if (focusedElement(view.dom) === el) return;
       }
       view.contentDOM.focus({ preventScroll: true });
     }, 0);

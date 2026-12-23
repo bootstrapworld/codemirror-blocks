@@ -5,6 +5,7 @@
  * dialog) and cannot be reached (`inert`, where the browser has it), the focus stays inside the dialog, and everything is put back as
  * it was when the dialog goes, whichever way it goes.
  */
+import { focusedElement, treesOf } from "../draw/focus";
 
 interface Saved {
   count: number;
@@ -80,9 +81,11 @@ export function modalOpen(
   open.push(dialog);
   let last: HTMLElement = dialog;
   let released = false;
-  const onFocus = (e: FocusEvent): void => {
+  const { trees, hosts } = treesOf(dialog);
+  const onFocus = (e: Event): void => {
     const t = e.target as Node | null;
     if (!t || !dialog.isConnected || open[open.length - 1] !== dialog) return;
+    if (hosts.includes(t as Element)) return; // (it is in a tree further in, which hears it too)
     if (dialog.contains(t)) last = t as HTMLElement;
     else
       (last.isConnected && dialog.contains(last) ? last : dialog).focus({
@@ -92,7 +95,7 @@ export function modalOpen(
   // (a click on something that cannot take focus, or on the hidden page, sends it to the body: it goes back in)
   const onBlur = (): void => {
     setTimeout(() => {
-      const a = doc.activeElement;
+      const a = focusedElement(dialog);
       if (
         released ||
         !dialog.isConnected ||
@@ -105,14 +108,14 @@ export function modalOpen(
       });
     }, 0);
   };
-  doc.addEventListener("focusin", onFocus, true);
+  for (const t of trees) t.addEventListener("focusin", onFocus, true);
   dialog.addEventListener("focusout", onBlur);
   return () => {
     if (released) return;
     released = true;
     overlay?.remove();
     open.splice(open.indexOf(dialog), 1);
-    doc.removeEventListener("focusin", onFocus, true);
+    for (const t of trees) t.removeEventListener("focusin", onFocus, true);
     dialog.removeEventListener("focusout", onBlur);
     for (const el of mine) {
       const saved = hidden.get(el);

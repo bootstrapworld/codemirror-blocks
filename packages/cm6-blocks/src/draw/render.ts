@@ -12,6 +12,7 @@ import {
   setSelection,
 } from "../editor/id-state";
 import type { BNode, Language, Slot, TreeChange } from "../model/types";
+import { focusedElement } from "./focus";
 
 /** what an editor gives its renderer once it has a view: the state to read the marks from, and a way to change them (one effect, one transaction) */
 export interface MarkStore {
@@ -25,8 +26,7 @@ export interface MarkStore {
 
 /** Does the element, or one inside it, have the focus? */
 export function containsFocus(el: Element): boolean {
-  const active = el.ownerDocument.activeElement;
-  return !!active && el.contains(active);
+  return el.contains(focusedElement(el));
 }
 
 export interface RenderStats {

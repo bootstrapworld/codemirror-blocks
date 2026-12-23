@@ -1,6 +1,7 @@
 import { createAutoScroll } from "./autoscroll";
 import type { EditorInternals } from "../editor/internals";
 import { dropLineAt } from "../draw/drop-line";
+import { focusedElement } from "../draw/focus";
 import { refuseWhenDamaged } from "./edit-guard";
 import { rootOf } from "../model/node";
 import type { BNode, Slot } from "../model/types";
@@ -614,7 +615,7 @@ export function createDrag(host: DragHost) {
           const to = hit?.target;
           if (to && "trash" in to) {
             // the blocks go (with their comments) in one step, as a cut does
-            const typing = doc.activeElement;
+            const typing = focusedElement(dom);
             if (typing instanceof HTMLElement && typing.matches(".blocks-edit"))
               typing.blur();
             ed.clearSelection();
@@ -623,8 +624,8 @@ export function createDrag(host: DragHost) {
               true
             );
             // (a finger's long press focuses no block: with nothing focused afterwards, focus goes to the block that had it last, or the first)
-            if (!doc.activeElement || doc.activeElement === doc.body)
-              ed.focusEditor();
+            const now = focusedElement(dom);
+            if (!now || now === doc.body) ed.focusEditor();
           } else if (to) {
             try {
               const group = nodesOf(d.group);
