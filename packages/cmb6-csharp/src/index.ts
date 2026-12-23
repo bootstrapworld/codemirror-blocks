@@ -775,8 +775,6 @@ export const csharpTable: BlockTable = {
     }
   },
   separatorFor: (slot, text) => {
-    const line = lineSeparator(" ")(slot, text);
-    if (line !== undefined) return line;
     // (the constants of an enum, and the arms of a switch expression, each start a line when the first does)
     if (
       (slot.name === "constants" ||
@@ -787,7 +785,7 @@ export const csharpTable: BlockTable = {
       const before = text.slice(text.lastIndexOf("\n", at - 1) + 1, at);
       return before.trim() ? ", " : ",\n" + before;
     }
-    return undefined;
+    return lineSeparator(" ")(slot, text);
   },
   statementSlots: ["body", "roots"],
   statementSuffix: ";",
