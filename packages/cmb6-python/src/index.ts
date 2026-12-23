@@ -14,6 +14,7 @@ import {
   between,
   snapCss,
 } from "@bootstrapworld/cm6-blocks";
+import { emptyChange } from "./empty";
 
 /** `*args`, `**options`: the sign and what it goes with */
 const starred = (sign: string, word: string): BlockRow => ({
@@ -510,6 +511,7 @@ export const pythonTable: BlockTable = {
             .replace(/\S.*$/, "")
       : undefined;
   },
+  emptyChange,
   statementSlots: ["body", "roots"],
   templates: {
     variable: { text: "${name|x} = ${value}", kind: "assign", stmt: true },

@@ -218,15 +218,15 @@ describe("the gap of an empty list", () => {
     expect(checkBlockEditor(other)).toEqual([]);
   });
   test("a list with no brackets for its first block takes none: a drop and a click beep", () => {
-    const program = "if A: g()\nzq";
+    const program = "if A: g()\nelse: h()\nzq";
     const heard: string[] = [];
     const ed = make("python", program, {
       playSound: (_: string, event: string) => heard.push(event),
     });
-    gapOf(ed, "rest").click();
+    gapOf(ed, "head").click();
     expect(box(ed)).toBeNull();
     // (last: the click that follows a drag is swallowed)
-    expect(dragOnto(ed, "zq", gapOf(ed, "rest"))).toBe(false);
+    expect(dragOnto(ed, "zq", gapOf(ed, "head"))).toBe(false);
     expect(heard).toEqual(["paste-refused", "drop-nowhere"]);
     expect(text(ed)).toBe(program);
   });

@@ -16,6 +16,7 @@ import {
   afterSign,
 } from "@bootstrapworld/cm6-blocks";
 import { pyret as pyretSupport } from "@bootstrapworld/codemirror-lang-pyret";
+import { emptyChange } from "./empty";
 import { explainPyret, pyretErrors, pyretParser } from "./tree";
 
 export { pyretErrors, pyretParser, explainPyret };
@@ -738,6 +739,7 @@ export const pyretTable: BlockTable = {
     n.name === "AnnName" || n.name === "AnnDot"
       ? annFamily(text.slice(n.from, n.to))
       : undefined,
+  emptyChange,
   statementSlots: ["body", "roots"],
   explain: explainPyret,
   separatorFor: lineSeparator(),

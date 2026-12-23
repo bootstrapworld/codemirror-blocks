@@ -573,6 +573,10 @@ function blanksBefore(text: string, pos: number): number {
   return pos;
 }
 
+/** where the spaces and tabs after `pos` end */
+const blanksAfter = (text: string, pos: number): number =>
+  pos + /^[ \t]*/.exec(text.slice(pos))![0].length;
+
 /** all there is between the brackets around [from, to) (`f(\n    x\n)`), or null when something else is there, or no brackets */
 function betweenBrackets(
   text: string,
@@ -596,9 +600,14 @@ function removeWholeList(
   const inner = slot.glue ? null : betweenBrackets(text, first.from, last.to);
   if (inner) return [{ ...inner, insert: "" }];
   // (a part that is written with a sign of its own, `final=False`, `a: int`, `-> int`, `else`: the sign goes with it)
-  const glue = rowOf(slot, table)?.keepSign ? undefined : slot.glue;
+  const row = rowOf(slot, table);
+  const glue = row?.keepSign ? undefined : slot.glue;
   const sign = glue ? signBefore(text, first.from, glue) : -1;
-  if (sign >= 0) return [{ from: sign, to: last.to, insert: "" }];
+  const to = endOfSign(text, last.to, row?.after);
+  if (sign >= 0) return [{ from: sign, to, insert: "" }];
+  // (a sign after it, and none before: it was the first thing there, `'a: loop {}`)
+  if (to > last.to && !glue)
+    return [{ from: first.from, to: blanksAfter(text, to), insert: "" }];
   const far = glue && signBeforeComment(run, text, table, glue);
   let { from } = first;
   // the blanks before it on the same line (`(h 4)` -> `(h)`), only where what follows closes or ends it: not in `t=>ue`, where the blank
@@ -610,7 +619,13 @@ function removeWholeList(
     /^(?:$|[)\]}\n;,:\s])/.test(text.slice(last.to, last.to + 1))
   )
     from = blanks;
-  return [...(far ? [far] : []), { from, to: last.to, insert: "" }];
+  return [...(far ? [far] : []), { from, to, insert: "" }];
+}
+
+/** where the sign `after` ends that follows `pos`, blanks aside; `pos` when it is not there */
+function endOfSign(text: string, pos: number, after?: string): number {
+  const at = pos + /^\s*/.exec(text.slice(pos))![0].length;
+  return after && text.startsWith(after, at) ? at + after.length : pos;
 }
 
 /** the sign `glue` of a run, where a comment is between the two (`let x = 1, // one`, and `y = 2` on the next line): it follows the part before */

@@ -308,10 +308,11 @@ export const csharpTable: BlockTable = {
         one("name", ["Definition"]),
         list("accessors", ["AccessorList"]),
         list("body", ["ArrowBody"]),
-        // (`string S { get; } = "a";`: the value has a `;` of its own, and one with an arrow has none)
+        // (`string S { get; } = "a";`: the value has a `;` of its own (empty.ts), and one with an arrow has none)
         {
           ...list("value", ["@after:AssignOp"]),
           before: " = ",
+          after: ";",
           first: false,
         },
       ],
