@@ -6,7 +6,11 @@ import {
   type BlockTable,
   type LezerLanguage,
 } from "../language/lezer";
-import { insertChange, insertEmptyChange } from "../language/writing";
+import {
+  insertChange,
+  insertEmptyChange,
+  isLineComment as isLineCommentOf,
+} from "../language/writing";
 import type { BNode, Slot, TextChange } from "./types";
 
 /** what the text edits are worked out from */
@@ -72,8 +76,7 @@ export function createChanges(host: ChangesHost) {
     }
   }
   /** a line comment (not a block comment: it ends at the line's end, which is what makes it swallow what follows) */
-  const isLineComment = (text: string): boolean =>
-    !!table.lineComment && text.startsWith(table.lineComment);
+  const isLineComment = (text: string): boolean => isLineCommentOf(table, text);
   /** the text on the line of `pos` before it, in the text as `before` ends with it */
   const lineBefore = (before: string): string =>
     before.slice(before.lastIndexOf("\n") + 1);

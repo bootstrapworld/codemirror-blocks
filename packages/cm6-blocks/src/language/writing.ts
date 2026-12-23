@@ -184,7 +184,7 @@ function tightInsert(
 }
 
 /** is `source` a comment that goes on to the end of its line? */
-function isLineComment(table: BlockTable, source: string): boolean {
+export function isLineComment(table: BlockTable, source: string): boolean {
   const { lineComment, syntax: { blockComment } = {} } = table;
   return (
     !!lineComment &&

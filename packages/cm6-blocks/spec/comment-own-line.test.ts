@@ -79,3 +79,19 @@ describe("a line comment of a moved block goes on its own line above it when it 
     expect(text(js)).toContain("g(1, a /* the a */, 2)");
   });
 });
+
+test.each([
+  // (they start with the sign of a line comment)
+  ["lua", "g(1, 2)", "a --[[ c ]]", "g(1, a --[[ c ]], 2)"],
+  ["pyret", "g(1, 2)", "a #| c |#", "g(1, a #| c |#, 2)"],
+  // (a line comment does take a line)
+  ["lua", "g(1, 2)", "a -- c", "g(1,\n-- c\na, 2)"],
+])(
+  "%s: a block comment stays on the line: %s with %s",
+  (lang, program, snippet, want) => {
+    const ed = make(lang, program);
+    ed.insertText(target(ed), 1, snippet);
+    expect(text(ed)).toBe(want);
+    expect(checkBlockEditor(ed)).toEqual([]);
+  }
+);
