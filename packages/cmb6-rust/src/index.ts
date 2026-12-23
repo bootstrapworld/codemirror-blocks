@@ -144,8 +144,12 @@ const letRow = (
   slots: [
     one("pattern", ["#0"]),
     ...(typed ? [{ ...list("type", typeTakes), before: ": " }] : []),
-    // (a `let` with a pattern and no value is `let x;`; one with an `else` has to have a value)
-    { ...list("value", ["@after:="]), before: " = ", required: other },
+    // (a `let` with a pattern and no value is `let x;`; one with an `else`, or that of an `if let`, has to have a value)
+    {
+      ...list("value", ["@after:="]),
+      before: " = ",
+      required: other || !typed,
+    },
     ...(other ? [one("else", ["Block"])] : []),
   ],
 });
@@ -427,7 +431,7 @@ export const rustTable: BlockTable = {
       kind: "range",
       label: "range",
       describe: "range ${parts.spaced}",
-      slots: [list("parts", "*")],
+      slots: [{ ...list("parts", "*"), required: true }],
     },
     CallExpression: {
       kind: "call",
@@ -761,15 +765,18 @@ export const rustTable: BlockTable = {
       modifiers: ["Vis"],
       describe: "use ${path}",
       slots: [
-        list("path", [
-          "Identifier",
-          "BoundIdentifier",
-          "ScopedIdentifier",
-          "UseList",
-          "ScopedUseList",
-          "UseWildcard",
-          "UseAsClause",
-        ]),
+        {
+          ...list("path", [
+            "Identifier",
+            "BoundIdentifier",
+            "ScopedIdentifier",
+            "UseList",
+            "ScopedUseList",
+            "UseWildcard",
+            "UseAsClause",
+          ]),
+          required: true,
+        },
       ],
     },
     ExternCrateDeclaration: {

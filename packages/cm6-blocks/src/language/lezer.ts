@@ -48,7 +48,8 @@ export interface BlockRow {
      * how the first block is written into this list when it is empty and has no brackets of its own (first-block.ts), right after the part of
      * the block before it; default: with the sign `before`, if there is one. `false`: the list takes no first block.
      */ first?: ((snippet: string) => string) | false;
-    /** a sign after the blocks of this list that is there only with them (the `;` of C#'s `string S { get; } = "a";`): it goes when all of them go */ after?: string;
+    /** a sign after the blocks of this list that is there only with them (the `;` of C#'s `string S { get; } = "a";`): it goes when all of them go. More than one: whichever is there */ after?:
+      string | string[];
     /** the sign (`before`) is written also where the list is empty (`extend t using x: end`): it stays when the list is emptied */ keepSign?: boolean;
     /** no comment can be written between this list's items (the attributes of a tag), so none is filed here */ noComments?: boolean;
     /** a list that cannot be empty (a CSS rule's selectors): deleting all of it leaves the blank */ required?: boolean;

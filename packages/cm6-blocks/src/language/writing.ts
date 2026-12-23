@@ -623,9 +623,14 @@ function removeWholeList(
 }
 
 /** where the sign `after` ends that follows `pos`, blanks aside; `pos` when it is not there */
-function endOfSign(text: string, pos: number, after?: string): number {
+function endOfSign(
+  text: string,
+  pos: number,
+  after: string | string[] = []
+): number {
   const at = pos + /^\s*/.exec(text.slice(pos))![0].length;
-  return after && text.startsWith(after, at) ? at + after.length : pos;
+  const sign = [after].flat().find((s) => text.startsWith(s, at));
+  return sign ? at + sign.length : pos;
 }
 
 /** the sign `glue` of a run, where a comment is between the two (`let x = 1, // one`, and `y = 2` on the next line): it follows the part before */

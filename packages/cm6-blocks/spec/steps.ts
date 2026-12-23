@@ -86,11 +86,19 @@ export function removeOracle(
   shapes: boolean,
   run: () => void
 ): void {
+  // (a list that cannot be empty, and all of it goes: there is a blank in it then, the `___` of Pyret's `List<___>`. remove-changes.test.ts)
+  const leavesBlank = ({ slot }: BNode): boolean =>
+    !!slot &&
+    !!ed.language.table.nodes[slot.owner.rowKey ?? ""]?.slots?.find(
+      (s) => s.name === slot.name
+    )?.required &&
+    slot.nodes.every((n) => n.kind === "comment" || gone.includes(n));
   const check =
     clean(ed) &&
     gone.every(
       (n) =>
         n.slot &&
+        !leavesBlank(n) &&
         n.slot.kind === "list" &&
         !n.slot.pieces &&
         REMOVABLE.includes(n.slot.name)

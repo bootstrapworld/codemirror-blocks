@@ -1,10 +1,13 @@
 // What taking blocks out of their lists changes in the text (`removeChanges`, src/language/writing.ts), worked out from the text alone: there is
-// no editor here.
+// an editor only at the end, for the lists that cannot be empty.
+import { undo } from "@codemirror/commands";
 import { applyChanges } from "../src/feedback/activity";
 import { lezerLanguage } from "../src/language/lezer";
 import { removeChanges } from "../src/language/writing";
 import { walk } from "../src/model/doc";
 import type { BNode } from "../src/model/types";
+import { checkBlockEditor } from "../src/editor/check";
+import { all, make, text as textOf } from "./helpers";
 import { LANGUAGES } from "./languages";
 
 /** the changes that remove the blocks of `text` that read `what` (the outermost of each, `x#2` for the second one) */
@@ -247,6 +250,227 @@ describe("top-level blocks", () => {
   });
   test("with blocks of a list at the same time", () => {
     expect(without("scheme", "(f 1 2)\nx", ["x", "1"])).toBe("(f 2)\n");
+  });
+});
+
+describe("a list that is emptied leaves a program that parses", () => {
+  /** language, program, the slot that is emptied (the first of that name with something in it), and the program then */
+  const CASES: [string, string, string, string][] = [
+    [
+      "csharp",
+      "class A { int P { get => 1; } }",
+      "body#4",
+      "class A { int P { get; } }",
+    ],
+    [
+      "rust",
+      "fn f() { if let A = x {} }",
+      "value",
+      "fn f() { if let A = ___ {} }",
+    ],
+    [
+      "csharp",
+      "class A { void M() { x?.C(d); } }",
+      "object",
+      "class A { void M() { C(d); } }",
+    ],
+    ["css", "a { color: red; }", "body", "a { }"],
+    ["css", "a {\n  color: red;\n  top: 0\n}", "body", "a {\n\n}"],
+    ["css", "a { b: c 1s, d 2s; }", "value#2", "a { b: ___, d 2s; }"],
+    [
+      "css",
+      "@supports (a: b) { c { d: e } }",
+      "query",
+      "@supports (___: ___) { c { d: e } }",
+    ],
+    ["rust", "use a::b;", "path", "use ___;"],
+    ["rust", "pub use a::{b, c};", "path", "pub use ___;"],
+    [
+      "rust",
+      "fn f() { for i in 0..9 {} }",
+      "parts",
+      "fn f() { for i in ___ {} }",
+    ],
+    ["pyret", "check: 1 is 2 end", "rest", "check: 1 is ... end"],
+    [
+      "pyret",
+      "check:\n  f(1) raises 'x'\nend",
+      "rest",
+      "check:\n  f(1) raises ...\nend",
+    ],
+    ["pyret", "x :: List<A> = 1", "args", "x :: List<___> = 1"],
+    ["pyret", "f<A, B>(1)", "types", "f<___>(1)"],
+    ["pyret", "data D<T>: | a end", "names", "data D<___>: | a end"],
+    ["pyret", "import a, b from c", "names", "import ___ from c"],
+    ["pyret", "import file('a') as c", "args", 'import file("") as c'],
+    ["pyret", "spy: x end", "fields", "spy: ___ end"],
+    ["pyret", "select a, b from t end", "columns", "select ___ from t end"],
+    ["pyret", "extract a from t end", "columns", "extract ___ from t end"],
+    [
+      "pyret",
+      "order t: a ascending end",
+      "orders",
+      "order t: ___ ascending end",
+    ],
+    ["pyret", "let a = 1, b = 2: a end", "binds", "let ___ = ...: a end"],
+    ["pyret", "letrec a = 1: a end", "binds", "letrec ___ = ...: a end"],
+    ["pyret", "type-let A = B: 1 end", "binds", "type-let ___ = ___: 1 end"],
+    ["pyret", "{1; 2}", "items", "{...}"],
+    ["pyret", "{a; b} = {1; 2}", "parts", "{___} = {1; 2}"],
+    ["pyret", "x :: {A; B} = 1", "types", "x :: {___} = 1"],
+    [
+      "sql",
+      "INSERT INTO t (a) VALUES (1), (2);",
+      "source",
+      "INSERT INTO t (a) VALUES (___);",
+    ],
+    [
+      "sql",
+      "INSERT INTO t VALUES (1), (2);",
+      "rows",
+      "INSERT INTO t VALUES (___);",
+    ],
+    [
+      "sql",
+      "UPDATE t SET a = 1 WHERE c;",
+      "clauses",
+      "UPDATE t SET ___ = ___;",
+    ],
+    [
+      "sql",
+      "UPDATE t SET a = 1, b = 2 WHERE c;",
+      "assignments",
+      "UPDATE t SET ___ = ___ WHERE c;",
+    ],
+    [
+      "sql",
+      "CREATE TABLE t (a INTEGER, b TEXT);",
+      "columns",
+      "CREATE TABLE t (___ INTEGER);",
+    ],
+    [
+      "sql",
+      "SELECT CASE a WHEN 1 THEN 2 ELSE 3 END;",
+      "whens",
+      "SELECT CASE a WHEN ___ THEN ___ ELSE 3 END;",
+    ],
+    [
+      "sql",
+      "SELECT a FROM (SELECT 1) AS b;",
+      "clauses#2",
+      "SELECT a FROM (SELECT ___) AS b;",
+    ],
+    [
+      "sql",
+      "SELECT a FROM t WHERE a > 1;",
+      "parts",
+      "SELECT a FROM t WHERE ___;",
+    ],
+    [
+      "sql",
+      "SELECT a FROM t WHERE a IN (1, 2);",
+      "parts",
+      "SELECT a FROM t WHERE ___;",
+    ],
+    [
+      "sql",
+      "SELECT a FROM t WHERE a IS NULL;",
+      "parts",
+      "SELECT a FROM t WHERE ___;",
+    ],
+    ["sql", "SELECT -a FROM t;", "parts", "SELECT ___ FROM t;"],
+    [
+      "java",
+      "class A { int x = a.b(c); }",
+      "object",
+      "class A { int x = b(c); }",
+    ],
+    [
+      "java",
+      "class A { void m() { a.b()\n    .c(d); } }",
+      "object",
+      "class A { void m() { c(d); } }",
+    ],
+    [
+      "java",
+      "class A { void m() { try (R r = f()) {} } }",
+      "type#2",
+      "class A { void m() { try (___ r = f()) {} } }",
+    ],
+    ["java", "class A { R x = B::c; }", "name#3", "class A { R x = B::___; }"],
+    [
+      "csharp",
+      "class A { void M() { B.C(d); } }",
+      "object",
+      "class A { void M() { C(d); } }",
+    ],
+    ["csharp", "using a = b.c;", "alias", "using b.c;"],
+    [
+      "csharp",
+      "class A { int P { get { return 1; } } }",
+      "accessors",
+      "class A { int P { get; } }",
+    ],
+    [
+      "csharp",
+      "class A { int P { get; set; } }",
+      "body#3",
+      "class A { int P { get; } }",
+    ],
+    [
+      "csharp",
+      "class A { int P { get { return 1; } } }",
+      "body#4",
+      "class A { int P { get ; } }",
+    ],
+    [
+      "csharp",
+      "class A { void M() { try {} catch (E e) when (c) {} } }",
+      "filter",
+      "class A { void M() { try {} catch (E e) when (___) {} } }",
+    ],
+    [
+      "csharp",
+      "class A { int x = new int[1]; }",
+      "size",
+      "class A { int x = new int[___]; }",
+    ],
+    [
+      "csharp",
+      "class A { int x = default(int); }",
+      "type#2",
+      "class A { int x = default(___); }",
+    ],
+    [
+      "csharp",
+      "class A { int x = y switch { 1 => 2 }; }",
+      "pattern",
+      "class A { int x = y switch { ___ => 2 }; }",
+    ],
+  ];
+  /** does the parser read `text` with no error? */
+  const parses = (lang: string, text: string): boolean => {
+    const { parser, table } = LANGUAGES.find((l) => l.id === lang)!;
+    let ok = true;
+    (parser as Parameters<typeof lezerLanguage>[0]).parse(text).iterate({
+      enter: (n) => void (ok &&= !n.type.isError && !table.damaged?.(n)),
+    });
+    return ok;
+  };
+  test.each(CASES)("%s: %s without its %s", (lang, program, which, want) => {
+    expect(parses(lang, program)).toBe(true);
+    const ed = make(lang, program);
+    const [name, nth = "1"] = which.split("#");
+    const slots = all(ed).flatMap((n) => n.slots);
+    const slot = slots.filter((s) => s.name === name && s.nodes.length)[
+      +nth - 1
+    ];
+    ed.removeNodes([...slot.nodes]);
+    expect(textOf(ed)).toBe(want);
+    expect(parses(lang, want)).toBe(true);
+    expect(checkBlockEditor(ed)).toEqual([]);
+    undo(ed.view);
+    expect(textOf(ed)).toBe(program);
   });
 });
 

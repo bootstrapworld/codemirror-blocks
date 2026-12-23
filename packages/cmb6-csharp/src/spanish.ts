@@ -104,7 +104,10 @@ export const csharpEs: Locale = {
       `${MODS}propiedad \${type} \${name}[?accessors:, con \${accessors.describe}][?body:, \${body.describe}][?value:, con valor \${value}]`
     ),
     AccessorList: L("accesores", "${body.length|accesor|accesores}"),
-    Accessor: L("accesor", `${MODS}\${keyword}[?body:: \${body.describe}]`),
+    ...rows(
+      ["Accessor", "ArrowAccessor"],
+      L("accesor", `${MODS}\${keyword}[?body:: \${body.describe}]`)
+    ),
     ArrowBody: L("cuerpo de expresión", "da ${value}"),
     MethodDeclaration: method("método"),
     MethodSignature: method("firma de método"),

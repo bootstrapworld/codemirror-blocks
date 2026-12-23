@@ -57,12 +57,16 @@ const call: BlockRow = {
   describe: "${func} of ${args.spaced}",
   slots: [one("func", ["#0"]), list("args", "*")],
 };
-const media = (keyword: string, label: string): BlockRow => ({
+const media = (
+  keyword: string,
+  label: string,
+  query: Partial<ReturnType<typeof list>> & { blank?: string } = {}
+): BlockRow => ({
   kind: "at-rule",
   label,
   keyword,
   describe: `${label} \${query} with \${body.length|item|items}`,
-  slots: [list("query", "*"), list("body", ["Block"])],
+  slots: [{ ...list("query", "*"), ...query }, list("body", ["Block"])],
 });
 
 export const cssTable: BlockTable = {
@@ -136,7 +140,7 @@ export const cssTable: BlockTable = {
       kind: "group",
       label: "group",
       describe: "${value.spaced}",
-      slots: [list("value", "*")],
+      slots: [{ ...list("value", "*"), required: true }],
     },
     BinaryExpression: {
       kind: "binary",
@@ -151,7 +155,11 @@ export const cssTable: BlockTable = {
       slots: [list("parts", "*")],
     },
     MediaStatement: media("@media", "media rule"),
-    SupportsStatement: media("@supports", "supports rule"),
+    SupportsStatement: media("@supports", "supports rule", {
+      // (`@media {}` is for all media; this has to say what is supported)
+      required: true,
+      blank: "(___: ___)",
+    }),
     KeyframesStatement: {
       kind: "at-rule",
       label: "animation",
