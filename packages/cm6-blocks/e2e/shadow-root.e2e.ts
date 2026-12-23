@@ -138,17 +138,17 @@ class Editor {
         { timeout: 2000 }
       )
       .toEqual([text, where]);
-    // (and it stays so: what gives the focus back does it a moment later, and a refused box only when 100 ms have passed since the last time)
+    // (and it stays so: what gives the focus back does it a moment later)
     await this.page.waitForTimeout(120);
     expect(await this.where()).toBe(where);
   }
-  /** (a person holds the button for a moment: a box that is refused takes the focus back in between) */
-  async press(x: number, y: number): Promise<void> {
-    await this.page.mouse.click(x, y, { delay: 120 });
+  /** (a person holds the button for a moment, `delay` in ms) */
+  async press(x: number, y: number, delay = 120): Promise<void> {
+    await this.page.mouse.click(x, y, { delay });
   }
-  async click(block: string): Promise<void> {
+  async click(block: string, delay?: number): Promise<void> {
     const [x, y] = await this.run(`t.point(${JSON.stringify(block)})`);
-    await this.press(x, y);
+    await this.press(x, y, delay);
   }
   async clickOn(element: string): Promise<void> {
     const [x, y] = await this.run(`t.middle(${element})`);
@@ -163,6 +163,17 @@ class Editor {
   }
   type = (text: string): Promise<void> => this.page.keyboard.type(text);
 }
+
+/** open the box of `y` with a text that does not parse: it is refused, and red */
+async function refuse(e: Editor): Promise<void> {
+  await e.click("y");
+  await e.type("(a");
+  await e.keys("Enter");
+  await e.expect("(f x y) | (g 1 2) | (h 3)", "box: (a");
+  expect(await e.run(RED)).toBe(true);
+}
+/** the box that has the focus is red (an expression for `run`) */
+const RED = `t.focused().matches(".blocks-edit.blocks-error")`;
 
 /** what is done in every place: the name of the test, its steps, and the program and height of the editor when not the usual ones */
 const STEPS: Record<
@@ -188,16 +199,38 @@ const STEPS: Record<
   },
   "a refused box keeps the focus": {
     async steps(e) {
-      await e.click("y");
-      await e.type("(a");
-      await e.keys("Enter");
-      await e.expect("(f x y) | (g 1 2) | (h 3)", "box: (a");
+      await refuse(e);
       await e.click("(g 1 2)");
       await e.expect("(f x y) | (g 1 2) | (h 3)", "box: (a");
       await e.clickOn("t.into.querySelector('#beside')");
       await e.expect("(f x y) | (g 1 2) | (h 3)", "box: (a");
       await e.keys("Escape");
       await e.expect("(f x y) | (g 1 2) | (h 3)", "y");
+    },
+  },
+  ...Object.fromEntries(
+    // (the press and its click each take the focus: with a quick press the box must take it back twice in a moment)
+    [0, 60, 150].map((ms) => [
+      `a refused box keeps the focus after a press of ${ms} ms on another block`,
+      {
+        async steps(e: Editor) {
+          await refuse(e);
+          await e.click("(g 1 2)", ms);
+          await e.expect("(f x y) | (g 1 2) | (h 3)", "box: (a");
+          expect(await e.run(RED)).toBe(true);
+        },
+      },
+    ])
+  ),
+  "a refused box keeps the focus after a double click, and after quick Tabs": {
+    async steps(e) {
+      await refuse(e);
+      const [x, y] = await e.run(`t.point("(g 1 2)")`);
+      await e.page.mouse.dblclick(x, y);
+      await e.expect("(f x y) | (g 1 2) | (h 3)", "box: (a");
+      await e.keys("Tab", "Tab", "Tab");
+      await e.expect("(f x y) | (g 1 2) | (h 3)", "box: (a");
+      expect(await e.run(RED)).toBe(true);
     },
   },
   "delete, undo and redo": {

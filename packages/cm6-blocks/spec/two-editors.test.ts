@@ -76,6 +76,24 @@ test("a field of the page that also takes the focus back: it goes to and fro onc
   expect(box.value).toBe("))");
 });
 
+test("the same when the page's script also clicks its field: only what the user does lets the box take the focus back again at once", async () => {
+  const box = refusedBox("f(a);\n", "))");
+  const field = document.body.appendChild(document.createElement("input"));
+  let moves = 0;
+  field.addEventListener("blur", () => {
+    if (++moves <= 20)
+      queueMicrotask(() => {
+        field.click();
+        field.focus();
+      });
+  });
+  field.focus();
+  await new Promise((r) => setTimeout(r, 0));
+  expect(moves).toBe(1);
+  expect(document.activeElement).toBe(field);
+  expect(box.isConnected).toBe(true);
+});
+
 test("a refused box still takes the focus back from the rest of the page", async () => {
   const box = refusedBox("f(a);\n", "))");
   const button = document.body.appendChild(document.createElement("button"));
