@@ -1,0 +1,17 @@
+/* Python's own rules, beside the look it shares (snap.css) */
+
+/* `x = y = 5`: the gap between two of the targets has their `=` in it */
+.blocks-lang-python
+  .blocks-assign
+  > .blocks-args[data-slot="targets"]
+  > .blocks-gap:not(:first-child, :last-child) {
+  width: auto;
+  padding: 0 4px;
+  line-height: 1.2em; /* (its height: the sign is level with the one before the value) */
+}
+.blocks-lang-python
+  .blocks-assign
+  > .blocks-args[data-slot="targets"]
+  > .blocks-gap:not(:first-child, :last-child)::before {
+  content: "=";
+}

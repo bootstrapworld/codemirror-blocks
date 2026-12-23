@@ -28,6 +28,8 @@ export const pythonEs: Locale = {
     BinaryExpression: L("operación", "${left} ${rest.spaced}"),
     UnaryExpression: L("operación unaria", "${op} ${value}"),
     AssignStatement: L("asignación", "asignar ${value} a ${target}"),
+    ChainedAssignment: L("asignación", "asignar ${value} a ${targets.and}"),
+    TargetGroup: L("destinos", "${items.and}"),
     TypedAssignment: L(
       "asignación",
       "asignar ${value} a ${target}, de tipo ${annotation}"

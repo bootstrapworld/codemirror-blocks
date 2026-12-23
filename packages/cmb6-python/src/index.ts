@@ -1,6 +1,7 @@
 // Python blocks from @lezer/python. Raw trees: spec/lezer.test.ts "raw trees".
 import { parser } from "@lezer/python";
 import type { SyntaxNode } from "@lezer/common";
+import pythonCss from "./python.css";
 import {
   leaf,
   list,
@@ -52,7 +53,7 @@ export const pythonTable: BlockTable = {
     tripleQuotes: true,
     stringPrefix: /[rbfuRBFU]/,
   },
-  css: statementsCss + snapCss("python"),
+  css: statementsCss + snapCss("python") + pythonCss,
   nodes: {
     Number: { ...leaf("literal", "number"), dataType: "number" },
     String: { ...leaf("literal", "string"), dataType: "string" },
@@ -85,6 +86,30 @@ export const pythonTable: BlockTable = {
         { ...list("target", ["@before:AssignOp"]), required: true },
         { ...list("value", ["@after:AssignOp"]), before: " = " },
       ],
+    },
+    // `x = y = 5`, an AssignStatement to the grammar (see `kindOf`)
+    ChainedAssignment: {
+      kind: "assign",
+      label: "assignment",
+      describe: "set ${targets.and} to ${value}",
+      slots: [
+        { ...list("targets", []), sep: " = ", required: true },
+        { ...list("value", "*"), before: " = " },
+      ],
+      groups: {
+        slot: "targets",
+        row: "TargetGroup",
+        sep: "AssignOp",
+        keep: "last",
+        bare: true,
+      },
+    },
+    // (the `a, b` of `a, b = c = 1, 2`)
+    TargetGroup: {
+      kind: "group",
+      label: "targets",
+      describe: "${items.and}",
+      slots: [{ ...list("items", "*"), required: true }],
     },
     // `x: int = 5` and `x: int` are AssignStatements to the grammar (see `kindOf`): a plain `x = 5` has no empty place for a type in it
     TypedAssignment: {
@@ -465,9 +490,12 @@ export const pythonTable: BlockTable = {
                   ? n.getChild("AssignOp")
                     ? "TypedAssignment"
                     : "Declaration"
-                  : n.name === "FunctionDefinition" && n.getChild("TypeDef")
-                    ? "TypedFunction"
-                    : undefined,
+                  : n.name === "AssignStatement" &&
+                      n.getChildren("AssignOp").length > 1
+                    ? "ChainedAssignment"
+                    : n.name === "FunctionDefinition" && n.getChild("TypeDef")
+                      ? "TypedFunction"
+                      : undefined,
   separatorFor: (slot, text) => {
     const line = lineSeparator()(slot, text);
     if (line !== undefined) return line;
