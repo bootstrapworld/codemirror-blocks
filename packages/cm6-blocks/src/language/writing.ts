@@ -45,6 +45,35 @@ export function separatorFor(
   );
 }
 
+/** `insertChange` for comments, in a list with commas: a comma is between blocks, so they need none, only the end of a line comment's line */
+function insertComments(
+  table: BlockTable,
+  text: string,
+  { nodes }: Slot,
+  index: number,
+  comments: string
+): TextChange {
+  const next = nodes[index] as BNode | undefined;
+  const last = nodes[nodes.length - 1];
+  const at = next ? next.from : last.to;
+  const ref = text.slice(text.lastIndexOf("\n", (next ?? last).from - 1) + 1);
+  const newLine = "\n" + /^[ \t]*/.exec(ref)![0];
+  const endsLine = lastComment(table, comments) === "line";
+  if (next)
+    return { from: at, to: at, insert: comments + (endsLine ? newLine : " ") };
+  const afterLine =
+    lastComment(table, text.slice(last.from, last.to)) === "line";
+  const rest = text.slice(at).split("\n")[0];
+  return {
+    from: at,
+    to: at,
+    insert:
+      (afterLine ? newLine : " ") +
+      comments +
+      (endsLine && rest.trim() ? newLine : ""),
+  };
+}
+
 /** The text change that inserts `snippet` at `index` of a non-empty list slot (positions of the text it was parsed from). */
 export function insertChange(
   table: BlockTable,
@@ -63,6 +92,8 @@ export function insertChange(
     const change = tightInsert(text, slot, index, snippet, sep);
     if (change) return change;
   }
+  if (sep.includes(",") && snippet.trim() && onlyComments(table, snippet))
+    return insertComments(table, text, slot, index, snippet);
   if (index >= ns.length) {
     // after the last block that is not a comment (text after a line comment would be part of it)
     let last = ns.length - 1;
@@ -115,7 +146,12 @@ export function insertChange(
       to: at,
       insert: snippet + "\n" + (own.trim() ? "" : own),
     };
-  return { from: at, to: at, insert: snippet + sep };
+  // (only comments in the list: there is nothing to separate)
+  const only =
+    sep.includes(",") &&
+    !table.trailingComma &&
+    ns.every((n) => n.kind === "comment");
+  return { from: at, to: at, insert: snippet + (only ? " " : sep) };
 }
 
 /** is `node` the sign of `slot` that needs no separator beside it? */
@@ -157,20 +193,29 @@ function isLineComment(table: BlockTable, source: string): boolean {
   );
 }
 
-/** is there nothing but comments and blanks in `gap`, which ends where a block starts? */
-function onlyComments(table: BlockTable, gap: string): boolean {
+/** what kind of comment `gap` ends in, when it holds nothing but comments and blanks (`"none"`: only blanks); undefined when it holds more */
+function lastComment(
+  table: BlockTable,
+  gap: string
+): "line" | "block" | "none" | undefined {
   const [open, close] = table.syntax?.blockComment ?? ["", ""];
   let rest = gap.trim();
+  let last: "line" | "block" | "none" = "none";
   while (rest) {
-    const block = !!open && rest.startsWith(open);
-    if (!block && !isLineComment(table, rest)) return false;
-    const end = block
-      ? rest.indexOf(close, open.length) + close.length
-      : (rest + "\n").indexOf("\n");
+    last = !!open && rest.startsWith(open) ? "block" : "line";
+    if (last === "line" && !isLineComment(table, rest)) return undefined;
+    const end =
+      last === "block"
+        ? rest.indexOf(close, open.length) + close.length
+        : (rest + "\n").indexOf("\n");
     rest = rest.slice(end).trim();
   }
-  return true;
+  return last;
 }
+
+/** is there nothing but comments and blanks in `gap`, which ends where a block starts? */
+const onlyComments = (table: BlockTable, gap: string): boolean =>
+  lastComment(table, gap) !== undefined;
 
 /** is the last line of `snippet` a line comment of the table's language, alone on its line (a block with a comment after it is dealt with elsewhere: the comment goes above it)? */
 const endsInLineComment = (table: BlockTable, snippet: string): boolean =>
@@ -463,7 +508,7 @@ function removeAfter(
  * The comma of `block`, where the list is written with commas: right after it, or after the comments that follow it (`past`). (One that is a
  * block of another list is not the list's: a text that does not parse.)
  */
-function commaOf(
+export function commaOf(
   block: BNode,
   slot: Slot,
   text: string,

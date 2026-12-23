@@ -4,7 +4,12 @@
  * dispatches the plan, and then finds the moved blocks again by it.
  */
 import type { BlockTable } from "../language/lezer";
-import { removeChanges, separatorFor, terminatorOf } from "../language/writing";
+import {
+  commaOf,
+  removeChanges,
+  separatorFor,
+  terminatorOf,
+} from "../language/writing";
 import type { createChanges } from "./changes";
 import type { BNode, Slot, TextChange } from "./types";
 
@@ -68,6 +73,8 @@ export function createMovePlanner(host: MoveHost) {
   const { table, parentOf, slotOf, ownerOf, commentsOf, edits } = host;
   const { indentAt, blankOf, isLineComment } = edits;
   const textOf = (n: BNode): string => host.text().slice(n.from, n.to);
+  const textBetween = (from: number, to: number): string =>
+    host.text().slice(from, to);
   const isInside = (n: BNode, outer: BNode): boolean => {
     for (let c: BNode | null = n; c; c = parentOf(c))
       if (c === outer) return true;
@@ -188,8 +195,9 @@ export function createMovePlanner(host: MoveHost) {
   }
 
   /**
-   * The change that writes `text` into a gap of a list with commas, when no block after the gap stays and `gone` takes the comma before it
-   * (`f(b, /* c *\/ d)`, `d` to the gap before the comment): the new block is the last one, and has its comma before it. Undefined: any other gap.
+   * The change that writes `text` into a gap of a list with commas, when no block after the gap stays: it is the end of the list then, and what
+   * `gone` takes decides about the commas (`f(b, /* c *\/ d)`, `d` to the gap before the comment: the comma after `b` goes along with `d`).
+   * Undefined: any other gap, or one where the usual change is right.
    */
   function asLast(
     slot: Slot,
@@ -198,29 +206,40 @@ export function createMovePlanner(host: MoveHost) {
     nodes: BNode[],
     gone: TextChange[]
   ): TextChange | undefined {
-    const sep = separatorFor(table, host.text(), slot);
+    const t = host.text();
+    const sep = separatorFor(table, t, slot);
     const isBlock = (n: BNode): boolean => n.kind !== "comment";
-    const after = slot.nodes.slice(index).filter(isBlock);
-    if (!sep.includes(",") || !after.length) return undefined;
-    if (after.some((n) => !nodes.includes(n))) return undefined;
-    const at = slot.nodes[index].from;
-    const kept = slot.nodes
-      .slice(0, index)
-      .filter((n) => isBlock(n) && !nodes.includes(n))
-      .pop();
-    if (!kept)
-      return table.trailingComma || isLineComment(text)
+    const stays = (n: BNode): boolean => !nodes.includes(n);
+    const before = slot.nodes.slice(0, index).filter(stays);
+    const after = slot.nodes.slice(index).filter(stays);
+    if (!sep.includes(",") || after.some(isBlock)) return undefined;
+    const kept = before.filter(isBlock).pop();
+    const last = before[before.length - 1] ?? after[0];
+    if (!last) return undefined;
+    // (the list as it is now: `slot` may be the one without the blocks that move)
+    const list = slotOf(last)!;
+    const items = list.nodes.filter(isBlock);
+    if (!items.length || items[items.length - 1] === kept) return undefined;
+    const goes = (block: BNode | undefined): boolean => {
+      const comma = block && commaOf(block, list, t, table);
+      return !!comma && gone.some((g) => g.from <= comma.at && comma.at < g.to);
+    };
+    const own = kept && commaOf(kept, list, t, table);
+    if (kept && goes(kept) && slot.nodes.slice(index).some(isBlock))
+      return { from: kept.to, to: kept.to, insert: sep + text };
+    if (kept && (!own || goes(kept) || after.length)) return undefined;
+    const end = goes(items[items.length - 1]) ? "," : "";
+    if (after.length)
+      return table.trailingComma
         ? undefined
-        : { from: at, to: at, insert: text + " " };
-    const takesComma = gone.some((g) =>
-      host
-        .text()
-        .slice(Math.max(g.from, kept.to), Math.min(g.to, at))
-        .includes(",")
-    );
-    return takesComma
-      ? { from: kept.to, to: kept.to, insert: sep + text }
-      : undefined;
+        : { from: after[0].from, to: after[0].from, insert: `${text}${end} ` };
+    // (after the comments that stay, and after the comma of the block before them)
+    const at = Math.max(last.to, own ? own.at + 1 : 0);
+    const lead =
+      isLineComment(textOf(last)) && at === last.to
+        ? "\n" + indentAt(last.from)
+        : " ";
+    return { from: at, to: at, insert: lead + text + end };
   }
 
   /**
@@ -240,11 +259,26 @@ export function createMovePlanner(host: MoveHost) {
     const newLine = "\n" + indent;
     const sep = separatorFor(table, t, slot);
     const goesOn = sep.includes("\n"); // (each element of the list is on a line of its own)
+    const commas = sep.includes(",");
     const nodes = pieces.map((p) => p.node);
     const toLineEnd = nodes.map((n) => isLineComment(textOf(n)));
-    /** is piece `i` a comment after the piece before it, on its line? */
+    const isFirst = (i: number): boolean =>
+      pieces.slice(0, i).every((p) => p.isComment);
+    /** is piece `i` a line comment that goes with the piece after it? (With commas also one that no block is before: it has to go somewhere) */
+    const heads: boolean[] = [];
+    for (let i = nodes.length - 2; i >= 0; i--) {
+      const owner = ownerOf(nodes[i]);
+      heads[i] =
+        toLineEnd[i] &&
+        (owner === nodes[i + 1] ||
+          (commas &&
+            (isFirst(i) || (heads[i + 1] && owner === ownerOf(nodes[i + 1])))));
+    }
+    /** is piece `i` a comment after the piece before it, on its line? (With commas also one that goes with none: a comma is between blocks) */
     const trails = nodes.map((c, i) => {
       const before = nodes[i - 1];
+      if (commas && pieces[i].isComment && !heads[i] && !isFirst(i))
+        return true;
       return (
         !!before &&
         ownerOf(c) === before &&
@@ -254,14 +288,15 @@ export function createMovePlanner(host: MoveHost) {
         !textOf(before).endsWith("\n")
       );
     });
-    /** is piece `i` a line comment that goes with the piece after it? */
-    const heads = nodes.map(
-      (c, i) => toLineEnd[i] && !!nodes[i + 1] && ownerOf(c) === nodes[i + 1]
-    );
     /** what comes between piece `i` and the one before it */
     const joinBefore = (i: number): string => {
       if (i === 0) return "";
-      const join = trails[i] ? " " : heads[i - 1] && !goesOn ? newLine : sep;
+      const join =
+        trails[i] || (commas && isFirst(i) && !heads[i - 1])
+          ? " "
+          : heads[i - 1] && (commas || !goesOn)
+            ? newLine
+            : sep;
       // (a comment that starts a line: after another block on its line it would go with that block)
       return heads[i] && !join.includes("\n")
         ? join.replace(/[ \t]+$/, "") + newLine
@@ -277,7 +312,13 @@ export function createMovePlanner(host: MoveHost) {
       startsLine: boolean;
     } => {
       // (a part is a piece, with the comment that goes above it; `at` is where a piece starts in its part)
-      const parts: { text: string; join: string; startsLine: boolean }[] = [];
+      const parts: {
+        text: string;
+        join: string;
+        startsLine: boolean;
+        /** how long the comments above the block are */
+        lead: number;
+      }[] = [];
       const places: { part: number; at: number }[] = [];
       pieces.forEach((p, i) => {
         const text = p.isComment
@@ -285,11 +326,16 @@ export function createMovePlanner(host: MoveHost) {
           : edits.reindent(p.text, indent, p.literal);
         if (above.has(i)) {
           const block = parts[parts.length - 1];
-          const lead = text + newLine;
-          block.text = lead + block.text;
+          const { lead } = block;
+          const line = text + newLine;
+          block.text =
+            block.text.slice(0, lead) + line + block.text.slice(lead);
           block.startsLine = true;
+          block.lead += line.length;
           for (const q of places)
-            if (q.part === parts.length - 1) q.at += lead.length;
+            if (q.part === parts.length - 1 && q.at >= lead)
+              q.at += line.length;
+          places.push({ part: parts.length - 1, at: lead });
         } else {
           // (a comment block of its own keeps a blank line after it, or it would go with the block below)
           const alone =
@@ -298,9 +344,10 @@ export function createMovePlanner(host: MoveHost) {
             text: alone && goesOn ? text + "\n" : text,
             join: joinBefore(i),
             startsLine: heads[i],
+            lead: 0,
           });
+          places.push({ part: parts.length - 1, at: 0 });
         }
-        places.push({ part: parts.length - 1, at: 0 });
       });
       let text = "";
       const ends = parts.map((part, k) => {
@@ -412,6 +459,10 @@ export function createMovePlanner(host: MoveHost) {
             ? inPlaceOf(to.blank, pieces[0])
             : intoGap(to.slot, to.index, pieces, gone);
       const put = keptApart(written.change, gone, to);
+      // (a change that takes the blanks before it, to start a line, where a block that goes takes them too)
+      const own = gone.find((g) => put.from > g.from && put.from < g.to);
+      if (own && put.to >= own.to && !textBetween(put.from, own.to).trim())
+        put.from = own.to;
       if (gone.some((g) => put.from > g.from && put.from < g.to)) return null;
       const planned = [...gone, put].sort(byPlace);
       return planned.some((c, i) => i > 0 && planned[i - 1].to > c.from)
