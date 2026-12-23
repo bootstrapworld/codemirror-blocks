@@ -172,22 +172,30 @@ test.describe("a drop on an empty list", () => {
     expect(await text(page)).toBe("function f() { g(); }\nzebra;\n");
   });
 
-  test("goes into the list that takes it, where the gap of one that does not lies over it", async ({
+  test("goes into the list whose gap is nearest, where the gap of another lies over it", async ({
     page,
   }) => {
-    // (the gap of the return type, which has no place without its `->`, covers most of that of the parameters)
+    // (the gap of the return type covers most of that of the parameters during a drag)
     await open(page, "pyret", "fun f(): g() end\nzebra\n");
     expect(await dragTo(page, "zebra", "params")).toBe(1);
     await page.mouse.up();
     expect(await text(page)).toMatch(/^fun f\(zebra\): g\(\) end/);
   });
 
+  test("writes the brackets the list needs", async ({ page }) => {
+    await open(page, "python", "class A: g()\nzebra\n");
+    expect(await dragTo(page, "zebra", "bases")).toBe(1);
+    await page.mouse.up();
+    expect(await text(page)).toMatch(/^class A\(zebra\): g\(\)/);
+  });
+
   test("changes nothing where the list has no place for a block", async ({
     page,
   }) => {
-    const program = "class A: g()\nzebra\n";
+    // (an `else` has no condition)
+    const program = "if a: g()\nelse: h()\nzebra\n";
     await open(page, "python", program);
-    expect(await dragTo(page, "zebra", "bases")).toBe(0);
+    expect(await dragTo(page, "zebra", "head")).toBe(0);
     await page.mouse.up();
     expect(await text(page)).toBe(program);
   });

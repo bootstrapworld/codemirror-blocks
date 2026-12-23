@@ -200,7 +200,11 @@
 .blocks-lang-sql
   .blocks-create-table
   > .blocks-args[data-slot="columns"]
-  > .blocks-gap-active::after {
+  > .blocks-gap-active::after,
+.blocks-lang-sql.blocks-dragging
+  .blocks-create-table
+  > .blocks-args[data-slot="columns"]
+  > .blocks-gap::after {
   left: 0;
   right: 0;
   top: -5px;

@@ -165,6 +165,7 @@ function showSecond(
 ): void {
   hideSecond();
   $("app2").hidden = !on;
+  $("app2").classList.toggle("Editor", on); // (the page has one `.Editor` for each view that is shown)
   $("second").setAttribute("aria-pressed", String(on));
   if (!on) return;
   const other = createBlockEditor(

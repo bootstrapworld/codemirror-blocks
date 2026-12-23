@@ -59,19 +59,35 @@ export function createDrag(host: DragHost) {
   let drag: Drag | null = null;
   let swallowClick = false;
 
+  /** how far (x, y) is from the box of `el` */
+  function distance(el: Element, x: number, y: number): number {
+    const r = el.getBoundingClientRect();
+    return Math.hypot(
+      Math.max(r.left - x, 0, x - r.right),
+      Math.max(r.top - y, 0, y - r.bottom)
+    );
+  }
+
   /**
-   * The first gap of `under` (the elements at a point, topmost first) whose list can take a block. Some cannot (the empty bases of `class A: …`,
-   * which has no brackets for them), and the gaps of two lists side by side overlap during a drag: one of those can lie over one that can.
+   * The gap at (x, y): of those in `under` (the elements there, topmost first) whose list can take a block, the nearest. During a drag a gap takes
+   * the pointer around its box too, so two gaps side by side (the empty parameters and return type of `fun f(): …`) lie over each other. Some
+   * lists take no block (the condition of a Python `else`).
    */
   function openGap(
-    under: readonly Element[]
+    under: readonly Element[],
+    x: number,
+    y: number
   ): { target: AnyTarget; mark: Element } | null {
+    let best: { target: AnyTarget; mark: Element } | null = null;
+    let least = Infinity;
     for (const el of under) {
       const mark = el.closest(".blocks-gap");
       const gap = mark && renderer.gapOf(mark);
-      if (gap && ed.hasPlace(gap.slot)) return { target: gap, mark };
+      if (!gap || !ed.hasPlace(gap.slot)) continue;
+      const far = distance(mark, x, y);
+      if (far < least) [best, least] = [{ target: gap, mark }, far];
     }
-    return null;
+    return best;
   }
 
   /** what a drop at (x, y) would mean: a gap, a blank or a value, or bare whitespace; anything else (a compound block outside its gaps, even a top-level one) is not a target, as in the old editor */
@@ -86,7 +102,8 @@ export function createDrag(host: DragHost) {
     if (!el || !dom.contains(el)) return null;
     const gap = renderer.gapOf(el);
     if (gap && gap.slot.pieces) return null;
-    if (gap) return openGap([el, ...(doc.elementsFromPoint?.(x, y) ?? [])]);
+    if (gap)
+      return openGap([el, ...(doc.elementsFromPoint?.(x, y) ?? [])], x, y);
     const hit = renderer.nodeOf(el);
     if (!hit) {
       // not over any block: bare whitespace of the editor, a drop there writes the block at that spot (edited: the old editor's drop on whitespace)

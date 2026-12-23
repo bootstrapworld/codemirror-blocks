@@ -3271,3 +3271,14 @@ it(
     },
   })
 );
+it(
+  "seed 8101899: the bracket after a line comment stays on the line below it when the block between them is removed (no fault: the soak's rule took the blank before the comment for one before the bracket)",
+  replay({
+    engine: "jsdom",
+    seed: 8101899,
+    language: "python",
+    code: "f(22, lst, # c\n  h)\n",
+    steps: [{ op: "removeNode", a: 0.9, b: 0.9 }],
+    motion: "reduced",
+  })
+);
