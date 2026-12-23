@@ -42,6 +42,7 @@ export interface BlockRow {
     take: string[] | "*";
     /** the text between the children is drawn as pieces (see `Slot.pieces`) */ pieces?: boolean;
     /** a sign in this list that needs no separator (see `Slot.tight`) */ tight?: string;
+    /** what is between two blocks of this list (`" = "`), when the table's `separators` do not say it: written with a new block, removed with an old one */ sep?: string;
     /** text put before a node written into this slot when it was missing (`" = "`) */ before?: string;
     /**
      * how the first block is written into this list when it is empty and has no brackets of its own (first-block.ts), right after the part of
@@ -72,8 +73,9 @@ export interface BlockRow {
    * Blocks before the first token go to the node's own slots as usual.
    *
    * With `sep`: `within` names a child of the node whose tokens and blocks are the grouped ones (a call's `ArgList`; blocks outside it stay
-   * with the node's own slots), `after` a token before which blocks stay with them (the `:` of a CSS declaration), and `bare` puts a group
-   * of one block (or: of one block of these rows) into the slot as that block, with no group around it.
+   * with the node's own slots), `after` a token before which blocks stay with them (the `:` of a CSS declaration), `keep` says that the
+   * blocks of the first or the last group do (the 5 of `x = y = 5`), and `bare` puts a group of one block (or: of one block of these rows)
+   * into the slot as that block, with no group around it.
    */
   groups?: {
     slot: string;
@@ -83,6 +85,7 @@ export interface BlockRow {
     /** chunks that follow one of these tokens (`from`) stay with the node's own slots */ own?: string[];
     within?: string;
     after?: string;
+    keep?: "first" | "last";
     bare?: boolean | string[];
   };
   /** EXPERIMENTAL (may change after 1.0).
@@ -470,6 +473,8 @@ function groupsOf(
     const group = groups[tokens ? before - 1 : before] as Group | undefined;
     (group && !isOwn(cd) ? group.members : rest).push(cd);
   }
+  const kept = g.keep && (g.keep === "first" ? groups.shift() : groups.pop());
+  if (kept) rest.push(...kept.members);
   return {
     rest,
     groups: tokens ? groups : groups.filter((x) => x.members.length),
@@ -1064,7 +1069,7 @@ export function lezerLanguage(
     return b;
   }
 
-  /** the list of `b` that a comment at [from, to] is in or nearest to; null: no list takes it (one with a glue word does not) */
+  /** the list of `b` that a comment at [from, to] is in or nearest to; null: no list takes it (one with a sign only between its blocks) */
   function listForComment(
     b: BNode,
     row: BlockRow,
@@ -1074,7 +1079,10 @@ export function lezerLanguage(
     let nearest: Slot | null = null;
     let best = Infinity;
     for (const s of b.slots) {
-      if (s.kind !== "list" || s.glue) continue;
+      if (s.kind !== "list") continue;
+      const last = s.nodes[s.nodes.length - 1];
+      if (s.glue && !(last && s.nodes[0].to <= from && to <= last.from))
+        continue;
       if (row.slots?.some((q) => q.name === s.name && q.noComments)) continue;
       // (an empty list only where statements go, and only when no other list is there)
       let away = table.statementSlots?.includes(s.name) ? 1e9 : Infinity;

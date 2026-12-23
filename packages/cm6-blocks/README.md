@@ -154,7 +154,9 @@ table (`BlockTable` in `src/language/lezer.ts`, with every field documented):
   drawn as their own text) and `attach` (which block a comment goes with).
 - `kindOf` (the row of a Lezer node whose name does not say it),
   `separatorFor` (what is written between the items of a list; `lineSeparator()`
-  is one) and `explain` (a sentence for a parse error).
+  is one) and `explain` (a sentence for a parse error). A list with another sign
+  than a comma between its items has it in its own `sep` (the `" = "` of Python's
+  `x = y = 5`), and an item that is taken out takes it along.
 - Experimental, may change after 1.0: `split`, `openList`, `groups`, `chunks`
   and `pairs`.
 - `syntax`: how comments, strings and brackets are written, for typing and
