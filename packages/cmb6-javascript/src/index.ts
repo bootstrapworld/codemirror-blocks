@@ -83,13 +83,21 @@ export const javascriptTable: BlockTable = {
     VariableDeclaration: {
       kind: "declare",
       label: "declaration",
-      describe: "declare ${name} as ${value}",
+      describe: "declare ${name} as ${value}[?rest:, ${rest.describe}]",
       keyword: "$first",
       slots: [
         one("name", ["#0"]),
         { ...one("value", ["#1"]), before: " = " },
-        { ...list("rest", "*"), before: ", " },
+        { ...list("rest", []), before: ", ", sep: ", " },
       ],
+      groups: { slot: "rest", row: "Declarator", sep: ",", keep: "first" },
+    },
+    // (the `y = 2` of `let x = 1, y = 2`)
+    Declarator: {
+      kind: "declarator",
+      label: "variable",
+      describe: "${name} as ${value}",
+      slots: [one("name", ["#0"]), { ...one("value", ["#1"]), before: " = " }],
     },
     FunctionDeclaration: {
       kind: "function",

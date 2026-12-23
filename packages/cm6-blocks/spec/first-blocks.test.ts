@@ -226,9 +226,8 @@ test.each(CASES)("%s: %s, its %s: %s", (lang, program, name, snippet, want) => {
 
 test("taken out again, the program is what it was", () => {
   for (const [lang, program, name, snippet] of CASES) {
-    // (brackets stay, as those of `class A():` and `when ()` do; a block in the braces of an `else` is not the `else`; and in JavaScript's
-    // `let x = 1, y = 2` the `=` is between two blocks of the list, no block's sign)
-    if (/^(generics|bases|filter|else|rest)$/.test(name)) continue;
+    // (brackets stay, as those of `class A():` and `when ()` do, and a block in the braces of an `else` is not the `else`)
+    if (/^(generics|bases|filter|else)$/.test(name)) continue;
     const ed = make(lang, program);
     ed.insertText(slotOf(ed, name), 0, snippet);
     const at = text(ed).lastIndexOf(snippet);
