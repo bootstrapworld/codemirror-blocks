@@ -147,6 +147,21 @@ function isLineComment(table: BlockTable, source: string): boolean {
   );
 }
 
+/** is there nothing but comments and blanks in `gap`, which ends where a block starts? */
+function onlyComments(table: BlockTable, gap: string): boolean {
+  const [open, close] = table.syntax?.blockComment ?? ["", ""];
+  let rest = gap.trim();
+  while (rest) {
+    const block = !!open && rest.startsWith(open);
+    if (!block && !isLineComment(table, rest)) return false;
+    const end = block
+      ? rest.indexOf(close, open.length) + close.length
+      : (rest + "\n").indexOf("\n");
+    rest = rest.slice(end).trim();
+  }
+  return true;
+}
+
 /** is the last line of `snippet` a line comment of the table's language, alone on its line (a block with a comment after it is dealt with elsewhere: the comment goes above it)? */
 const endsInLineComment = (table: BlockTable, snippet: string): boolean =>
   isLineComment(table, snippet.slice(snippet.lastIndexOf("\n") + 1).trim());
@@ -452,7 +467,7 @@ function removeWholeList(
   const glue = rowOf(slot, table)?.keepSign ? undefined : slot.glue;
   const sign = glue ? signBefore(text, first.from, glue) : -1;
   if (sign >= 0) return [{ from: sign, to: last.to, insert: "" }];
-  const far = glue && signBeforeComment(run, text, glue);
+  const far = glue && signBeforeComment(run, text, table, glue);
   let { from } = first;
   // the blanks before it on the same line (`(h 4)` -> `(h)`), only where what follows closes or ends it: not in `t=>ue`, where the blank
   // is the one before the `=`
@@ -470,6 +485,7 @@ function removeWholeList(
 function signBeforeComment(
   { first, others }: Run,
   text: string,
+  table: BlockTable,
   glue: string
 ): TextChange | null {
   const before = others.filter(
@@ -478,9 +494,9 @@ function signBeforeComment(
   if (!before.length) return null;
   const from = Math.max(...before.map((n) => n.to));
   const gap = text.slice(from, first.from);
-  const at = gap.search(/\S/);
-  return at >= 0 && gap.startsWith(glue, at)
-    ? { from, to: from + at + glue.length, insert: "" }
+  const end = gap.search(/\S/) + glue.length;
+  return gap.trimStart().startsWith(glue) && onlyComments(table, gap.slice(end))
+    ? { from, to: from + end, insert: "" }
     : null;
 }
 
