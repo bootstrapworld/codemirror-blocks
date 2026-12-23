@@ -8,6 +8,9 @@ import type { BNode, Slot } from "../model/types";
 /** an edit box's element */
 export type Field = HTMLInputElement | HTMLTextAreaElement;
 
+/** what the user does that can move the focus: a mouse press moves it to what is under the pointer, and the click that ends it moves it again */
+const GESTURES = ["keydown", "mousedown", "click"] as const;
+
 /** what the edit boxes need from the interaction layer */
 export interface EditBoxHost {
   ed: EditorInternals;
@@ -110,6 +113,8 @@ export function createEditBoxes(host: EditBoxHost) {
       if (finished) return;
       finished = true;
       open = null;
+      for (const type of GESTURES)
+        dom.ownerDocument.removeEventListener(type, onGesture, true);
       line?.remove();
       input.remove();
       done();
@@ -153,9 +158,16 @@ export function createEditBoxes(host: EditBoxHost) {
     /**
      * A box whose text is refused keeps the focus. But not from another editor's box, and not twice in a row: when both sides take the
      * focus back at once (a refused box in each of two editors, a page that keeps the focus in a field of its own), it goes to and fro
-     * without end and the page is frozen. Whoever takes it from the box right after the box took it back may have it.
+     * without end and the page is frozen. Whoever takes it from the box right after the box took it back may have it, unless the user did
+     * something in between: a quick press and its click, or two quick Tabs, each take the focus, and the box takes it back each time. (Only
+     * what the user does counts, not an event a script makes: a script could go on without end.)
      */
     let tookBackAt = -Infinity;
+    const onGesture = (e: Event): void => {
+      if (e.isTrusted) tookBackAt = -Infinity;
+    };
+    for (const type of GESTURES)
+      dom.ownerDocument.addEventListener(type, onGesture, true);
     const takeFocusBack = (): void => {
       if (finished || !input.isConnected) return;
       const a = innermostFocused(dom);

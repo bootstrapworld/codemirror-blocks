@@ -315,21 +315,34 @@ export function mountModeToggle(
       ...(outlinesOn() ? { outlines: outlineSource(ed, looks) } : {}),
     });
   };
+  let press: Event | null = null;
+  const onPress = (e: Event): void => void (press = e);
   const onClick = (): void => {
-    // (Safari does not focus a button that is clicked, and the press took the focus from the editor: it is on the page body then. Chrome
-    // puts it on the button; so does this, so that the keyboard goes on from the toolbar and is never lost on the page)
+    // (Safari does not focus a button that is clicked, and the press took the focus from the editor: it is on the page body then, or on the
+    // editor's text if the editor has updated since and found its focus lost. Chrome puts it on the button; so does this, so that the
+    // keyboard goes on from the toolbar and is never lost on the page. A page that prevents the press keeps the focus where it is)
     const a = focusedElement(root);
-    if (!a || a === doc.body || a === doc.documentElement) button.focus();
+    const took = !!press && !press.defaultPrevented;
+    press = null;
+    if (
+      !a ||
+      a === doc.body ||
+      a === doc.documentElement ||
+      (took && a === ed.view.contentDOM)
+    )
+      button.focus();
     // (a press while the toolbar is still opening makes the switch that is on its way, at once, and that is all it does)
     if (morphing() && endMorph()) return;
     toggle();
   };
+  button.addEventListener("mousedown", onPress);
   button.addEventListener("click", onClick);
   return {
     button,
     toggle,
     destroy() {
       stopListening();
+      button.removeEventListener("mousedown", onPress);
       button.removeEventListener("click", onClick);
       dialog?.close();
       button.remove();
