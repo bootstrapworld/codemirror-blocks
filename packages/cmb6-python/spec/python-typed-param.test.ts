@@ -62,8 +62,8 @@ describe("a parameter with a type", () => {
   test("so is one with a star, and one after a bare `*` or `/`", () => {
     const starred = make("python", `def f(*args: int, **kw: str)${BODY}`);
     expect(items(starred, params(starred).nodes)).toEqual([
-      "args: int",
-      "kw: str",
+      "*args: int",
+      "**kw: str",
     ]);
     const bare = make("python", `def f(a, /, b: int, *, c: str)${BODY}`);
     expect(items(bare, params(bare).nodes)).toEqual(["a", "b: int", "c: str"]);

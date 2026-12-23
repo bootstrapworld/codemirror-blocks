@@ -73,8 +73,16 @@ export const soak: SoakLanguage = {
     const expr = (d: number): string => {
       if (d <= 0 || rnd() < 0.3) return atom();
       const r = rnd();
+      // (a value spread, or a comment after a comma, now and then: what comes after a comment is on the next line)
       const args = (k: number) =>
-        Array.from({ length: k }, () => expr(d - 1)).join(", ");
+        Array.from(
+          { length: k },
+          () => (rnd() < 0.05 ? "..." : "") + expr(d - 1)
+        ).reduce(
+          (all, a, i) =>
+            i ? `${all},${rnd() < 0.05 ? " // c\n  " : " "}${a}` : a,
+          ""
+        );
       if (r < 0.4) return `${pick(rnd, NAMES)}(${args(int(rnd, 0, 3))})`;
       if (r < 0.55)
         return `${expr(d - 1)} ${pick(rnd, ["+", "-", "*", "<", "==="])} ${expr(d - 1)}`;
@@ -99,7 +107,7 @@ export const soak: SoakLanguage = {
       if (d > 0 && r < 0.27)
         return `for (const ${pick(rnd, NAMES)} of ${expr(1)}) ${body()}`;
       if (d > 0 && r < 0.35)
-        return `function ${pick(rnd, NAMES)}(${pick(rnd, NAMES)}, ${pick(rnd, NAMES)}) ${bodyFn(d - 1)}`;
+        return `function ${pick(rnd, NAMES)}(${pick(rnd, NAMES)}, ${rnd() < 0.2 ? "..." : ""}${pick(rnd, NAMES)}) ${bodyFn(d - 1)}`;
       if (inFn && r < 0.42) return `return ${expr(2)};`;
       if (r < 0.62)
         return `${pick(rnd, ["let", "const", "var"])} ${pick(rnd, NAMES)} = ${expr(3)};`;

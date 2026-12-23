@@ -134,16 +134,19 @@ function tightInsert(
   return { from: at, to: at, insert: (lead ? sep : "") + snippet };
 }
 
-/** is the last line of `snippet` a line comment of the table's language, alone on its line (a block with a comment after it is dealt with elsewhere: the comment goes above it)? */
-function endsInLineComment(table: BlockTable, snippet: string): boolean {
+/** is `source` a comment that goes on to the end of its line? */
+function isLineComment(table: BlockTable, source: string): boolean {
   const { lineComment, syntax: { blockComment } = {} } = table;
-  const t = snippet.slice(snippet.lastIndexOf("\n") + 1).trim();
   return (
     !!lineComment &&
-    t.startsWith(lineComment) &&
-    !(blockComment && t.startsWith(blockComment[0]))
+    source.startsWith(lineComment) &&
+    !(blockComment && source.startsWith(blockComment[0]))
   );
 }
+
+/** is the last line of `snippet` a line comment of the table's language, alone on its line (a block with a comment after it is dealt with elsewhere: the comment goes above it)? */
+const endsInLineComment = (table: BlockTable, snippet: string): boolean =>
+  isLineComment(table, snippet.slice(snippet.lastIndexOf("\n") + 1).trim());
 
 /**
  * The text changes that remove top-level blocks (roots), as the old editor does (its `DeleteRootEdit` and `removeWhitespace`):
@@ -302,7 +305,12 @@ function removeUpTo(next: BNode, run: Run, text: string): TextChange {
 }
 
 /** a run at the end of its list: from the end of the block before it, or of another block of the owner or a stray token between them */
-function removeAfter(prev: BNode, run: Run, text: string): TextChange {
+function removeAfter(
+  prev: BNode,
+  run: Run,
+  text: string,
+  table: BlockTable
+): TextChange {
   const { first, last, others } = run;
   // (a compound statement owns its line break: it goes with its whole lines, or the line before would run into the next one)
   if (last.to > first.from && text[last.to - 1] === "\n") {
@@ -316,10 +324,67 @@ function removeAfter(prev: BNode, run: Run, text: string): TextChange {
   if (stray >= 0) from += stray + 1;
   // (a node that is not after the one before it in the list: a recovered error block of no width, a comment found inside a neighbour)
   from = Math.min(from, first.from);
+  if (prev.kind === "comment" && from === prev.to) {
+    // (a list that ended in a comma ends in the one before the comment now)
+    const before = run.slot.nodes
+      .slice(0, run.slot.nodes.indexOf(prev))
+      .filter((n) => n.kind !== "comment")
+      .pop();
+    const comma =
+      before && commaAfter(before, run.slot, text, table)
+        ? /^\s*,/.exec(text.slice(last.to))
+        : null;
+    const to = last.to + (comma ? comma[0].length : 0);
+    // (a line comment goes on to the end of its line: what comes after the run stays on a line below it)
+    const gap = text.slice(from, first.from);
+    if (
+      isLineComment(table, text.slice(prev.from, prev.to)) &&
+      /^[ \t]*[^\s]/.test(text.slice(to))
+    )
+      from += gap.includes(",") ? gap.indexOf(",") : gap.length;
+    if (from > prev.to || comma) return { from, to, insert: "" };
+  }
   // (the block before ends with its own newline (a statement): the run takes its newline too)
   const ownLine =
     text[last.to] === "\n" && (from === 0 || text[from - 1] === "\n");
   return { from, to: last.to + (ownLine ? 1 : 0), insert: "" };
+}
+
+/** the comma between `block` and what follows it in `slot`, where the list is written with commas */
+function commaAfter(
+  block: BNode,
+  slot: Slot,
+  text: string,
+  table: BlockTable
+): TextChange | null {
+  const next = slot.nodes[slot.nodes.indexOf(block) + 1];
+  const gap = next ? text.slice(block.to, next.from) : "";
+  if (!/^\s*,\s*$/.test(gap) || !separatorFor(table, text, slot).includes(","))
+    return null;
+  const from = block.to + gap.indexOf(",");
+  return { from, to: from + 1, insert: "" };
+}
+
+/**
+ * The comma that has nothing to separate any more: all the blocks after it go, and only comments stay (`f(a, # c` and a line with `b`). The
+ * changes of the runs do not take it, since they do not reach over a comment.
+ */
+function commaLeft(
+  slot: Slot,
+  go: Set<BNode>,
+  text: string,
+  table: BlockTable
+): TextChange[] {
+  if (table.trailingComma) return [];
+  const items = slot.nodes.filter((n) => n.kind !== "comment");
+  const last = items[items.length - 1];
+  const kept = items.filter((n) => !go.has(n)).pop();
+  if (!kept || kept === last || /^\s*,/.test(text.slice(last.to))) return [];
+  const after = slot.nodes.slice(slot.nodes.indexOf(kept) + 1);
+  const comma = after.some((n) => n.kind === "comment" && !go.has(n))
+    ? commaAfter(kept, slot, text, table)
+    : null;
+  return comma ? [comma] : [];
 }
 
 /** where the spaces and tabs before `pos` begin */
@@ -342,37 +407,56 @@ function betweenBrackets(
 }
 
 /** a run that is its whole list: with the sign or the blanks before it, or all there is between its brackets (`f()`) */
-function removeWholeList(run: Run, text: string): TextChange {
-  const { slot, first, last, others } = run;
+function removeWholeList(
+  run: Run,
+  text: string,
+  table: BlockTable
+): TextChange {
+  const { slot, first, last } = run;
   const inner = slot.glue ? null : betweenBrackets(text, first.from, last.to);
   if (inner) return { ...inner, insert: "" };
+  // (a part that is written with a sign of its own, `final=False`, `a: int`, `-> int`, `else`: the sign goes with it)
+  const sign =
+    slot.glue && !rowOf(slot, table)?.keepSign
+      ? signBefore(text, first.from, slot.glue)
+      : -1;
+  if (sign >= 0) return { from: sign, to: last.to, insert: "" };
   let { from } = first;
-  if (slot.glue && !slot.owner.keyword) {
-    // a part that is written with a sign of its own (`final=False`, `a: int`): the sign goes with it, back to the part before
-    let at = -1;
-    for (const o of others)
-      if (o.to <= from && o.to > at && o.kind !== "comment") at = o.to;
-    if (at >= 0 && /^[\s=:]*$/.test(text.slice(at, from))) from = at;
-  } else {
-    // the blanks before it on the same line (`(h 4)` -> `(h)`), only where what follows closes or ends it: not in `t=>ue`, where the blank
-    // is the one before the `=`
-    const blanks = blanksBefore(text, from);
-    if (
-      blanks > 0 &&
-      text[blanks - 1] !== "\n" &&
-      /^(?:$|[)\]}\n;,:\s])/.test(text.slice(last.to, last.to + 1))
-    )
-      from = blanks;
-  }
+  // the blanks before it on the same line (`(h 4)` -> `(h)`), only where what follows closes or ends it: not in `t=>ue`, where the blank
+  // is the one before the `=`
+  const blanks = blanksBefore(text, from);
+  if (
+    blanks > 0 &&
+    text[blanks - 1] !== "\n" &&
+    /^(?:$|[)\]}\n;,:\s])/.test(text.slice(last.to, last.to + 1))
+  )
+    from = blanks;
   return { from, to: last.to, insert: "" };
 }
 
-function removeRun(run: Run, text: string): TextChange {
+/** what the table says of `slot` */
+const rowOf = (slot: Slot, table: BlockTable) =>
+  table.nodes[slot.owner.rowKey ?? ""]?.slots?.find(
+    (s) => s.name === slot.name
+  );
+
+/** where the sign `glue` of the part at `pos` begins, with the blank space before it; -1 when something else is before the part */
+function signBefore(text: string, pos: number, glue: string): number {
+  const before = text.slice(0, pos).trimEnd();
+  const at = before.length - glue.length;
+  // (a language that reads its words in any case, SQL)
+  if (at <= 0 || before.slice(at).toUpperCase() !== glue.toUpperCase())
+    return -1;
+  if (/^\w/.test(glue) && /\w/.test(before[at - 1])) return -1;
+  return before.slice(0, at).trimEnd().length;
+}
+
+function removeRun(run: Run, text: string, table: BlockTable): TextChange {
   const beside = run.slot.tight ? removeBesideSign(run, text) : undefined;
   if (beside) return beside;
   if (run.next) return removeUpTo(run.next, run, text);
-  if (run.prev) return removeAfter(run.prev, run, text);
-  return removeWholeList(run, text);
+  if (run.prev) return removeAfter(run.prev, run, text, table);
+  return removeWholeList(run, text, table);
 }
 
 /**
@@ -382,17 +466,24 @@ function removeRun(run: Run, text: string): TextChange {
  * does: it removes the child from a copy of the tree and prints the parent): a run that has a kept block after it goes with
  * the separator up to that block (`f(a, b, c)` minus `a`: `f(b, c)`; minus `a` and `b`: `f(c)`); a run at the end goes with the
  * separator before it, from the end of the kept block before it (`f(a)` from minus `b` and `c`; never `(+ 1 )` or `f(a, )`); a
- * run that is the whole list goes with the blanks before it on its line (`(h 4)` minus `4`: `(h)`).
+ * run that is the whole list goes with the blanks before it on its line (`(h 4)` minus `4`: `(h)`), or with the sign it is written with
+ * (`def f() -> int:` minus `int`: `def f():`). Comments that stay are not in the way: a comma before them that has nothing to separate any
+ * more goes, and what follows a line comment stays on a line below it.
  */
-export function removeChanges(nodes: BNode[], text: string): TextChange[] {
+export function removeChanges(
+  nodes: BNode[],
+  text: string,
+  table: BlockTable
+): TextChange[] {
   const roots = nodes.filter((n) => !n.slot);
   const listed = new Set(nodes.filter((n) => !!n.slot));
   const slots = new Set([...listed].map((n) => n.slot!));
   return [
     ...rootRemovals(roots, text).values(),
-    ...[...slots]
-      .flatMap((slot) => runsOf(slot, listed, text))
-      .map((run) => removeRun(run, text)),
+    ...[...slots].flatMap((slot) => [
+      ...runsOf(slot, listed, text).map((run) => removeRun(run, text, table)),
+      ...commaLeft(slot, listed, text, table),
+    ]),
   ];
 }
 

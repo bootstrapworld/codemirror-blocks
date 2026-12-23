@@ -523,7 +523,16 @@ export const javascriptTable: BlockTable = {
       describe: "${key}: ${value}",
       slots: [one("key", ["#0"]), one("value", ["#1"])],
     },
+    SpreadElement: {
+      kind: "spread",
+      label: "spread value",
+      describe: "spread ${value}",
+      keyword: "...",
+      slots: [one("value", "*")],
+    },
   },
+  // (`f(...xs)`, `[...a]`, `function f(...rest)`: the grammar has the dots beside what they go with)
+  signs: { Spread: "SpreadElement" },
   opaque: ["Hashbang"],
   lineComment: "//",
   separators: {
@@ -535,30 +544,35 @@ export const javascriptTable: BlockTable = {
     parts: "; ",
   },
   kindOf: (n: SyntaxNode) =>
-    n.name === "ForStatement" && n.getChild("ForOfSpec")
-      ? "ForOf"
-      : n.name === "ForStatement" && n.getChild("ForInSpec")
-        ? "ForIn"
-        : n.name === "AssignmentExpression" && n.getChild("UpdateOp")
-          ? "UpdateAssign"
-          : n.name === "MemberExpression" && n.getChild("[")
-            ? "Index"
-            : n.name === "ExportDeclaration" && n.getChild("from")
-              ? "ExportFrom"
-              : n.name === "ExportDeclaration" && n.getChild("default")
-                ? "ExportDefault"
-                : n.name === "ImportDeclaration" && !n.getChild("from")
-                  ? "ImportBare"
-                  : n.name === "Property" && n.getChild("ParamList")
-                    ? n.getChild("Star")
-                      ? "GeneratorMethod"
-                      : "MethodDeclaration"
-                    : /^(typeof|void|delete|instanceof|in)$/.test(n.name) &&
-                        /^(Unary|Binary)Expression$/.test(n.parent?.name ?? "")
-                      ? "KwOp"
-                      : n.getChild("Star")
-                        ? generators[n.name]
-                        : undefined,
+    // (`{...o}`, `{...rest} = o`: no property with a key, but what the dots go with)
+    /^(Pattern)?Property$/.test(n.name) && n.getChild("Spread")
+      ? "no row"
+      : n.name === "ForStatement" && n.getChild("ForOfSpec")
+        ? "ForOf"
+        : n.name === "ForStatement" && n.getChild("ForInSpec")
+          ? "ForIn"
+          : n.name === "AssignmentExpression" && n.getChild("UpdateOp")
+            ? "UpdateAssign"
+            : n.name === "MemberExpression" && n.getChild("[")
+              ? "Index"
+              : n.name === "ExportDeclaration" && n.getChild("from")
+                ? "ExportFrom"
+                : n.name === "ExportDeclaration" && n.getChild("default")
+                  ? "ExportDefault"
+                  : n.name === "ImportDeclaration" && !n.getChild("from")
+                    ? "ImportBare"
+                    : n.name === "Property" && n.getChild("ParamList")
+                      ? n.getChild("Star")
+                        ? "GeneratorMethod"
+                        : "MethodDeclaration"
+                      : /^(typeof|void|delete|instanceof|in)$/.test(n.name) &&
+                          /^(Unary|Binary)Expression$/.test(
+                            n.parent?.name ?? ""
+                          )
+                        ? "KwOp"
+                        : n.getChild("Star")
+                          ? generators[n.name]
+                          : undefined,
   separatorFor: lineSeparator(" "),
   statementSlots: ["body", "roots"],
   statementSuffix: ";",

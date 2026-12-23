@@ -1167,7 +1167,8 @@ export function createBlockEditor(
           ),
         ...removeChanges(
           sorted.filter((n) => inList(n) && !emptied.blanked.has(n)),
-          t
+          t,
+          table
         ),
       ];
       holdFocus = inside;

@@ -43,6 +43,7 @@ export interface BlockRow {
     /** the text between the children is drawn as pieces (see `Slot.pieces`) */ pieces?: boolean;
     /** a sign in this list that needs no separator (see `Slot.tight`) */ tight?: string;
     /** text put before a node written into this slot when it was missing (`" = "`) */ before?: string;
+    /** the sign (`before`) is written also where the list is empty (`extend t using x: end`): it stays when the list is emptied */ keepSign?: boolean;
     /** no comment can be written between this list's items (the attributes of a tag), so none is filed here */ noComments?: boolean;
     /** a list that cannot be empty (a CSS rule's selectors): deleting all of it leaves the blank */ required?: boolean;
     /** the text left here when what has to be there is deleted, where the table's `blank` is not valid (an XML tag name) */ blank?: string;
@@ -68,7 +69,7 @@ export interface BlockRow {
    *
    * With `sep`: `within` names a child of the node whose tokens and blocks are the grouped ones (a call's `ArgList`; blocks outside it stay
    * with the node's own slots), `after` a token before which blocks stay with them (the `:` of a CSS declaration), and `bare` puts a group
-   * of one block into the slot as that block, with no group around it.
+   * of one block (or: of one block of these rows) into the slot as that block, with no group around it.
    */
   groups?: {
     slot: string;
@@ -78,7 +79,7 @@ export interface BlockRow {
     /** chunks that follow one of these tokens (`from`) stay with the node's own slots */ own?: string[];
     within?: string;
     after?: string;
-    bare?: boolean;
+    bare?: boolean | string[];
   };
   /** EXPERIMENTAL (may change after 1.0).
    * The node is a flat run of tokens whose parts Lezer gives no node (Python's `import a.b as c, d`): its children are cut at the
@@ -225,6 +226,11 @@ export interface BlockTable {
    */
   pairs?: Record<string, { op: string; row: string; typed?: string }>;
   /** EXPERIMENTAL (may change after 1.0).
+   * Bare tokens that belong to the block after them, which the grammar gives no node of their own (the `*` of Python's `*args`): the token
+   * and that block are ONE block of the row given for the token's name. A token with no block right after it (`def f(a, *, b)`) is none.
+   */
+  signs?: Record<string, string>;
+  /** EXPERIMENTAL (may change after 1.0).
    * Lezer nodes that are not blocks themselves but hold runs of children that the grammar gives no node (the steps of a CSS `@keyframes`:
    * selectors and their braces). Keyed by the Lezer node name: the blocks up to and including a child named `end` are ONE block of table
    * row `row`, from the first of them to the end of that child (comments before the first stay outside).
@@ -232,6 +238,8 @@ export interface BlockTable {
   runs?: Record<string, { end: string; row: string }>;
   /** how elements of a list are separated, by list-slot name or node kind */
   separators?: Record<string, string>;
+  /** a list may end in a comma, and has to where a line ends (Go): the comma before a comment is kept when what came after the comment goes */
+  trailingComma?: boolean;
   /** OPTIONAL: the row (a key of `nodes`) of a Lezer node whose name alone does not say it; undefined: the node's name */
   kindOf?(node: SyntaxNode, text: string): string | undefined;
   /** OPTIONAL: what is written between the items of a list slot; undefined: `separators`, else a space (see `lineSeparator`) */
@@ -617,7 +625,9 @@ export function lezerLanguage(
       const node = row?.trimEnd || row?.suffix ? ranged(c, row, text) : c;
       if (row?.suffix && node.to > c.to) claimed = node.to;
       const pre = skipped(top, node.from, node.to);
+      const signed = table.signs?.[c.name];
       if (pre) out.push({ node: c, key: "@pre", path, pre });
+      else if (signed) c = signCands(c, signed, path, out, text);
       else if (row) c = rowCands(c, node, key, path, out, text, top);
       else innerCands(c, path, out, text);
     }
@@ -683,6 +693,32 @@ export function lezerLanguage(
     else if (row.kind === "comment")
       out.push({ node: c, key, path: [...path, c.name, key] });
     return c;
+  }
+
+  /** the block of a sign and what is right after it (`BlockTable.signs`), if there is one there; returns the last sibling that is part of it */
+  function signCands(
+    sign: SyntaxNode,
+    key: string,
+    path: string[],
+    out: Cand[],
+    text: string
+  ): SyntaxNode {
+    const next = sign.nextSibling;
+    if (!next || isDamage(table, next)) return sign;
+    const members: Cand[] = [];
+    const nextKey = keyOf(next, text);
+    if (table.nodes[nextKey])
+      rowCands(next, next, nextKey, [], members, text, false);
+    else innerCands(next, [], members, text);
+    if (members.length !== 1 || isComment(members[0])) return sign;
+    const node = { from: sign.from, to: next.to, name: "Signed" };
+    out.push({
+      node: node as unknown as SyntaxNode,
+      key,
+      path: [...path, key],
+      members,
+    });
+    return next;
   }
 
   /** the candidates in `c`, a node that is no block itself */
@@ -1002,8 +1038,10 @@ export function lezerLanguage(
     text: string,
     offset: number
   ): BNode {
-    if (g.bare && members.length === 1)
-      return childOf(members[0], text, offset);
+    const alone = Array.isArray(g.bare)
+      ? g.bare.includes(members[0]?.key)
+      : g.bare;
+    if (alone && members.length === 1) return childOf(members[0], text, offset);
     const row = table.nodes[g.row];
     const first = tok ?? members[0].node;
     const last = members.length ? members[members.length - 1].node : first;

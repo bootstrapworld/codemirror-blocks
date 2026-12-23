@@ -13,6 +13,30 @@ import {
   snapCss,
 } from "@bootstrapworld/cm6-blocks";
 
+/** `*args`, `**options`: the sign and what it goes with */
+const starred = (sign: string, word: string): BlockRow => ({
+  kind: "spread",
+  label: `${word} value`,
+  describe: `${word} \${value}`,
+  keyword: sign,
+  slots: [one("value", "*")],
+});
+
+/** a `def`; `returns`: with what it returns (`-> int`) */
+const definition = (returns = false): BlockRow => ({
+  kind: "function",
+  label: "function",
+  describe: `function \${name} with \${params.length|parameter|parameters}${returns ? ", returns ${returns}" : ""}`,
+  keyword: "def",
+  modifiers: ["async"],
+  slots: [
+    one("name", ["#0"]),
+    list("params", ["ParamList"]),
+    ...(returns ? [{ ...list("returns", ["TypeDef"]), before: " -> " }] : []),
+    one("body", ["Body"]),
+  ],
+});
+
 const comprehension = (label: string): BlockRow => ({
   kind: "comprehension",
   label,
@@ -57,7 +81,7 @@ export const pythonTable: BlockTable = {
       label: "assignment",
       describe: "set ${target} to ${value}",
       slots: [
-        list("target", ["@before:AssignOp"]),
+        { ...list("target", ["@before:AssignOp"]), required: true },
         { ...list("value", ["@after:AssignOp"]), before: " = " },
       ],
     },
@@ -94,7 +118,7 @@ export const pythonTable: BlockTable = {
     DefaultParam: {
       kind: "assign",
       label: "default parameter",
-      describe: "${name} equals ${value}",
+      describe: "${name}[?annotation:, of type ${annotation},] equals ${value}",
       slots: [
         one("name", ["PairName"]),
         { ...list("annotation", ["PairType"]), before: ": " },
@@ -110,6 +134,8 @@ export const pythonTable: BlockTable = {
         { ...list("annotation", ["PairType"]), before: ": " },
       ],
     },
+    Starred: starred("*", "star"),
+    DoubleStarred: starred("**", "double star"),
     PassStatement: leaf("statement", "pass"),
     BreakStatement: leaf("statement", "break"),
     ContinueStatement: leaf("statement", "continue"),
@@ -163,18 +189,9 @@ export const pythonTable: BlockTable = {
       keyword: "return",
       slots: [one("value", ["#0"])],
     },
-    FunctionDefinition: {
-      kind: "function",
-      label: "function",
-      describe: "function ${name} with ${params.length|parameter|parameters}",
-      keyword: "def",
-      modifiers: ["async"],
-      slots: [
-        one("name", ["#0"]),
-        list("params", ["ParamList"]),
-        one("body", ["Body"]),
-      ],
-    },
+    // (as with an assignment: a `def` with no return type has no empty place for one in it)
+    FunctionDefinition: definition(),
+    TypedFunction: definition(true),
     IfStatement: {
       kind: "if",
       label: "if",
@@ -209,7 +226,7 @@ export const pythonTable: BlockTable = {
       keyword: "for",
       modifiers: ["async"],
       slots: [
-        list("var", ["@before:in"]),
+        { ...list("var", ["@before:in"]), required: true },
         { ...one("iterable", ["@after:in"]), before: " in " },
         one("body", ["Body"]),
       ],
@@ -239,7 +256,7 @@ export const pythonTable: BlockTable = {
       describe: "with ${items.aliased}: ${body.describe}",
       keyword: "with",
       modifiers: ["async"],
-      slots: [list("items", "*"), one("body", ["Body"])],
+      slots: [{ ...list("items", "*"), required: true }, one("body", ["Body"])],
     },
     DecoratedStatement: {
       kind: "decorated",
@@ -256,7 +273,7 @@ export const pythonTable: BlockTable = {
       label: "decorator",
       describe: "decorator ${value}",
       keyword: "@",
-      slots: [list("value", "*")],
+      slots: [{ ...list("value", "*"), required: true }],
     },
     Kw: leaf("keyword", "keyword"),
     AssertStatement: {
@@ -264,21 +281,21 @@ export const pythonTable: BlockTable = {
       label: "assert",
       describe: "assert ${value}",
       keyword: "assert",
-      slots: [list("value", "*")],
+      slots: [{ ...list("value", "*"), required: true }],
     },
     DeleteStatement: {
       kind: "delete",
       label: "delete",
       describe: "delete ${targets.and}",
       keyword: "del",
-      slots: [list("targets", "*")],
+      slots: [{ ...list("targets", "*"), required: true }],
     },
     ScopeStatement: {
       kind: "scope",
       label: "scope declaration",
       describe: "${keyword} ${names.and}",
       keyword: "$first",
-      slots: [list("names", "*")],
+      slots: [{ ...list("names", "*"), required: true }],
     },
     ContinuedString: { ...leaf("literal", "string"), dataType: "string" },
     DictionaryExpression: {
@@ -286,7 +303,12 @@ export const pythonTable: BlockTable = {
       label: "dictionary",
       describe: "dictionary with ${items.length|entry|entries}",
       slots: [list("items", "*")],
-      groups: { slot: "items", row: "Entry", sep: "," },
+      groups: {
+        slot: "items",
+        row: "Entry",
+        sep: ",",
+        bare: ["DoubleStarred"],
+      },
     },
     TupleExpression: {
       kind: "tuple",
@@ -340,7 +362,7 @@ export const pythonTable: BlockTable = {
       label: "yield from",
       describe: "yield from ${value}",
       keyword: "yield from",
-      slots: [list("value", "*")],
+      slots: [{ ...list("value", "*"), required: true }],
     },
     ImportStatement: {
       kind: "import",
@@ -348,7 +370,7 @@ export const pythonTable: BlockTable = {
       describe: "import ${names}",
       keyword: "import",
       chunks: { delims: ["import", "as", ",", "(", ")"], row: "ImportName" },
-      slots: [list("names", "*")],
+      slots: [{ ...list("names", "*"), required: true }],
       groups: { slot: "names", row: "Alias", sep: "," },
     },
     FromImport: {
@@ -362,7 +384,7 @@ export const pythonTable: BlockTable = {
       },
       slots: [
         one("module", ["@prev:from"]),
-        { ...list("names", "*"), before: " import " },
+        { ...list("names", "*"), before: " import ", required: true },
       ],
       groups: { slot: "names", row: "Alias", sep: ",", own: ["from"] },
     },
@@ -407,6 +429,7 @@ export const pythonTable: BlockTable = {
       slots: [list("elements", "*")],
     },
   },
+  signs: { "*": "Starred", "**": "DoubleStarred" },
   pairs: {
     ParamList: { op: "AssignOp", row: "DefaultParam", typed: "TypedParam" },
   },
@@ -441,7 +464,9 @@ export const pythonTable: BlockTable = {
                   ? n.getChild("AssignOp")
                     ? "TypedAssignment"
                     : "Declaration"
-                  : undefined,
+                  : n.name === "FunctionDefinition" && n.getChild("TypeDef")
+                    ? "TypedFunction"
+                    : undefined,
   separatorFor: (slot, text) => {
     const line = lineSeparator()(slot, text);
     if (line !== undefined) return line;

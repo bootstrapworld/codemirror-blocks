@@ -21,7 +21,7 @@ function changes(lang: string, text: string, what: string[]) {
     if (!n) throw new Error(`no block \`${w}\``);
     return n;
   });
-  return removeChanges(blocks, text);
+  return removeChanges(blocks, text, entry.table);
 }
 const without = (lang: string, text: string, what: string[]): string =>
   applyChanges(text, changes(lang, text, what));
@@ -109,16 +109,70 @@ describe("a part written with a sign of its own", () => {
   });
 });
 
-describe("a sign stays", () => {
-  test("where the block has a keyword (`let`)", () => {
-    expect(without("javascript", "let y = 5;", ["5"])).toBe("let y =;");
+describe("the sign a part is written with", () => {
+  test.each<[string, string, string, string]>([
+    ["javascript", "let y = 5;", "5", "let y;"],
+    ["javascript", "class A extends B {}", "B", "class A {}"],
+    ["javascript", "if (a) { b } else { c }", "{ c }", "if (a) { b }"],
+    ["javascript", "if (a) { b }\nelse { c }\nd", "{ c }", "if (a) { b }\nd"],
+    ["python", "def f(a) -> int:\n    pass\n", "int", "def f(a):\n    pass\n"],
+    ["rust", "fn f() -> i32 { 1 }", "i32", "fn f() { 1 }"],
+    ["sql", "select a from t join u on x", "x", "select a from t join u"],
+    ["go", "var x int = 5", "5", "var x int"],
+  ])("goes with it (%s, %s)", (lang, text, what, want) => {
+    expect(without(lang, text, [what])).toBe(want);
   });
-  test("where more than the sign is between it and the part before", () => {
+  test("stays where something else is between the two", () => {
     expect(without("python", "def f(a=(1)):\n    pass\n", ["1"])).toBe(
       "def f(a=()):\n    pass\n"
     );
-    expect(without("go", "func f() {\n\ta /* c */ := 1\n}", ["1"])).toBe(
-      "func f() {\n\ta /* c */ := \n}"
+    expect(without("javascript", "let y = /* c */ 5;", ["5"])).toBe(
+      "let y = /* c */;"
+    );
+  });
+  test("stays where the empty list is written with it too (Pyret's `extend`)", () => {
+    const text = "extend t using x: y: x + 1 end";
+    expect(without("pyret", text, ["y: x + 1"])).toBe("extend t using x: end");
+  });
+});
+
+describe("a comment that stays, between the last blocks of a list", () => {
+  // (what follows a line comment on its line would be part of it, a closing bracket too)
+  test.each<[string, string, string, string]>([
+    ["python", "f(a, # c\n  b)", "b", "f(a # c\n  )"],
+    ["python", "f(# c\n  b)", "b", "f(# c\n  )"],
+    ["python", "f(a, # c\n  b\n)", "b", "f(a # c\n)"],
+    ["python", "f(a # c\n  , b)", "b", "f(a # c\n  )"],
+    ["python", "[a, # c\n  b, # d\n  e]", "e", "[a, # c\n  b # d\n  ]"],
+    ["scheme", "(f a ; c\n b)", "b", "(f a ; c\n )"],
+    ["lua", "f(a, -- c\n  b)", "b", "f(a -- c\n  )"],
+    ["lua", "f(a, --[[ c ]] b)", "b", "f(a --[[ c ]])"],
+    [
+      "java",
+      "class A { int x = f(a, /* c */ b); }",
+      "b",
+      "class A { int x = f(a /* c */); }",
+    ],
+    ["javascript", "{ f(); // c\n  g(); }", "g();", "{ f(); // c\n   }"],
+  ])("%s: %s without %s", (lang, text, what, want) => {
+    expect(without(lang, text, [what])).toBe(want);
+  });
+  test("the comma before it stays where the list ended in one", () => {
+    expect(without("python", "[a, # c\n  b,\n]", ["b"])).toBe("[a, # c\n]");
+    expect(without("python", "[a, # c\n  b,]", ["b"])).toBe("[a, # c\n  ]");
+  });
+  test("and in Go, where a line cannot end without one", () => {
+    const text = "func f() { g(a, // c\n\tb) }";
+    expect(without("go", text, ["b"])).toBe("func f() { g(a, // c\n\t) }");
+  });
+  test("a comment after the last block, which goes: the comma before that goes too", () => {
+    expect(without("java", "class A { int x = f(a, b /* c */); }", ["b"])).toBe(
+      "class A { int x = f(a /* c */); }"
+    );
+  });
+  test("the blocks after the comment that stay keep their comma", () => {
+    expect(without("python", "f(a, # c\n  b, d)", ["b"])).toBe(
+      "f(a, # c\n  d)"
     );
   });
 });

@@ -154,6 +154,7 @@ export const javascriptEs: Locale = {
       "objeto con ${properties.length|propiedad|propiedades}"
     ),
     Property: L("propiedad", "${key}: ${value}"),
+    SpreadElement: L("valor propagado", "propagar ${value}"),
   },
   words: spanishTableWords,
 };

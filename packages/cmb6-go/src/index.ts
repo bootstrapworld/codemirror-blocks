@@ -244,8 +244,8 @@ export const goTable: BlockTable = {
       label: "short variable declaration",
       describe: "new ${names}, set to ${value}",
       slots: [
-        list("names", ["DefName"]),
-        { ...list("value", "*"), before: " := " },
+        { ...list("names", ["DefName"]), required: true },
+        { ...list("value", "*"), before: " := ", required: true },
       ],
     },
     TypeDecl: {
@@ -637,6 +637,7 @@ export const goTable: BlockTable = {
   // (`make` and `new` before a type are words of the grammar and not names: they are the called name all the same, as in `make(x)`)
   textRuns: { names: ["make", "new"], row: "VariableName" },
   lineComment: "//",
+  trailingComma: true,
   separators: {
     args: ", ",
     params: ", ",

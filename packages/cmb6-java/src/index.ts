@@ -494,7 +494,11 @@ export const javaTable: BlockTable = {
       slots: [
         list("type", typeTakes),
         one("name", ["Definition", "#0"]),
-        { ...list("value", ["@after:AssignOp"]), before: " = " },
+        {
+          ...list("value", ["@after:AssignOp"]),
+          before: " = ",
+          required: true,
+        },
       ],
     },
     CatchClause: {

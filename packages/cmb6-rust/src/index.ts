@@ -131,8 +131,8 @@ const letRow = (keyword: string, label: string, other = false): BlockRow => ({
   slots: [
     one("pattern", ["#0"]),
     { ...list("type", typeTakes), before: ": " },
-    // (a `let` with a pattern and no value is `let x;`)
-    { ...list("value", ["@after:="]), before: " = " },
+    // (a `let` with a pattern and no value is `let x;`; one with an `else` has to have a value)
+    { ...list("value", ["@after:="]), before: " = ", required: other },
     ...(other ? [one("else", ["Block"])] : []),
   ],
 });
@@ -481,7 +481,7 @@ export const rustTable: BlockTable = {
       describe: "parameter ${name}[?type:, a ${type}]",
       slots: [
         one("name", ["#0"]),
-        { ...list("type", typeTakes), before: ": " },
+        { ...list("type", typeTakes), before: ": ", required: true },
       ],
     },
     SelfParameter: { ...leaf("parameter", "self parameter"), dataType: "user" },

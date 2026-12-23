@@ -26,7 +26,7 @@ describe("python default parameters", () => {
     );
     const ps = params(ed).nodes;
     expect(ps.map((p) => p.kind)).toEqual(
-      ["literal", "assign", "assign", "literal", "literal"].slice(0, ps.length)
+      ["literal", "assign", "assign", "spread", "spread"].slice(0, ps.length)
     );
     const d = ps[1];
     expect(slot(d, "name").nodes[0].value).toBe("final");
