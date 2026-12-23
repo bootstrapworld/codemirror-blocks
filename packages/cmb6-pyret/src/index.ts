@@ -417,7 +417,7 @@ export const pyretTable: BlockTable = {
       keyword: "|",
       slots: [
         one("name", ["Name"]),
-        list("members", ["ParamList"]),
+        { ...list("members", ["ParamList"]), sep: ", " },
         list("with", ["With"]),
       ],
     },

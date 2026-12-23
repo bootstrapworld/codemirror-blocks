@@ -73,16 +73,17 @@ export const soak: SoakLanguage = {
     const expr = (d: number): string => {
       if (d <= 0 || rnd() < 0.3) return atom();
       const r = rnd();
-      // (a value spread, or a comment after a comma, now and then: what comes after a comment is on the next line)
+      // (a value spread, or a comment after a comma or before one, now and then: what comes after a line comment is on the next line)
+      const comma = (): string => {
+        const r = rnd();
+        if (r < 0.05) return ", // c\n  ";
+        return r < 0.07 ? " // c\n  , " : r < 0.1 ? " /* c */, " : ", ";
+      };
       const args = (k: number) =>
         Array.from(
           { length: k },
           () => (rnd() < 0.05 ? "..." : "") + expr(d - 1)
-        ).reduce(
-          (all, a, i) =>
-            i ? `${all},${rnd() < 0.05 ? " // c\n  " : " "}${a}` : a,
-          ""
-        );
+        ).reduce((all, a, i) => (i ? all + comma() + a : a), "");
       if (r < 0.4) return `${pick(rnd, NAMES)}(${args(int(rnd, 0, 3))})`;
       if (r < 0.55)
         return `${expr(d - 1)} ${pick(rnd, ["+", "-", "*", "<", "==="])} ${expr(d - 1)}`;
@@ -115,7 +116,8 @@ export const soak: SoakLanguage = {
         const more = Array.from(
           { length: rnd() < 0.15 ? int(rnd, 1, 2) : 0 },
           () =>
-            `,${pick(rnd, [" ", "\n  ", " // c\n  "])}${pick(rnd, NAMES)}` +
+            pick(rnd, [", ", ",\n  ", ", // c\n  ", " /* c */, "]) +
+            pick(rnd, NAMES) +
             (word === "const" || rnd() < 0.7 ? ` = ${expr(2)}` : "")
         );
         return `${word} ${pick(rnd, NAMES)} = ${expr(3)}${more.join("")};`;
