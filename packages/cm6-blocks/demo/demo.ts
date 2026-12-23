@@ -12,9 +12,11 @@ import { createBlockEditor, EditorInternals } from "../src/editor/lezer-view";
 import { checkBlockEditor } from "../src/editor/check";
 import { keysProbe, keysNodes } from "../spec/keys-probe";
 import { mountModeToggle, ModeToggle } from "../src/ui/mode";
+import type { Mode } from "../src/editor/mode-state";
 import { outlineStats } from "../src/ui/morph";
 import { mountKeyProbe } from "./key-probe";
 import { mountSpeechPanel } from "./speech-panel";
+import { sharedDocument } from "./shared-document";
 import { spanishEditor } from "../src/feedback/locales/es";
 import { withLocales } from "../src/language/lezer";
 
@@ -43,6 +45,9 @@ const $ = <T extends HTMLElement>(id: string) =>
   document.getElementById(id) as T;
 let ed: EditorInternals | null = null;
 let toggle: ModeToggle | null = null;
+/** the second view of the document, when it is shown: an editor of its own, in a mode of its own */
+let second: { ed: EditorInternals; toggle: ModeToggle } | null = null;
+let shared = sharedDocument();
 let lang: LangName = "scheme";
 /** the spoken language the editor is in (a code of the language's table, kept across a new document or language when the new one has it) */
 let locale = "en";
@@ -114,18 +119,9 @@ function mark(code: string, style: string, nth = 0): boolean {
   return true;
 }
 
-function show(
-  text: string,
-  reconcile = true,
-  anchors = true,
-  more: ShowOptions = {}
-): void {
-  const mode = ed?.mode ?? "blocks"; // (the mode stays across a new document or language)
-  toggle?.destroy();
-  ed?.destroy();
-  $("editor").textContent = "";
-  const t0 = performance.now();
-  ed = createBlockEditor($("editor"), text, {
+/** what both views of the document are made with */
+function editorOptions(more: ShowOptions = {}) {
+  return {
     ...LANGS[lang].opts,
     // (the editor's own words in Spanish are a pack of their own, for every language; a language's blocks in Spanish are its table's locale)
     editorLocales: { es: spanishEditor },
@@ -138,9 +134,8 @@ function show(
         : []),
       ...(more.lineNumbers === false ? [] : [lineNumbers()]),
       ...(more.lineWrapping ? [EditorView.lineWrapping] : []),
+      shared.extension,
     ],
-    reconcile,
-    anchors,
     // (the browser tests set this, to run with every state frozen and the stale-read detector on: `CMB_DETECT=1` in e2e/playwright.config.ts)
     ...(detectStale() ? { freezeTrees: true, detectStale: true } : {}),
     ...(more.collapseAll ? { collapseAll: true } : {}),
@@ -152,7 +147,60 @@ function show(
       : {}),
     focusToolbar: () =>
       ($("templates").querySelector("button") as HTMLElement | null)?.focus(),
+  };
+}
+
+function hideSecond(): void {
+  second?.toggle.destroy();
+  if (second) shared.remove(second.ed.view);
+  second?.ed.destroy();
+  second = null;
+  $("editor2").textContent = "";
+}
+
+/** show or hide the second view of the document; it starts in `mode`, or in the mode the first one is not in */
+function showSecond(
+  on: boolean,
+  mode: Mode = ed!.mode === "text" ? "blocks" : "text"
+): void {
+  hideSecond();
+  $("app2").hidden = !on;
+  $("second").setAttribute("aria-pressed", String(on));
+  if (!on) return;
+  const other = createBlockEditor(
+    $("editor2"),
+    ed!.view.state.doc.toString(),
+    editorOptions()
+  );
+  shared.add(other.view);
+  other.setMode(mode);
+  const button = mountModeToggle(other, $("app2"), {
+    cycle: location.search.includes("structured"),
   });
+  $("editor2").parentElement!.prepend(button.button);
+  second = { ed: other, toggle: button };
+}
+
+function show(
+  text: string,
+  reconcile = true,
+  anchors = true,
+  more: ShowOptions = {}
+): void {
+  const mode = ed?.mode ?? "blocks"; // (the mode stays across a new document or language)
+  const secondMode = second?.ed.mode;
+  hideSecond();
+  toggle?.destroy();
+  ed?.destroy();
+  $("editor").textContent = "";
+  shared = sharedDocument();
+  const t0 = performance.now();
+  ed = createBlockEditor($("editor"), text, {
+    ...editorOptions(more),
+    reconcile,
+    anchors,
+  });
+  shared.add(ed.view);
   ed.setMode(mode);
   syncLocales();
   toggle = mountModeToggle(ed, $("app"), {
@@ -160,6 +208,7 @@ function show(
   });
   // (the button sits in the editor's own corner, not over the toolbar)
   $("editor").parentElement!.prepend(toggle.button);
+  if (secondMode) showSecond(true, secondMode);
   const ms = performance.now() - t0;
   const demo = {
     ed,
@@ -171,6 +220,9 @@ function show(
     setLanguage,
     setLocale,
     show,
+    showSecond,
+    /** the editor of the second view, or null */
+    second: () => second?.ed ?? null,
     loadBig,
     loadSample,
     mark,
@@ -257,6 +309,7 @@ function syncLocales(): void {
 }
 function setLocale(code: string): void {
   if (!ed || !ed.setLocale(code)) return;
+  second?.ed.setLocale(code);
   locale = code;
   $<HTMLSelectElement>("locale").value = code;
 }
@@ -281,6 +334,7 @@ $<HTMLSelectElement>("locale").addEventListener("change", (e) =>
 $("big").addEventListener("click", loadBig);
 $("constructs").addEventListener("click", () => show(LANGS[lang].constructs));
 $("small").addEventListener("click", loadSample);
+$("second").addEventListener("click", () => showSecond(!second));
 setInterval(stats, 1000);
 const q = new URLSearchParams(location.search);
 if (q.has("probe")) mountKeyProbe(); // (?probe: a panel that lists the keys the page receives)
@@ -293,3 +347,4 @@ if (q.get("locale")) locale = q.get("locale")!;
 if (q.get("big")) loadBig();
 else if (q.get("constructs")) show(LANGS[lang].constructs);
 else loadSample();
+if (q.has("second")) showSecond(true); // (?second: two views of the document)

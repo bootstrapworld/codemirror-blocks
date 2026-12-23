@@ -75,11 +75,32 @@
           overflow: hidden;
         }
       }
-      #app {
+      .views {
         flex: 1;
         min-height: 0;
         display: flex;
+      }
+      .views > .Editor {
+        flex: 1;
+        min-width: 0;
+        min-height: 0;
+        display: flex;
         flex-direction: column;
+      }
+      .views > .Editor[hidden] {
+        display: none;
+      }
+      .views > .Editor + .Editor {
+        border-left: 1px solid #ccc;
+      }
+      @media (max-width: 600px) {
+        .views {
+          flex-direction: column;
+        }
+        .views > .Editor + .Editor {
+          border-left: none;
+          border-top: 1px solid #ccc;
+        }
       }
       .codemirror-pane {
         position: relative;
@@ -88,19 +109,19 @@
         display: flex;
         flex-direction: column;
       }
-      #editor {
+      .editor-host {
         flex: 1;
         min-height: 0;
       }
-      #editor .cm-editor {
+      .editor-host .cm-editor {
         height: 100%;
       }
-      #editor .cm-scroller {
+      .editor-host .cm-scroller {
         overflow: auto;
         font-family: monospace;
         line-height: 1.5;
       }
-      #editor .cm-content {
+      .editor-host .cm-content {
         padding: 6px 0;
       }
     </style>
@@ -131,36 +152,51 @@
       <button id="big">Load a big document (~3000 lines)</button>
       <button id="constructs">Load the constructs sample</button>
       <button id="small">Load the sample</button>
+      <button id="second" aria-pressed="false">Second view</button>
       <a href="hour-of-code.html">Hour of Code</a>
       <span id="stats"></span>
     </header>
-    <div class="Editor blocks" id="app" role="main">
-      <div class="toolbar-pane">
-        <!-- (the one child of the pane has no padding or border: it must be able to shrink to nothing) -->
-        <div>
+    <div class="views" role="main">
+      <div class="Editor blocks" id="app">
+        <div class="toolbar-pane">
+          <!-- (the one child of the pane has no padding or border: it must be able to shrink to nothing) -->
+          <div>
+            <div
+              id="templates"
+              role="group"
+              aria-label="templates"
+              style="
+                padding: 4px 12px;
+                border-bottom: 1px solid #ddd;
+                font-size: 14px;
+              "
+            ></div>
+          </div>
+        </div>
+        <!-- (the mode button floats over the top right corner of this pane: demo.ts puts it here) -->
+        <div class="codemirror-pane">
+          <div id="editor" class="editor-host"></div>
+          <!-- (the trash can sits in the bottom right corner of the editor, as the old editor's did; inset from the scrollbar) -->
           <div
-            id="templates"
-            role="group"
-            aria-label="templates"
-            style="
-              padding: 4px 12px;
-              border-bottom: 1px solid #ddd;
-              font-size: 14px;
-            "
-          ></div>
+            class="TrashCan"
+            role="img"
+            aria-label="Trash can: drag a block here to delete it, or press Delete on a selected block"
+            title="Drag a block here, or press Delete on a selected block"
+          >
+            &#128465;&#65039;
+          </div>
         </div>
       </div>
-      <!-- (the mode button floats over the top right corner of this pane: demo.ts puts it here) -->
-      <div class="codemirror-pane">
-        <div id="editor"></div>
-        <!-- (the trash can sits in the bottom right corner of the editor, as the old editor's did; inset from the scrollbar) -->
-        <div
-          class="TrashCan"
-          role="img"
-          aria-label="Trash can: drag a block here to delete it, or press Delete on a selected block"
-          title="Drag a block here, or press Delete on a selected block"
-        >
-          &#128465;&#65039;
+      <!-- (another editor on the same document, with a mode of its own: a change in one is made in the other, see shared-document.ts) -->
+      <div
+        class="Editor"
+        id="app2"
+        role="region"
+        aria-label="Second view"
+        hidden
+      >
+        <div class="codemirror-pane">
+          <div id="editor2" class="editor-host"></div>
         </div>
       </div>
     </div>
