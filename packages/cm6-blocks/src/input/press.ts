@@ -1,7 +1,7 @@
 /*
  * What a click is on when a box was open. The press takes the focus from the box, the box writes its text, and the lines can move before the
  * button is let go: what is under the pointer then is not what was pressed. So the block or gap is remembered at the press, and the click
- * goes there.
+ * goes there. The second click of a double click is on the same place, so it goes there too.
  */
 import type { EditorInternals } from "../editor/internals";
 import { treesOf } from "../draw/focus";
@@ -14,6 +14,7 @@ export interface PressHost {
 }
 
 interface Press {
+  touch: boolean;
   x: number;
   y: number;
   /** the block, or the owner of the gap */
@@ -27,6 +28,8 @@ export function createPress(host: PressHost) {
   const { view, renderer } = ed;
   const { dom } = view;
   let press: Press | null = null;
+  /** the last click went to what was pressed, and something else was under the pointer: the second click of a double click is for that too */
+  let moved: Press | null = null;
   /** what listens around the editor while a press is remembered */
   let around: ReturnType<typeof treesOf> | null = null;
 
@@ -46,6 +49,7 @@ export function createPress(host: PressHost) {
     const node = gap ? gap.slot.owner : renderer.nodeOf(t);
     if (!node) return;
     press = {
+      touch: e.pointerType === "touch",
       x: e.clientX,
       y: e.clientY,
       id: node.id,
@@ -89,6 +93,26 @@ export function createPress(host: PressHost) {
   const isClickOf = (p: Press, e: MouseEvent): boolean =>
     e.detail > 0 && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 5;
 
+  /** the second press of such a double click: the focus stays where the first click put it, and a box that it opened stays open */
+  function onMouseDown(e: MouseEvent): void {
+    if (e.detail < 2 || !moved || !isClickOf(moved, e)) {
+      moved = null;
+      return;
+    }
+    forget();
+    if (!(e.target as Element).closest?.(".blocks-edit")) e.preventDefault();
+  }
+
+  /** the block or gap that `t` is in, as an element */
+  const placeOf = (t: Element): Element | null => {
+    const node = renderer.nodeOf(t);
+    return (
+      t.closest?.(".blocks-gap") ??
+      (node && renderer.elementOf(node.id)) ??
+      null
+    );
+  };
+
   function onClickAround(e: Event): void {
     const t = e.target as Element;
     if (!press || !isClickOf(press, e as MouseEvent)) return;
@@ -98,17 +122,31 @@ export function createPress(host: PressHost) {
   }
 
   return {
-    /** what the click `e` is on: the element that was pressed, or the click's own target. Reading it forgets the press */
-    targetOf(e: MouseEvent): Element {
+    /**
+     * What the click `e` is on: the element that was pressed, or the click's own target. Null for the second click of a double click whose
+     * first one went to what was pressed: it has nothing more to do. Reading it forgets the press.
+     */
+    targetOf(e: MouseEvent): Element | null {
+      const own = e.target as Element;
+      if (moved && e.detail > 1 && isClickOf(moved, e)) return null;
       const p = press;
       forget();
-      return (p && isClickOf(p, e) && elementNow(p)) || (e.target as Element);
+      const el = p && isClickOf(p, e) ? elementNow(p) : null;
+      moved = el && !p!.touch && placeOf(own) !== el ? p : null;
+      return el ?? own;
+    },
+    /** what a double click is on: null when its first click went to a gap, or to a block that is gone */
+    doubleTargetOf(e: MouseEvent): Element | null {
+      if (!moved || !isClickOf(moved, e)) return e.target as Element;
+      return moved.gap ? null : elementNow(moved);
     },
     attach(): void {
       dom.addEventListener("pointerdown", onDown, true);
+      dom.addEventListener("mousedown", onMouseDown, true);
     },
     detach(): void {
       dom.removeEventListener("pointerdown", onDown, true);
+      dom.removeEventListener("mousedown", onMouseDown, true);
       forget();
     },
   };

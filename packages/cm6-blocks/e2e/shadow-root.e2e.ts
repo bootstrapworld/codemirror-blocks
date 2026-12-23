@@ -374,6 +374,54 @@ const STEPS: Record<
       }
     },
   },
+  "a double click goes to what was pressed when the box it closes moves the lines":
+    {
+      program: "(f x y)\n(g 1 2)\n(h 3)\n(i 4)\n(j 5)\n(k 6)\n",
+      async steps(e) {
+        const DEEP = "(a (b (c d)))";
+        const after = `(f x ${DEEP}) | (g 1 2) | (h 3) | (i 4) | (j 5) | (k 6)`;
+        /** write the box of `y`, and press twice at the place `at` */
+        const twice = async (at: string) => {
+          await e.click("y");
+          await e.type(DEEP);
+          const [x, y] = await e.run(at);
+          await e.page.mouse.dblclick(x, y, { delay: 40 });
+          expect((await e.run(at))[1]).not.toBe(y);
+        };
+        const undo = async () => {
+          await e.run(
+            `void t.ed.roots().forEach((n) => t.ed.collapse(n, false))`
+          );
+          await e.run(
+            `void t.ed.view.dispatch({ changes: { from: 0, to: t.text().length, insert: "(f x y)\\n(g 1 2)\\n(h 3)\\n(i 4)\\n(j 5)\\n(k 6)\\n" } })`
+          );
+        };
+        const collapsed = `t.ed.roots().filter((n) => t.ed.renderer.isCollapsed(n)).map((n) => t.ed.view.state.doc.sliceString(n.from, n.to)).join()`;
+        // (a block is collapsed, and only that one)
+        await twice(`t.point("(j 5)")`);
+        await e.expect(after, "(j 5)");
+        expect(await e.run(collapsed)).toBe("(j 5)");
+        await undo();
+        // (a value has its box, and nothing is collapsed)
+        await twice(`t.middle(t.ed.renderer.element(t.find("4")))`);
+        await e.expect(after, "box: 4");
+        expect(await e.run(collapsed)).toBe("");
+        await e.keys("Escape");
+        await undo();
+        await twice(
+          `t.middle(t.ed.renderer.element(t.find("(i 4)")).querySelector(".blocks-gap"))`
+        );
+        await e.expect(after, "box: ");
+        expect(await e.run(collapsed)).toBe("");
+        await e.keys("Escape");
+        // (the next double click is an ordinary one)
+        await e.page.waitForTimeout(550);
+        const [x, y] = await e.run(`t.point("(g 1 2)")`);
+        await e.page.mouse.dblclick(x, y, { delay: 40 });
+        await e.expect(after, "(g 1 2)");
+        expect(await e.run(collapsed)).toBe("(g 1 2)");
+      },
+    },
   "a click goes to the gap that was pressed when the box writes in the same list":
     {
       async steps(e) {

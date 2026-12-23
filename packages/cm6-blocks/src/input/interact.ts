@@ -626,6 +626,7 @@ export function attachInteraction(ed: EditorInternals): {
 
   function onClick(e: MouseEvent): void {
     const t0 = press.targetOf(e);
+    if (!t0) return;
     const touch0 = (e as PointerEvent).pointerType === "touch";
     if (dragging.swallowsClick() || t0.closest?.(".blocks-edit"))
       return clicked(e, t0);
@@ -694,8 +695,8 @@ export function attachInteraction(ed: EditorInternals): {
   };
   dom.addEventListener("keydown", onKeyGuarded, true);
   function onDblClick(e: MouseEvent): void {
-    const t = e.target as Element;
-    if (t.closest?.(".blocks-edit")) return;
+    const t = press.doubleTargetOf(e);
+    if (!t || t.closest?.(".blocks-edit")) return;
     const node = renderer.nodeOf(t);
     if (!node || (node.slots.length === 0 && node.kind !== "comment")) return;
     e.preventDefault();
