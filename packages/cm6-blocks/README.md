@@ -161,9 +161,18 @@ table (`BlockTable` in `src/language/lezer.ts`, with every field documented):
   pasting in structured mode.
 - `adjustChanges`: what to add to an edit so that no statement runs into its
   neighbour (JavaScript's `;`). A language of tags has it ready made: `tagChanges`.
-- `emptyChange`: where a block goes that is written into an empty list, when that is
-  not before the closing bracket of that list. An empty list with no brackets and no
-  rule here takes no block: a drop there is refused. For `name(...) { ... }` (Java, C#): `bracedEmptyChange`.
+- An empty list takes its first block before its closing bracket. One with no brackets
+  of its own (`else`, `-> int`, `extends B`) takes it after the part of the block that
+  comes before it, with the sign the slot has in `before`, or as the slot's `first`
+  writes it: `afterElse(";")`, `afterWord("where")`, `afterSign(":")`, `afterSpace`,
+  `between("<", ">")`, or a function of your own. A list with neither, or with
+  `first: false`, takes no block: a drop there is refused. `emptyChange` is for what
+  this does not cover; for `name(...) { ... }` (Java, C#) there is `bracedEmptyChange`.
+- When the last block of a list is removed, the sign goes with it. `keepSign` keeps it
+  (Pyret's `extend t using x: end`), and `required` leaves a blank in the block's place,
+  for a part that cannot be missing (the `x` of `x = 5`).
+- `signs`: bare tokens that make one block with what follows them (Python's `*args`,
+  JavaScript's `...xs`). `trailingComma`: a line of a list ends in a comma (Go).
 - `messages` and `words`: what the editor says that is not in a row, in the
   language's own words (English when absent). `messages` is a `Partial<Messages>`
   (`src/feedback/messages.ts`): functions for what has words of the program in it ("changed

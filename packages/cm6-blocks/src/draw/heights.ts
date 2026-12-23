@@ -174,7 +174,7 @@ export function createHeights(host: HeightHost) {
    * Draws the viewport when a measure left it undrawn. CodeMirror's measure loop chooses a viewport and then draws it; when it gives up
    * ("Viewport failed to stabilize"), it has chosen one and draws nothing. The page keeps the lines of the viewport before, which can all be
    * off the screen: an empty editor, and it stays empty until the next scroll or edit, because a later measure finds the viewport right
-   * and has nothing to report (soak seed 7800484). An update of nothing draws it.
+   * and has nothing to report (soak seed 7800484; in plain CodeMirror: repro-codemirror-viewport-not-drawn). An update of nothing draws it.
    * To be called when a measure's update is over, at once: CodeMirror also measures inside its own `posAtCoords`, which then reads the page
    * and throws when the line is not there (Pyret soak seed 10121). A layout that never settles is held to the repairs' tokens.
    */
