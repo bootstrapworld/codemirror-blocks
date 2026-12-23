@@ -133,7 +133,7 @@ export function createMovePlanner(host: MoveHost) {
     const emptied = edits.emptiedLists(listed);
     return edits.mergeChanges([
       ...nodes
-        .filter((n) => !inList(n))
+        .filter((n) => !inList(n) && n.kind !== "blank")
         .map((n) => ({ from: n.from, to: n.to, insert: blankOf(slotOf(n)) })),
       ...emptied.changes,
       ...removeChanges(

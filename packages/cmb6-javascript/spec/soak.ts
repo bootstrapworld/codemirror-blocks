@@ -109,8 +109,17 @@ export const soak: SoakLanguage = {
       if (d > 0 && r < 0.35)
         return `function ${pick(rnd, NAMES)}(${pick(rnd, NAMES)}, ${rnd() < 0.2 ? "..." : ""}${pick(rnd, NAMES)}) ${bodyFn(d - 1)}`;
       if (inFn && r < 0.42) return `return ${expr(2)};`;
-      if (r < 0.62)
-        return `${pick(rnd, ["let", "const", "var"])} ${pick(rnd, NAMES)} = ${expr(3)};`;
+      if (r < 0.62) {
+        const word = pick(rnd, ["let", "const", "var"]);
+        // (now and then more variables, on lines of their own or not, with a comment after the comma or not)
+        const more = Array.from(
+          { length: rnd() < 0.15 ? int(rnd, 1, 2) : 0 },
+          () =>
+            `,${pick(rnd, [" ", "\n  ", " // c\n  "])}${pick(rnd, NAMES)}` +
+            (word === "const" || rnd() < 0.7 ? ` = ${expr(2)}` : "")
+        );
+        return `${word} ${pick(rnd, NAMES)} = ${expr(3)}${more.join("")};`;
+      }
       if (r < 0.7) return `${pick(rnd, NAMES)} = ${expr(2)};`;
       // (a statement that starts with a brace is a block, not an object)
       const e = expr(3);

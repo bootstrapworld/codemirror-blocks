@@ -38,7 +38,10 @@ export function separatorFor(
   const own = table.separatorFor?.(slot, text);
   if (own !== undefined) return own;
   return (
-    table.separators?.[slot.name] ?? table.separators?.[slot.owner.kind] ?? " "
+    rowOf(slot, table)?.sep ??
+    table.separators?.[slot.name] ??
+    table.separators?.[slot.owner.kind] ??
+    " "
   );
 }
 
@@ -144,6 +147,21 @@ function isLineComment(table: BlockTable, source: string): boolean {
   );
 }
 
+/** is there nothing but comments and blanks in `gap`, which ends where a block starts? */
+function onlyComments(table: BlockTable, gap: string): boolean {
+  const [open, close] = table.syntax?.blockComment ?? ["", ""];
+  let rest = gap.trim();
+  while (rest) {
+    const block = !!open && rest.startsWith(open);
+    if (!block && !isLineComment(table, rest)) return false;
+    const end = block
+      ? rest.indexOf(close, open.length) + close.length
+      : (rest + "\n").indexOf("\n");
+    rest = rest.slice(end).trim();
+  }
+  return true;
+}
+
 /** is the last line of `snippet` a line comment of the table's language, alone on its line (a block with a comment after it is dealt with elsewhere: the comment goes above it)? */
 const endsInLineComment = (table: BlockTable, snippet: string): boolean =>
   isLineComment(table, snippet.slice(snippet.lastIndexOf("\n") + 1).trim());
@@ -229,17 +247,46 @@ interface Run {
   next?: BNode;
   /** the owner's blocks in its other slots */
   others: BNode[];
+  /** what may lie between two blocks of the list */
+  between: Between;
 }
 
 /**
- * Only blanks and commas may lie between two blocks that go together or between a block and its separator: anything else (a bracket the
- * grammar does not make a block of, a stray token) is not ours to take.
+ * Only blanks and commas may lie between two blocks that go together or between a block and its separator, or blanks and the list's own sign
+ * (`sep`): anything else (a bracket the grammar does not make a block of, a stray token) is not ours to take.
  */
-const separatorOnly = (text: string, from: number, to: number): boolean =>
-  /^[\s,]*$/.test(text.slice(from, to));
+interface Between {
+  only: RegExp;
+  /** the first thing that is something else, and the last (with what may lie there after it) */
+  first: RegExp;
+  last: RegExp;
+}
+const between = (sign: string): Between => {
+  const may = "\\s" + sign.replace(/[\]\\^-]/g, "\\$&");
+  return {
+    only: new RegExp(`^[${may}]*$`),
+    first: new RegExp(`[^${may}]`),
+    last: new RegExp(`[^${may}][${may}]*$`),
+  };
+};
+const COMMAS = between(",");
+
+const separatorOnly = (
+  text: string,
+  from: number,
+  to: number,
+  { only }: Between = COMMAS
+): boolean => only.test(text.slice(from, to));
 
 /** the blocks of `slot` that are in `go`, in runs */
-function runsOf(slot: Slot, go: Set<BNode>, text: string): Run[] {
+function runsOf(
+  slot: Slot,
+  go: Set<BNode>,
+  text: string,
+  table: BlockTable
+): Run[] {
+  const sign = rowOf(slot, table)?.sep?.trim();
+  const may = sign ? between(sign) : COMMAS;
   const ns = slot.nodes;
   const others = slot.owner.slots
     .filter((q) => q !== slot)
@@ -251,7 +298,7 @@ function runsOf(slot: Slot, go: Set<BNode>, text: string): Run[] {
     while (
       j + 1 < ns.length &&
       go.has(ns[j + 1]) &&
-      separatorOnly(text, ns[j].to, ns[j + 1].from)
+      separatorOnly(text, ns[j].to, ns[j + 1].from, may)
     )
       j++;
     runs.push({
@@ -261,6 +308,7 @@ function runsOf(slot: Slot, go: Set<BNode>, text: string): Run[] {
       prev: ns[i - 1],
       next: ns[j + 1],
       others,
+      between: may,
     });
     i = j;
   }
@@ -298,7 +346,7 @@ function removeUpTo(next: BNode, run: Run, text: string): TextChange {
   // (a text that does not parse can list recovered blocks out of order: the next one may start before this one ends)
   let to = Math.max(last.to, next.from);
   for (const o of others) if (o.from >= last.to && o.from < to) to = o.from;
-  const stray = text.slice(last.to, to).search(/[^\s,]/);
+  const stray = text.slice(last.to, to).search(run.between.first);
   if (stray >= 0) to = last.to + stray;
   const { from } = first;
   return { from, to, insert: wouldTouch(text, from, to) ? " " : "" };
@@ -320,7 +368,7 @@ function removeAfter(
   }
   let from = prev.to;
   for (const o of others) if (o.to <= first.from && o.to > from) from = o.to;
-  const stray = text.slice(from, first.from).search(/[^\s,][\s,]*$/);
+  const stray = text.slice(from, first.from).search(run.between.last);
   if (stray >= 0) from += stray + 1;
   // (a node that is not after the one before it in the list: a recovered error block of no width, a comment found inside a neighbour)
   from = Math.min(from, first.from);
@@ -411,16 +459,15 @@ function removeWholeList(
   run: Run,
   text: string,
   table: BlockTable
-): TextChange {
+): TextChange[] {
   const { slot, first, last } = run;
   const inner = slot.glue ? null : betweenBrackets(text, first.from, last.to);
-  if (inner) return { ...inner, insert: "" };
+  if (inner) return [{ ...inner, insert: "" }];
   // (a part that is written with a sign of its own, `final=False`, `a: int`, `-> int`, `else`: the sign goes with it)
-  const sign =
-    slot.glue && !rowOf(slot, table)?.keepSign
-      ? signBefore(text, first.from, slot.glue)
-      : -1;
-  if (sign >= 0) return { from: sign, to: last.to, insert: "" };
+  const glue = rowOf(slot, table)?.keepSign ? undefined : slot.glue;
+  const sign = glue ? signBefore(text, first.from, glue) : -1;
+  if (sign >= 0) return [{ from: sign, to: last.to, insert: "" }];
+  const far = glue && signBeforeComment(run, text, table, glue);
   let { from } = first;
   // the blanks before it on the same line (`(h 4)` -> `(h)`), only where what follows closes or ends it: not in `t=>ue`, where the blank
   // is the one before the `=`
@@ -431,7 +478,26 @@ function removeWholeList(
     /^(?:$|[)\]}\n;,:\s])/.test(text.slice(last.to, last.to + 1))
   )
     from = blanks;
-  return { from, to: last.to, insert: "" };
+  return [...(far ? [far] : []), { from, to: last.to, insert: "" }];
+}
+
+/** the sign `glue` of a run, where a comment is between the two (`let x = 1, // one`, and `y = 2` on the next line): it follows the part before */
+function signBeforeComment(
+  { first, others }: Run,
+  text: string,
+  table: BlockTable,
+  glue: string
+): TextChange | null {
+  const before = others.filter(
+    (n) => n.kind !== "comment" && n.to <= first.from
+  );
+  if (!before.length) return null;
+  const from = Math.max(...before.map((n) => n.to));
+  const gap = text.slice(from, first.from);
+  const end = gap.search(/\S/) + glue.length;
+  return gap.trimStart().startsWith(glue) && onlyComments(table, gap.slice(end))
+    ? { from, to: from + end, insert: "" }
+    : null;
 }
 
 /** what the table says of `slot` */
@@ -451,11 +517,11 @@ function signBefore(text: string, pos: number, glue: string): number {
   return before.slice(0, at).trimEnd().length;
 }
 
-function removeRun(run: Run, text: string, table: BlockTable): TextChange {
+function removeRun(run: Run, text: string, table: BlockTable): TextChange[] {
   const beside = run.slot.tight ? removeBesideSign(run, text) : undefined;
-  if (beside) return beside;
-  if (run.next) return removeUpTo(run.next, run, text);
-  if (run.prev) return removeAfter(run.prev, run, text, table);
+  if (beside) return [beside];
+  if (run.next) return [removeUpTo(run.next, run, text)];
+  if (run.prev) return [removeAfter(run.prev, run, text, table)];
   return removeWholeList(run, text, table);
 }
 
@@ -481,7 +547,9 @@ export function removeChanges(
   return [
     ...rootRemovals(roots, text).values(),
     ...[...slots].flatMap((slot) => [
-      ...runsOf(slot, listed, text).map((run) => removeRun(run, text, table)),
+      ...runsOf(slot, listed, text, table).flatMap((run) =>
+        removeRun(run, text, table)
+      ),
       ...commaLeft(slot, listed, text, table),
     ]),
   ];

@@ -134,7 +134,15 @@ export const soak: SoakLanguage = {
           `${pick(rnd, NAMES)}: ${type()}` +
             (rnd() < 0.7 ? ` = ${expr(2)}` : ""),
         ];
-      if (r < 0.65) return [`${pick(rnd, NAMES)} = ${expr(3)}`];
+      if (r < 0.65) {
+        // (now and then to several: `x = y = 5`, `a, b = c = d`)
+        const names = (): string =>
+          rnd() < 0.1
+            ? `${pick(rnd, NAMES)}, ${pick(rnd, NAMES)}`
+            : pick(rnd, NAMES);
+        const more = rnd() < 0.15 ? `${names()} = ` : "";
+        return [`${more ? names() : pick(rnd, NAMES)} = ${more}${expr(3)}`];
+      }
       return [expr(3)];
     };
     const out: string[] = [];

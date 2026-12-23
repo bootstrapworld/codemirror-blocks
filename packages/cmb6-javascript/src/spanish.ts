@@ -29,7 +29,11 @@ export const javascriptEs: Locale = {
     UnaryExpression: L("operación unaria", "${op} ${value}"),
     AssignmentExpression: L("asignación", "asignar ${value} a ${target}"),
     UpdateAssign: L("actualización", "${target} ${op} ${value}"),
-    VariableDeclaration: L("declaración", "declarar ${name} como ${value}"),
+    VariableDeclaration: L(
+      "declaración",
+      "declarar ${name} como ${value}[?rest:, ${rest.describe}]"
+    ),
+    Declarator: L("variable", "${name} como ${value}"),
     FunctionDeclaration: L(
       "función",
       "función ${name} con ${params.length|parámetro|parámetros}"

@@ -126,8 +126,17 @@ describe("the sign a part is written with", () => {
     expect(without("python", "def f(a=(1)):\n    pass\n", ["1"])).toBe(
       "def f(a=()):\n    pass\n"
     );
-    expect(without("javascript", "let y = /* c */ 5;", ["5"])).toBe(
-      "let y = /* c */;"
+  });
+  test("goes, where only a comment is between the two", () => {
+    for (const [source, want] of [
+      ["let y = /* c */ 5;", "let y /* c */;"],
+      ["let y = // c\n  5;", "let y // c\n  ;"],
+      ["let y = /* c */ // d\n  5;", "let y /* c */ // d\n  ;"],
+    ])
+      expect(without("javascript", source, ["5"])).toBe(want);
+    // (a bracket after the comment)
+    expect(without("javascript", "let y = /* c */ (5);", ["5"])).toBe(
+      "let y = /* c */ ();"
     );
   });
   test("stays where the empty list is written with it too (Pyret's `extend`)", () => {

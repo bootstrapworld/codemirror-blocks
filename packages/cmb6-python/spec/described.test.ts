@@ -9,6 +9,8 @@ describe("python: sentences", () => {
   everyBlockHasASentence(pythonTable, pythonEs);
   readsAs(pythonParser, pythonTable, pythonEs, [
     ["x not in y", "x not in y", "x not in y"],
+    ["x = y = 5", "set x and y to 5", "asignar 5 a x y y"],
+    ["a, b = c = d", "set a, b and c to d", "asignar d a a, b y c"],
     [
       "with a as b, c as d:\n    pass\n",
       "with a as b, c as d: 1 statement",
