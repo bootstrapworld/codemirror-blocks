@@ -19,6 +19,8 @@ export interface ErrorReport {
   userAgent: string;
   /** the document when the report was made */
   code: string;
+  /** `code` is only the start of the document: the whole was too long for a link (`issueUrl`) */
+  cut?: true;
   /** the log of what was done (the same as `ed.exportActivity()`) */
   activity: ActivityExport;
   error: { message: string; stack?: string };
@@ -102,13 +104,18 @@ export function watchUncaught(
 /** GitHub refuses very long URLs; this leaves room for the rest of the URL (the old editor's limit) */
 export const MAX_URL_LENGTH = 7500;
 
+/** how much of an error a report that is too long for a URL keeps: what went wrong, and where, is at the start of both */
+const MAX_MESSAGE = 500;
+const MAX_STACK = 1000;
+
 export const DEFAULT_REPO = "bootstrapworld/codemirror-blocks";
 
 /**
  * The URL that opens a new GitHub issue with the report in its body, as the old editor's "Report this problem" did (`ui/bugReport.ts`): the same
  * labels and template, the report in a fenced `cmb-report` block, which `scripts/field-reports.js` reads back into a soak failure. A report too long
- * for a URL loses its oldest log entries (their changes are folded into `activity.base`, so a replay still starts from the right text); `trimmed` says
- * that happened (the full text should go to the clipboard for the person to paste over the block).
+ * for a URL loses, until it fits, the end of a long error, then its oldest log entries (their changes are folded into `activity.base`, so a replay
+ * still starts from the right text), then the end of the program; `trimmed` says that happened (the full text should go to the clipboard for the
+ * person to paste over the block).
  */
 export function issueUrl(
   report: ErrorReport,
@@ -133,7 +140,7 @@ Anything that is not in the log below: what you clicked or typed just before.
 
 This is exactly what is sent: the program text, the recent actions in the editor, any error, and your browser. Look through the block below before you
 submit; delete anything you would rather not share. Nothing else is sent.
-${trimmed ? "\nThe full log was too long for this link, so the oldest actions were left out. It was copied to your clipboard: if you can, paste it over the block below.\n" : ""}
+${trimmed ? "\nThe full report was too long for this link, so part of it was left out (of a long error, the oldest actions or the end of the program). It was copied to your clipboard: if you can, paste it over the block below.\n" : ""}
 \`\`\`json ${REPORT_FENCE}
 ${JSON.stringify(r)}
 \`\`\`
@@ -145,7 +152,16 @@ ${JSON.stringify(r)}
   };
   let sent = report;
   let url = make(sent, false);
-  let trimmed = false;
+  if (url.length <= maxLength) return { url, trimmed: false };
+  const { message, stack } = report.error;
+  sent = {
+    ...sent,
+    error: {
+      message: message.slice(0, MAX_MESSAGE),
+      stack: stack?.slice(0, MAX_STACK),
+    },
+  };
+  url = make(sent, true);
   while (url.length > maxLength && sent.activity.entries.length > 0) {
     // (the oldest quarter at a time, at least one; their changes go into the starting text)
     const n = Math.max(1, Math.floor(sent.activity.entries.length / 4));
@@ -161,10 +177,25 @@ ${JSON.stringify(r)}
         entries: sent.activity.entries.slice(n),
       },
     };
-    trimmed = true;
     url = make(sent, true);
   }
-  return { url, trimmed };
+  if (url.length > maxLength) {
+    // (no action is left, so the log starts from the program itself: as much of it as fits, in both places)
+    const cutTo = (length: number): string => {
+      const code = report.code.slice(0, length);
+      const activity = { ...sent.activity, base: code };
+      return make({ ...sent, code, cut: true, activity }, true);
+    };
+    let fits = 0;
+    let over = report.code.length;
+    while (over - fits > 1) {
+      const mid = (fits + over) >> 1;
+      if (cutTo(mid).length <= maxLength) fits = mid;
+      else over = mid;
+    }
+    url = cutTo(fits);
+  }
+  return { url, trimmed: true };
 }
 
 /** what the error notice needs from the editor */

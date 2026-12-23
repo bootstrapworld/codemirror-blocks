@@ -99,4 +99,44 @@ describe("a report as a GitHub issue, and back", () => {
     );
     expect(back.view.state.doc.toString()).toBe(report.code);
   });
+
+  test("a long error is cut before any action is dropped: the start of its stack stays", () => {
+    const report = reportOf(edited());
+    const stack =
+      "Error: boom\n" + "    at f (/a/long/path/x.js:1:2)\n".repeat(400);
+    const { url, trimmed } = issueUrl({
+      ...report,
+      error: { message: "boom " + "(x) ".repeat(3000), stack },
+    });
+    expect(trimmed).toBe(true);
+    expect(url.length).toBeLessThanOrEqual(MAX_URL_LENGTH);
+    const p = parseIssueBody(new URL(url).searchParams.get("body"));
+    expect(p.report.activity).toEqual(report.activity);
+    expect(p.report.error.message).toMatch(/^boom \(x\)/);
+    expect(stack.startsWith(p.report.error.stack)).toBe(true);
+    expect(p.report.error.stack).toContain("x.js:1:2");
+  });
+
+  test.each([
+    ["plain", "(f x)\n"],
+    // (one of these is 9 characters of a URL)
+    ["not ASCII", '(f "é漢")\n'],
+  ])("a long program (%s) is cut, and still replays", (_, line) => {
+    const ed = make("scheme", line.repeat(2000));
+    ed.view.dispatch({ changes: { from: 0, insert: "(g y)\n" } });
+    const report = reportOf(ed);
+    const { url, trimmed } = issueUrl(report);
+    expect(trimmed).toBe(true);
+    expect(url.length).toBeLessThanOrEqual(MAX_URL_LENGTH);
+    // (it is not cut more than it has to be)
+    expect(url.length).toBeGreaterThan(MAX_URL_LENGTH * 0.7);
+    const p = parseIssueBody(new URL(url).searchParams.get("body"));
+    expect(p.report.code.startsWith("(g y)\n")).toBe(true);
+    expect(report.code.startsWith(p.report.code)).toBe(true);
+    expect(p.report.cut).toBe(true);
+    const back = replay(p.report.activity, undefined, (t) =>
+      make(p.report.language, t)
+    );
+    expect(back.view.state.doc.toString()).toBe(p.report.code);
+  });
 });
