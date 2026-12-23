@@ -359,8 +359,12 @@ function runsOf(
   text: string,
   table: BlockTable
 ): Run[] {
-  const sign = rowOf(slot, table)?.sep?.trim();
-  const may = sign ? between(sign) : COMMAS;
+  const row = rowOf(slot, table);
+  const sign = row?.sep?.trim();
+  const may =
+    sign || row?.alsoBetween
+      ? between((sign || ",") + (row?.alsoBetween ?? ""))
+      : COMMAS;
   const ns = slot.nodes;
   const others = slot.owner.slots
     .filter((q) => q !== slot)
@@ -573,18 +577,19 @@ function blanksBefore(text: string, pos: number): number {
   return pos;
 }
 
-/** where the spaces and tabs after `pos` end */
-const blanksAfter = (text: string, pos: number): number =>
-  pos + /^[ \t]*/.exec(text.slice(pos))![0].length;
-
 /** all there is between the brackets around [from, to) (`f(\n    x\n)`), or null when something else is there, or no brackets */
 function betweenBrackets(
   text: string,
   from: number,
-  to: number
+  to: number,
+  signs = ""
 ): { from: number; to: number } | null {
   while (from > 0 && /\s/.test(text[from - 1])) from--;
-  while (to < text.length && /[\s,]/.test(text[to])) to++;
+  while (
+    to < text.length &&
+    (/[\s,]/.test(text[to]) || signs.includes(text[to]))
+  )
+    to++;
   return from > 0 && "([{".includes(text[from - 1]) && ")]}".includes(text[to])
     ? { from, to }
     : null;
@@ -597,19 +602,33 @@ function removeWholeList(
   table: BlockTable
 ): TextChange[] {
   const { slot, first, last } = run;
-  const inner = slot.glue ? null : betweenBrackets(text, first.from, last.to);
+  const row = rowOf(slot, table);
+  const inner = slot.glue
+    ? null
+    : betweenBrackets(text, first.from, last.to, row?.alsoBetween);
   if (inner) return [{ ...inner, insert: "" }];
   // (a part that is written with a sign of its own, `final=False`, `a: int`, `-> int`, `else`: the sign goes with it)
-  const row = rowOf(slot, table);
   const glue = row?.keepSign ? undefined : slot.glue;
   const sign = glue ? signBefore(text, first.from, glue) : -1;
   const to = endOfSign(text, last.to, row?.after);
   if (sign >= 0) return [{ from: sign, to, insert: "" }];
   // (a sign after it, and none before: it was the first thing there, `'a: loop {}`)
   if (to > last.to && !glue)
-    return [{ from: first.from, to: blanksAfter(text, to), insert: "" }];
+    return [
+      {
+        from: first.from,
+        to: to + /^\s*/.exec(text.slice(to))![0].length,
+        insert: "",
+      },
+    ];
   const far = glue && signBeforeComment(run, text, table, glue);
   let { from } = first;
+  // (lines of its own go whole: the decorators of a Python `def`)
+  if (text[last.to - 1] === "\n") {
+    const line = blanksBefore(text, from);
+    if (line === 0 || text[line - 1] === "\n")
+      return [{ from: line, to: last.to, insert: "" }];
+  }
   // the blanks before it on the same line (`(h 4)` -> `(h)`), only where what follows closes or ends it: not in `t=>ue`, where the blank
   // is the one before the `=`
   const blanks = blanksBefore(text, from);
@@ -667,6 +686,42 @@ function signLeft(
   return sign ? [sign] : [];
 }
 
+/**
+ * A list whose blocks each have a place (`for (a; b; c)`): the sign between two places stays, whoever goes, also where it is the end of a
+ * block (`int i = 0;`). In one place there can be several blocks with commas (`i++, j--`).
+ */
+function removeFromPlaces(
+  slot: Slot,
+  go: Set<BNode>,
+  text: string,
+  sign: string
+): TextChange[] {
+  const places: BNode[][] = [];
+  let last: BNode | undefined;
+  for (const n of slot.nodes) {
+    if (last && !text.slice(last.to - 1, n.from).includes(sign))
+      places[places.length - 1].push(n);
+    else places.push([n]);
+    last = n;
+  }
+  return places.flatMap((ns) => {
+    const end = ns[ns.length - 1].to;
+    const to = text[end - 1] === sign ? end - 1 : end;
+    const kept = ns.filter((n) => !go.has(n)).pop();
+    if (!kept)
+      return [{ from: blanksBefore(text, ns[0].from), to, insert: "" }];
+    const before = ns.slice(0, ns.indexOf(kept));
+    return [
+      ...before.flatMap((n, i) =>
+        go.has(n) ? [{ from: n.from, to: ns[i + 1].from, insert: "" }] : []
+      ),
+      ...(kept === ns[ns.length - 1]
+        ? []
+        : [{ from: kept.to, to, insert: "" }]),
+    ];
+  });
+}
+
 /** what the table says of `slot` */
 const rowOf = (slot: Slot, table: BlockTable) =>
   table.nodes[slot.owner.rowKey ?? ""]?.slots?.find(
@@ -716,6 +771,13 @@ export function removeChanges(
   return [
     ...rootRemovals(roots, text).values(),
     ...[...slots].flatMap((slot) => {
+      const row = rowOf(slot, table);
+      if (row?.places) return removeFromPlaces(slot, listed, text, row.places);
+      const ns = slot.nodes;
+      const all = row?.whole && ns.every((n) => listed.has(n));
+      const inner =
+        all && betweenBrackets(text, ns[0].from, ns[ns.length - 1].to);
+      if (inner) return [{ ...inner, insert: "" }];
       const runs = runsOf(slot, listed, text, table);
       const changes = [
         ...runs.flatMap((run) => removeRun(run, text, table)),

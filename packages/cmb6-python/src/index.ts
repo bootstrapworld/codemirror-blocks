@@ -44,7 +44,7 @@ const comprehension = (label: string): BlockRow => ({
   kind: "comprehension",
   label,
   describe: `${label} with \${parts.length|part|parts}`,
-  slots: [list("parts", "*")],
+  slots: [{ ...list("parts", "*"), required: true }],
 });
 
 export const pythonTable: BlockTable = {
@@ -206,7 +206,10 @@ export const pythonTable: BlockTable = {
       kind: "index",
       label: "slice",
       describe: "${object} at ${index.colons| colon |}",
-      slots: [one("object", ["#0"]), { ...list("index", "*"), tight: ":" }],
+      slots: [
+        one("object", ["#0"]),
+        { ...list("index", "*"), tight: ":", required: true },
+      ],
     },
     SliceColon: leaf("operator", "colon"),
     ReturnStatement: {
@@ -263,7 +266,10 @@ export const pythonTable: BlockTable = {
       label: "try",
       describe: "try: ${body.describe}[?rest:, ${rest.length|clause|clauses}]",
       keyword: "try",
-      slots: [one("body", ["Body#0"]), list("rest", "*")],
+      slots: [
+        one("body", ["Body#0"]),
+        { ...list("rest", "*"), required: true, blank: "except: ___" },
+      ],
       groups: {
         slot: "rest",
         row: "Branch",
@@ -375,14 +381,14 @@ export const pythonTable: BlockTable = {
       kind: "conditional",
       label: "conditional",
       describe: "conditional: ${parts.spaced}",
-      slots: [list("parts", "*")],
+      slots: [{ ...list("parts", "*"), required: true }],
     },
     YieldStatement: {
       kind: "yield",
       label: "yield",
       describe: "yield[?value: ${value}]",
       keyword: "yield",
-      slots: [list("value", "*")],
+      slots: [{ ...list("value", "*"), required: true }],
     },
     YieldFrom: {
       kind: "yield",
@@ -429,7 +435,7 @@ export const pythonTable: BlockTable = {
       kind: "body",
       label: "body",
       describe: "${body.length|statement|statements}",
-      slots: [list("body", "*")],
+      slots: [{ ...list("body", "*"), required: true }],
     },
     ExpressionStatement: {
       kind: "statement",

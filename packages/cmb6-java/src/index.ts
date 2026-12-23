@@ -17,6 +17,8 @@ import {
   afterSpace,
   afterWord,
   between,
+  arraySizes,
+  bareParameter,
 } from "@bootstrapworld/cm6-blocks";
 import { emptyChange } from "./empty";
 
@@ -388,7 +390,10 @@ export const javaTable: BlockTable = {
       label: "for loop",
       keyword: "for",
       describe: "for loop[?parts: over ${parts.header}]: ${body.describe}",
-      slots: [list("parts", ["ForSpec"]), { ...one("body", []), take: "*" }],
+      slots: [
+        { ...list("parts", ["ForSpec"]), places: ";" },
+        { ...one("body", []), take: "*" },
+      ],
     },
     EnhancedForStatement: {
       kind: "for",
@@ -599,7 +604,7 @@ export const javaTable: BlockTable = {
       kind: "paren",
       label: "parentheses",
       describe: "${parts.spaced} in parentheses",
-      slots: [list("parts", "*")],
+      slots: [{ ...list("parts", "*"), required: true }],
     },
     LambdaExpression: {
       kind: "lambda",
@@ -607,7 +612,14 @@ export const javaTable: BlockTable = {
       describe:
         "lambda with ${params.length|parameter|parameters}: ${body.describe}",
       slots: [
-        list("params", ["FormalParameter", "SpreadParameter", "Definition"]),
+        {
+          ...list("params", [
+            "FormalParameter",
+            "SpreadParameter",
+            "Definition",
+          ]),
+          required: bareParameter("->"),
+        },
         { ...one("body", []), take: "*", before: " -> " },
       ],
     },
@@ -660,7 +672,7 @@ export const javaTable: BlockTable = {
         "new array of ${type}[?dims:, ${dims.describe}][?init:, ${init.describe}]",
       slots: [
         type(),
-        list("dims", ["Dimension"]),
+        { ...list("dims", ["Dimension"]), required: arraySizes },
         list("init", ["ArrayInitializer"]),
       ],
     },

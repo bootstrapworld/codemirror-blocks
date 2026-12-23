@@ -253,6 +253,25 @@ describe("top-level blocks", () => {
   });
 });
 
+describe("the parts of a `for` each have a place", () => {
+  const whole = "for (int i = 0; i < 3; i++, j--) {}";
+  const java = (loop: string) => `class A { void m() { ${loop} } }`;
+  test.each([
+    [["int i = 0;"], "for (; i < 3; i++, j--) {}"],
+    [["i < 3"], "for (int i = 0;; i++, j--) {}"],
+    [["i++"], "for (int i = 0; i < 3; j--) {}"],
+    [["j--"], "for (int i = 0; i < 3; i++) {}"],
+    [["i++", "j--"], "for (int i = 0; i < 3;) {}"],
+    [["int i = 0;", "i++"], "for (; i < 3; j--) {}"],
+  ])("without %j", (what, want) => {
+    expect(without("java", java(whole), what)).toBe(java(want));
+  });
+});
+
+test("a field of a Lua table goes with the `;` after it", () => {
+  expect(without("lua", "t = {1; 2; 3}", ["2"])).toBe("t = {1; 3}");
+});
+
 describe("a list that is emptied leaves a program that parses", () => {
   /** language, program, the slot that is emptied (the first of that name with something in it), and the program then */
   const CASES: [string, string, string, string][] = [
@@ -446,6 +465,238 @@ describe("a list that is emptied leaves a program that parses", () => {
       "class A { int x = y switch { 1 => 2 }; }",
       "pattern",
       "class A { int x = y switch { ___ => 2 }; }",
+    ],
+    [
+      "java",
+      "class A { void m() { for (int i = 0; i < 3; i++) {} } }",
+      "parts",
+      "class A { void m() { for (;;) {} } }",
+    ],
+    [
+      "csharp",
+      "class A { void m() { for (int i = 0; i < 3; i++) {} } }",
+      "parts",
+      "class A { void m() { for (;;) {} } }",
+    ],
+    [
+      "cpp",
+      "void f() { for (int i = 0; i < 3; i++) {} }",
+      "parts",
+      "void f() { for (;;) {} }",
+    ],
+    ["javascript", "for (let i = 0; i < 3; i++) {}", "parts", "for (;;) {}"],
+    [
+      "java",
+      "class A { void m() { f((a)); } }",
+      "parts",
+      "class A { void m() { f((___)); } }",
+    ],
+    [
+      "java",
+      "class A { void m() { x = new int[3][4]; } }",
+      "dims",
+      "class A { void m() { x = new int[___]; } }",
+    ],
+    [
+      "java",
+      "class A { void m() { x = new int[] {1}; } }",
+      "dims",
+      "class A { void m() { x = new int[] {1}; } }",
+    ],
+    [
+      "java",
+      "class A { void m() { f(v -> 1); } }",
+      "params",
+      "class A { void m() { f(() -> 1); } }",
+    ],
+    [
+      "java",
+      "class A { void m() { f((v) -> 1); } }",
+      "params",
+      "class A { void m() { f(() -> 1); } }",
+    ],
+    [
+      "csharp",
+      "class A { void m() { f(v => 1); } }",
+      "params",
+      "class A { void m() { f(() => 1); } }",
+    ],
+    [
+      "csharp",
+      "class A { void m() { f((a)); } }",
+      "parts",
+      "class A { void m() { f((___)); } }",
+    ],
+    [
+      "csharp",
+      "class A { void m() { x = new int[5]; } }",
+      "type#2",
+      "class A { void m() { x = new ___[5]; } }",
+    ],
+    [
+      "csharp",
+      "class A { void m() { x = new[] { 1 }; } }",
+      "init",
+      "class A { void m() { x = new[] { }; } }",
+    ],
+    [
+      "csharp",
+      "class A { void m() { x = new P { X = 1 }; } }",
+      "init",
+      "class A { void m() { x = new P { }; } }",
+    ],
+    [
+      "csharp",
+      "class A { void m() { x = new P() { X = 1 }; } }",
+      "init",
+      "class A { void m() { x = new P(); } }",
+    ],
+    ["csharp", "namespace N { class C {} }", "body", "namespace N { }"],
+    [
+      "cpp",
+      "void f() { cout << a << b; }",
+      "items",
+      "void f() { cout << ___; }",
+    ],
+    ["cpp", "void f() { cin >> a >> b; }", "items", "void f() { cin >> ___; }"],
+    ["cpp", "typedef int A;", "names", "typedef int ___;"],
+    [
+      "cpp",
+      "class A { virtual int f() = 0; };",
+      "ret",
+      "class A { virtual ___ f() = 0; };",
+    ],
+    ["cpp", "int* f() {}", "ret", "___* f() {}"],
+    [
+      "cpp",
+      "void f() { try { f(); } catch (int e) { g(); } }",
+      "catches",
+      "void f() { try { f(); } catch (...) { } }",
+    ],
+    ["cpp", "void f() { a[0] = (1); }", "index", "void f() { a[___] = (1); }"],
+    ["cpp", "void f() { a[0] = (1); }", "parts", "void f() { a[0] = (___); }"],
+    [
+      "go",
+      "package p\n\nfunc f() {\n\tif v, ok := g(); ok {}\n}\n",
+      "init",
+      "package p\n\nfunc f() {\n\tif ok {}\n}\n",
+    ],
+    [
+      "go",
+      "package p\n\nfunc f() {\n\tswitch x := g(); x {}\n}\n",
+      "init",
+      "package p\n\nfunc f() {\n\tswitch x {}\n}\n",
+    ],
+    [
+      "go",
+      "package p\n\nfunc f() {\n\tfor i := range v {}\n}\n",
+      "names",
+      "package p\n\nfunc f() {\n\tfor range v {}\n}\n",
+    ],
+    [
+      "go",
+      "package p\n\nfunc f() {\n\tswitch s := x.(type) {}\n}\n",
+      "name#3",
+      "package p\n\nfunc f() {\n\tswitch x.(type) {}\n}\n",
+    ],
+    [
+      "go",
+      "package p\n\nfunc f() {\n\tselect {\n\tcase j := <-c:\n\t}\n}\n",
+      "names",
+      "package p\n\nfunc f() {\n\tselect {\n\tcase <-c:\n\t}\n}\n",
+    ],
+    [
+      "go",
+      "package p\n\nfunc f() {\n\tswitch x {\n\tcase 1, 2:\n\t}\n}\n",
+      "values",
+      "package p\n\nfunc f() {\n\tswitch x {\n\tcase ___:\n\t}\n}\n",
+    ],
+    [
+      "go",
+      "package p\n\nfunc f() {\n\touter:\n\tfor {\n\t}\n}\n",
+      "label",
+      "package p\n\nfunc f() {\n\tfor {\n\t}\n}\n",
+    ],
+    [
+      "go",
+      "package p\n\nfunc f() {\n\tgoto done\n}\n",
+      "label",
+      "package p\n\nfunc f() {\n\tgoto ___\n}\n",
+    ],
+    [
+      "go",
+      "package p\n\nfunc f() {\n\tx = append(x, y...)\n}\n",
+      "args",
+      "package p\n\nfunc f() {\n\tx = append()\n}\n",
+    ],
+    [
+      "go",
+      "package p\n\nfunc f() {\n\tx = y\n}\n",
+      "targets",
+      "package p\n\nfunc f() {\n\t___ = y\n}\n",
+    ],
+    [
+      "go",
+      "package p\n\nfunc f() {\n\tx = a[0]\n}\n",
+      "index",
+      "package p\n\nfunc f() {\n\tx = a[___]\n}\n",
+    ],
+    [
+      "go",
+      "package p\n\nfunc f() {\n\tvar x int = 1\n}\n",
+      "names",
+      "package p\n\nfunc f() {\n\tvar ___ int = 1\n}\n",
+    ],
+    [
+      "go",
+      "package p\n\nfunc f() {\n\tconst n = 1\n}\n",
+      "names",
+      "package p\n\nfunc f() {\n\tconst ___ = 1\n}\n",
+    ],
+    [
+      "go",
+      "package p\n\nfunc f() {\n\tg((1))\n}\n",
+      "parts",
+      "package p\n\nfunc f() {\n\tg((___))\n}\n",
+    ],
+    ["javascript", 'import a from "b";', "source", 'import a from "";'],
+    [
+      "javascript",
+      'import * as a from "b";',
+      "alias",
+      'import * as ___ from "b";',
+    ],
+    ["javascript", "try {} catch (e) {}", "param", "try {} catch (___) {}"],
+    ["javascript", "export default a;", "items", "export default ___;"],
+    ["javascript", "export { a };", "items", "export { };"],
+    ["javascript", "f(x => 1);", "params", "f(() => 1);"],
+    ["javascript", "function f(a = 1, b) {}", "params", "function f() {}"],
+    ["javascript", "let [a = 1, b] = c;", "items", "let [] = c;"],
+    ["javascript", "let {a = 1} = c;", "value#2", "let {a = ___} = c;"],
+    ["javascript", "let {a: b} = c;", "value#2", "let {a} = c;"],
+    ["lua", "t = {1; 2, 3}", "fields", "t = {}"],
+    ["python", "def f():\n    return 1\n", "body#2", "def f():\n    ___\n"],
+    [
+      "python",
+      "if a:\n    b\nelse:\n    c\nd\n",
+      "body",
+      "if a:\n    ___\nelse:\n    c\nd\n",
+    ],
+    ["python", "a = 1 if b else 2", "parts", "a = ___"],
+    ["python", "a = [(x + 1) for x in b]", "parts", "a = [___]"],
+    ["python", "a[1:2]", "index", "a[___]"],
+    ["python", "def f():\n    yield 1\n", "value", "def f():\n    yield ___\n"],
+    [
+      "python",
+      "try:\n    a\nexcept B:\n    c\nd\n",
+      "rest",
+      "try:\n    a\nexcept: ___\nd\n",
+    ],
+    [
+      "python",
+      "class A:\n    @b\n    def c():\n        d\n",
+      "decorators",
+      "class A:\n    def c():\n        d\n",
     ],
   ];
   /** does the parser read `text` with no error? */

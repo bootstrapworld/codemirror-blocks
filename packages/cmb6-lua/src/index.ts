@@ -317,7 +317,7 @@ export const luaTable: BlockTable = {
       kind: "table",
       label: "table",
       describe: "table with ${fields.length|field|fields}",
-      slots: [list("fields", "*")],
+      slots: [{ ...list("fields", "*"), alsoBetween: ";" }],
     },
     NamedField: {
       kind: "field-value",

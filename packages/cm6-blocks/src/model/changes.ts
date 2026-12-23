@@ -277,6 +277,41 @@ export function createChanges(host: ChangesHost) {
     };
   }
   /**
+   * The range of all the blocks of a list, with the parentheses in it that are no blocks and are open to one side (`[(x + 1) for x in l]`), and
+   * without the line break that the last one ends with (a statement of a Python `def`)
+   */
+  function withParens(
+    from: number,
+    to: number,
+    owner: BNode
+  ): { from: number; to: number } {
+    const t = currentText();
+    to = from + t.slice(from, to).trimEnd().length;
+    let open = 0;
+    let missing = 0;
+    const code = t
+      .slice(from, to)
+      .replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, "");
+    for (const c of code)
+      if (c === "(") open++;
+      else if (c === ")" && open-- === 0) {
+        open = 0;
+        missing++;
+      }
+    for (; missing > 0; missing--) {
+      const at = t.slice(0, from).trimEnd().length - 1;
+      if (at <= owner.from || t[at] !== "(") break;
+      from = at;
+    }
+    for (; open > 0; open--) {
+      const at = to + /^\s*/.exec(t.slice(to))![0].length;
+      if (at >= owner.to || t[at] !== ")") break;
+      to = at + 1;
+    }
+    return { from, to };
+  }
+
+  /**
    * The lists that cannot be empty (`required`) and that all go with `going`: the blank is written where each was, and its blocks (`blanked`)
    * need no other removal
    */
@@ -288,15 +323,20 @@ export function createChanges(host: ChangesHost) {
     const blanked = new Set<BNode>();
     for (const slot of new Set(going.map((n) => slotOfN(n)!))) {
       const row = table.nodes[slot.owner.rowKey ?? ""];
-      if (!row?.slots?.find((q) => q.name === slot.name)?.required) continue;
+      const required = row?.slots?.find((q) => q.name === slot.name)?.required;
+      if (!required) continue;
       const items = slot.nodes.filter((k) => k.kind !== "comment");
-      if (!items.every((k) => going.includes(k))) continue;
+      if (!items.length || !items.every((k) => going.includes(k))) continue;
+      const { from, to } = withParens(
+        items[0].from,
+        items[items.length - 1].to,
+        slot.owner
+      );
+      const left =
+        required === true ? blankOf(slot) : required(currentText(), from, to);
+      if (left === false) continue;
       for (const n of items) blanked.add(n);
-      changes.push({
-        from: items[0].from,
-        to: items[items.length - 1].to,
-        insert: blankOf(slot),
-      });
+      changes.push({ from, to, insert: left });
     }
     return { changes, blanked };
   }

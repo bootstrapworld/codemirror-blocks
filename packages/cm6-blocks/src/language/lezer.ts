@@ -52,7 +52,14 @@ export interface BlockRow {
       string | string[];
     /** the sign (`before`) is written also where the list is empty (`extend t using x: end`): it stays when the list is emptied */ keepSign?: boolean;
     /** no comment can be written between this list's items (the attributes of a tag), so none is filed here */ noComments?: boolean;
-    /** a list that cannot be empty (a CSS rule's selectors): deleting all of it leaves the blank */ required?: boolean;
+    /**
+     * a list that cannot be empty (a CSS rule's selectors): deleting all of it leaves the blank. Where that depends on what is around it, a
+     * function of the text and the range of the blocks: what is left there, or `false` (`v => 1` leaves `() => 1`, and `(v) => 1` is right already)
+     */ required?:
+      boolean | ((text: string, from: number, to: number) => string | false);
+    /** the sign between places that each mean something else (the `;` of `for (a; b; c)`): it stays when the block of a place goes */ places?: string;
+    /** some of what is between its blocks is neither a block nor a separator (the `=` of `(a, b = 1)`): it goes when all of them go */ whole?: boolean;
+    /** signs that may be between two blocks of this list, beside the one that is written (Lua's `{ 1; 2 }`) */ alsoBetween?: string;
     /** the text left here when what has to be there is deleted, where the table's `blank` is not valid (an XML tag name) */ blank?: string;
   }[];
   leaf?: boolean; // a value: its source text is its value

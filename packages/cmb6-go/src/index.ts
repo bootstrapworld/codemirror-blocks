@@ -42,7 +42,7 @@ const ifRow: BlockRow = {
   keyword: "if",
   describe: "if[?init: ${init.describe}, then] ${test}[?else:, with an else]",
   slots: [
-    list("init", ["@before:;"]),
+    { ...list("init", ["@before:;"]), after: ";" },
     one("test", "*"),
     one("then", ["Block#0"]),
     { ...list("else", ["@after:else"]), before: " else ", first: afterElse() },
@@ -102,7 +102,7 @@ const spec = (kind: string, label: string, keyword?: string): BlockRow => ({
   keyword,
   describe: `${label} \${names}[?type:, a \${type}][?value:, set to \${value}]`,
   slots: [
-    list("names", ["DefName"]),
+    { ...list("names", ["DefName"]), required: true },
     list("type", [...typeTakes, "StructType", "InterfaceType"]),
     { ...list("value", "*"), before: " = " },
   ],
@@ -130,12 +130,16 @@ const signature = [
   { ...list("ret", ["Results", ...typeTakes]), before: " " },
 ];
 
-const jump = (keyword: string, label = keyword): BlockRow => ({
+const jump = (
+  keyword: string,
+  label = keyword,
+  required = false
+): BlockRow => ({
   kind: "jump",
   label,
   keyword,
   describe: `${label}[?label: \${label}]`,
-  slots: [{ ...list("label", "*"), first: afterSpace }],
+  slots: [{ ...list("label", "*"), first: afterSpace, required }],
 });
 
 const body = (
@@ -324,7 +328,12 @@ export const goTable: BlockTable = {
       kind: "type-set",
       label: "type set",
       describe: "one of ${types}",
-      slots: [list("types", [...typeTakes, "StructType", "InterfaceType"])],
+      slots: [
+        {
+          ...list("types", [...typeTakes, "StructType", "InterfaceType"]),
+          required: true,
+        },
+      ],
     },
 
     FunctionDecl: {
@@ -395,7 +404,7 @@ export const goTable: BlockTable = {
       label: "assignment",
       describe: "set ${targets} to ${value}",
       slots: [
-        list("targets", ["@before:="]),
+        { ...list("targets", ["@before:="]), required: true },
         { ...list("value", "*"), before: " = " },
       ],
     },
@@ -429,7 +438,7 @@ export const goTable: BlockTable = {
       label: "receive into new variables",
       describe: "new ${names}, received from ${value}",
       slots: [
-        list("names", ["DefName"]),
+        { ...list("names", ["DefName"]), after: ":=" },
         { ...one("value", "*"), before: " := " },
       ],
     },
@@ -469,7 +478,7 @@ export const goTable: BlockTable = {
       kind: "paren",
       label: "parentheses",
       describe: "${parts.spaced} in parentheses",
-      slots: [list("parts", "*")],
+      slots: [{ ...list("parts", "*"), required: true }],
     },
     SelectorExpr: {
       kind: "member",
@@ -481,7 +490,7 @@ export const goTable: BlockTable = {
       kind: "index",
       label: "index",
       describe: "${object} at ${index}",
-      slots: [one("object", ["#0"]), list("index", "*")],
+      slots: [one("object", ["#0"]), { ...list("index", "*"), required: true }],
     },
     SliceExpr: sliceRow([], "all of ${object}, as a slice"),
     SliceFrom: sliceRow(["low"], "slice of ${object} from ${low}"),
@@ -517,7 +526,7 @@ export const goTable: BlockTable = {
       label: "call, spreading the last argument",
       describe:
         "call to ${func} with ${args.length|argument|arguments}, the last spread",
-      slots: [one("func", ["#0"]), list("args", "*")],
+      slots: [one("func", ["#0"]), { ...list("args", "*"), after: "..." }],
     },
     ParameterizedExpr: {
       kind: "generic",
@@ -560,7 +569,7 @@ export const goTable: BlockTable = {
       label: "range with new variables",
       describe: "${names} in range of ${value}",
       slots: [
-        list("names", ["DefName"]),
+        { ...list("names", ["DefName"]), after: ":=" },
         { ...one("value", "*"), before: " := range " },
       ],
     },
@@ -580,7 +589,7 @@ export const goTable: BlockTable = {
       describe:
         "switch[?value: on ${value}][?init:, after ${init.describe}]: ${body.describe}",
       slots: [
-        list("init", ["@before:;"]),
+        { ...list("init", ["@before:;"]), after: ";" },
         list("value", "*"),
         one("body", ["SwitchBlock"]),
       ],
@@ -592,8 +601,8 @@ export const goTable: BlockTable = {
       describe:
         "switch on the type of ${value}[?name:, as ${name}]: ${body.describe}",
       slots: [
-        list("init", ["@before:;"]),
-        list("name", ["DefName"]),
+        { ...list("init", ["@before:;"]), after: ";" },
+        { ...list("name", ["DefName"]), after: ":=" },
         one("value", "*"),
         one("body", ["SwitchBlock"]),
       ],
@@ -612,7 +621,7 @@ export const goTable: BlockTable = {
       label: "case",
       keyword: "case",
       describe: "case ${values.describe}",
-      slots: [list("values", "*")],
+      slots: [{ ...list("values", "*"), required: true }],
     },
     DefaultCase: leaf("case", "default case"),
 
@@ -625,7 +634,7 @@ export const goTable: BlockTable = {
     },
     Break: jump("break"),
     Continue: jump("continue"),
-    Goto: jump("goto", "go to"),
+    Goto: jump("goto", "go to", true),
     FallthroughStatement: leaf("jump", "fall through"),
     GoStatement: keyworded("go", "go", "start a goroutine: ${value.describe}"),
     DeferStatement: keyworded("defer", "defer", "defer ${value.describe}"),
@@ -633,7 +642,10 @@ export const goTable: BlockTable = {
       kind: "labeled",
       label: "labeled statement",
       describe: "label ${label}[?statement:, ${statement.describe}]",
-      slots: [list("label", ["LabelName#0"]), list("statement", "*")],
+      slots: [
+        { ...list("label", ["LabelName#0"]), after: ":" },
+        list("statement", "*"),
+      ],
     },
   },
   // (`make` and `new` before a type are words of the grammar and not names: they are the called name all the same, as in `make(x)`)

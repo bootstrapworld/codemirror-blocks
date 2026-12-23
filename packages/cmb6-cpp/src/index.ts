@@ -109,7 +109,8 @@ const fn = (body: boolean, sign: "" | "&" | "*"): BlockRow => {
       "ExplicitFunctionSpecifier",
     ],
     slots: [
-      list("ret", typeTakes),
+      // (a function with a body and no type is a constructor; the others have to have one)
+      { ...list("ret", typeTakes), required: !body || !!sign },
       one("name", nameNodes),
       list("params", [
         "ParameterDeclaration",
@@ -188,7 +189,7 @@ const stream = (kind: string, label: string, word: string): BlockRow => ({
   kind,
   label,
   describe: `${word} \${stream}: \${items.length|value|values}`,
-  slots: [one("stream", ["#0"]), list("items", "*")],
+  slots: [one("stream", ["#0"]), { ...list("items", "*"), required: true }],
 });
 
 const member = (label: string, kind: string): BlockRow => ({
@@ -392,7 +393,7 @@ export const cppTable: BlockTable = {
       label: "typedef",
       keyword: "typedef",
       describe: "typedef ${type} as ${names}",
-      slots: [one("type", ["#0"]), list("names", "*")],
+      slots: [one("type", ["#0"]), { ...list("names", "*"), required: true }],
     },
     NamespaceDefinition: {
       kind: "namespace",
@@ -608,7 +609,10 @@ export const cppTable: BlockTable = {
       label: "for loop",
       keyword: "for",
       describe: "for loop[?parts: over ${parts.header}]: ${body.describe}",
-      slots: [list("parts", "*"), one("body", ["@after:)"])],
+      slots: [
+        { ...list("parts", "*"), places: ";" },
+        one("body", ["@after:)"]),
+      ],
     },
     ForRangeLoop: {
       kind: "for",
@@ -667,7 +671,11 @@ export const cppTable: BlockTable = {
       describe: "try, with ${catches.length|catch|catches}",
       slots: [
         one("body", ["CompoundStatement"]),
-        list("catches", ["CatchClause"]),
+        {
+          ...list("catches", ["CatchClause"]),
+          required: true,
+          blank: "catch (...) { }",
+        },
       ],
     },
     CatchClause: {
@@ -762,7 +770,7 @@ export const cppTable: BlockTable = {
       kind: "paren",
       label: "parentheses",
       describe: "${parts.spaced} in parentheses",
-      slots: [list("parts", "*")],
+      slots: [{ ...list("parts", "*"), required: true }],
     },
     CallExpression: {
       kind: "call",
@@ -776,7 +784,7 @@ export const cppTable: BlockTable = {
       kind: "index",
       label: "index",
       describe: "${object} at ${index}",
-      slots: [one("object", ["#0"]), list("index", "*")],
+      slots: [one("object", ["#0"]), { ...list("index", "*"), required: true }],
     },
     CastExpression: {
       kind: "cast",

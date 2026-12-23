@@ -12,6 +12,8 @@ import {
   lineSeparator,
   statementsCss,
   afterElse,
+  bareParameter,
+  DEFAULT_BLANK,
 } from "@bootstrapworld/cm6-blocks";
 import { asiChanges } from "./asi";
 const stmts = (kind: string, label: string): BlockRow => ({
@@ -107,7 +109,7 @@ export const javascriptTable: BlockTable = {
       modifiers: ["async"],
       slots: [
         one("name", ["#0"]),
-        list("params", ["ParamList"]),
+        { ...list("params", ["ParamList"]), whole: true },
         one("body", ["Block"]),
       ],
     },
@@ -156,7 +158,7 @@ export const javascriptTable: BlockTable = {
       describe: "for loop[?parts: over ${parts.header}]: ${body.describe}",
       keyword: "for",
       slots: [
-        list("parts", ["ForSpec"]),
+        { ...list("parts", ["ForSpec"]), places: ";" },
         { name: "body", kind: "one", take: "*" },
       ],
     },
@@ -182,7 +184,7 @@ export const javascriptTable: BlockTable = {
       modifiers: ["async", "static", "get", "set"],
       slots: [
         one("name", ["#0"]),
-        list("params", ["ParamList"]),
+        { ...list("params", ["ParamList"]), whole: true },
         one("body", ["Block"]),
       ],
     },
@@ -224,7 +226,11 @@ export const javascriptTable: BlockTable = {
         "arrow function with ${params.length|parameter|parameters}: ${body.describe}",
       modifiers: ["async"],
       slots: [
-        list("params", ["ParamList", "VariableDefinition"]),
+        {
+          ...list("params", ["ParamList", "VariableDefinition"]),
+          whole: true,
+          required: bareParameter("=>"),
+        },
         { name: "body", kind: "one", take: "*", before: " => " },
       ],
     },
@@ -237,7 +243,7 @@ export const javascriptTable: BlockTable = {
       modifiers: ["async"],
       slots: [
         list("name", ["@before:ParamList"]),
-        list("params", ["ParamList"]),
+        { ...list("params", ["ParamList"]), whole: true },
         one("body", ["Block"]),
       ],
     },
@@ -269,7 +275,7 @@ export const javascriptTable: BlockTable = {
       kind: "sequence",
       label: "sequence",
       describe: "sequence of ${items.length|expression|expressions}",
-      slots: [list("items", "*")],
+      slots: [{ ...list("items", "*"), required: true }],
     },
     ObjectPattern: {
       kind: "pattern",
@@ -281,13 +287,22 @@ export const javascriptTable: BlockTable = {
       kind: "pattern",
       label: "array pattern",
       describe: "array pattern: ${items.and}",
-      slots: [list("items", "*")],
+      slots: [{ ...list("items", "*"), whole: true }],
     },
     PatternProperty: {
       kind: "property",
       label: "pattern property",
       describe: "${key}[?value:: ${value}]",
-      slots: [one("key", ["#0"]), { ...list("value", ["#1"]), before: ": " }],
+      slots: [
+        one("key", ["#0"]),
+        {
+          ...list("value", ["#1"]),
+          before: ": ",
+          // (`{ a: b }` leaves `{ a }`, and the value of `{ a = b }` has to be there)
+          required: (text, from) =>
+            text.slice(0, from).trimEnd().endsWith("=") && DEFAULT_BLANK,
+        },
+      ],
     },
     TryStatement: {
       kind: "try",
@@ -302,7 +317,10 @@ export const javascriptTable: BlockTable = {
       label: "catch",
       describe: "catch[?param: ${param}]: ${body.describe}",
       keyword: "catch",
-      slots: [list("param", ["VariableDefinition"]), one("body", ["Block"])],
+      slots: [
+        { ...list("param", ["VariableDefinition"]), required: true },
+        one("body", ["Block"]),
+      ],
     },
     FinallyClause: {
       kind: "finally",
@@ -380,7 +398,7 @@ export const javascriptTable: BlockTable = {
       label: "yield all",
       describe: "yield all of ${value}",
       keyword: "yield*",
-      slots: [{ ...list("value", ["#1"]) }],
+      slots: [{ ...list("value", ["#1"]), required: true }],
     },
     // (a generator's `*` is part of its keyword, not its name)
     GeneratorDeclaration: {
@@ -392,7 +410,7 @@ export const javascriptTable: BlockTable = {
       modifiers: ["async"],
       slots: [
         one("name", ["VariableDefinition"]),
-        list("params", ["ParamList"]),
+        { ...list("params", ["ParamList"]), whole: true },
         one("body", ["Block"]),
       ],
     },
@@ -405,7 +423,7 @@ export const javascriptTable: BlockTable = {
       modifiers: ["async"],
       slots: [
         list("name", ["VariableDefinition"]),
-        list("params", ["ParamList"]),
+        { ...list("params", ["ParamList"]), whole: true },
         one("body", ["Block"]),
       ],
     },
@@ -417,7 +435,7 @@ export const javascriptTable: BlockTable = {
       modifiers: ["async", "static", "Star"],
       slots: [
         one("name", ["#1"]),
-        list("params", ["ParamList"]),
+        { ...list("params", ["ParamList"]), whole: true },
         one("body", ["Block"]),
       ],
     },
@@ -432,14 +450,14 @@ export const javascriptTable: BlockTable = {
       label: "export",
       describe: "export ${items.describe}",
       keyword: "export",
-      slots: [list("items", "*")],
+      slots: [{ ...list("items", "*"), required: true, blank: "{ }" }],
     },
     ExportDefault: {
       kind: "export",
       label: "default export",
       describe: "default export of ${items.describe}",
       keyword: "export default",
-      slots: [list("items", "*")],
+      slots: [{ ...list("items", "*"), required: true }],
     },
     ExportFrom: {
       kind: "export",
@@ -458,10 +476,20 @@ export const javascriptTable: BlockTable = {
       keyword: "import",
       slots: [
         list("names", ["@before:ImportGroup"]),
-        list("star", ["Star"]),
-        { ...list("alias", ["@after:as"]), before: "as", first: false },
+        { ...list("star", ["Star"]), required: true, blank: "*" },
+        {
+          ...list("alias", ["@after:as"]),
+          before: "as",
+          first: false,
+          required: true,
+        },
         list("group", ["ImportGroup"]),
-        { ...list("source", ["String"]), before: "from" },
+        {
+          ...list("source", ["String"]),
+          before: "from",
+          required: true,
+          blank: '""',
+        },
       ],
     },
     ImportBare: {

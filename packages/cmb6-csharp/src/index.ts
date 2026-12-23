@@ -16,6 +16,8 @@ import {
   afterSign,
   afterWord,
   between,
+  arraySizes,
+  bareParameter,
 } from "@bootstrapworld/cm6-blocks";
 import { emptyChange } from "./empty";
 
@@ -230,7 +232,7 @@ export const csharpTable: BlockTable = {
       describe: "namespace ${name}[?body:: ${body.describe}]",
       slots: [
         one("name", ["Identifier", "ScopedIdentifier"]),
-        list("body", ["NamespaceBody"]),
+        { ...list("body", ["NamespaceBody"]), required: true, blank: "{ }" },
       ],
     },
     NamespaceBody: stmts(
@@ -418,7 +420,10 @@ export const csharpTable: BlockTable = {
       "for loop",
       "for",
       "for loop[?parts: over ${parts.header}]: ${body.describe}",
-      [list("parts", ["ForSpec"]), { ...one("body", []), take: "*" }]
+      [
+        { ...list("parts", ["ForSpec"]), places: ";" },
+        { ...one("body", []), take: "*" },
+      ]
     ),
     ForEachStatement: worded(
       "for",
@@ -648,7 +653,7 @@ export const csharpTable: BlockTable = {
       kind: "paren",
       label: "parentheses",
       describe: "${parts.spaced} in parentheses",
-      slots: [list("parts", "*")],
+      slots: [{ ...list("parts", "*"), required: true }],
     },
     LambdaExpression: {
       kind: "lambda",
@@ -657,7 +662,10 @@ export const csharpTable: BlockTable = {
       describe:
         "lambda with ${params.length|parameter|parameters}: ${body.describe}",
       slots: [
-        list("params", ["FormalParameter", "Definition"]),
+        {
+          ...list("params", ["FormalParameter", "Definition"]),
+          required: bareParameter("=>"),
+        },
         { ...one("body", []), take: "*", before: " => " },
       ],
     },
@@ -706,7 +714,12 @@ export const csharpTable: BlockTable = {
       [
         list("type", typeTakes),
         list("args", ["ArgumentList"]),
-        list("init", ["ArrayInitializer"]),
+        {
+          ...list("init", ["ArrayInitializer"]),
+          // (`new P { X = 1 }`: with no arguments there has to be one)
+          required: (text, from) =>
+            !text.slice(0, from).trimEnd().endsWith(")") && "{ }",
+        },
       ]
     ),
     ArrayCreationExpression: worded(
@@ -715,9 +728,9 @@ export const csharpTable: BlockTable = {
       "new",
       "new array[?type: of ${type}][?dims:, ${dims.describe}][?init:, ${init.describe}]",
       [
-        list("type", typeTakes),
-        list("dims", ["Dimension"]),
-        list("init", ["ArrayInitializer"]),
+        { ...list("type", typeTakes), required: true },
+        { ...list("dims", ["Dimension"]), required: arraySizes },
+        { ...list("init", ["ArrayInitializer"]), required: true, blank: "{ }" },
       ]
     ),
     Dimension: {
