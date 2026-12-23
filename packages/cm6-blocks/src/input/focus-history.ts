@@ -1,6 +1,7 @@
 import { invertedEffects } from "@codemirror/commands";
 import { StateEffect, type Transaction } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
+import { focusedElement } from "../draw/focus";
 import type { Renderer } from "../draw/render";
 import type { createPlaces, PathStep } from "../editor/places";
 
@@ -41,7 +42,7 @@ export function createFocusHistory(host: FocusHistoryHost) {
   function focusedPath(): PathStep[] | null {
     const view = host.view();
     if (!view) return null;
-    const active = view.dom.ownerDocument.activeElement;
+    const active = focusedElement(view.dom);
     const node =
       active && view.contentDOM.contains(active)
         ? renderer.nodeOf(active)
@@ -102,7 +103,7 @@ export function createFocusHistory(host: FocusHistoryHost) {
     const target = found && nearestDrawn(found);
     if (!target || target.kind === "program") return false;
     const el = renderer.element(target);
-    if (view.dom.ownerDocument.activeElement !== el) {
+    if (focusedElement(view.dom) !== el) {
       host.restored();
       el.focus();
     }

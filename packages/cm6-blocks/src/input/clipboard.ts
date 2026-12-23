@@ -1,4 +1,5 @@
 import type { EditorInternals } from "../editor/internals";
+import { focusedElement, treesOf } from "../draw/focus";
 import type { SoundEvent } from "../feedback/sound";
 import type { BNode } from "../model/types";
 import { refuseWhenDamaged } from "./edit-guard";
@@ -28,7 +29,7 @@ export function createClipboard(host: ClipboardHost) {
   const { ed, beep } = host;
   const { view, renderer } = ed;
   const dom = view.dom;
-  const doc = dom.ownerDocument;
+  const { trees } = treesOf(dom);
   let pasteBefore = false;
   let clip = "";
   let clipItems: string[] = [];
@@ -160,7 +161,8 @@ export function createClipboard(host: ClipboardHost) {
   // keyboard focus: the copy is the editor's when the focus is in a block, as a copy of a selection that starts in the editor's own lines)
   const onOutsideEv = (e: Event) => {
     const t = e.target as Node | null;
-    const a = dom.ownerDocument.activeElement;
+    if (treesOf(dom).hosts.includes(t as Element)) return; // (it is in a tree further in, which hears it too)
+    const a = focusedElement(dom);
     if (!t || dom.contains(t) || !a || !dom.contains(a)) return;
     if (a.closest(".blocks-edit") || (t as Element).closest?.(".cm-editor"))
       return; // (a box of ours, or the copy of another editor)
@@ -184,15 +186,19 @@ export function createClipboard(host: ClipboardHost) {
     attach(): void {
       dom.addEventListener("copy", onCopyEv, true);
       dom.addEventListener("cut", onCutEv, true);
-      doc.addEventListener("copy", onOutsideEv, true);
-      doc.addEventListener("cut", onOutsideEv, true);
+      for (const t of trees) {
+        t.addEventListener("copy", onOutsideEv, true);
+        t.addEventListener("cut", onOutsideEv, true);
+      }
       dom.addEventListener("paste", onPasteEv, true);
     },
     detach(): void {
       dom.removeEventListener("copy", onCopyEv, true);
       dom.removeEventListener("cut", onCutEv, true);
-      doc.removeEventListener("copy", onOutsideEv, true);
-      doc.removeEventListener("cut", onOutsideEv, true);
+      for (const t of trees) {
+        t.removeEventListener("copy", onOutsideEv, true);
+        t.removeEventListener("cut", onOutsideEv, true);
+      }
       dom.removeEventListener("paste", onPasteEv, true);
     },
   };

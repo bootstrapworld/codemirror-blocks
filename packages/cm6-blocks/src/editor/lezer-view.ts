@@ -40,6 +40,7 @@ import type { SyntaxNode } from "@lezer/common";
 import { walk } from "../model/doc";
 import { aliveIds, idStateFields, setSelection } from "./id-state";
 import { createCommentPopup } from "../draw/comment-popup";
+import { focusedElement } from "../draw/focus";
 import { foldSync } from "./fold-sync";
 import { createPlaces } from "./places";
 import {
@@ -852,7 +853,7 @@ export function createBlockEditor(
     view.dispatch({ effects: historyComp.reconfigure(history()) });
   }
   const focusedBlock = (): BNode | null => {
-    const active = view.dom.ownerDocument.activeElement;
+    const active = focusedElement(view.dom);
     if (!active || !view.contentDOM.contains(active)) return null;
     return renderer.nodeOf(active);
   };
@@ -868,9 +869,7 @@ export function createBlockEditor(
     }
     // (what must survive the switch: the block that has the focus, where the text is scrolled to)
     const had = focusedBlock();
-    const inEditor = view.contentDOM.contains(
-      view.contentDOM.ownerDocument.activeElement
-    );
+    const inEditor = view.contentDOM.contains(focusedElement(view.dom));
     const editedAsText = !on
       ? false
       : !!view.state.field(modeField).entryDoc &&
@@ -1146,7 +1145,7 @@ export function createBlockEditor(
         null;
       if (n) ed.focusDrawn(n);
       // (a block that is not drawn cannot take the focus: the text takes it, so that the keys go somewhere)
-      if (!view.contentDOM.contains(view.root.activeElement)) view.focus();
+      if (!view.contentDOM.contains(focusedElement(view.dom))) view.focus();
     },
     removeNode(node) {
       ed.removeNodes([node]);
@@ -2011,14 +2010,14 @@ export function createBlockEditor(
   function focusWhole(): void {
     if (isBlockMode()) ed.focusEditor();
     // (no block to take it, or the one that had it is scrolled away: the editor still gets the focus)
-    if (!isBlockMode() || !view.dom.contains(document.activeElement))
+    if (!isBlockMode() || !view.dom.contains(focusedElement(view.dom)))
       view.focus();
   }
   function hasFocusWhole(): boolean {
     return (
       view.hasFocus ||
       (view.dom.ownerDocument.hasFocus() &&
-        view.dom.contains(view.dom.ownerDocument.activeElement))
+        view.dom.contains(focusedElement(view.dom)))
     );
   }
   // (one warning for each member, for the developer of the page; `ed.view` is CodeMirror's own and says nothing)

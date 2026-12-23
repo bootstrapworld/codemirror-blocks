@@ -1,5 +1,6 @@
 import type { Transaction } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
+import { focusedElement } from "../draw/focus";
 import type { Renderer } from "../draw/render";
 import type { createPlaces, Step } from "../editor/places";
 import type { BNode } from "../model/types";
@@ -59,7 +60,7 @@ export function createEditSnapshots(host: EditSnapshotHost) {
   function take(): Snap | null {
     const view = host.view();
     if (!view) return null;
-    const active = view.dom.ownerDocument.activeElement;
+    const active = focusedElement(view.dom);
     const node =
       active && view.contentDOM.contains(active)
         ? renderer.nodeOf(active)
@@ -134,7 +135,7 @@ export function createEditSnapshots(host: EditSnapshotHost) {
     )
       return;
     const doc_ = view.dom.ownerDocument;
-    const active = doc_.activeElement;
+    const active = focusedElement(view.dom);
     if (active && active !== doc_.body && view.dom.contains(active)) return;
     if (active && active !== doc_.body && active !== doc_.documentElement)
       return; // (the focus went somewhere on purpose)
@@ -145,7 +146,7 @@ export function createEditSnapshots(host: EditSnapshotHost) {
   function restoreFocus(s: Snap | null, trs: readonly Transaction[]): void {
     const view = host.view();
     if (!s || !view || gone() || host.holdFocus()) return;
-    const active = view.dom.ownerDocument.activeElement;
+    const active = focusedElement(view.dom);
     if (active && view.contentDOM.contains(active) && renderer.nodeOf(active))
       return;
     if (s.id === null) {

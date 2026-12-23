@@ -20,6 +20,7 @@ import {
   type OutlineSource,
 } from "./morph";
 import type { BNode } from "../model/types";
+import { focusedElement, innermostFocused } from "../draw/focus";
 import { modalOpen, trapTab } from "./modal";
 import type { Mode } from "../editor/mode-state";
 
@@ -48,7 +49,7 @@ export function openModeError(
   { t, lang }: UiWords
 ): { close(): void } {
   const doc = host.ownerDocument;
-  const before = doc.activeElement as HTMLElement | null;
+  const before = innermostFocused(host) as HTMLElement | null;
   const box = doc.createElement("div");
   box.className = "blocks-help blocks-mode-error";
   box.setAttribute("role", "dialog");
@@ -317,7 +318,7 @@ export function mountModeToggle(
   const onClick = (): void => {
     // (Safari does not focus a button that is clicked, and the press took the focus from the editor: it is on the page body then. Chrome
     // puts it on the button; so does this, so that the keyboard goes on from the toolbar and is never lost on the page)
-    const a = doc.activeElement;
+    const a = focusedElement(root);
     if (!a || a === doc.body || a === doc.documentElement) button.focus();
     // (a press while the toolbar is still opening makes the switch that is on its way, at once, and that is all it does)
     if (morphing() && endMorph()) return;
