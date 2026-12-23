@@ -33,6 +33,7 @@ import { createClipboard } from "./clipboard";
 import { createEditBoxes } from "./edit-boxes";
 import { createStructureSelection } from "./structure-selection";
 import { createDrag } from "./drag";
+import { createPress } from "./press";
 import { rootOf } from "../model/node";
 import { drawable, kids } from "../model/doc";
 import type { BNode } from "../model/types";
@@ -615,11 +616,19 @@ export function attachInteraction(ed: EditorInternals): {
   });
   const { beginTemplateDrag } = dragging;
 
+  const press = createPress({
+    ed,
+    boxOpen: () => boxes.isOpen(),
+    clickedOutside: (e) => {
+      if (!dragging.swallowsClick()) onClick(e);
+    },
+  });
+
   function onClick(e: MouseEvent): void {
-    const t0 = e.target as Element;
+    const t0 = press.targetOf(e);
     const touch0 = (e as PointerEvent).pointerType === "touch";
     if (dragging.swallowsClick() || t0.closest?.(".blocks-edit"))
-      return clicked(e);
+      return clicked(e, t0);
     const g = renderer.gapOf(t0);
     ed.act(
       g ? "gapClick" : "click",
@@ -627,18 +636,17 @@ export function attachInteraction(ed: EditorInternals): {
       g
         ? { slot: g.slot.name, index: g.index, touch: touch0 }
         : { touch: touch0, shift: e.shiftKey, detail: e.detail },
-      () => clicked(e),
+      () => clicked(e, t0),
       () => !g && !renderer.nodeOf(t0)
     );
   }
-  function clicked(e: MouseEvent): void {
+  function clicked(e: MouseEvent, t: Element): void {
     if (dragging.swallowsClick()) {
       dragging.clearSwallow();
       e.preventDefault();
       e.stopPropagation();
       return;
     }
-    const t = e.target as Element;
     if (t.closest?.(".blocks-edit")) return;
     const gap = renderer.gapOf(t);
     if (gap && gap.slot.pieces) return; // (the gaps of a template string hold its text)
@@ -699,6 +707,7 @@ export function attachInteraction(ed: EditorInternals): {
   dom.addEventListener("click", onClick, true);
   clipboard.attach();
   dragging.attach();
+  press.attach();
   return {
     edit: editLeaf,
     beginTemplateDrag,
@@ -713,6 +722,7 @@ export function attachInteraction(ed: EditorInternals): {
       dom.removeEventListener("dblclick", onDblClick, true);
       clipboard.detach();
       dragging.detach();
+      press.detach();
     },
   };
 }

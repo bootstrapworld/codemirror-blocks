@@ -338,6 +338,97 @@ const STEPS: Record<
         expect(await e.run(BOXES)).toBe(0);
       },
     },
+  "a click goes to what was pressed when the box it closes moves the lines": {
+    async steps(e) {
+      // (`(a (b (c d)))` is several lines high, so all that is below it moves down when it is written)
+      const DEEP = "(a (b (c d)))";
+      const write = async (text = DEEP) => {
+        await e.run(
+          `void t.ed.view.dispatch({ changes: { from: 0, to: t.text().length, insert: ${JSON.stringify(PROGRAM)} } })`
+        );
+        await e.click("y");
+        await e.type(text);
+      };
+      /** where the middle of an element is; the press there must find it moved */
+      const moved = async (at: string, delay?: number) => {
+        const [x, y] = await e.run(at);
+        await e.press(x, y, delay);
+        expect((await e.run(at))[1]).not.toBe(y);
+      };
+      const after = `(f x ${DEEP}) | (g 1 2) | (h 3)`;
+      for (const delay of [0, 120]) {
+        await write();
+        await moved(`t.middle(t.ed.renderer.element(t.find("1")))`, delay);
+        await e.expect(after, "box: 1");
+        await e.keys("Escape");
+        await write();
+        await moved(`t.point("(g 1 2)")`, delay);
+        await e.expect(after, "(g 1 2)");
+        expect(await e.run(BOXES)).toBe(0);
+        await write();
+        await moved(`t.middle(${GAP})`, delay);
+        await e.expect(after, "box: ");
+        await e.type("0");
+        await e.keys("Enter");
+        await e.expect(`(f x ${DEEP}) | (g 0 1 2) | (h 3)`, "0");
+      }
+    },
+  },
+  "a click goes to the gap that was pressed when the box writes in the same list":
+    {
+      async steps(e) {
+        const gap = (i: number) =>
+          `t.middle(t.ed.renderer.element(t.find("(g 1 2)")).querySelectorAll(".blocks-gap")[${i}])`;
+        const press = async (at: string) => {
+          const [x, y] = await e.run(at);
+          await e.press(x, y);
+        };
+        await press(gap(0));
+        await e.type("(a (b c))");
+        // (the last gap of the list: its index goes from 2 to 3)
+        await press(gap(2));
+        await e.expect("(f x y) | (g (a (b c)) 1 2) | (h 3)", "box: ");
+        await e.type("9");
+        await e.keys("Enter");
+        await e.expect("(f x y) | (g (a (b c)) 1 2 9) | (h 3)", "9");
+        // (the one gap of an empty list)
+        await e.run(
+          `void t.ed.view.dispatch({ changes: { from: 0, to: t.text().length, insert: "(f x y)\\n(h)\\n" } })`
+        );
+        await e.click("y");
+        await e.type("(a (b (c d)))");
+        await press(
+          `t.middle(t.ed.renderer.element(t.find("(h)")).querySelector(".blocks-gap"))`
+        );
+        await e.expect("(f x (a (b (c d)))) | (h)", "box: ");
+        await e.type("7");
+        await e.keys("Enter");
+        await e.expect("(f x (a (b (c d)))) | (h 7)", "7");
+      },
+    },
+  "a click goes to what was pressed when the editor shrinks away from the pointer":
+    {
+      program: "(f x (a (b (c (d e)))))\n(h 3)\n",
+      async steps(e) {
+        await e.run(
+          `void (t.ed.view.dom.style.height = "auto", t.ed.view.dom.parentElement.style.height = "auto")`
+        );
+        await e.focus("(a (b (c (d e))))");
+        await e.keys("ControlOrMeta+Enter");
+        await e.keys("ControlOrMeta+a");
+        await e.type("z");
+        // (a box of many lines, for a text of one)
+        await e.keys(...Array<string>(9).fill("Shift+Enter"));
+        const [x, y] = await e.run(
+          `t.middle(t.ed.renderer.element(t.find("3")))`
+        );
+        await e.press(x, y);
+        expect(
+          await e.run(`t.ed.view.dom.getBoundingClientRect().bottom`)
+        ).toBeLessThan(y);
+        await e.expect("(f x z) | (h 3)", "box: 3");
+      },
+    },
   "a refused box keeps its text after taps": {
     touch: true,
     async steps(e) {
