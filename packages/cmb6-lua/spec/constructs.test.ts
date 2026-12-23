@@ -67,7 +67,7 @@ test.each([
     "t[ [[k]] ] = [==[ a ]] b ]==]",
     "assign(index(t | [[k]]) | [==[ a ]] b ]==])",
   ],
-  ["x = --[=[ c ]=] 1 -- d", "assign(x --[=[ c ]=] | 1) ; -- d"],
+  ["x = --[=[ c ]=] 1 -- d", "assign(x | --[=[ c ]=] 1) ; -- d"],
   [
     "local type = type(x) continue = 1",
     "declare(type | call(type | x)) ; assign(continue | 1)",

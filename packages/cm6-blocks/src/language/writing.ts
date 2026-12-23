@@ -146,13 +146,17 @@ export function insertChange(
       to: at,
       insert: snippet + "\n" + (own.trim() ? "" : own),
     };
-  // (only comments in the list: there is nothing to separate)
-  const only =
-    sep.includes(",") &&
-    !table.trailingComma &&
-    ns.every((n) => n.kind === "comment");
-  return { from: at, to: at, insert: snippet + (only ? " " : sep) };
+  const alone = sep.includes(",") && needsNoComma(table, slot);
+  return { from: at, to: at, insert: snippet + (alone ? " " : sep) };
 }
+
+/**
+ * Are there only comments in the list, so that a block written before them has nothing to separate? (Where a list may end in a comma it gets one
+ * all the same, but not a list with a sign: it has no brackets, and cannot end in a comma.)
+ */
+const needsNoComma = (table: BlockTable, slot: Slot): boolean =>
+  (!table.trailingComma || !!slot.glue) &&
+  slot.nodes.every((n) => n.kind === "comment");
 
 /** is `node` the sign of `slot` that needs no separator beside it? */
 function isTight(text: string, slot: Slot, node: BNode): boolean {
@@ -633,38 +637,57 @@ function endOfSign(
   return sign ? at + sign.length : pos;
 }
 
-/** the sign `glue` of a run, where a comment is between the two (`let x = 1, // one`, and `y = 2` on the next line): it follows the part before */
+/**
+ * the sign `glue` of a run, where a comment is between the two (`let x = 1, // one`, and `y = 2` on the next line; `-> /* c *\/ int`), with the
+ * blank space before it
+ */
 function signBeforeComment(
-  { first, others }: Run,
+  { slot, first, others }: Run,
   text: string,
   table: BlockTable,
   glue: string
 ): TextChange | null {
-  const before = others.filter(
-    (n) => n.kind !== "comment" && n.to <= first.from
+  const from = others.reduce(
+    (at, n) => (n.to <= first.from ? Math.max(at, n.to) : at),
+    slot.owner.from
   );
-  if (!before.length) return null;
-  const from = Math.max(...before.map((n) => n.to));
   const gap = text.slice(from, first.from);
-  const end = gap.search(/\S/) + glue.length;
-  return gap.trimStart().startsWith(glue) && onlyComments(table, gap.slice(end))
-    ? { from, to: from + end, insert: "" }
-    : null;
+  const isSign = (at: number): boolean =>
+    gap.slice(at, at + glue.length).toUpperCase() === glue.toUpperCase() &&
+    !(/^\w/.test(glue) && /\w/.test(gap.charAt(at - 1))) &&
+    onlyComments(table, gap.slice(at + glue.length));
+  let at = 0;
+  while (at < gap.length && !isSign(at)) at++;
+  if (at === gap.length) return null;
+  // (what is before the sign may be a line comment: its line ends there)
+  const before = gap.slice(0, at).trimEnd();
+  const line = before.slice(before.lastIndexOf("\n") + 1);
+  const start =
+    table.lineComment && line.includes(table.lineComment) ? at : before.length;
+  return { from: from + start, to: from + at + glue.length, insert: "" };
 }
 
-/** the sign of a list whose blocks all go while a comment between two of them stays (`let a, b /* c *\/, d`): no run is the whole list */
-function signLeft(
+/** the signs of a list whose blocks all go while a comment stays (`let a, b /* c *\/, d`, `x = /* c *\/ 1`): no run is the whole list */
+function signsLeft(
   runs: Run[],
   go: Set<BNode>,
   text: string,
   table: BlockTable
 ): TextChange[] {
   const { slot } = runs[0];
+  const row = rowOf(slot, table);
   const only = slot.nodes.filter((n) => !go.has(n));
-  if (!slot.glue || !only.length || rowOf(slot, table)?.keepSign) return [];
-  if (only.some((n) => n.kind !== "comment")) return [];
-  const sign = signBeforeComment(runs[0], text, table, slot.glue);
-  return sign ? [sign] : [];
+  if (!only.length || only.some((n) => n.kind !== "comment")) return [];
+  const sign =
+    slot.glue && !row?.keepSign
+      ? signBeforeComment(runs[0], text, table, slot.glue)
+      : null;
+  const { to } = slot.nodes[slot.nodes.length - 1];
+  const end = endOfSign(text, to, row?.after);
+  return [
+    ...(sign ? [sign] : []),
+    ...(end > to ? [{ from: to, to: end, insert: "" }] : []),
+  ];
 }
 
 /** what the table says of `slot` */
@@ -704,11 +727,13 @@ function removeRun(run: Run, text: string, table: BlockTable): TextChange[] {
  * run that is the whole list goes with the blanks before it on its line (`(h 4)` minus `4`: `(h)`), or with the sign it is written with
  * (`def f() -> int:` minus `int`: `def f():`). Comments that stay are not in the way: a comma before or after them that has nothing to separate
  * any more goes, and what follows a line comment stays on a line below it. A comment that goes leaves the comma after it to the block before.
+ * `refilled`: a list that blocks are written into at the same time (a move inside it): it keeps its signs.
  */
 export function removeChanges(
   nodes: BNode[],
   text: string,
-  table: BlockTable
+  table: BlockTable,
+  refilled?: Slot
 ): TextChange[] {
   const roots = nodes.filter((n) => !n.slot);
   const listed = new Set(nodes.filter((n) => !!n.slot));
@@ -719,7 +744,7 @@ export function removeChanges(
       const runs = runsOf(slot, listed, text, table);
       const changes = [
         ...runs.flatMap((run) => removeRun(run, text, table)),
-        ...signLeft(runs, listed, text, table),
+        ...(slot === refilled ? [] : signsLeft(runs, listed, text, table)),
       ];
       const taken = (at: number): boolean =>
         changes.some((c) => c.from <= at && at < c.to);

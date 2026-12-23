@@ -55,6 +55,10 @@ export const PROGRAMS: [lang: string, source: string, sign?: string][] = [
   ["lua", "f(a --[[ 1 ]], b, -- 2\n c)"],
   ["pyret", "f(a #| 1 |#, b, #| 2 |# c)"],
   ["css", "a { font: a /* 1 */, b, /* 2 */ c; }"],
+  // (after the sign of the list)
+  ["go", "func f() { var x, y = /* 1 */ a, b }", "="],
+  ["lua", "local x, y = --[[ 1 ]] a, b", "="],
+  ["lua", "local x, y = --[[ 1 ]] a, --[[ 2 ]] b", "="],
 ];
 
 export const listOf = (ed: Editor): Slot =>

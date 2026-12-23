@@ -151,12 +151,17 @@ export function createMovePlanner(host: MoveHost) {
     return { node, text: own.replace(/\s+$/, ""), isComment, literal };
   }
 
-  /** the changes that take the nodes out of where they are: a blank is left where a block has to be */
-  function takeOut(nodes: BNode[]): TextChange[] {
+  /**
+   * the changes that take the nodes out of where they are: a blank is left where a block has to be, but not in the list `refilled`, which they
+   * are moved in
+   */
+  function takeOut(nodes: BNode[], refilled?: Slot): TextChange[] {
     const inList = (n: BNode): boolean =>
       slotOf(n)!.kind !== "one" && !slotOf(n)!.pieces;
     const listed = nodes.filter(inList);
-    const emptied = edits.emptiedLists(listed);
+    const emptied = edits.emptiedLists(
+      listed.filter((n) => slotOf(n) !== refilled)
+    );
     return edits.mergeChanges([
       ...nodes
         .filter((n) => !inList(n) && n.kind !== "blank")
@@ -165,7 +170,8 @@ export function createMovePlanner(host: MoveHost) {
       ...removeChanges(
         listed.filter((n) => !emptied.blanked.has(n)),
         host.text(),
-        table
+        table,
+        refilled
       ),
     ]);
   }
@@ -249,7 +255,8 @@ export function createMovePlanner(host: MoveHost) {
     if (kept && (!own || goes(kept) || after.length)) return undefined;
     const end = goes(items[items.length - 1]) ? "," : "";
     if (after.length)
-      return table.trailingComma
+      // (a list with a sign has no brackets: no comma can end it, as in Go's `x, y = a, b`)
+      return table.trailingComma && !list.glue
         ? undefined
         : { from: after[0].from, to: after[0].from, insert: `${text}${end} ` };
     // (after the comments that stay, and after the comma of the block before them)
@@ -465,7 +472,7 @@ export function createMovePlanner(host: MoveHost) {
     const moving = withComments(asked, target);
     if (areThere(moving, target)) return null;
     const pieces = moving.map(pieceOf);
-    const taken = takeOut(moving);
+    const taken = takeOut(moving, "slot" in target ? target.slot : undefined);
     const gone = closeLine ? taken.map(withItsLine) : taken;
     /** the text written at `to`, with the change that does it and all the changes in order; null: it would be in text that goes */
     const writeAt = (

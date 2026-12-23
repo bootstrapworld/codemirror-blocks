@@ -388,6 +388,13 @@ interface Cand {
   members?: Cand[];
 }
 
+/** does `text` end in the sign or word `sign` of a list, blanks aside (in any case, as SQL's words)? */
+function endsInSign(text: string, sign: string): boolean {
+  const words = sign.split(/\s+/).map((w) => w.replace(/\W/g, "\\$&"));
+  const edge = /^\w/.test(sign) ? "\\b" : "";
+  return new RegExp(`${edge}${words.join("\\s+")}\\s*$`, "i").test(text);
+}
+
 /** a block of `row` with nothing in its slots yet */
 function blockOf(row: BlockRow, extra: Partial<BNode>): BNode {
   const slots = row.slots ?? [];
@@ -1098,13 +1105,38 @@ export function lezerLanguage(
     return b;
   }
 
-  /** the list of `b` that a comment at [from, to] is in or nearest to; null: no list takes it (one with a sign only between its blocks) */
+  /** the list of `b` whose first block a comment at [from, to] is before, with the list's sign right before the comment (`x = /* c *\/ 1`) */
+  function listOfSign(
+    b: BNode,
+    row: BlockRow,
+    from: number,
+    to: number,
+    before: string
+  ): Slot | null {
+    const next = b.slots
+      .filter((s) => s.nodes.length && s.nodes[0].from >= to)
+      .sort((x, y) => x.nodes[0].from - y.nodes[0].from)[0];
+    if (next?.kind !== "list" || !next.glue) return null;
+    if (b.slots.some((s) => s.nodes.some((k) => k.from < to && k.to > from)))
+      return null;
+    if (row.slots?.some((q) => q.name === next.name && q.noComments))
+      return null;
+    return endsInSign(before, next.glue) ? next : null;
+  }
+
+  /**
+   * the list of `b` that a comment at [from, to] is in or nearest to; null: no list takes it (one with a sign only between its blocks, and
+   * between the sign and the first of them). `before`: the text of the block up to the comment
+   */
   function listForComment(
     b: BNode,
     row: BlockRow,
     from: number,
-    to: number
+    to: number,
+    before: string
   ): Slot | null {
+    const signed = listOfSign(b, row, from, to, before);
+    if (signed) return signed;
     let nearest: Slot | null = null;
     let best = Infinity;
     for (const s of b.slots) {
@@ -1138,7 +1170,8 @@ export function lezerLanguage(
     offset: number
   ): void {
     const { from, to } = cd.node;
-    const list = listForComment(b, row, from + offset, to + offset);
+    const before = text.slice(b.from - offset, from);
+    const list = listForComment(b, row, from + offset, to + offset, before);
     if (!list) return;
     const child = adopt(b, list, childOf(cd, text, offset));
     const at = list.nodes.findIndex((k) => k.from > child.from);
