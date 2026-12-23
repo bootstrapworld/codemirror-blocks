@@ -509,7 +509,7 @@ export const javaTable: BlockTable = {
       label: "resource",
       describe: "resource ${name}[?value:, set to ${value}]",
       slots: [
-        list("type", typeTakes),
+        { ...list("type", typeTakes), required: true },
         one("name", ["Definition", "#0"]),
         {
           ...list("value", ["@after:AssignOp"]),
@@ -617,7 +617,7 @@ export const javaTable: BlockTable = {
       describe:
         "call to ${method}[?object: on ${object}] with ${args.length|argument|arguments}",
       slots: [
-        list("object", ["@before:MethodName"]),
+        { ...list("object", ["@before:MethodName"]), after: "." },
         list("types", ["TypeArguments"]),
         one("method", ["MethodName"]),
         list("args", ["ArgumentList"]),
@@ -627,7 +627,7 @@ export const javaTable: BlockTable = {
       kind: "reference",
       label: "method reference",
       describe: "method reference ${name} of ${object}",
-      slots: [one("object", ["#0"]), list("name", "*")],
+      slots: [one("object", ["#0"]), { ...list("name", "*"), required: true }],
     },
     FieldAccess: {
       kind: "member",

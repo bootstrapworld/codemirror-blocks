@@ -14,10 +14,11 @@ import {
 } from "@bootstrapworld/cm6-blocks";
 import { parser } from "./parser";
 import { semicolonChanges, STATEMENTS, unterminated } from "./semicolons";
-/** a list that has to hold something: deleting all of it leaves the blank */
-const items = (name: string, take: string[] | "*") => ({
+/** a list that has to hold something: deleting all of it leaves the blank, or `blank` where a name alone would not do */
+const items = (name: string, take: string[] | "*", blank?: string) => ({
   ...list(name, take),
   required: true,
+  ...(blank ? { blank } : {}),
 });
 
 /** a statement or subquery: its clauses */
@@ -29,7 +30,7 @@ const query = (
   kind,
   label,
   describe: `${label}: \${clauses.describe}`,
-  slots: [list("clauses", "*")],
+  slots: [items("clauses", "*", "SELECT ___")],
   ...more,
 });
 
@@ -68,7 +69,7 @@ const parts = (kind: string, label: string): BlockRow => ({
   kind,
   label,
   describe: "${parts.spaced}",
-  slots: [list("parts", "*")],
+  slots: [items("parts", "*")],
 });
 
 export const sqlTable: BlockTable = {
@@ -169,7 +170,7 @@ export const sqlTable: BlockTable = {
       slots: [
         one("table", ["#0"]),
         list("columns", ["ColumnList"]),
-        list("source", "*"),
+        items("source", "*", "VALUES (___)"),
       ],
     },
     ColumnList: {
@@ -184,7 +185,7 @@ export const sqlTable: BlockTable = {
       label: "values clause",
       keyword: "VALUES",
       describe: "values ${rows.describe}",
-      slots: [list("rows", "*")],
+      slots: [items("rows", "*", "(___)")],
     },
     Row: {
       kind: "row",
@@ -198,14 +199,14 @@ export const sqlTable: BlockTable = {
       label: "update statement",
       keyword: "UPDATE",
       describe: "update ${table}: ${clauses.describe}",
-      slots: [one("table", ["#0"]), list("clauses", "*")],
+      slots: [one("table", ["#0"]), items("clauses", "*", "SET ___ = ___")],
     },
     SetClause: {
       kind: "clause",
       label: "set clause",
       keyword: "SET",
       describe: "set ${assignments.describe}",
-      slots: [list("assignments", "*")],
+      slots: [items("assignments", "*", "___ = ___")],
     },
     Assignment: {
       kind: "assignment",
@@ -232,7 +233,11 @@ export const sqlTable: BlockTable = {
       slots: [
         list("option", ["IfNotExists"]),
         one("name", ["#0", "#1"]),
-        list("columns", ["ColumnDefinition", "TableConstraint"]),
+        items(
+          "columns",
+          ["ColumnDefinition", "TableConstraint"],
+          "___ INTEGER"
+        ),
       ],
     },
     ColumnDefinition: {
@@ -323,7 +328,7 @@ export const sqlTable: BlockTable = {
         "case [?operand:of ${operand}, ]${whens.describe}[?else:, ${else.describe}]",
       slots: [
         list("operand", ["@before:WhenClause"]),
-        list("whens", ["WhenClause"]),
+        items("whens", ["WhenClause"], "WHEN ___ THEN ___"),
         list("else", ["ElseClause"]),
       ],
     },

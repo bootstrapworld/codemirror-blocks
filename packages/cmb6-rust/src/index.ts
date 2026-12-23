@@ -144,8 +144,12 @@ const letRow = (
   slots: [
     one("pattern", ["#0"]),
     ...(typed ? [{ ...list("type", typeTakes), before: ": " }] : []),
-    // (a `let` with a pattern and no value is `let x;`; one with an `else` has to have a value)
-    { ...list("value", ["@after:="]), before: " = ", required: other },
+    // (a `let` with a pattern and no value is `let x;`; one with an `else`, or that of an `if let`, has to have a value)
+    {
+      ...list("value", ["@after:="]),
+      before: " = ",
+      required: other || !typed,
+    },
     ...(other ? [one("else", ["Block"])] : []),
   ],
 });
@@ -210,6 +214,16 @@ const adt = (keyword: string, label: string, body: boolean): BlockRow => ({
     },
     ...(body ? [one("fields", ["FieldDeclarationList"])] : []),
   ],
+});
+
+/** a label, with its `'` */
+const quoted = (label: string): string => label.replace(/^'?/, "'");
+/** the label before a loop: its `:` comes and goes with it */
+const loopLabel = { ...list("label", ["LoopLabel"]), after: ":" };
+/** the label after `break` or `continue` */
+const jumpLabel = (take: string[] | "*") => ({
+  ...list("label", take),
+  first: (label: string) => ` ${quoted(label)}`,
 });
 
 export const rustTable: BlockTable = {
@@ -378,7 +392,7 @@ export const rustTable: BlockTable = {
       keyword: "break",
       describe: "break[?label: ${label}][?value: with ${value}]",
       slots: [
-        list("label", ["LoopLabel"]),
+        jumpLabel(["LoopLabel"]),
         { ...list("value", "*"), first: afterSpace },
       ],
     },
@@ -387,7 +401,7 @@ export const rustTable: BlockTable = {
       label: "continue",
       keyword: "continue",
       describe: "continue[?label: ${label}]",
-      slots: [list("label", "*")],
+      slots: [jumpLabel("*")],
     },
     ParenthesizedExpression: {
       kind: "paren",
@@ -417,7 +431,7 @@ export const rustTable: BlockTable = {
       kind: "range",
       label: "range",
       describe: "range ${parts.spaced}",
-      slots: [list("parts", "*")],
+      slots: [{ ...list("parts", "*"), required: true }],
     },
     CallExpression: {
       kind: "call",
@@ -558,18 +572,14 @@ export const rustTable: BlockTable = {
       label: "while",
       keyword: "while",
       describe: "while ${test}",
-      slots: [
-        list("label", ["LoopLabel"]),
-        one("test", ["#0", "#1"]),
-        one("body", ["Block"]),
-      ],
+      slots: [loopLabel, one("test", ["#0", "#1"]), one("body", ["Block"])],
     },
     LoopExpression: {
       kind: "loop",
       label: "loop",
       keyword: "loop",
       describe: "loop: ${body.describe}",
-      slots: [list("label", ["LoopLabel"]), one("body", ["Block"])],
+      slots: [loopLabel, one("body", ["Block"])],
     },
     ForExpression: {
       kind: "for",
@@ -577,7 +587,7 @@ export const rustTable: BlockTable = {
       keyword: "for",
       describe: "for each ${var} in ${iterable}: ${body.describe}",
       slots: [
-        list("label", ["LoopLabel"]),
+        loopLabel,
         one("var", ["@before:in"]),
         { ...one("iterable", ["@after:in"]), before: " in " },
         one("body", ["Block"]),
@@ -755,15 +765,18 @@ export const rustTable: BlockTable = {
       modifiers: ["Vis"],
       describe: "use ${path}",
       slots: [
-        list("path", [
-          "Identifier",
-          "BoundIdentifier",
-          "ScopedIdentifier",
-          "UseList",
-          "ScopedUseList",
-          "UseWildcard",
-          "UseAsClause",
-        ]),
+        {
+          ...list("path", [
+            "Identifier",
+            "BoundIdentifier",
+            "ScopedIdentifier",
+            "UseList",
+            "ScopedUseList",
+            "UseWildcard",
+            "UseAsClause",
+          ]),
+          required: true,
+        },
       ],
     },
     ExternCrateDeclaration: {
@@ -791,6 +804,13 @@ export const rustTable: BlockTable = {
   // (read as their text: macro definitions have a language of their own)
   opaque: ["MacroDefinition", "DeclarativeMacroItem", "Shebang"],
   lineComment: "//",
+  // (the label of a loop is before it, with its signs: `'a: loop {}`)
+  emptyChange: (slot, _text, snippet) => {
+    const { from, kind } = slot.owner;
+    return slot.name === "label" && /^(for|while|loop)$/.test(kind)
+      ? { from, to: from, insert: quoted(snippet).replace(/:?$/, ": ") }
+      : undefined;
+  },
   separators: {
     params: ", ",
     args: ", ",

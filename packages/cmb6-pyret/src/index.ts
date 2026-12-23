@@ -16,6 +16,7 @@ import {
   afterSign,
 } from "@bootstrapworld/cm6-blocks";
 import { pyret as pyretSupport } from "@bootstrapworld/codemirror-lang-pyret";
+import { emptyChange } from "./empty";
 import { explainPyret, pyretErrors, pyretParser } from "./tree";
 
 export { pyretErrors, pyretParser, explainPyret };
@@ -26,6 +27,16 @@ const rest = (name: string) => ({
   name,
   kind: "one" as const,
   take: "*" as const,
+});
+
+/**
+ * a list that has to hold something: deleting all of it leaves `blank` (a name: the `...` of the language stands only for a value or a
+ * statement)
+ */
+const filled = (name: string, take: string[] | "*", blank = "___") => ({
+  ...list(name, take),
+  required: true,
+  blank,
 });
 
 /** the annotation nodes, for the slots that hold one */
@@ -189,7 +200,7 @@ export const pyretTable: BlockTable = {
       kind: "tuple",
       label: "tuple",
       describe: "tuple of ${items.length|item|items}",
-      slots: [list("items", "*")],
+      slots: [filled("items", "*", "...")],
     },
     Object: {
       kind: "object",
@@ -231,7 +242,7 @@ export const pyretTable: BlockTable = {
       kind: "instantiate",
       label: "type arguments",
       describe: "${func} with type arguments ${types}",
-      slots: [one("func", ["#0"]), list("types", "*")],
+      slots: [one("func", ["#0"]), filled("types", "*")],
     },
     Lambda: keyed(
       "function",
@@ -280,7 +291,7 @@ export const pyretTable: BlockTable = {
       kind: "binding",
       label: "tuple binding",
       describe: "tuple binding of ${parts}",
-      slots: [list("parts", "*")],
+      slots: [filled("parts", "*")],
     },
     Let: {
       kind: "assign",
@@ -340,7 +351,7 @@ export const pyretTable: BlockTable = {
       kind: "typeparams",
       label: "type parameters",
       describe: "type parameters ${names}",
-      slots: [list("names", "*")],
+      slots: [filled("names", "*")],
     },
 
     If: keyed("if", "if", "if", "if ${test}", [
@@ -448,7 +459,7 @@ export const pyretTable: BlockTable = {
       "import",
       "import ${names.length|name|names} from ${source}",
       [
-        list("names", ["Name"]),
+        filled("names", ["Name"]),
         { ...one("source", ["Module", "ImportSpecial"]), before: " from " },
       ]
     ),
@@ -478,7 +489,11 @@ export const pyretTable: BlockTable = {
       kind: "test",
       label: "test",
       describe: "test that ${left} ${op} ${rest.spaced}",
-      slots: [one("left", ["#0"]), one("op", ["CheckOp"]), list("rest", "*")],
+      slots: [
+        one("left", ["#0"]),
+        one("op", ["CheckOp"]),
+        filled("rest", "*", "..."),
+      ],
     },
     Refine: {
       kind: "refine",
@@ -500,7 +515,7 @@ export const pyretTable: BlockTable = {
       kind: "import",
       label: "module source",
       describe: "${source} of ${args.length|file name|file names}",
-      slots: [one("source", ["Module"]), list("args", ["String"])],
+      slots: [one("source", ["Module"]), filled("args", ["String"], '""')],
     },
     IncludeFrom: keyed(
       "import",
@@ -557,21 +572,24 @@ export const pyretTable: BlockTable = {
       "let",
       "let",
       "let with ${binds.length|definition|definitions}",
-      [list("binds", ["Let", "Var"]), one("body", BLOCK)]
+      [filled("binds", ["Let", "Var"], "___ = ..."), one("body", BLOCK)]
     ),
     Letrec: keyed(
       "block",
       "recursive let",
       "letrec",
       "recursive let with ${binds.length|definition|definitions}",
-      [list("binds", ["Let", "Var"]), one("body", BLOCK)]
+      [filled("binds", ["Let", "Var"], "___ = ..."), one("body", BLOCK)]
     ),
     TypeLet: keyed(
       "block",
       "type let",
       "type-let",
       "type let with ${binds.length|type|types}",
-      [list("binds", ["TypeBind", "NewType"]), one("body", BLOCK)]
+      [
+        filled("binds", ["TypeBind", "NewType"], "___ = ___"),
+        one("body", BLOCK),
+      ]
     ),
     TypeBind: {
       kind: "type",
@@ -585,7 +603,7 @@ export const pyretTable: BlockTable = {
     },
     Spy: keyed("spy", "spy", "spy", "spy on ${fields.length|value|values}", [
       list("message", ["SpyMessage"]),
-      { ...list("fields", "*"), before: ": " },
+      { ...filled("fields", "*"), before: ": " },
     ]),
     SpyMessage: {
       kind: "message",
@@ -606,14 +624,20 @@ export const pyretTable: BlockTable = {
       "select",
       "select",
       "select ${columns.length|column|columns} from ${source}",
-      [list("columns", ["ColumnName"]), { ...rest("source"), before: " from " }]
+      [
+        filled("columns", ["ColumnName"]),
+        { ...rest("source"), before: " from " },
+      ]
     ),
     TableExtract: keyed(
       "table",
       "extract",
       "extract",
       "extract ${columns} from ${source}",
-      [list("columns", ["ColumnName"]), { ...rest("source"), before: " from " }]
+      [
+        filled("columns", ["ColumnName"]),
+        { ...rest("source"), before: " from " },
+      ]
     ),
     TableSieve: keyed("table", "sieve", "sieve", "sieve ${source}", [
       one("source", ["#0"]),
@@ -622,7 +646,7 @@ export const pyretTable: BlockTable = {
     ]),
     TableOrder: keyed("table", "order", "order", "order ${source}", [
       rest("source"),
-      { ...list("orders", ["ColumnOrder"]), before: ": " },
+      { ...filled("orders", ["ColumnOrder"], "___ ascending"), before: ": " },
     ]),
     ColumnOrder: {
       kind: "order",
@@ -683,7 +707,7 @@ export const pyretTable: BlockTable = {
       kind: "annotation",
       label: "type application",
       describe: "${base} of ${args}",
-      slots: [one("base", ["#0"]), list("args", "*")],
+      slots: [one("base", ["#0"]), filled("args", "*")],
     },
     AnnArrow: {
       kind: "annotation",
@@ -707,7 +731,7 @@ export const pyretTable: BlockTable = {
       kind: "annotation",
       label: "tuple type",
       describe: "tuple type of ${types}",
-      slots: [list("types", "*")],
+      slots: [filled("types", "*")],
     },
     AnnPred: {
       kind: "annotation",
@@ -738,6 +762,7 @@ export const pyretTable: BlockTable = {
     n.name === "AnnName" || n.name === "AnnDot"
       ? annFamily(text.slice(n.from, n.to))
       : undefined,
+  emptyChange,
   statementSlots: ["body", "roots"],
   explain: explainPyret,
   separatorFor: lineSeparator(),

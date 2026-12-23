@@ -124,6 +124,14 @@ const assignment = (label: string, describe: string): BlockRow => ({
   slots: [one("target", ["#0"]), one("op", ["AssignOp"]), one("value", ["#2"])],
 });
 
+/** `get`, `set` or `init`, and what it does */
+const accessor = (body: NonNullable<BlockRow["slots"]>): BlockRow => ({
+  kind: "accessor",
+  label: "accessor",
+  describe: `${MODS}\${keyword}[?body:: \${body.describe}]`,
+  slots: [modifiers, one("keyword", ["AccessorKeyword"]), ...body],
+});
+
 /** a statement that is a keyword and what it takes */
 const worded = (
   kind: string,
@@ -211,7 +219,7 @@ export const csharpTable: BlockTable = {
       modifiers: ["static"],
       describe: "using [?alias:${alias} as ]${name}",
       slots: [
-        list("alias", ["Definition"]),
+        { ...list("alias", ["Definition"]), after: "=" },
         one("name", ["Identifier", "ScopedIdentifier"]),
       ],
     },
@@ -306,27 +314,30 @@ export const csharpTable: BlockTable = {
         modifiers,
         type(),
         one("name", ["Definition"]),
-        list("accessors", ["AccessorList"]),
+        {
+          ...list("accessors", ["AccessorList"]),
+          required: true,
+          blank: "{ get; }",
+        },
         list("body", ["ArrowBody"]),
-        // (`string S { get; } = "a";`: the value has a `;` of its own, and one with an arrow has none)
+        // (`string S { get; } = "a";`: the value has a `;` of its own (empty.ts), and one with an arrow has none)
         {
           ...list("value", ["@after:AssignOp"]),
           before: " = ",
+          after: ";",
           first: false,
         },
       ],
     },
-    AccessorList: stmts("accessors", "accessors", "accessor", "accessors"),
-    Accessor: {
-      kind: "accessor",
-      label: "accessor",
-      describe: `${MODS}\${keyword}[?body:: \${body.describe}]`,
-      slots: [
-        modifiers,
-        one("keyword", ["AccessorKeyword"]),
-        list("body", ["Block", "ArrowBody"]),
-      ],
+    AccessorList: {
+      ...stmts("accessors", "accessors", "accessor", "accessors"),
+      slots: [{ ...list("body", "*"), required: true, blank: "get;" }],
     },
+    Accessor: accessor([
+      { ...list("body", ["Block"]), required: true, blank: ";" },
+    ]),
+    // (`get => 1;`: its `;` is there already)
+    ArrowAccessor: accessor([list("body", ["ArrowBody"])]),
     ArrowBody: {
       kind: "arrow",
       label: "expression body",
@@ -516,7 +527,7 @@ export const csharpTable: BlockTable = {
       label: "switch arm",
       describe: "${pattern.spaced}: ${value}",
       slots: [
-        list("pattern", ["SwitchPattern"]),
+        { ...list("pattern", ["SwitchPattern"]), required: true },
         { ...list("guard", ["SwitchGuard"]), before: " when " },
         { ...one("value", []), take: "*", before: " => " },
       ],
@@ -536,7 +547,11 @@ export const csharpTable: BlockTable = {
       [
         list("type", ["CatchType"]),
         list("name", ["Definition"]),
-        { ...list("filter", ["CatchFilter"]), before: " when " },
+        {
+          ...list("filter", ["CatchFilter"]),
+          before: " when ",
+          required: true,
+        },
         one("body", ["Block"]),
       ]
     ),
@@ -627,7 +642,7 @@ export const csharpTable: BlockTable = {
       "default value",
       "default",
       "default value[?type: of ${type}]",
-      [list("type", "*")]
+      [{ ...list("type", "*"), required: true }]
     ),
     ParenthesizedExpression: {
       kind: "paren",
@@ -652,7 +667,7 @@ export const csharpTable: BlockTable = {
       describe:
         "call to ${method}[?object: on ${object}] with ${args.length|argument|arguments}",
       slots: [
-        list("object", ["@before:MethodName"]),
+        { ...list("object", ["@before:MethodName"]), after: [".", "?."] },
         one("method", ["MethodName"]),
         list("types", ["TypeArguments"]),
         list("args", ["ArgumentList"]),
@@ -709,7 +724,7 @@ export const csharpTable: BlockTable = {
       kind: "dimension",
       label: "array dimension",
       describe: "[?size:size ${size.and}]",
-      slots: [list("size", "*")],
+      slots: [{ ...list("size", "*"), required: true }],
     },
     ArrayInitializer: {
       kind: "array",
@@ -750,6 +765,8 @@ export const csharpTable: BlockTable = {
           n.parent.getChild("ParenthesizedExpression")?.from === n.from
           ? "Condition"
           : undefined;
+      case "Accessor":
+        return n.getChild("ArrowBody") ? "ArrowAccessor" : undefined;
       case "SwitchLabel":
         return n.firstChild?.name === "default" ? "DefaultLabel" : "CaseLabel";
       case "MethodDeclaration":

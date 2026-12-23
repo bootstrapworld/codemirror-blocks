@@ -209,6 +209,131 @@ const CASES: [string, string, string, string, string][] = [
     "2",
     "SELECT a FROM t LIMIT 4 OFFSET 2;",
   ],
+  // (Python: a clause on lines of its own, as far in as the `if`)
+  ["python", "if a:\n    b\n", "rest", "c()", "if a:\n    b\nelse:\n    c()\n"],
+  ["python", "if a: b\n", "rest", "c()", "if a: b\nelse:\n    c()\n"],
+  [
+    "python",
+    "if a:\n    b\n",
+    "rest",
+    "elif c:\n    d",
+    "if a:\n    b\nelif c:\n    d\n",
+  ],
+  [
+    "python",
+    "def f():\n  if a:\n    b # one\n\n  c\n",
+    "rest",
+    "d",
+    "def f():\n  if a:\n    b # one\n  else:\n    d\n\n  c\n",
+  ],
+  [
+    "python",
+    "if a:\n    b\n",
+    "rest",
+    "while c:\n    d",
+    "if a:\n    b\nelse:\n    while c:\n        d\n",
+  ],
+  [
+    "pyret",
+    "fun f(a): a end",
+    "where",
+    "f(1) is 1",
+    "fun f(a): a where: f(1) is 1 end",
+  ],
+  [
+    "pyret",
+    "fun f(a):\n  a\nend",
+    "where",
+    "f(1) is 1",
+    "fun f(a):\n  a\nwhere:\n  f(1) is 1\nend",
+  ],
+  [
+    "pyret",
+    "data D:\n  | v\nend",
+    "where",
+    "v is v",
+    "data D:\n  | v\nwhere:\n  v is v\nend",
+  ],
+  [
+    "pyret",
+    "data D:\n  | v\nwhere:\n  v is v\nend",
+    "sharing",
+    "method m(self): 0 end",
+    "data D:\n  | v\nsharing:\n  method m(self): 0 end\nwhere:\n  v is v\nend",
+  ],
+  [
+    "pyret",
+    "data D: | v end",
+    "sharing",
+    "x: 1",
+    "data D: | v sharing: x: 1 end",
+  ],
+  ["pyret", "fun f(a): a end", "doc", '"d"', 'fun f(a): doc: "d" a end'],
+  [
+    "pyret",
+    "fun f(a):\n  a\nend",
+    "doc",
+    '"d"',
+    'fun f(a):\n  doc: "d"\n  a\nend',
+  ],
+  [
+    "java",
+    "class A<S> { void m(int a) {} }",
+    "generics",
+    "T",
+    "class A<S> { <T> void m(int a) {} }",
+  ],
+  [
+    "java",
+    "class A<S> { public static void m(int a) {} }",
+    "generics",
+    "T",
+    "class A<S> { public static <T> void m(int a) {} }",
+  ],
+  [
+    "java",
+    "class A<S> { public A(int a) {} }",
+    "generics",
+    "<T>",
+    "class A<S> { public <T> A(int a) {} }",
+  ],
+  [
+    "csharp",
+    "class A { string S { get; } }",
+    "value",
+    '"a"',
+    'class A { string S { get; } = "a"; }',
+  ],
+  [
+    "rust",
+    "fn f() { for a in b {} }",
+    "label",
+    "'x",
+    "fn f() { 'x: for a in b {} }",
+  ],
+  [
+    "rust",
+    "fn f() { loop { break } }",
+    "label",
+    "x",
+    "fn f() { 'x: loop { break } }",
+  ],
+  [
+    "rust",
+    "fn f() { 'x: loop { break } }",
+    "label",
+    "'x",
+    "fn f() { 'x: loop { break 'x } }",
+  ],
+  [
+    "rust",
+    "fn f() { 'x: loop { continue; } }",
+    "label",
+    "'x",
+    "fn f() { 'x: loop { continue 'x; } }",
+  ],
+  ["rust", "fn f() { while a {} }", "label", "'x", "fn f() { 'x: while a {} }"],
+  ["rust", "fn f() { loop {} }", "label", "'x:", "fn f() { 'x: loop {} }"],
 ];
 
 test.each(CASES)("%s: %s, its %s: %s", (lang, program, name, snippet, want) => {
@@ -224,6 +349,37 @@ test.each(CASES)("%s: %s, its %s: %s", (lang, program, name, snippet, want) => {
   expect(text(ed)).toBe(program);
 });
 
+test("Python's `else` after a last line with no line break", () => {
+  const ed = make("python", "if a: b");
+  ed.insertText(slotOf(ed, "rest"), 0, "c()");
+  expect(text(ed)).toBe("if a: b\nelse:\n    c()");
+  undo(ed.view);
+  expect(text(ed)).toBe("if a: b");
+});
+
+test("the lines of a string are not indented with the block they are in", () => {
+  const ed = make("python", "if a:\n    b\n");
+  ed.insertText(slotOf(ed, "rest"), 0, 'f("""x\ny""",\n  c)');
+  expect(text(ed)).toBe('if a:\n    b\nelse:\n    f("""x\ny""",\n      c)\n');
+});
+
+test.each([
+  ["python", "if a:\n    b\nwhile c:\n    d\n", "while c:\n    d", "rest"],
+  ["javascript", "if (a) { b(); }\ne", "e", "else"],
+])(
+  "%s: a block that is moved there has the focus",
+  (lang, program, src, name) => {
+    const ed = make(lang, program);
+    const n = all(ed).find((x) => program.slice(x.from, x.to).trim() === src)!;
+    ed.focusDrawn(n);
+    ed.moveNodes([n], { slot: slotOf(ed, name), index: 0 });
+    const now = ed.focusedNode()!;
+    const line = text(ed).slice(now.from, now.to).trim().split("\n")[0];
+    expect(line.replace(/;$/, "")).toBe(src.split("\n")[0]);
+    expect(checkBlockEditor(ed)).toEqual([]);
+  }
+);
+
 test("taken out again, the program is what it was", () => {
   for (const [lang, program, name, snippet] of CASES) {
     // (brackets stay, as those of `class A():` and `when ()` do, and a block in the braces of an `else` is not the `else`)
@@ -238,16 +394,24 @@ test("taken out again, the program is what it was", () => {
       .find((s) => s.name === name && s.nodes.some(has))!;
     expect([lang, name, !!slot]).toEqual([lang, name, true]);
     ed.removeNodes(slot.nodes);
-    expect([lang, name, text(ed)]).toEqual([lang, name, program]);
+    // (the line of a clause that was on lines of its own stays, blank)
+    const noBlankLines = (t: string): string => t.replace(/\n\s*\n/g, "\n");
+    expect([lang, name, noBlankLines(text(ed))]).toEqual([
+      lang,
+      name,
+      noBlankLines(program),
+    ]);
   }
 });
 
 test.each([
-  // a closure with a type has to have braces; only a constructor has initializers; a join has ON or USING; `if` with no `else` in Python
+  // a closure with a type has to have braces; only a constructor has initializers; a join has ON or USING; an `else` has no
+  // condition; a property with an arrow has its value there
   ["rust", "fn f() -> i32 { g(|n| n) }", "ret"],
   ["cpp", "int f() {}", "inits"],
   ["sql", "SELECT a FROM t JOIN u ON a = b;", "using"],
-  ["python", "if a:\n    b\n", "rest"],
+  ["python", "if a: b\nelse: c\n", "head"],
+  ["csharp", "class A { string S => a; }", "value"],
 ])("%s: %s has no place for its %s", (lang, program, name) => {
   const ed = make(lang, program);
   expect(ed.hasPlace(slotOf(ed, name))).toBe(false);

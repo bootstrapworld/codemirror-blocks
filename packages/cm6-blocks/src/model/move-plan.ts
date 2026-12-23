@@ -69,6 +69,25 @@ function placesIn(own: string, grown: string): number[] | null {
   return places.length === own.length ? places : null;
 }
 
+/**
+ * Where each character of `text` is in `insert`, which writes it with signs around it (` else { e; }`: not the `e` of the word), and may have
+ * indented its lines after the first (the `else:` of Python)
+ */
+function placesOf(text: string, insert: string): number[] {
+  const isPart = (at: number, length: number): boolean =>
+    /\w\w/.test(insert.slice(Math.max(at - 1, 0), at + 1)) ||
+    /\w\w/.test(insert.slice(at + length - 1, at + length + 1));
+  const find = (what: string): number => {
+    let at = insert.indexOf(what);
+    while (at >= 0 && isPart(at, what.length))
+      at = insert.indexOf(what, at + 1);
+    return at >= 0 ? at : insert.indexOf(what);
+  };
+  const whole = find(text);
+  const from = whole >= 0 ? whole : Math.max(find(firstLine(text)), 0);
+  return (placesIn(text, insert.slice(from)) ?? []).map((p) => from + p);
+}
+
 export function createMovePlanner(host: MoveHost) {
   const { table, parentOf, slotOf, ownerOf, commentsOf, edits } = host;
   const { indentAt, blankOf, isLineComment } = edits;
@@ -488,11 +507,10 @@ export function createMovePlanner(host: MoveHost) {
       .reduce((at, c) => at + c.insert.length - (c.to - c.from), put.from);
     // (a language that wrote something else in its place: as if it had written this)
     const places = placesIn(put.insert, changes[nth]?.insert ?? put.insert)!;
-    // (before the pieces are only signs and spaces: what `changeFor` and the others put there)
-    const lead = put.insert.indexOf(written.text);
+    const own = placesOf(written.text, put.insert);
     const moved = moving.map((node, i) => ({
       node,
-      at: start + places[lead + written.starts[i]],
+      at: start + places[own[written.starts[i]]],
     }));
     const last = moved.find((m) => m.node === asked[asked.length - 1])!;
     return { changes, moved, focus: last.at };
