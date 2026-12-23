@@ -296,7 +296,13 @@ export function createBlockEditor(
   const compartment = new Compartment();
   const userComp = new Compartment();
   const historyComp = new Compartment();
-  let held: (() => void) | null = null;
+  /** what was typed or pasted at the top level in this task: a box opens for it when the task is over (`flushTopLevel`), at the place it has by then */
+  let held: {
+    from: number;
+    to: number;
+    text: string;
+    how: "type" | "paste";
+  } | null = null;
   class PendingWidget extends WidgetType {
     constructor(readonly el: HTMLElement) {
       super();
@@ -420,6 +426,11 @@ export function createBlockEditor(
     pendingField,
     EditorView.updateListener.of((u) => {
       if (u.docChanged && mouseHeld) endMouseSelection();
+      if (held) {
+        const from = u.changes.mapPos(held.from, 1);
+        held.from = from;
+        held.to = Math.max(from, u.changes.mapPos(held.to, -1));
+      }
       marks();
       focusGuard?.afterUpdate();
       if (u.heightChanged || u.viewportChanged) heights.checkLater();
@@ -454,7 +465,10 @@ export function createBlockEditor(
         )
       )
         return tr;
-      held = () => hook(from, to, text, how);
+      // (a second letter in the same task, at the same place, since the first is not in the text)
+      if (how === "type" && held?.how === "type" && held.from === from)
+        text = held.text + text;
+      held = { from, to, text, how };
       queueMicrotask(() => ed.flushTopLevel());
       return [];
     }),
@@ -944,9 +958,15 @@ export function createBlockEditor(
     },
     topLevelInput: null,
     flushTopLevel() {
-      const q = held;
+      const h = held;
       held = null;
-      q?.();
+      if (!h || gone || !isBlockMode()) return;
+      // (a change in the same task can have put a block around its place: a box is not drawn in there, and it goes after the block)
+      const around = liveValue().roots.find(
+        (r) => r.from < h.from && h.from < r.to
+      );
+      if (around) h.from = h.to = around.to;
+      ed.topLevelInput?.(h.from, h.to, h.text, h.how);
     },
     isNodeIn: (state, from, to) =>
       isNodeSpan(structuredHost.whole as EditorInternals, state, from, to),
