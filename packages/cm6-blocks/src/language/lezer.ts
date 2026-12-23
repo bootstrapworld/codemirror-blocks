@@ -441,6 +441,30 @@ type Groups = NonNullable<BlockRow["groups"]>;
 interface Group {
   tok?: SyntaxNode;
   members: Cand[];
+  /** the separator after it */
+  end?: SyntaxNode;
+}
+
+/**
+ * Where the blocks `members` between two separators are in the text, with what is theirs and no block: the brackets of `(2, 3)`, and the
+ * comma of `x, = y = 5` (all that is before the separator `end`; a comment there is a block of the list).
+ */
+function groupRange(
+  n: SyntaxNode,
+  { members, end }: Group
+): { from: number; to: number } {
+  const first = members[0].node;
+  const last = members[members.length - 1].node;
+  let { from } = first;
+  let { to } = last;
+  let part = end ? end.prevSibling : n.lastChild;
+  while (part && end && part.type.isSkipped) part = part.prevSibling;
+  if (part && end) to = Math.max(to, part.to);
+  for (; part && part.to > first.from; part = part.prevSibling) {
+    if (part.from < last.to && part.to > to) to = part.to;
+    if (part.from < from) from = part.from;
+  }
+  return { from, to };
 }
 
 /** the parts `cands` of `n` that `g` puts in groups, and the rest, which go to the node's own slots */
@@ -456,10 +480,9 @@ function groupsOf(
   for (let part = (inner ?? n).firstChild; part; part = part.nextSibling)
     if (tokens ? tokens.includes(part.name) : part.name === g.sep)
       toks.push(part);
-  const groups: Group[] = toks.map((tok) => ({
-    tok: tokens && tok,
-    members: [],
-  }));
+  const groups: Group[] = toks.map((tok) =>
+    tokens ? { tok, members: [] } : { end: tok, members: [] }
+  );
   if (!tokens) groups.push({ members: [] }); // (one more than there are separators)
   const isOwn = ({ node }: Cand): boolean =>
     (!!inner && (node.from < inner.from || node.to > inner.to)) ||
@@ -1042,24 +1065,28 @@ export function lezerLanguage(
   /** the block of a group of the parts of `n`: from its token, or its first part, to its last part */
   function groupBlock(
     g: Groups,
-    { tok, members }: Group,
+    group: Group,
     n: SyntaxNode,
     text: string,
     offset: number
   ): BNode {
-    const alone = Array.isArray(g.bare)
-      ? g.bare.includes(members[0]?.key)
-      : g.bare;
-    if (alone && members.length === 1) return childOf(members[0], text, offset);
+    const { tok, members } = group;
+    const only = members.length === 1 ? members[0] : null;
+    const last = members[members.length - 1]?.node ?? tok;
+    const { from, to } = tok
+      ? { from: tok.from, to: last.to }
+      : groupRange((g.within && n.getChild(g.within)) || n, group);
+    const alone =
+      only && (Array.isArray(g.bare) ? g.bare.includes(only.key) : g.bare);
+    if (alone && only.node.from === from && only.node.to === to)
+      return childOf(only, text, offset);
     const row = table.nodes[g.row];
-    const first = tok ?? members[0].node;
-    const last = members.length ? members[members.length - 1].node : first;
-    const b = blockOf(row, { from: first.from + offset, to: last.to + offset });
+    const b = blockOf(row, { from: from + offset, to: to + offset });
     if (tok) {
       b.keyword = text.slice(tok.from, tok.to);
       b.keywordTo = tok.to + offset;
     }
-    b.src = text.slice(first.from, last.to);
+    b.src = text.slice(from, to);
     b.rowKey = g.row;
     level++; // (a group is a block of its own between the node and its members)
     fill(b, row, members, n, text, offset);

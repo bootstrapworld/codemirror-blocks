@@ -94,6 +94,8 @@ test.each([
   ["let x = 1, y = 2;", "y", "let x = 1, ___ = 2;"],
   ["let x = 1, y = 2;", "2", "let x = 1, y = ___;"],
   ["let x = 1, y = 2;", "1", "let x = ___, y = 2;"],
+  ["let x = 1, y = (2, 3);", "y = (2, 3)", "let x = 1;"],
+  ["let x = 1, y = (2), z = (3);", "y = (2)", "let x = 1, z = (3);"],
   ["let x = 1, // one\n    y = 2;\n", "y = 2", "let x = 1 // one\n    ;\n"],
   ["let x = 1, /* one */ y = 2;\n", "y = 2", "let x = 1 /* one */;\n"],
   [
