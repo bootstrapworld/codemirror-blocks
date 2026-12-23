@@ -317,12 +317,38 @@ const STEPS: Record<
       await e.focus("7");
       await e.clickOn("t.toggle.button");
       await expect.poll(mode).toBe("text");
-      // (WebKit gives a pressed button no focus: it is the button's or the text's, whichever comes first, in the plain page too)
-      await e.page.waitForTimeout(300);
-      expect(["toggle", "the text"]).toContain(await e.where());
-      expect(await e.text()).toBe("(f x y)\n7 (g 1 2)\n(h 3)\n");
+      await e.expect("(f x y) | 7 (g 1 2) | (h 3)", "toggle");
     },
   },
+  "the mode button has the focus after a press, also when the editor updates during it":
+    {
+      async steps(e) {
+        const text = "(f x y) | (g 1 2) | (h 3)";
+        const mode = () => e.run("t.ed.mode");
+        const press = async () => {
+          const [x, y] = await e.run("t.middle(t.toggle.button)");
+          await e.page.mouse.move(x, y);
+          await e.page.mouse.down();
+          // (WebKit gives a pressed button no focus, and an editor that updates then puts it on its text)
+          await e.run("t.ed.view.dispatch({})");
+          await e.page.mouse.up();
+        };
+        await e.focus("(g 1 2)");
+        await press();
+        await expect.poll(mode).toBe("text");
+        await e.page.waitForTimeout(300);
+        await e.expect(text, "toggle");
+        // (a page that keeps the focus where it is by preventing the press has it stay in the editor)
+        await e.run(
+          `t.toggle.button.addEventListener("mousedown", (e) => e.preventDefault())`
+        );
+        await e.run("void t.ed.view.focus()");
+        await press();
+        await expect.poll(mode).toBe("blocks");
+        await e.page.waitForTimeout(300);
+        expect(await e.run("t.ed.hasFocus")).toBe(true);
+      },
+    },
   "the dialog of a program that cannot be blocks": {
     async steps(e) {
       const beside = "t.into.querySelector('#beside')";
