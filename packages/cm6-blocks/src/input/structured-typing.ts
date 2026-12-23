@@ -15,6 +15,7 @@ import {
   Prec,
   type ChangeSpec,
   type Extension,
+  type Text,
   Transaction,
   type TransactionSpec,
 } from "@codemirror/state";
@@ -60,8 +61,51 @@ interface Typed {
   head: number;
 }
 
+/** the caret, and what is around it: the characters beside it, and whether it is in code, a string or a comment */
+interface Caret {
+  at: number;
+  prev: string;
+  next: string;
+  where: ReturnType<TypingHost["lexical"]>;
+  doc: Text;
+  syntax: Syntax;
+}
+
+/** `c` typed over the selection [from, to]: it is put around it (the content stays selected) */
+const wrap = (from: number, to: number, c: string): Typed => ({
+  changes: [
+    { from, insert: c },
+    { from: to, insert: CLOSER[c] ?? c },
+  ],
+  anchor: from + 1,
+  head: to + 1,
+});
+/** the character that is there is the one typed: the caret goes over it */
+const stepOver = ({ at }: Caret): Typed => ({ changes: [], ...cursor(at + 1) });
+/** `text` typed at the caret, which is after its first character then */
+const insertAround = ({ at }: Caret, text: string): Typed => ({
+  changes: { from: at, insert: text },
+  ...cursor(at + 1),
+});
+/** what comes after the `\` of a character literal (`#\(`) is no delimiter */
+const inCharLiteral = ({ syntax, prev }: Caret): boolean =>
+  !!syntax.charLiterals && prev === "\\";
+
+function typedQuote(caret: Caret, c: string): Typed | null {
+  const { at, prev, next, where, doc, syntax } = caret;
+  if (where === "string" && next === c) return stepOver(caret);
+  if (where !== "code" || inCharLiteral(caret)) return null;
+  // a triple quote: `""` and a third quote makes `""""""` with the caret in the middle
+  const isThird =
+    prev === c && doc.sliceString(Math.max(0, at - 3), at - 2) !== c;
+  if (syntax.tripleQuotes && isThird && next !== c)
+    return insertAround(caret, c.repeat(4));
+  if (isWord(prev) && !syntax.stringPrefix?.test(prev)) return null;
+  if (isWord(next) || next === c) return null;
+  return insertAround(caret, c + c);
+}
+
 /** what typing `c` does at the range [from, to] of `state`: null for "the ordinary insertion" */
-// eslint-disable-next-line complexity -- over the limit when the rule came in: split it when it next changes
 export function typedAt(
   h: TypingHost,
   state: EditorState,
@@ -76,55 +120,22 @@ export function typedAt(
   const isOpen = brackets.includes(c);
   const isClose = CLOSERS.includes(c) && brackets.includes(opener(c));
   if (!isQuote && !isOpen && !isClose) return null;
-  const doc = state.doc;
-  const prev = from > 0 ? doc.sliceString(from - 1, from) : "";
-  const next = to < doc.length ? doc.sliceString(to, to + 1) : "";
+  const { doc } = state;
   const where = h.lexical(state, from);
   if (from !== to) {
-    // a selection: wrap it (the content stays selected); a quote inside a string or comment is plain text
-    if (isClose) return null;
-    if (isQuote && where !== "code") return null;
-    const close = isQuote ? c : CLOSER[c];
-    return {
-      changes: [
-        { from, insert: c },
-        { from: to, insert: close },
-      ],
-      anchor: from + 1,
-      head: to + 1,
-    };
+    // (a quote inside a string or comment is plain text)
+    if (isClose || (isQuote && where !== "code")) return null;
+    return wrap(from, to, c);
   }
-  if (isClose) {
-    // step over the same closer (code only: in a string or comment a bracket is text)
-    if (next === c && where === "code")
-      return { changes: [], anchor: from + 1, head: from + 1 };
-    return null;
-  }
-  if (isQuote) {
-    if (where === "string" && next === c) {
-      return { changes: [], anchor: from + 1, head: from + 1 };
-    }
-    if (where !== "code") return null;
-    // a character literal `#\"`
-    if (syntax.charLiterals && prev === "\\") return null;
-    // a triple quote: `""` and a third quote makes `""""""` with the caret in the middle
-    if (
-      syntax.tripleQuotes &&
-      prev === c &&
-      doc.sliceString(Math.max(0, from - 3), from - 2) !== c &&
-      next !== c
-    )
-      return { changes: { from, insert: c.repeat(4) }, ...cursor(from + 1) };
-    if (isWord(prev) && !syntax.stringPrefix?.test(prev)) return null;
-    if (isWord(next) || next === c) return null;
-    return { changes: { from, insert: c + c }, ...cursor(from + 1) };
-  }
-  // an opener
-  if (where !== "code") return null;
-  if (isWord(next)) return null;
-  // a character literal `#\(`
-  if (syntax.charLiterals && prev === "\\") return null;
-  return { changes: { from, insert: c + CLOSER[c] }, ...cursor(from + 1) };
+  const prev = from > 0 ? doc.sliceString(from - 1, from) : "";
+  const next = to < doc.length ? doc.sliceString(to, to + 1) : "";
+  const caret: Caret = { at: from, prev, next, where, doc, syntax };
+  // (code only: in a string or comment a bracket is text)
+  if (isClose) return next === c && where === "code" ? stepOver(caret) : null;
+  if (isQuote) return typedQuote(caret, c);
+  return where !== "code" || isWord(next) || inCharLiteral(caret)
+    ? null
+    : insertAround(caret, c + CLOSER[c]);
 }
 const cursor = (at: number) => ({ anchor: at, head: at });
 const opener = (close: string): string => "([{"[CLOSERS.indexOf(close)];

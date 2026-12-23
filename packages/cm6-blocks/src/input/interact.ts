@@ -483,100 +483,86 @@ export function attachInteraction(ed: EditorInternals): {
     },
   };
 
-  // eslint-disable-next-line complexity -- over the limit when the rule came in: split it when it next changes
+  /** the search keys work from the text too: `goToMatch` goes "from the focused block, or else from the cursor"; the rotor and the dialog need nothing */
+  const searchKeys = {
+    search: (at: number) => search.open(at),
+    searchNext: (at: number) => search.next(at),
+    searchPrevious: (at: number) => search.previous(at),
+    nextSearchType: () => search.rotor(true),
+    previousSearchType: () => search.rotor(false),
+  };
+  /** the keys that read the selected blocks */
+  const SELECTION_KEYS = [
+    "grow",
+    "extendNext",
+    "extendPrevious",
+    "selectSiblings",
+    "moveUp",
+    "moveDown",
+  ] as const;
+
+  /** a key pressed in block mode while no block has the focus, and the text does */
+  function onTextKey(e: KeyboardEvent): void {
+    const cmd = commandOf(e, isMac());
+    const handled = (): void => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    // Ctrl/Cmd-Enter has no block to edit: the old editor's handler returns and its CodeMirror 5 has no binding for the key, so nothing
+    // happens; CodeMirror 6's own `Mod-Enter` (insert a blank line) must not (Ctrl/Cmd-X is the same in both: the native cut, of the line)
+    if (cmd === "editAll") return handled();
+    if (cmd && cmd in searchKeys) {
+      handled();
+      searchKeys[cmd as keyof typeof searchKeys](
+        view.state.selection.main.head
+      );
+      return;
+    }
+    // shrink needs no focused block (the selection is what it reads): with none to go back to it says so, as it does with one
+    if (cmd === "shrink")
+      return run.shrink(null as unknown as BNode, e, handled);
+    // the selection keys read the selected blocks, so with some selected and no block focused (a scroll took the focused block out of the
+    // page, a redo drew the blocks again) they work from the first selected one, as a copy does (a move moves the selected blocks). Soak seeds 15010940, 17800921
+    const onSelection = SELECTION_KEYS.find((k) => k === cmd);
+    const [first] = onSelection ? ed.selectedBlocks() : [];
+    if (onSelection && first) return run[onSelection](first, e, handled);
+    // Down and Up activate the block after / before the cursor, as in the old editor (it keeps the key from moving the text cursor, as there,
+    // and beeps when there is no such block)
+    if (
+      (cmd === "next" && e.key === "ArrowDown") ||
+      (cmd === "previous" && e.key === "ArrowUp")
+    )
+      toBlockNearCursor(e.key, cmd === "next", handled);
+  }
+  function toBlockNearCursor(
+    key: string,
+    forward: boolean,
+    handled: () => void
+  ): void {
+    const found = blockNearCursor(
+      ed.roots(),
+      view.state.selection.main.head,
+      forward,
+      hid
+    );
+    ed.act(
+      forward ? "next" : "previous",
+      found,
+      { key, mods: "", fromCursor: true },
+      () => {
+        handled();
+        if (found) focusSoon(found);
+        else beep(forward ? "no-next" : "no-previous");
+      }
+    );
+  }
+
   function onKey(e: KeyboardEvent): void {
     const t = e.target as Element;
     if (t.closest?.(".blocks-edit")) return;
     const node = renderer.nodeOf(t);
     if (!node) {
-      // no block has the focus, the text does: Down and Up activate the block after / before the cursor, as in the old editor
-      // (in block mode; it keeps the key from moving the text cursor, as there, and beeps when there is no such block)
-      if (
-        ed.mode === "blocks" &&
-        view.contentDOM.contains(t) &&
-        commandOf(e, isMac()) === "editAll"
-      ) {
-        // Ctrl/Cmd-Enter has no block to edit: the old editor's handler returns and its CodeMirror 5 has no binding for the key, so nothing
-        // happens; CodeMirror 6's own `Mod-Enter` (insert a blank line) must not (Ctrl/Cmd-X is the same in both: the native cut, of the line)
-        e.preventDefault();
-        e.stopPropagation();
-        return;
-      }
-      // the search keys work from the text too (the old handlers do not need a block: `goToMatch` goes "from the focused block, or else from
-      // the cursor"; the rotor and the dialog need nothing)
-      const textCmd =
-        ed.mode === "blocks" && view.contentDOM.contains(t)
-          ? commandOf(e, isMac())
-          : null;
-      if (
-        textCmd === "search" ||
-        textCmd === "searchNext" ||
-        textCmd === "searchPrevious" ||
-        textCmd === "nextSearchType" ||
-        textCmd === "previousSearchType"
-      ) {
-        e.preventDefault();
-        e.stopPropagation();
-        const at = view.state.selection.main.head;
-        if (textCmd === "search") search.open(at);
-        else if (textCmd === "searchNext") search.next(at);
-        else if (textCmd === "searchPrevious") search.previous(at);
-        else search.rotor(textCmd === "nextSearchType");
-        return;
-      }
-      // shrink needs no focused block (the selection is what it reads): with none to go back to it says so, as it does with one
-      if (textCmd === "shrink") {
-        run.shrink(null as unknown as BNode, e, () => {
-          e.preventDefault();
-          e.stopPropagation();
-        });
-        return;
-      }
-      // the selection keys read the selected blocks, so with some selected and no block focused (a scroll took the focused block out of the
-      // page, a redo drew the blocks again) they work from the first selected one, as a copy does (a move moves the selected blocks). Soak seeds 15010940, 17800921
-      if (
-        (textCmd === "grow" ||
-          textCmd === "extendNext" ||
-          textCmd === "extendPrevious" ||
-          textCmd === "selectSiblings" ||
-          textCmd === "moveUp" ||
-          textCmd === "moveDown") &&
-        ed.selectedBlocks().length
-      ) {
-        run[textCmd](ed.selectedBlocks()[0], e, () => {
-          e.preventDefault();
-          e.stopPropagation();
-        });
-        return;
-      }
-      if (
-        !(ed.mode === "blocks") ||
-        !view.contentDOM.contains(t) ||
-        (e.key !== "ArrowDown" && e.key !== "ArrowUp")
-      )
-        return;
-      if (
-        commandOf(e, isMac()) !== (e.key === "ArrowDown" ? "next" : "previous")
-      )
-        return;
-      const forward = e.key === "ArrowDown";
-      const found = blockNearCursor(
-        ed.roots(),
-        view.state.selection.main.head,
-        forward,
-        hid
-      );
-      ed.act(
-        forward ? "next" : "previous",
-        found,
-        { key: e.key, mods: "", fromCursor: true },
-        () => {
-          e.preventDefault();
-          e.stopPropagation();
-          if (found) focusSoon(found);
-          else beep(forward ? "no-next" : "no-previous");
-        }
-      );
+      if (ed.mode === "blocks" && view.contentDOM.contains(t)) onTextKey(e);
       return;
     }
     const cmd = commandOf(e, isMac());
