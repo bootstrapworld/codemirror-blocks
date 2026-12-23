@@ -1,3 +1,4 @@
+import { EditorView } from "@codemirror/view";
 import type { Held, EditorInternals } from "../editor/internals";
 import { LOCKED } from "../editor/atomic-lock";
 import { focusedElement, innermostFocused } from "../draw/focus";
@@ -40,7 +41,7 @@ export function createEditBoxes(host: EditBoxHost) {
 
   /**
    * No other box may open: the text of the open one is refused, and opening another would throw it away. The box takes the focus instead, as
-   * it does when the user goes to a block that opens none. Asked first by whatever opens a box, before it says or changes anything.
+   * it does when the user goes to a block that opens none, and is scrolled back to when it is out of the page. Asked first by whatever opens a box, before it says or changes anything.
    */
   const refusedStays = (): boolean => !!open?.stays();
 
@@ -129,18 +130,47 @@ export function createEditBoxes(host: EditBoxHost) {
       done();
       ed.remeasureHeights(); // (the block was taller with the box in it: the line numbers must follow)
     };
+    /** the box could not be brought back: it must not keep every other one from opening */
+    let unreachable = false;
+    /**
+     * Show the box, wherever it is, and give it the focus: a collapsed block around it is expanded, and one that was scrolled out of the page
+     * is scrolled back to. False when there is no way to it.
+     */
+    const bringBack = (): boolean => {
+      for (let n = target(); n; n = ed.parentOfNode(n))
+        if (renderer.isCollapsed(n) && renderer.element(n).contains(input))
+          ed.collapse(n, false);
+      if (input.isConnected) {
+        unreachable = false;
+        input.focus();
+        return true;
+      }
+      const at = log.target ? target()?.from : ed.pendingAt();
+      if (unreachable || at === undefined || at === null) return false;
+      // (the text has the focus until then: a block that loses it because it is scrolled away would be scrolled back to)
+      view.contentDOM.focus({ preventScroll: true });
+      view.dispatch({
+        effects: EditorView.scrollIntoView(at, { y: "center" }),
+      });
+      const again = (left: number) => () => {
+        if (finished) return;
+        if (input.isConnected) input.focus();
+        else if (left > 0) setTimeout(again(left - 1), 30);
+        else unreachable = true;
+      };
+      setTimeout(again(5), 0);
+      return true;
+    };
     // (commit: what a drag does to an open box: what was typed is written first, as when the box loses focus)
     const self = {
       cancel: finish,
       commit: () => input.dispatchEvent(new FocusEvent("blur")),
       stays: (): boolean => {
-        // (a box that was scrolled out of the page cannot be mended there, and must not keep every other one from opening)
-        if (finished || !input.isConnected) return false;
+        if (finished) return false;
         const message = refusalOf(input.value);
         if (!message) return false;
         if (!input.classList.contains("blocks-error")) refuse(message);
-        input.focus();
-        return true;
+        return bringBack();
       },
     };
     input.addEventListener("keydown", ((e: KeyboardEvent) => {

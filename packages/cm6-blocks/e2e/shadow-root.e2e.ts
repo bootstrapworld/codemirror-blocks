@@ -185,6 +185,45 @@ async function stillRefused(e: Editor): Promise<void> {
   expect(await e.run(BOXES)).toBe(1);
 }
 
+/** a program that is far longer than the editor is high, and its lines joined; its last line is `(k 9)` */
+const FAR = "(f x y)\n" + "(g 1 2)\n".repeat(200) + "(k 9)\n";
+const FAR_JOINED = FAR.trim().replace(/\n/g, " | ");
+/** scroll to the end of the program: the open box, which is at its start, is out of the page */
+async function scrollAway(e: Editor): Promise<void> {
+  // (a block that goes out of the page within 500 ms of a key is scrolled back to: a person scrolls later)
+  await e.page.waitForTimeout(550);
+  // (CodeMirror keeps the line of the text cursor drawn, so the cursor goes to the end; the box that loses the focus can put it at the start
+  // again, or in WebKit scroll back: a second time does it)
+  await expect
+    .poll(
+      async () => {
+        await e.run(
+          "t.ed.view.dispatch({ selection: { anchor: t.text().length } })"
+        );
+        await e.run("t.ed.view.scrollDOM.scrollTop = 1e6");
+        await e.page.waitForTimeout(100);
+        return e.run(
+          `${BOXES} === 0 && t.ed.renderer.element(t.find("9")).isConnected`
+        );
+      },
+      { intervals: [50] }
+    )
+    .toBe(true);
+}
+/** the refused box is back: the only one, in view, red, with its text and the focus */
+async function cameBack(e: Editor): Promise<void> {
+  await e.expect(FAR_JOINED, "box: (a");
+  expect(await e.run(RED)).toBe(true);
+  expect(await e.run(BOXES)).toBe(1);
+  expect(
+    await e.run(`(() => {
+      const a = t.focused().getBoundingClientRect();
+      const b = t.ed.view.scrollDOM.getBoundingClientRect();
+      return a.height > 0 && a.top >= b.top && a.bottom <= b.bottom;
+    })()`)
+  ).toBe(true);
+}
+
 /** what is done in every place: the name of the test, its steps, and the program and height of the editor when not the usual ones (`touch`: with a touch screen) */
 const STEPS: Record<
   string,
@@ -314,6 +353,75 @@ const STEPS: Record<
       }
       await tap(`t.middle(${GAP})`);
       await stillRefused(e);
+    },
+  },
+  "a refused box that was scrolled out of the page comes back when another would open":
+    {
+      program: FAR,
+      async steps(e) {
+        await e.click("y");
+        await e.type("(a");
+        await e.keys("Enter");
+        const ways: (() => Promise<void>)[] = [
+          () => e.click("9"),
+          () => e.click("9", 0),
+          () =>
+            e.clickOn(
+              `t.ed.renderer.element(t.find("(k 9)")).querySelector(".blocks-gap")`
+            ),
+          async () => {
+            await e.focus("9");
+            await e.keys("Enter");
+          },
+          () => e.run(`void t.ed.edit(t.find("9"))`),
+        ];
+        for (const open of ways) {
+          await scrollAway(e);
+          await open();
+          await cameBack(e);
+        }
+        await e.keys("Escape");
+        await e.expect(FAR_JOINED, "y");
+        expect(await e.run(BOXES)).toBe(0);
+        await scrollAway(e);
+        await e.click("9");
+        await e.expect(FAR_JOINED, "box: 9");
+      },
+    },
+  "a refused box of text typed at the top level comes back too": {
+    program: FAR,
+    async steps(e) {
+      await e.run("t.ed.topLevelInput(0, 0, '(a', 'type')");
+      await e.keys("Enter");
+      await cameBack(e);
+      await scrollAway(e);
+      await e.click("9");
+      await cameBack(e);
+      await e.keys("Escape");
+      expect(await e.text()).toBe(FAR);
+      expect(await e.run(BOXES)).toBe(0);
+    },
+  },
+  "a refused box out of the page whose block is removed lets another open": {
+    program: FAR,
+    async steps(e) {
+      await e.click("y");
+      await e.type("(a");
+      await e.keys("Enter");
+      await scrollAway(e);
+      await e.run("t.ed.view.dispatch({ changes: { from: 0, to: 8 } })");
+      await e.click("9");
+      await e.expect(FAR_JOINED.slice(10), "box: 9");
+      expect(await e.run(BOXES)).toBe(1);
+    },
+  },
+  "a refused box in a block that was collapsed comes back": {
+    async steps(e) {
+      await refuse(e);
+      await e.run(`t.ed.collapse(t.find("(f x y)"), true)`);
+      await e.click("1");
+      await stillRefused(e);
+      expect(await e.run("t.focused().getClientRects().length")).toBe(1);
     },
   },
   "delete, undo and redo": {
