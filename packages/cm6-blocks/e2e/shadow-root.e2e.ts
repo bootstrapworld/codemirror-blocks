@@ -175,10 +175,25 @@ async function refuse(e: Editor): Promise<void> {
 /** the box that has the focus is red (an expression for `run`) */
 const RED = `t.focused().matches(".blocks-edit.blocks-error")`;
 
-/** what is done in every place: the name of the test, its steps, and the program and height of the editor when not the usual ones */
+/** how many boxes are open, and a gap of `(g 1 2)` (expressions for `run`) */
+const BOXES = `t.ed.view.dom.querySelectorAll(".blocks-edit").length`;
+const GAP = `t.ed.renderer.element(t.find("(g 1 2)")).querySelector(".blocks-gap")`;
+/** the box that `refuse` left is the only one, with its text, red, and it has the focus */
+async function stillRefused(e: Editor): Promise<void> {
+  await e.expect("(f x y) | (g 1 2) | (h 3)", "box: (a");
+  expect(await e.run(RED)).toBe(true);
+  expect(await e.run(BOXES)).toBe(1);
+}
+
+/** what is done in every place: the name of the test, its steps, and the program and height of the editor when not the usual ones (`touch`: with a touch screen) */
 const STEPS: Record<
   string,
-  { program?: string; height?: number; steps(e: Editor): Promise<void> }
+  {
+    program?: string;
+    height?: number;
+    touch?: boolean;
+    steps(e: Editor): Promise<void>;
+  }
 > = {
   "a click focuses a block, and its box is written": {
     async steps(e) {
@@ -231,6 +246,74 @@ const STEPS: Record<
       await e.keys("Tab", "Tab", "Tab");
       await e.expect("(f x y) | (g 1 2) | (h 3)", "box: (a");
       expect(await e.run(RED)).toBe(true);
+    },
+  },
+  ...Object.fromEntries(
+    // (a click on a value opens its box: the one that is refused must not be closed for it)
+    [0, 60, 150].map((ms) => [
+      `a refused box keeps its text after a press of ${ms} ms on a single value`,
+      {
+        async steps(e: Editor) {
+          await refuse(e);
+          for (const value of ["1", "x", "1"]) {
+            await e.click(value, ms);
+            await stillRefused(e);
+          }
+          await e.keys("Escape");
+          await e.expect("(f x y) | (g 1 2) | (h 3)", "y");
+          await e.click("1", ms);
+          await e.expect("(f x y) | (g 1 2) | (h 3)", "box: 1");
+        },
+      },
+    ])
+  ),
+  "a refused box keeps its text after a click on a gap, a double click on a value, Tab and Enter":
+    {
+      async steps(e) {
+        await refuse(e);
+        await e.clickOn(GAP);
+        await stillRefused(e);
+        const [x, y] = await e.run(`t.point("1")`);
+        await e.page.mouse.dblclick(x, y);
+        await stillRefused(e);
+        await e.keys("Tab", "Enter", "Shift+Tab", "Enter");
+        await stillRefused(e);
+        // (mended, it is written by the click that opens the next box)
+        await e.keys("ControlOrMeta+a");
+        await e.type("why");
+        await e.click("1");
+        await e.expect("(f x why) | (g 1 2) | (h 3)", "box: 1");
+      },
+    },
+  "a refused box for a new block keeps its text after a click on a single value":
+    {
+      async steps(e) {
+        await e.clickOn(GAP);
+        await e.type("(a");
+        await e.keys("Enter");
+        await stillRefused(e);
+        await e.click("1");
+        await stillRefused(e);
+        await e.keys("Escape");
+        expect(await e.text()).toBe(PROGRAM);
+        expect(await e.run(BOXES)).toBe(0);
+      },
+    },
+  "a refused box keeps its text after taps": {
+    touch: true,
+    async steps(e) {
+      await refuse(e);
+      const tap = async (at: string) => {
+        const [x, y] = await e.run(at);
+        await e.page.touchscreen.tap(x, y);
+      };
+      // (the second tap on a block that has the focus opens its box)
+      for (const block of ["1", "1", "(g 1 2)", "(g 1 2)"]) {
+        await tap(`t.point("${block}")`);
+        await stillRefused(e);
+      }
+      await tap(`t.middle(${GAP})`);
+      await stillRefused(e);
     },
   },
   "delete, undo and redo": {
@@ -495,11 +578,14 @@ for (const engine of [chromium, webkit])
       browser = await engine.launch();
     });
     test.afterAll(() => browser.close());
-    for (const [name, { program, height, steps }] of Object.entries(STEPS))
+    for (const [name, { program, height, touch, steps }] of Object.entries(
+      STEPS
+    ))
       for (const [place, where] of Object.entries(PLACES))
         test(`${engine.name()}, ${place}: ${name}`, async () => {
           const page = await browser.newPage({
             viewport: { width: 1100, height: 800 },
+            hasTouch: touch,
           });
           const errors: string[] = [];
           page.on("pageerror", (e) => errors.push(e.message));

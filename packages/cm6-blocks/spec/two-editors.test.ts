@@ -60,6 +60,33 @@ test("a refused box in each of two editors: the focus stays where it was put", a
   expect([a.isConnected, b.isConnected]).toEqual([true, true]);
 });
 
+test("a refused box in each of two editors: a click on a value gives the focus to the box of its editor, which keeps its text", async () => {
+  const a = refusedBox("f(a, 1);\n", "))");
+  const b = refusedBox("g(b, 2);\n", "]]");
+  let moves = 0;
+  for (const i of [a, b])
+    i.addEventListener("focus", () => {
+      if (++moves > 20) a.value = b.value = "ok";
+    });
+  for (const [box, ed] of [
+    [a, eds[0]],
+    [b, eds[1]],
+    [a, eds[0]],
+  ] as const) {
+    const values =
+      ed.view.contentDOM.querySelectorAll<HTMLElement>(".blocks-literal");
+    const value = values[values.length - 1];
+    value.focus();
+    await new Promise((r) => setTimeout(r, 0));
+    value.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.activeElement).toBe(box);
+  }
+  expect([a.value, b.value]).toEqual(["))", "]]"]);
+  expect(document.querySelectorAll(".blocks-edit").length).toBe(2);
+  expect(moves).toBeLessThanOrEqual(9);
+});
+
 test("a field of the page that also takes the focus back: it goes to and fro once, not without end", async () => {
   const box = refusedBox("f(a);\n", "))");
   const field = document.body.appendChild(document.createElement("input"));

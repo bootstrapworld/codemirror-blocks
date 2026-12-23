@@ -27,7 +27,7 @@ export function createEditBoxes(host: EditBoxHost) {
   const { ed, focusSoon } = host;
   const { view, renderer } = ed;
   const dom = view.dom;
-  let open: { cancel(): void; commit(): void } | null = null;
+  let open: { cancel(): void; commit(): void; stays(): boolean } | null = null;
   type Log = {
     action: string;
     /** the block the box belongs to (held by id: an edit elsewhere may copy it or take it away) */
@@ -37,6 +37,12 @@ export function createEditBoxes(host: EditBoxHost) {
   };
   const insertingLabel = (): string =>
     phrase(ed.msg, "inserting.  Use Enter to save, and Alt-Q to cancel");
+
+  /**
+   * No other box may open: the text of the open one is refused, and opening another would throw it away. The box takes the focus instead, as
+   * it does when the user goes to a block that opens none. Asked first by whatever opens a box, before it says or changes anything.
+   */
+  const refusedStays = (): boolean => !!open?.stays();
 
   /** a text box, placed by `put`; Enter or blur calls `commit(text)` (an empty text on blur does not), Escape or Alt-Q cancels */
   function box(
@@ -109,6 +115,9 @@ export function createEditBoxes(host: EditBoxHost) {
     /** the block of the log entry, as it is now (null: gone, or no block) */
     const target = (): BNode | null =>
       log.target ? ed.held(log.target) : null;
+    /** why this text cannot be written (null: it can, or it is empty) */
+    const refusalOf = (t: string): string | null =>
+      t.trim() === "" ? null : (check?.(t) ?? null);
     const finish = (): void => {
       if (finished) return;
       finished = true;
@@ -124,13 +133,22 @@ export function createEditBoxes(host: EditBoxHost) {
     const self = {
       cancel: finish,
       commit: () => input.dispatchEvent(new FocusEvent("blur")),
+      stays: (): boolean => {
+        // (a box that was scrolled out of the page cannot be mended there, and must not keep every other one from opening)
+        if (finished || !input.isConnected) return false;
+        const message = refusalOf(input.value);
+        if (!message) return false;
+        if (!input.classList.contains("blocks-error")) refuse(message);
+        input.focus();
+        return true;
+      },
     };
     input.addEventListener("keydown", ((e: KeyboardEvent) => {
       e.stopPropagation();
       if (e.key === "Enter" && !(multiline && e.shiftKey)) {
         e.preventDefault();
         const t = input.value;
-        const message = t.trim() === "" ? null : (check?.(t) ?? null);
+        const message = refusalOf(t);
         if (message) {
           refuse(message);
           return;
@@ -181,7 +199,7 @@ export function createEditBoxes(host: EditBoxHost) {
       if (finished) return;
       const t = input.value;
       const to = (e as FocusEvent).relatedTarget as HTMLElement | null;
-      const message = t.trim() === "" ? null : (check?.(t) ?? null);
+      const message = refusalOf(t);
       if (message) {
         refuse(message);
         queueMicrotask(takeFocusBack);
@@ -227,6 +245,7 @@ export function createEditBoxes(host: EditBoxHost) {
   }
 
   function editLeaf(node: BNode, typed?: string): void {
+    if (refusedStays()) return;
     // (a box that is open in this block goes first: its input is the first child, which the new one would be put before)
     open?.cancel();
     ed.focusDrawn(node);
@@ -277,6 +296,7 @@ export function createEditBoxes(host: EditBoxHost) {
     node: BNode,
     pasted?: { text: string; message: string }
   ): void {
+    if (refusedStays()) return;
     ed.focusDrawn(node);
     node = ed.doc.byId.get(node.id) ?? node;
     const el = renderer.element(node);
@@ -340,6 +360,7 @@ export function createEditBoxes(host: EditBoxHost) {
 
   /** Shift-Ctrl-]: a box for the comment of a block (the old editor's "Edit Comment") */
   function editComment(node: BNode): void {
+    if (refusedStays()) return;
     if (ed.language.table.noComments) return ed.say(ed.msg.noComments);
     // (a comment block is its own comment: the same box, on the words, and emptying it removes the block)
     const commented = node.kind === "comment" ? node : ed.commentHost(node);
@@ -390,6 +411,7 @@ export function createEditBoxes(host: EditBoxHost) {
     put: (input: Field) => void,
     pasted?: { text: string; message: string }
   ): void {
+    if (refusedStays()) return;
     if (!ed.hasPlace(slot)) {
       ed.sound("beep", "paste-refused");
       ed.say("There is no place for a block here");
@@ -447,6 +469,7 @@ export function createEditBoxes(host: EditBoxHost) {
     after: boolean,
     pasted?: { text: string; message: string }
   ): void {
+    if (refusedStays()) return;
     let slot = ed.slotOfNode(node);
     let first = false; // (to the right of a call's function name: the first argument)
     if (slot && slot.kind === "one" && after && !slot.pieces) {
@@ -503,6 +526,7 @@ export function createEditBoxes(host: EditBoxHost) {
     text: string,
     message?: string
   ): void {
+    if (refusedStays()) return;
     let at = from;
     ed.say("inserting.  Use Enter to save, and Alt-Q to cancel");
     const holder = ed.pendingHost(from);
