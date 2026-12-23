@@ -116,6 +116,7 @@ export const rustEs: Locale = {
     Block: L("bloque", "${body.length|instrucción|instrucciones}"),
     ExpressionStatement: L("instrucción", "${expr.describe}"),
     LetDeclaration: letRow("let"),
+    LetCondition: L("let", "let ${pattern}[?value:, con valor ${value}]"),
     LetMut: letRow("let mutable"),
     LetElse: letRow("let con alternativa", ", si no ${else.describe}"),
     ConstItem: constant("constante"),

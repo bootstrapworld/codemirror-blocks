@@ -12,6 +12,10 @@ import {
   BlockTable,
   lineSeparator,
   statementsCss,
+  afterElse,
+  afterSpace,
+  afterWord,
+  between,
 } from "@bootstrapworld/cm6-blocks";
 import { punctuationChanges } from "./punctuation";
 
@@ -115,22 +119,31 @@ const fn = (body: boolean): BlockRow => ({
   modifiers: ["Vis", "default", "const", "async", "unsafe", "ExternModifier"],
   slots: [
     one("name", ["BoundIdentifier"]),
-    list("generics", ["TypeParamList"]),
+    { ...list("generics", ["TypeParamList"]), first: between("<", ">") },
     list("params", ["ParamList"]),
     { ...list("ret", typeTakes), before: " -> " },
-    { ...list("where", ["WhereClause"]), before: " " },
+    {
+      ...list("where", ["WhereClause"]),
+      before: " ",
+      first: afterWord("where"),
+    },
     ...(body ? [one("body", ["Block"])] : []),
   ],
 });
 
-const letRow = (keyword: string, label: string, other = false): BlockRow => ({
+const letRow = (
+  keyword: string,
+  label: string,
+  other = false,
+  typed = true
+): BlockRow => ({
   kind: "let",
   label,
   keyword,
-  describe: `${label} \${pattern}[?type:, a \${type}][?value:, set to \${value}]${other ? ", else ${else.describe}" : ""}`,
+  describe: `${label} \${pattern}${typed ? "[?type:, a ${type}]" : ""}[?value:, set to \${value}]${other ? ", else ${else.describe}" : ""}`,
   slots: [
     one("pattern", ["#0"]),
-    { ...list("type", typeTakes), before: ": " },
+    ...(typed ? [{ ...list("type", typeTakes), before: ": " }] : []),
     // (a `let` with a pattern and no value is `let x;`; one with an `else` has to have a value)
     { ...list("value", ["@after:="]), before: " = ", required: other },
     ...(other ? [one("else", ["Block"])] : []),
@@ -188,9 +201,13 @@ const adt = (keyword: string, label: string, body: boolean): BlockRow => ({
     (body ? " with ${fields.describe}" : "[?tuple: with ${tuple}]"),
   slots: [
     one("name", ["TypeIdentifier"]),
-    list("generics", ["TypeParamList"]),
+    { ...list("generics", ["TypeParamList"]), first: between("<", ">") },
     ...(body ? [] : [list("tuple", ["OrderedFieldDeclarationList"])]),
-    { ...list("where", ["WhereClause"]), before: " " },
+    {
+      ...list("where", ["WhereClause"]),
+      before: " ",
+      first: afterWord("where"),
+    },
     ...(body ? [one("fields", ["FieldDeclarationList"])] : []),
   ],
 });
@@ -274,6 +291,8 @@ export const rustTable: BlockTable = {
     LetDeclaration: letRow("let", "let"),
     LetMut: letRow("let mut", "mutable let"),
     LetElse: letRow("let", "let-else", true),
+    // (`if let P = v`: a test has no type)
+    LetCondition: letRow("let", "let", false, false),
     ConstItem: constant("const", "constant"),
     StaticItem: constant("static", "static"),
     StaticMut: constant("static mut", "mutable static"),
@@ -351,14 +370,17 @@ export const rustTable: BlockTable = {
       label: "return",
       keyword: "return",
       describe: "return[?value: ${value}]",
-      slots: [list("value", "*")],
+      slots: [{ ...list("value", "*"), first: afterSpace }],
     },
     BreakExpression: {
       kind: "jump",
       label: "break",
       keyword: "break",
       describe: "break[?label: ${label}][?value: with ${value}]",
-      slots: [list("label", ["LoopLabel"]), list("value", "*")],
+      slots: [
+        list("label", ["LoopLabel"]),
+        { ...list("value", "*"), first: afterSpace },
+      ],
     },
     ContinueExpression: {
       kind: "jump",
@@ -470,7 +492,8 @@ export const rustTable: BlockTable = {
         "closure with ${params.length|parameter|parameters}: ${body.describe}",
       slots: [
         list("params", ["ParamList"]),
-        { ...list("ret", typeTakes), before: " -> " },
+        // (a closure that says what it returns has to have a body in braces)
+        { ...list("ret", typeTakes), before: " -> ", first: false },
         { name: "body", kind: "one", take: "*" },
       ],
     },
@@ -495,7 +518,11 @@ export const rustTable: BlockTable = {
       slots: [
         one("test", ["#0"]),
         one("then", ["Block#0"]),
-        { ...list("else", ["@after:else"]), before: " else " },
+        {
+          ...list("else", ["@after:else"]),
+          before: " else ",
+          first: afterElse(),
+        },
       ],
     },
     LetChain: leaf("operator", "condition chain"),
@@ -515,7 +542,7 @@ export const rustTable: BlockTable = {
       slots: [
         list("attributes", ["Attribute"]),
         one("pattern", ["@before:=>"]),
-        list("guard", ["Guard"]),
+        { ...list("guard", ["Guard"]), first: afterWord("if") },
         { ...one("value", ["@after:=>"]), before: " => " },
       ],
     },
@@ -591,8 +618,12 @@ export const rustTable: BlockTable = {
       describe: "enum ${name} with ${variants.describe}",
       slots: [
         one("name", ["TypeIdentifier"]),
-        list("generics", ["TypeParamList"]),
-        { ...list("where", ["WhereClause"]), before: " " },
+        { ...list("generics", ["TypeParamList"]), first: between("<", ">") },
+        {
+          ...list("where", ["WhereClause"]),
+          before: " ",
+          first: afterWord("where"),
+        },
         one("variants", ["EnumVariantList"]),
       ],
     },
@@ -614,9 +645,13 @@ export const rustTable: BlockTable = {
       modifiers: ["unsafe"],
       describe: "implementation of ${type}: ${body.describe}",
       slots: [
-        list("generics", ["TypeParamList"]),
+        { ...list("generics", ["TypeParamList"]), first: between("<", ">") },
         one("type", typeTakes),
-        { ...list("where", ["WhereClause"]), before: " " },
+        {
+          ...list("where", ["WhereClause"]),
+          before: " ",
+          first: afterWord("where"),
+        },
         one("body", ["DeclarationList"]),
       ],
     },
@@ -627,10 +662,14 @@ export const rustTable: BlockTable = {
       modifiers: ["unsafe"],
       describe: "implementation of ${trait} for ${type}: ${body.describe}",
       slots: [
-        list("generics", ["TypeParamList"]),
+        { ...list("generics", ["TypeParamList"]), first: between("<", ">") },
         one("trait", ["@before:for"]),
         { ...one("type", ["@after:for"]), before: " for " },
-        { ...list("where", ["WhereClause"]), before: " " },
+        {
+          ...list("where", ["WhereClause"]),
+          before: " ",
+          first: afterWord("where"),
+        },
         one("body", ["DeclarationList"]),
       ],
     },
@@ -642,9 +681,13 @@ export const rustTable: BlockTable = {
       describe: "trait ${name}: ${body.describe}",
       slots: [
         one("name", ["TypeIdentifier"]),
-        list("generics", ["TypeParamList"]),
+        { ...list("generics", ["TypeParamList"]), first: between("<", ">") },
         list("bounds", ["TraitBounds"]),
-        { ...list("where", ["WhereClause"]), before: " " },
+        {
+          ...list("where", ["WhereClause"]),
+          before: " ",
+          first: afterWord("where"),
+        },
         one("body", ["DeclarationList"]),
       ],
     },
@@ -689,9 +732,13 @@ export const rustTable: BlockTable = {
       describe: "type ${name}[?type: set to ${type}]",
       slots: [
         one("name", ["#0"]),
-        list("generics", ["TypeParamList"]),
+        { ...list("generics", ["TypeParamList"]), first: between("<", ">") },
         { ...list("type", ["@after:="]), before: " = " },
-        { ...list("where", ["WhereClause"]), before: " " },
+        {
+          ...list("where", ["WhereClause"]),
+          before: " ",
+          first: afterWord("where"),
+        },
       ],
     },
     AssociatedType: {
@@ -794,7 +841,9 @@ export const rustTable: BlockTable = {
           ? "LetElse"
           : n.getChild("mut")
             ? "LetMut"
-            : undefined;
+            : /^(Block|SourceFile)$/.test(n.parent?.name ?? "Block")
+              ? undefined
+              : "LetCondition";
       case "StaticItem":
         return n.getChild("mut") ? "StaticMut" : undefined;
       case "ReferenceExpression":

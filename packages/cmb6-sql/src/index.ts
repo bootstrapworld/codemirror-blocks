@@ -59,7 +59,7 @@ const join = (keyword: string): BlockRow => ({
   slots: [
     one("table", ["#0"]),
     { ...list("on", ["@after:On"]), before: " ON " },
-    { ...list("using", ["@after:Using"]), before: " USING " },
+    { ...list("using", ["@after:Using"]), before: " USING ", first: false },
   ],
 });
 

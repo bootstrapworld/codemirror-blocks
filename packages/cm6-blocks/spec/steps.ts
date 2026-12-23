@@ -201,7 +201,10 @@ export function removeOracle(
     );
   }
   const t = ed.view.state.doc.toString();
-  const count = (re: RegExp, x: string): number => (x.match(re) ?? []).length;
+  // (what follows a line comment has to stay on a line of its own, blank space and all: `f(a # c`, and `)` on the next line)
+  const count = (re: RegExp, x: string): number =>
+    (x.replace(/(#|\/\/|--|;)[^\n]*\n\s*(?=[)\]}])/g, "").match(re) ?? [])
+      .length;
   for (const [what, re] of [
     ["a blank before a closing bracket", / [)\]}]/g],
     ["a comma before a closing bracket", /,\s*[)\]}]/g],

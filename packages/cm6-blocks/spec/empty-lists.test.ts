@@ -60,7 +60,7 @@ const FITS: Record<string, Record<string, string>> = {
   rust: { params: "zq: i32" },
   java: { params: "int zq" },
   csharp: { params: "int zq" },
-  cpp: { params: "int zq", inits: "zq(1)" },
+  cpp: { params: "int zq", inits: "zq(1)", type: "short" },
   go: { params: "zq int" },
 };
 
@@ -130,6 +130,9 @@ function misplaced(
   const longer = after.length - before.length;
   let place = 0;
   while (before[place] === after[place] && place < before.length) place++;
+  // (what was written can begin with what follows it, a space: then it can as well have been written before that)
+  if (place > end && after.slice(end + longer) === before.slice(end))
+    place = end;
   const pos = after.indexOf(snippet);
   let wrong: string | null = null;
   if (!offered) wrong = "written, but not offered";
@@ -203,21 +206,28 @@ describe("the gap of an empty list", () => {
     expect(text(ed)).toBe("def f(zq): g()");
     expect(checkBlockEditor(ed)).toEqual([]);
   });
-  test("a list with no brackets for its first block takes none: a drop, a click and Ctrl-] beep", () => {
-    const program = "class A: g()\nzq";
+  test("a class with no bases takes one in new brackets: a drop, a click", () => {
+    const ed = make("python", "class A: g()\nzq");
+    expect(dragOnto(ed, "zq", gapOf(ed, "bases"))).toBe(true);
+    expect(text(ed)).toMatch(/^class A\(zq\): g\(\)/);
+    const other = make("python", "class A: g()");
+    gapOf(other, "bases").click();
+    box(other)!.value = "B";
+    key(box(other)!, "Enter");
+    expect(text(other)).toBe("class A(B): g()");
+    expect(checkBlockEditor(other)).toEqual([]);
+  });
+  test("a list with no brackets for its first block takes none: a drop and a click beep", () => {
+    const program = "if A: g()\nzq";
     const heard: string[] = [];
     const ed = make("python", program, {
       playSound: (_: string, event: string) => heard.push(event),
     });
-    gapOf(ed, "bases").click();
-    expect(box(ed)).toBeNull();
-    const name = all(ed).find((n) => n.value === "A")!;
-    ed.focusNode(name);
-    key(ed.renderer.element(name), "]", { ctrlKey: true });
+    gapOf(ed, "rest").click();
     expect(box(ed)).toBeNull();
     // (last: the click that follows a drag is swallowed)
-    expect(dragOnto(ed, "zq", gapOf(ed, "bases"))).toBe(false);
-    expect(heard).toEqual(["paste-refused", "paste-refused", "drop-nowhere"]);
+    expect(dragOnto(ed, "zq", gapOf(ed, "rest"))).toBe(false);
+    expect(heard).toEqual(["paste-refused", "drop-nowhere"]);
     expect(text(ed)).toBe(program);
   });
 });

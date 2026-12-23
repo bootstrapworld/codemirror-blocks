@@ -13,6 +13,10 @@ import {
   BlockTable,
   lineSeparator,
   statementsCss,
+  afterElse,
+  afterSpace,
+  afterWord,
+  between,
 } from "@bootstrapworld/cm6-blocks";
 import { emptyChange } from "./empty";
 
@@ -102,7 +106,7 @@ const method = (body: boolean): BlockRow => ({
     one("name", ["Definition"]),
     list("params", ["FormalParameter", "SpreadParameter", "ReceiverParameter"]),
     list("dims", ["Dimension"]),
-    list("throws", ["Throws"]),
+    { ...list("throws", ["Throws"]), first: afterWord("throws") },
     ...(body ? [one("body", ["Block"])] : []),
   ],
 });
@@ -207,25 +211,34 @@ export const javaTable: BlockTable = {
       describe: "import ${name}[?star:, everything]",
       slots: [
         one("name", ["Identifier", "ScopedIdentifier"]),
-        { ...list("star", ["Asterisk"]), before: "." },
+        { ...list("star", ["Asterisk"]), before: ".", first: false },
       ],
     },
     ClassDeclaration: typeDeclaration("class", "class", "ClassBody", [
-      list("generics", ["TypeParameters"]),
-      list("superclass", ["Superclass"]),
-      list("interfaces", ["SuperInterfaces"]),
+      { ...list("generics", ["TypeParameters"]), first: between("<", ">") },
+      { ...list("superclass", ["Superclass"]), first: afterWord("extends") },
+      {
+        ...list("interfaces", ["SuperInterfaces"]),
+        first: afterWord("implements"),
+      },
     ]),
     InterfaceDeclaration: typeDeclaration(
       "interface",
       "interface",
       "InterfaceBody",
       [
-        list("generics", ["TypeParameters"]),
-        list("interfaces", ["ExtendsInterfaces"]),
+        { ...list("generics", ["TypeParameters"]), first: between("<", ">") },
+        {
+          ...list("interfaces", ["ExtendsInterfaces"]),
+          first: afterWord("extends"),
+        },
       ]
     ),
     EnumDeclaration: typeDeclaration("enum", "enum", "EnumBody", [
-      list("interfaces", ["SuperInterfaces"]),
+      {
+        ...list("interfaces", ["SuperInterfaces"]),
+        first: afterWord("implements"),
+      },
     ]),
     Superclass: clause("extends", "superclass"),
     SuperInterfaces: clause("implements", "interfaces"),
@@ -292,7 +305,7 @@ export const javaTable: BlockTable = {
           "SpreadParameter",
           "ReceiverParameter",
         ]),
-        list("throws", ["Throws"]),
+        { ...list("throws", ["Throws"]), first: afterWord("throws") },
         one("body", ["ConstructorBody"]),
       ],
     },
@@ -346,7 +359,11 @@ export const javaTable: BlockTable = {
       slots: [
         one("test", ["#0"]),
         one("then", ["#1"]),
-        { ...list("else", ["@after:else"]), before: " else " },
+        {
+          ...list("else", ["@after:else"]),
+          before: " else ",
+          first: afterElse(";"),
+        },
       ],
     },
     WhileStatement: {
@@ -398,14 +415,14 @@ export const javaTable: BlockTable = {
       label: "break",
       keyword: "break",
       describe: "break[?label: ${label}]",
-      slots: [list("label", "*")],
+      slots: [{ ...list("label", "*"), first: afterSpace }],
     },
     ContinueStatement: {
       kind: "jump",
       label: "continue",
       keyword: "continue",
       describe: "continue[?label: ${label}]",
-      slots: [list("label", "*")],
+      slots: [{ ...list("label", "*"), first: afterSpace }],
     },
     ThrowStatement: {
       kind: "throw",

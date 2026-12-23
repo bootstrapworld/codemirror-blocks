@@ -40,7 +40,7 @@ test.each([
   ],
   [
     "if let Some(x) = y { x } else if b { 2 } else { 3 }",
-    "if(let(Some(x) |  | y) | block(x) | if(b | block(2) | block(3)))",
+    "if(let(Some(x) | y) | block(x) | if(b | block(2) | block(3)))",
   ],
   [
     "'a: for i in 0..n { break 'a; }",

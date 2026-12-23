@@ -65,6 +65,10 @@ test.each([
     "switch(c | block(case(1 | break;) case(statement(call(f | )))))",
   ],
   [
+    "enum class C : int { A }; enum D : T { B };",
+    "enum(C | int | enum-values(enum-value(A | )))\nenum(D | T | enum-values(enum-value(B | )))",
+  ],
+  [
     "enum class C { A, B = 2 };",
     "enum(C |  | enum-values(enum-value(A | ) enum-value(B | 2)))",
   ],

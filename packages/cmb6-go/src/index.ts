@@ -12,6 +12,9 @@ import {
   BlockTable,
   lineSeparator,
   statementsCss,
+  afterElse,
+  afterSpace,
+  between,
 } from "@bootstrapworld/cm6-blocks";
 
 // (a type is one block, read and edited as its text. Not `struct` and `interface`, which hold members)
@@ -42,7 +45,7 @@ const ifRow: BlockRow = {
     list("init", ["@before:;"]),
     one("test", "*"),
     one("then", ["Block#0"]),
-    { ...list("else", ["@after:else"]), before: " else " },
+    { ...list("else", ["@after:else"]), before: " else ", first: afterElse() },
   ],
 };
 
@@ -114,6 +117,13 @@ const group = (keyword: string, label: string): BlockRow => ({
   slots: [list("specs", "*")],
 });
 
+/** (`[T any]`: a name alone is the size of an array to Go) */
+const typeParameters = {
+  ...list("generics", ["TypeParams"]),
+  first: (snippet: string) =>
+    between("[", "]")(/^\w+$/.test(snippet) ? `${snippet} any` : snippet),
+};
+
 /** the parameters and the result of a function */
 const signature = [
   list("params", ["Parameter"]),
@@ -125,7 +135,7 @@ const jump = (keyword: string, label = keyword): BlockRow => ({
   label,
   keyword,
   describe: `${label}[?label: \${label}]`,
-  slots: [list("label", "*")],
+  slots: [{ ...list("label", "*"), first: afterSpace }],
 });
 
 const body = (
@@ -253,21 +263,13 @@ export const goTable: BlockTable = {
       label: "type",
       keyword: "type",
       describe: "type ${name}: ${type.describe}",
-      slots: [
-        one("name", ["DefName"]),
-        list("generics", ["TypeParams"]),
-        one("type", "*"),
-      ],
+      slots: [one("name", ["DefName"]), typeParameters, one("type", "*")],
     },
     TypeSpec: {
       kind: "type-definition",
       label: "type",
       describe: "type ${name}: ${type.describe}",
-      slots: [
-        one("name", ["DefName"]),
-        list("generics", ["TypeParams"]),
-        one("type", "*"),
-      ],
+      slots: [one("name", ["DefName"]), typeParameters, one("type", "*")],
     },
     TypeAlias: {
       kind: "type-definition",
@@ -333,7 +335,7 @@ export const goTable: BlockTable = {
         "function ${name} with ${params.length|parameter|parameters}[?ret:, returning ${ret}]",
       slots: [
         one("name", ["DefName"]),
-        list("generics", ["TypeParams"]),
+        typeParameters,
         ...signature,
         list("body", ["Block"]),
       ],
@@ -347,7 +349,7 @@ export const goTable: BlockTable = {
       slots: [
         one("receiver", ["Receiver"]),
         one("name", ["FieldName"]),
-        list("generics", ["TypeParams"]),
+        typeParameters,
         ...signature,
         list("body", ["Block"]),
       ],
@@ -619,7 +621,7 @@ export const goTable: BlockTable = {
       label: "return",
       keyword: "return",
       describe: "return[?value: ${value}]",
-      slots: [list("value", "*")],
+      slots: [{ ...list("value", "*"), first: afterSpace }],
     },
     Break: jump("break"),
     Continue: jump("continue"),

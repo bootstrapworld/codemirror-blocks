@@ -12,6 +12,10 @@ import {
   BlockTable,
   lineSeparator,
   statementsCss,
+  afterElse,
+  afterSign,
+  afterWord,
+  between,
 } from "@bootstrapworld/cm6-blocks";
 import { emptyChange } from "./empty";
 
@@ -88,9 +92,9 @@ const method = (body: boolean): BlockRow => ({
     modifiers,
     type(),
     one("name", ["Definition"]),
-    list("generics", ["TypeParameters"]),
+    { ...list("generics", ["TypeParameters"]), first: between("<", ">") },
     list("params", ["FormalParameter"]),
-    list("constraints", ["WhereClause"]),
+    { ...list("constraints", ["WhereClause"]), first: afterWord("where") },
     ...(body ? [one("body", ["Block", "ArrowBody"])] : []),
   ],
 });
@@ -106,9 +110,9 @@ const typeDeclaration = (
   slots: [
     modifiers,
     one("name", ["Definition"]),
-    list("generics", ["TypeParameters"]),
-    list("bases", ["BaseList"]),
-    list("constraints", ["WhereClause"]),
+    { ...list("generics", ["TypeParameters"]), first: between("<", ">") },
+    { ...list("bases", ["BaseList"]), first: afterSign(":") },
+    { ...list("constraints", ["WhereClause"]), first: afterWord("where") },
     one("body", ["ClassBody"]),
   ],
 });
@@ -241,7 +245,7 @@ export const csharpTable: BlockTable = {
       slots: [
         modifiers,
         one("name", ["Definition"]),
-        list("bases", ["BaseList"]),
+        { ...list("bases", ["BaseList"]), first: afterSign(":") },
         one("body", ["EnumBody"]),
       ],
     },
@@ -253,9 +257,9 @@ export const csharpTable: BlockTable = {
         modifiers,
         type(),
         one("name", ["Definition"]),
-        list("generics", ["TypeParameters"]),
+        { ...list("generics", ["TypeParameters"]), first: between("<", ">") },
         list("params", ["FormalParameter"]),
-        list("constraints", ["WhereClause"]),
+        { ...list("constraints", ["WhereClause"]), first: afterWord("where") },
       ],
     },
     BaseList: {
@@ -304,7 +308,12 @@ export const csharpTable: BlockTable = {
         one("name", ["Definition"]),
         list("accessors", ["AccessorList"]),
         list("body", ["ArrowBody"]),
-        { ...list("value", ["@after:AssignOp"]), before: " = " },
+        // (`string S { get; } = "a";`: the value has a `;` of its own, and one with an arrow has none)
+        {
+          ...list("value", ["@after:AssignOp"]),
+          before: " = ",
+          first: false,
+        },
       ],
     },
     AccessorList: stmts("accessors", "accessors", "accessor", "accessors"),
@@ -376,7 +385,11 @@ export const csharpTable: BlockTable = {
     IfStatement: worded("if", "if", "if", "if ${test}[?else:, with an else]", [
       one("test", ["#0"]),
       one("then", ["#1"]),
-      { ...list("else", ["@after:else"]), before: " else " },
+      {
+        ...list("else", ["@after:else"]),
+        before: " else ",
+        first: afterElse(";"),
+      },
     ]),
     WhileStatement: worded("while", "while", "while", "while ${test}", [
       one("test", ["#0"]),
