@@ -100,7 +100,7 @@ test("words may not close the comment early", () => {
     all(ed).find((n) => ed.commentOf(n))!,
     "a ]] b"
   );
-  expect(text(ed)).toBe("for i --[[ a  b ]] = 1, 3 do end");
+  expect(text(ed)).toBe("for i --[=[ a ]] b ]=] = 1, 3 do end");
 });
 
 describe("a comment that touches the word before it is a block of the list, though Lezer puts it inside the word", () => {

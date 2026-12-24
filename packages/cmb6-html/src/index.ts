@@ -17,6 +17,8 @@ const tag = {
   take: ["TagName"],
   // (`...` is no tag name; a custom element's name is one, and means nothing)
   blank: "x-tag",
+  // (what is in a `script`, a `textarea` or an `svg` is read as it is because of the name)
+  rules: true,
 };
 const attributes = {
   name: "attributes",

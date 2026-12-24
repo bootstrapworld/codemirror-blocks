@@ -232,8 +232,6 @@ test.each(NEEDED)("%s: %j minus %j", (lang, program, gone, want) => {
   expect(textOf(ed)).toBe(program);
 });
 
-/** the blocks that leave a program that does not parse all the same: HTML's elements that are read by a rule of their own */
-const KNOWN = ["svg", "textarea", "script"];
 test.each(LANGUAGES.map((l) => [l.id, l] as const))(
   "%s: any block of the demo's larger program that the user can delete leaves one that parses",
   (id, L) => {
@@ -252,7 +250,7 @@ test.each(LANGUAGES.map((l) => [l.id, l] as const))(
       for (let i = 0; i < count; i++) {
         const n = inside()[i];
         const text = program.slice(n.from, n.to);
-        if (KNOWN.includes(text) || ed.leavesNoOperator([n])) continue;
+        if (ed.whyStays([n])) continue;
         ed.removeNode(n);
         const left = textOf(ed);
         if (left === program) continue;

@@ -72,12 +72,22 @@ The editor works in a shadow root, open or closed, as it does in the page: its
 styles go into the root, and the focus, drag and drop, the clipboard and the
 dialogs know what is around it.
 
-- Make the editor when its parent element is in the root: that is when it is
-  decided where the styles go. The component itself need not be in the page yet.
+- The `parent` can be an element in the root, or the root itself. Make the editor
+  when that element is in the root: that is when it is decided where the styles
+  go. The component itself need not be in the page yet.
 - A trash can (class `TrashCan`) can be in the same root or in the page around
-  it. In another component, the class goes on the component's own element.
-- `mountModeToggle` belongs in the root the editor is in: the styles of the
-  button and the toolbar are there.
+  it. In another component, the class goes on the component's own element. It
+  has the class `blocks-drop-target` while a block is over it, and outside the
+  editor's root a small sheet with the look of that class goes where it is.
+- `mountModeToggle` can take an element in the editor's root or one around it.
+  Outside the root, the editor's core sheet goes there too, for the button, its
+  dialog and the toolbar.
+- A dialog gives the focus back also to a field in another component's closed
+  shadow root.
+- The picture that follows a drag is drawn over the whole page, whatever the
+  component hides or transforms. A browser without popovers (Chrome before 114,
+  Safari before 17, Firefox before 125) cuts it off where a component with a
+  `transform` hides its overflow.
 
 ### The editor's API
 
@@ -186,6 +196,8 @@ table (`BlockTable` in `src/language/lezer.ts`, with every field documented):
 - When the last block of a list is removed, the sign goes with it. `keepSign` keeps it
   (Pyret's `extend t using x: end`), and `required` leaves a blank in the block's place,
   for a part that cannot be missing (the `x` of `x = 5`).
+- `rules`: the block of this place says how the rest of its owner is read (the name of a
+  `<script>`). It cannot be deleted, cut or dragged away where the rest would not parse.
 - `signs`: bare tokens that make one block with what follows them (Python's `*args`,
   JavaScript's `...xs`). `trailingComma`: a line of a list ends in a comma (Go).
 - `messages` and `words`: what the editor says that is not in a row, in the

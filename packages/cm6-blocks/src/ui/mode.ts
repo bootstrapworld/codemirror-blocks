@@ -20,7 +20,8 @@ import {
   type OutlineSource,
 } from "./morph";
 import type { BNode } from "../model/types";
-import { focusedElement, innermostFocused } from "../draw/focus";
+import { focusedElement, rememberFocus } from "../draw/focus";
+import { injectBeside } from "../draw/sheets";
 import { modalOpen, trapTab } from "./modal";
 import type { Mode } from "../editor/mode-state";
 
@@ -49,7 +50,7 @@ export function openModeError(
   { t, lang }: UiWords
 ): { close(): void } {
   const doc = host.ownerDocument;
-  const before = innermostFocused(host) as HTMLElement | null;
+  const giveBack = rememberFocus(host);
   const box = doc.createElement("div");
   box.className = "blocks-help blocks-mode-error";
   box.setAttribute("role", "dialog");
@@ -72,7 +73,7 @@ export function openModeError(
     open = false;
     release();
     box.remove();
-    if (before?.isConnected) before.focus();
+    giveBack();
     done();
   };
   close.addEventListener("click", finish);
@@ -235,6 +236,7 @@ export function mountModeToggle(
   button.append(icon, title);
   root.classList.add("Editor");
   root.insertBefore(button, root.firstChild);
+  injectBeside(root, ed.view.dom);
   let dialog: { close(): void } | null = null;
 
   /** the mode a press leads to */
@@ -297,6 +299,7 @@ export function mountModeToggle(
     switchWithMorph(root, toBlocks, () => ed.setMode(next) === null, {
       scroller: ed.view.scrollDOM,
       lines: ed.view.contentDOM,
+      ...(root.contains(ed.view.dom) ? {} : { apart: ed.view.dom }),
       anchor: {
         save() {
           const { view } = ed;

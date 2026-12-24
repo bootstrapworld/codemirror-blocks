@@ -22,6 +22,7 @@ A statement ends with its line. One put beside another on a line gets a `;`.
 
 - `.`, `[...]` and calls bind more tightly than operators (`a + f(b)` was read as `(a + f)(b)`, `p.x - q.x` as `(p.x - q).x`);
 - a line break after `true`, `false` or `nil` ends the statement;
+- so does a line break after a block comment, or in one (`x := 1 /* c */`);
 - `for range x`, with no variables, parses.
 
 `npm run grammar` writes `src/parser.ts` from it. If `@lezer/go` fixes these, the copy can go.

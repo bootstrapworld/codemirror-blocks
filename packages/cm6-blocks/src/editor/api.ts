@@ -35,7 +35,7 @@ export interface BlockEditorOptions {
   parser: Parser;
   table: BlockTable;
   /** CodeMirror 6's own configuration (an alternative to the arguments `parent` and `text`): where the editor goes; the program text (`doc`); the extensions the page adds (keymaps, decorations, themes, `lineNumbers()`, ...); see `ed.reconfigure` */
-  parent?: HTMLElement;
+  parent?: HTMLElement | ShadowRoot;
   doc?: string | Text;
   extensions?: Extension;
   /** the editor's words in other spoken languages, by code ("es"): packs that are optional packages; see `EditorLocale`. `locale` picks one, `ed.setLocale` changes it */

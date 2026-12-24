@@ -50,6 +50,7 @@ import {
   touchesLocked,
   type AtomicLockHost,
 } from "./atomic-lock";
+import { redoKey } from "../input/redo-key";
 import { wholeNodes } from "../input/structured-motion";
 import { asMode, modeField, setMode, type Mode } from "./mode-state";
 import { wrapCalls } from "./wrapped-calls";
@@ -68,7 +69,13 @@ import {
   localized,
   keyOfNode,
 } from "../language/lezer";
-import { fillTemplate, removeChanges, joinItems } from "../language/writing";
+import {
+  blockCommentOf,
+  blockSigns,
+  fillTemplate,
+  removeChanges,
+  joinItems,
+} from "../language/writing";
 import { Renderer } from "../draw/render";
 import { createHeights } from "../draw/heights";
 export type { HeightStats } from "../draw/heights";
@@ -120,82 +127,7 @@ import {
   refusal,
 } from "../language/explain";
 import type { BNode, Slot, TextChange } from "../model/types";
-import coreCss from "../draw/css/core.css";
-import statementsCssText from "../draw/css/statements.css";
-
-/**
- * `css` with every selector under `:where(scope)`: the same specificity, but for that language only. The sheet of the statement languages
- * (`statementsCss`) is part of each of their sheets, and the sheets of the languages a page has used stay in it, so a rule of it that was not
- * scoped drew every other language too (a Scheme definition was a block, not a grid, once C++ had been on the page). No at-rules in it.
- */
-export function scopeCss(css: string, scope: string): string {
-  return css.replace(/\/\*[\s\S]*?\*\//g, "").replace(
-    /([^{}]+)\{/g,
-    (_m, sel: string) =>
-      sel
-        .split(/,(?![^(]*\))/)
-        .map((x) => `${scope} ${x.trim()}`)
-        .join(", ") + " {"
-  );
-}
-
-/** the sheets that shadow roots of a page share, by their text */
-const adopted = new WeakMap<Document, Map<string, CSSStyleSheet>>();
-
-/**
- * Give a shadow root the sheet `css`; false where the browser cannot. CodeMirror's own sheet is adopted by a shadow root, and an adopted sheet
- * comes after every `<style>` there, though in the page it comes before the editor's: so the editor's are adopted too, after it, and of two
- * rules that weigh the same the editor's holds in both.
- */
-function adopt(root: ShadowRoot, css: string): boolean {
-  const doc = root.ownerDocument;
-  const Sheet = (doc.defaultView as typeof globalThis | null)?.CSSStyleSheet;
-  if (!root.adoptedStyleSheets || !Sheet) return false;
-  let sheets = adopted.get(doc);
-  if (!sheets) adopted.set(doc, (sheets = new Map()));
-  let sheet = sheets.get(css);
-  if (!sheet) {
-    sheet = new Sheet();
-    sheet.replaceSync(css);
-    sheets.set(css, sheet);
-  }
-  if (!root.adoptedStyleSheets.includes(sheet))
-    root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
-  return true;
-}
-
-/**
- * The editor's sheets go into the root its element is in, once each: in the document a `<style data-cm6-blocks="core">` and one for the
- * language (`table.css`), in a shadow root two adopted sheets. Nothing else in the page is touched.
- */
-export function injectSheets(
-  el: Element,
-  table: { lang?: string; css?: string }
-): void {
-  const root = el.getRootNode() as Document | ShadowRoot;
-  const host: Node = (root as Document).head ?? root;
-  const doc = el.ownerDocument;
-  const put = (name: string, css: string | undefined): void => {
-    if (!css) return;
-    if ("host" in root && adopt(root, css)) return;
-    const have = Array.from(
-      root.querySelectorAll?.("style[data-cm6-blocks]") ?? []
-    ).some((s) => s.getAttribute("data-cm6-blocks") === name);
-    if (have) return;
-    const st = doc.createElement("style");
-    st.setAttribute("data-cm6-blocks", name);
-    st.textContent = css;
-    host.appendChild(st);
-  };
-  put("core", coreCss);
-  // (the statement languages begin their sheet with the shared one)
-  const css =
-    table.lang && table.css?.startsWith(statementsCssText)
-      ? scopeCss(statementsCssText, `:where(.blocks-lang-${table.lang})`) +
-        table.css.slice(statementsCssText.length)
-      : table.css;
-  put(table.lang ?? "lang", css);
-}
+import { injectSheets } from "../draw/sheets";
 
 export type {
   InternalOptions,
@@ -211,20 +143,20 @@ type Overridden = "setState" | "focus" | "hasFocus";
 
 /** `createBlockEditor(parent, text, options)`, or CodeMirror 6's way: `createBlockEditor({parent, doc, extensions, parser, table, ...})` */
 export function createBlockEditor(
-  parent: HTMLElement,
+  parent: HTMLElement | ShadowRoot,
   text: string,
   options: InternalOptions
 ): EditorInternals;
 export function createBlockEditor(config: InternalOptions): EditorInternals;
 export function createBlockEditor(
-  parentOrConfig: HTMLElement | InternalOptions,
+  parentOrConfig: HTMLElement | ShadowRoot | InternalOptions,
   givenText?: string,
   givenOptions?: InternalOptions
 ): EditorInternals {
   const inParts = typeof givenText === "string";
   const options = (inParts ? givenOptions : parentOrConfig) as InternalOptions;
   const parent =
-    (inParts ? (parentOrConfig as HTMLElement) : options.parent) ??
+    (inParts ? (parentOrConfig as HTMLElement | ShadowRoot) : options.parent) ??
     document.createElement("div");
   const initialText = inParts ? givenText : String(options.doc ?? "");
   const { parser } = options;
@@ -746,20 +678,53 @@ export function createBlockEditor(
     return best;
   }
 
+  /** `cs` with what the language needs added to them (`adjustChanges`) */
+  const adjusted = (cs: TextChange[]): TextChange[] =>
+    table.adjustChanges?.(
+      currentText(),
+      cs.map((c) => ({ ...c, insert: c.insert ?? "" }))
+    ) ?? cs;
   function dispatchAll(cs: TextChange[]): void {
     stats.edits++;
     view.dispatch({
-      changes:
-        table.adjustChanges?.(
-          currentText(),
-          cs.map((c) => ({ ...c, insert: c.insert ?? "" }))
-        ) ?? cs,
+      changes: adjusted(cs),
       annotations: [isolateHistory.of("full")],
       userEvent: "input.block",
     });
   }
   const sortedNodes = (ns: BNode[]): BNode[] =>
     ns.sort((a, b) => a.from - b.from || a.to - b.to);
+  /** the changes that take out `nodes` (in the order of the text), and those of them that leave something in their place in a list */
+  function planRemoval(nodes: BNode[]): {
+    changes: TextChange[];
+    blanked: Set<BNode>;
+  } {
+    const inList = (n: BNode): boolean =>
+      !!slotOfN(n) && slotOfN(n)!.kind !== "one" && !slotOfN(n)!.pieces;
+    const { changes, blanked } = emptiedLists(nodes);
+    const cs: TextChange[] = [
+      ...changes,
+      ...nodes
+        // (a hole that is not in the text, the value of `let x;`: there is nothing to take out, and nothing to leave)
+        .filter((n) => !inList(n) && n.kind !== "blank" && !blanked.has(n))
+        .map((n): TextChange =>
+          !slotOfN(n) ? strayRemoval(n) : leaveBlank(n)
+        ),
+      ...removeChanges(
+        nodes.filter((n) => inList(n) && !blanked.has(n)),
+        currentText(),
+        table
+      ),
+    ];
+    return { changes: mergeChanges(cs), blanked };
+  }
+  /** is `n` in a place whose block says how the rest of its owner is read (`rules`)? */
+  const rulesItsOwner = (n: BNode): boolean => {
+    const slot = slotOfN(n);
+    return !!table.nodes[slot?.owner.rowKey ?? ""]?.slots?.find(
+      (q) => q.name === slot?.name
+    )?.rules;
+  };
   const recorder = createRecorder(
     initialText,
     options.activityLimit ?? DEFAULT_LIMIT
@@ -1060,14 +1025,28 @@ export function createBlockEditor(
         return null;
       }
     },
-    leavesNoOperator: (nodes) =>
-      loneOperators(nodes).some(({ run, words }) => {
-        if (!words) return true;
-        const t = currentText();
-        return removeChanges(run, t, table).some(
-          (c) => refusal(language, t, c) !== null
-        );
-      }),
+    whyStays(nodes) {
+      const t = currentText();
+      const operator = loneOperators(nodes).some(
+        ({ run, words }) =>
+          !words ||
+          removeChanges(run, t, table).some(
+            (c) => refusal(language, t, c) !== null
+          )
+      );
+      if (operator) return "operator";
+      if (!nodes.some(rulesItsOwner)) return null;
+      const { state } = view;
+      const rest = state
+        .changes(adjusted(planRemoval(sortedNodes([...nodes])).changes))
+        .apply(state.doc)
+        .toString();
+      const errors = (roots: BNode[]): number =>
+        errorsIn(roots, 0, Infinity).length;
+      return errors(language.parse(rest)) > errors(liveValue().roots)
+        ? "name"
+        : null;
+    },
     templates: () =>
       Object.entries(table.templates ?? {}).map(([name, t]) => ({
         name,
@@ -1211,36 +1190,17 @@ export function createBlockEditor(
       for (let c: BNode | null = f; c; c = parentOfN(c))
         if (sorted.includes(c)) inside = true;
       const firstPlace = placeSteps(node);
-      const t = currentText();
-      const inList = (n: BNode): boolean =>
-        !!slotOfN(n) && slotOfN(n)!.kind !== "one" && !slotOfN(n)!.pieces;
-      const emptied = emptiedLists(sorted);
-      const cs: TextChange[] = [
-        ...emptied.changes,
-        ...sorted
-          // (a hole that is not in the text, the value of `let x;`: there is nothing to take out, and nothing to leave)
-          .filter(
-            (n) => !inList(n) && n.kind !== "blank" && !emptied.blanked.has(n)
-          )
-          .map((n): TextChange =>
-            !slotOfN(n) ? strayRemoval(n) : leaveBlank(n)
-          ),
-        ...removeChanges(
-          sorted.filter((n) => inList(n) && !emptied.blanked.has(n)),
-          t,
-          table
-        ),
-      ];
+      const { changes, blanked } = planRemoval(sorted);
       holdFocus = inside;
       // (the old editor beeps when a delete leaves a hole where a block has to be)
       const leaves =
-        emptied.blanked.size > 0 ||
+        blanked.size > 0 ||
         sorted.some(
           (n) =>
             slotOfN(n) && (slotOfN(n)!.kind === "one" || slotOfN(n)!.pieces)
         );
       try {
-        if (cs.length) dispatchAll(mergeChanges(cs));
+        if (changes.length) dispatchAll(changes);
         if (leaves) ed.sound("beep", "left-blank");
       } finally {
         holdFocus = false;
@@ -1404,14 +1364,28 @@ export function createBlockEditor(
       // (a comment block is its own comment: the shortcut edits it, and emptying the box removes it)
       const host = node.kind === "comment" ? node : ed.commentHost(node);
       const c = node.kind === "comment" ? node : commentOf(host);
-      let t = words.replace(/\s+/g, " ").trim();
+      const t = words.replace(/\s+/g, " ").trim();
       // (a language with block comments only writes them around the words)
       const around = table.lineComment ? undefined : table.syntax?.blockComment;
       const prefix = table.lineComment ?? around?.[0] ?? "#";
-      const written = (w: string): string =>
-        around ? `${around[0]} ${w} ${around[1]}` : `${prefix} ${w}`;
-      // (and words may not close the comment early)
-      if (around) while (t.includes(around[1])) t = t.replace(around[1], "");
+      const isComment = (source: string): boolean => {
+        let whole = false;
+        let error = false;
+        parser.parse(source).iterate({
+          enter(n) {
+            error ||= n.type.isError;
+            whole ||=
+              table.nodes[n.name]?.kind === "comment" &&
+              n.from === 0 &&
+              n.to === source.length;
+          },
+        });
+        return whole && !error;
+      };
+      const inside = (signs: [string, string]): string =>
+        blockCommentOf(table.syntax, signs, t, isComment);
+      const written = (): string =>
+        around ? inside(around) : `${prefix} ${t}`;
       if (c) {
         if (!t) {
           if (slotOfN(c)) ed.removeNode(c);
@@ -1420,15 +1394,12 @@ export function createBlockEditor(
         }
         const raw = curText().slice(c.from, c.to);
         // (asked first: Lua's `--[[` and Pyret's `#|` start with the sign of a line comment, which would take the rest of the line)
-        const signs = table.syntax?.blockComment;
-        const block =
-          signs && raw.startsWith(signs[0])
-            ? signs
-            : !around && raw.startsWith(prefix)
-              ? null
-              : [raw.slice(0, 2), raw.slice(-2)];
-        if (block) while (t.includes(block[1])) t = t.replace(block[1], "");
-        const next = block ? `${block[0]} ${t} ${block[1]}` : written(t);
+        const signs = blockSigns(table.syntax, raw);
+        const next = signs
+          ? inside(signs)
+          : !around && raw.startsWith(prefix)
+            ? written()
+            : inside([raw.slice(0, 2), raw.slice(-2)]);
         if (next !== raw) dispatch({ from: c.from, to: c.to, insert: next });
         return;
       }
@@ -1442,7 +1413,7 @@ export function createBlockEditor(
       dispatch({
         from: host.from,
         to: host.from,
-        insert: `${written(t)}\n${indent}`,
+        insert: `${written()}\n${indent}`,
       });
     },
     collapse(node, on) {
@@ -1836,6 +1807,7 @@ export function createBlockEditor(
     editGuardFilter(
       (s) => lstate(structuredHost.whole as EditorInternals, s).errs.length
     ),
+    redoKey,
     keymap.of([...defaultKeymap, ...historyKeymap]),
     field,
     patchPage,

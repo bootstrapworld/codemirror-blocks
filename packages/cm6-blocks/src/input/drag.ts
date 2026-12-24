@@ -2,8 +2,9 @@ import { createAutoScroll } from "./autoscroll";
 import type { EditorInternals } from "../editor/internals";
 import { dropLineAt } from "../draw/drop-line";
 import { elementAt, focusedElement, treesOf } from "../draw/focus";
+import { injectDropTarget } from "../draw/sheets";
 import { refuseWhenDamaged } from "./edit-guard";
-import { OPERATOR_NOT_MOVED, OPERATOR_STAYS } from "./node-edit";
+import { STAYS } from "./node-edit";
 import { rootOf } from "../model/node";
 import type { BNode, Slot } from "../model/types";
 import type { SoundEvent } from "../feedback/sound";
@@ -188,12 +189,19 @@ export function createDrag(host: DragHost) {
   let corner = { x: 0, y: 0 };
   /**
    * Put the picture that follows the pointer in the page: in its body, or for an editor in a shadow root in that root, which has the styles.
-   * There the component may have a transform around it, and `position: fixed` measures from that and not from the window.
+   * There it is a popover, which the browser draws over the whole page: a component may have a transform around it (`position: fixed` measures
+   * from that and not from the window) and may hide what runs out of it. Where the browser has no popovers, only the first is made up for.
    */
   function showGhost(ghost: HTMLElement): void {
     const root = dom.getRootNode();
     corner = { x: 0, y: 0 };
     if ("host" in root) {
+      if (dom.isConnected && ghost.showPopover) {
+        root.appendChild(ghost);
+        ghost.popover = "manual";
+        ghost.showPopover();
+        return;
+      }
       const probe = doc.createElement("div");
       probe.style.cssText = "position: fixed; left: 0; top: 0";
       root.appendChild(probe);
@@ -309,6 +317,7 @@ export function createDrag(host: DragHost) {
     if (hit?.mark !== d.mark) {
       d.mark?.classList.remove("blocks-drop-target", "blocks-drop-replace");
       hit?.mark?.classList.add("blocks-drop-target");
+      if (hit && "trash" in hit.target) injectDropTarget(hit.target.trash, dom);
       // (a value or hole that the drop would replace: its own colour, as in the old editor)
       if (hit && "blank" in hit.target)
         hit.mark?.classList.add("blocks-drop-replace");
@@ -649,9 +658,10 @@ export function createDrag(host: DragHost) {
         },
         () => {
           const to = hit?.target;
-          if (to && ed.leavesNoOperator(nodesOf(d.group))) {
+          const why = to && ed.whyStays(nodesOf(d.group));
+          if (to && why) {
             beep("drop-refused");
-            ed.say("trash" in to ? OPERATOR_STAYS : OPERATOR_NOT_MOVED);
+            ed.say(STAYS[why]["trash" in to ? "delete" : "move"]);
           } else if (to && "trash" in to) {
             // the blocks go (with their comments) in one step, as a cut does
             const typing = focusedElement(dom);

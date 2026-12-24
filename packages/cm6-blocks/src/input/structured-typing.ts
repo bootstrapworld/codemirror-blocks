@@ -21,6 +21,7 @@ import {
 } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import type { BlockTable, Syntax } from "../language/lezer";
+import { blockSigns } from "../language/writing";
 
 /** the parts of a language's table that typing and pasting read */
 export type Written = Pick<BlockTable, "lineComment" | "syntax" | "noComments">;
@@ -224,7 +225,6 @@ export function balanceOf(
     table.lineComment ?? (syntax.blockComment || table.noComments ? "" : "//");
   const { brackets } = pairsOf(syntax);
   const {
-    blockComment,
     strings = "\"'`",
     multiline = "`",
     tripleQuotes,
@@ -236,9 +236,10 @@ export function balanceOf(
   let i = 0;
   while (i < n) {
     const c = text[i];
-    if (blockComment && text.startsWith(blockComment[0], i)) {
-      const e = text.indexOf(blockComment[1], i + blockComment[0].length);
-      i = e < 0 ? n : e + blockComment[1].length;
+    const signs = blockSigns(syntax, text, i);
+    if (signs) {
+      const e = text.indexOf(signs[1], i + signs[0].length);
+      i = e < 0 ? n : e + signs[1].length;
     } else if (lineComment && text.startsWith(lineComment, i)) {
       const e = text.indexOf("\n", i);
       i = e < 0 ? n : e + 1;

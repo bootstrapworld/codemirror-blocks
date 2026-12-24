@@ -182,3 +182,52 @@ test("a line break after `true`, `false` or `nil` ends the statement", () => {
     "assign(a | true) assign(b | false) return(nil) // c assign(d | ++)"
   );
 });
+
+// (Go's rule: a block comment with no line break in it is like a space, one with a line break is like a line break)
+test.each([
+  ["a := 1 /* c */\nb++", "declare(a | 1) /* c */ assign(b | ++)"],
+  [
+    "a++ /* c */ /* d */ \t\nb++",
+    "assign(a | ++) /* c */ /* d */ assign(b | ++)",
+  ],
+  ["f() /* c */ // d\nb++", "call(f | ) /* c */ // d assign(b | ++)"],
+  ["a := 1 /* c\n */ b++", "declare(a | 1) /* c\n */ assign(b | ++)"],
+  [
+    "a := 1 /* c */ /* d\n */ b++",
+    "declare(a | 1) /* c */ /* d\n */ assign(b | ++)",
+  ],
+  ["a := 1 /***/\nb++", "declare(a | 1) /***/ assign(b | ++)"],
+  ["return /* c */\nb++", "return() /* c */ assign(b | ++)"],
+  ["a := 1 /* c */", "declare(a | 1) /* c */"],
+  // (no end of a statement here)
+  ["a := 1 /* c */ + 2", "declare(a | binary(1 | /* c */ + 2))"],
+  ["a := /* c\n */ 1", "declare(a | /* c\n */ 1)"],
+  ["a := 1 + /* c */\n2", "declare(a | binary(1 | + /* c */ 2))"],
+  ["f(1 /* c */)\nb++", "call(f | 1 /* c */) assign(b | ++)"],
+  ["{ b++ /* c */ }", "block(assign(b | ++) /* c */)"],
+  ["{ b++ /* c\n */ }", "block(assign(b | ++) /* c\n */)"],
+])("a block comment at the end of a statement: %j", (code, want) => {
+  expect(inside(code)).toBe(want);
+});
+
+test("a block comment at the end of a line outside a function", () => {
+  expect(
+    blocks("package main /* 1 */\nvar a = 1 /* 2 */\nvar b = 2 /* 3 */")
+  ).toBe(
+    "import(main)\n/* 1 */\ndeclare(a |  | 1)\n/* 2 */\ndeclare(b |  | 2)\n/* 3 */"
+  );
+});
+
+test("a comment changed where it ends a statement is read again", () => {
+  const ed = edit("func f() {\n\ta := 1 /* c */ + 2\n\tb++\n}\n");
+  const at = ed.view.state.doc.toString().indexOf(" + 2");
+  ed.view.dispatch({ changes: { from: at, to: at + 4 } });
+  expect(ed.roots().map(shape)).toEqual([
+    "function(f |  |  |  | block(declare(a | 1) /* c */ assign(b | ++)))",
+  ]);
+  ed.view.dispatch({ changes: { from: at, insert: " - 3" } });
+  expect(ed.roots().map(shape)).toEqual([
+    "function(f |  |  |  | block(declare(a | binary(1 | /* c */ - 3)) assign(b | ++)))",
+  ]);
+  ed.destroy();
+});
