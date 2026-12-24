@@ -40,7 +40,22 @@ function watch(page: Page, map: CoverageMap): void {
   }
 }
 
-const counted = base.extend<object, { coverage: CoverageMap }>({
+/** Firefox does not know the clipboard's permissions, and refuses to grant them: firefox.config.ts lets the page at it instead */
+const granting = base.extend({
+  context: async ({ context, browserName }, use) => {
+    if (browserName === "firefox") {
+      const grant = context.grantPermissions.bind(context);
+      context.grantPermissions = (names, options) =>
+        grant(
+          names.filter((n) => !n.startsWith("clipboard-")),
+          options
+        );
+    }
+    await use(context);
+  },
+});
+
+const counted = granting.extend<object, { coverage: CoverageMap }>({
   coverage: [
     // (Playwright reads what a fixture needs from the pattern of its first argument: none)
     // eslint-disable-next-line no-empty-pattern
@@ -64,4 +79,4 @@ const counted = base.extend<object, { coverage: CoverageMap }>({
 
 export const test: typeof base = process.env.CMB6_COVERAGE
   ? (counted as typeof base)
-  : base;
+  : granting;

@@ -317,7 +317,12 @@ for (const lang of Object.keys(LONG)) {
       test(`a ${kind} dragged with a finger to a gap off screen at the bottom, and a block back; the page does not scroll; one undo restores`, async ({
         page,
         context,
+        browserName,
       }) => {
+        test.skip(
+          browserName !== "chromium",
+          "a finger's drag needs Chromium's own protocol"
+        );
         const original = await load(page, lang);
         const cdp = await context.newCDPSession(page);
         const box = await scrollerBox(page);

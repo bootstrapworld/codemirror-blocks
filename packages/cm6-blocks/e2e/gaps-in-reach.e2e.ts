@@ -40,11 +40,18 @@ for (const [lang, more] of Object.entries(LANGS))
     );
     const template = page.locator("#templates button").first();
     const { x, y } = (await template.boundingBox())!;
+    // (the mouse has another id in each page in Firefox, and the drag listens to the pointer that began it)
+    const pointer = await page.evaluateHandle(() => {
+      const mouse = { id: -1 };
+      const note = (e: PointerEvent) => void (mouse.id = e.pointerId);
+      window.addEventListener("pointerdown", note, true);
+      return mouse;
+    });
     await page.mouse.move(x + 20, y + 20);
     await page.mouse.down();
     await page.mouse.move(x + 40, y + 60, { steps: 4 });
     await page.waitForSelector(".blocks-dragging");
-    const { tried, wrong } = await ed.evaluate((ed) => {
+    const { tried, wrong } = await ed.evaluate((ed, mouse) => {
       const wrong: string[] = [];
       let tried = 0;
       const place = (gap: Element | null) => {
@@ -73,7 +80,7 @@ for (const [lang, more] of Object.entries(LANGS))
             clientX,
             clientY,
             buttons: 1,
-            pointerId: 1,
+            pointerId: mouse.id,
             isPrimary: true,
             pointerType: "mouse",
           })
@@ -90,7 +97,7 @@ for (const [lang, more] of Object.entries(LANGS))
         if (!there) wrong.push(`${text}: ${place(marked).text}`);
       }
       return { tried, wrong };
-    });
+    }, pointer);
     expect(wrong).toEqual([]);
     expect(tried).toBeGreaterThan(10);
     await page.keyboard.press("Escape");

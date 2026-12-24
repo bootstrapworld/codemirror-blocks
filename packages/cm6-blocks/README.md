@@ -229,6 +229,7 @@ From the repository root:
 ```
 npm test                       # jest, jsdom: spec/*.test.ts and spec/ported/ (the old editor's specs, ported)
 npm run test:e2e               # Playwright in Chromium: e2e/*.e2e.ts
+npm run test:firefox           # most of the same in Firefox (first: npx playwright install firefox); GitHub runs it once a week
 npx playwright test -c packages/cm6-blocks/e2e/playwright.config.ts <name>   # one e2e file
 ```
 
