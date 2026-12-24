@@ -127,13 +127,22 @@ for (const [name, lieMs, healed] of [
       .toBeGreaterThan(before.stillStale);
     await page.waitForTimeout(2500);
     const end = await stats();
-    expect(end.stillStaleHealed + end.stillStaleNever).toBe(end.stillStale);
     if (healed) {
       expect(end.stillStaleHealed).toBeGreaterThan(0);
       expect(end.stillStaleNever).toBe(0);
     } else {
       expect(end.stillStaleNever).toBeGreaterThan(0);
+      expect(end.stillStaleHealed).toBe(0);
     }
+    // every case is judged once. (While the lie lasts new cases keep coming, each judged up to 1 s after it is counted, so one is nearly
+    // always waiting: the sums are compared when the lie is over and no more come)
+    await page.evaluate(() => ((window as any).lie = false));
+    await expect
+      .poll(async () => {
+        const s = await stats();
+        return s.stillStale - s.stillStaleHealed - s.stillStaleNever;
+      })
+      .toBe(0);
   });
 }
 
