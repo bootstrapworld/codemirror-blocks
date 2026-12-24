@@ -433,7 +433,7 @@ export const rustTable: BlockTable = {
       kind: "range",
       label: "range",
       describe: "range ${parts.spaced}",
-      slots: [{ ...list("parts", "*"), required: true }],
+      slots: [{ ...list("parts", "*"), required: true, operands: "optional" }],
     },
     CallExpression: {
       kind: "call",

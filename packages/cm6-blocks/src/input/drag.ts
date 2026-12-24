@@ -3,6 +3,7 @@ import type { EditorInternals } from "../editor/internals";
 import { dropLineAt } from "../draw/drop-line";
 import { focusedElement } from "../draw/focus";
 import { refuseWhenDamaged } from "./edit-guard";
+import { OPERATOR_NOT_MOVED, OPERATOR_STAYS } from "./node-edit";
 import { rootOf } from "../model/node";
 import type { BNode, Slot } from "../model/types";
 import type { SoundEvent } from "../feedback/sound";
@@ -613,7 +614,10 @@ export function createDrag(host: DragHost) {
         },
         () => {
           const to = hit?.target;
-          if (to && "trash" in to) {
+          if (to && ed.leavesNoOperator(nodesOf(d.group))) {
+            beep("drop-refused");
+            ed.say("trash" in to ? OPERATOR_STAYS : OPERATOR_NOT_MOVED);
+          } else if (to && "trash" in to) {
             // the blocks go (with their comments) in one step, as a cut does
             const typing = focusedElement(dom);
             if (typing instanceof HTMLElement && typing.matches(".blocks-edit"))

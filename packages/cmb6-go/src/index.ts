@@ -155,6 +155,20 @@ const body = (
   blank: "{ }",
 });
 
+/** the cases of a `switch` or `select`, and their statements beside them: a statement cannot come before the first case */
+const cases: BlockRow = {
+  ...body("switchbody", "cases", "item", "items"),
+  slots: [
+    {
+      ...list("body", "*"),
+      needed: ({ node, prev, next }) =>
+        node.kind === "case" && !prev && next && next.kind !== "case"
+          ? "case ___:"
+          : undefined,
+    },
+  ],
+};
+
 const members = (
   name: string,
   label: string,
@@ -197,6 +211,12 @@ export const goTable: BlockTable = {
     Bool: { ...leaf("literal", "boolean"), dataType: "boolean" },
     Nil: { ...leaf("literal", "nil"), dataType: "other" },
     VariableName: { ...leaf("literal", "name"), dataType: "symbol" },
+    // (`make` or `new` before a type: no name but these can be there, so they stay)
+    MakeName: {
+      ...leaf("literal", "name"),
+      dataType: "symbol",
+      blank: (own) => own,
+    },
     DefName: { ...leaf("literal", "name"), dataType: "symbol" },
     FieldName: { ...leaf("literal", "field name"), dataType: "symbol" },
     LabelName: leaf("literal", "label name"),
@@ -336,6 +356,7 @@ export const goTable: BlockTable = {
       slots: [
         {
           ...list("types", [...typeTakes, "StructType", "InterfaceType"]),
+          sep: " | ",
           required: true,
         },
       ],
@@ -623,8 +644,8 @@ export const goTable: BlockTable = {
       describe: "select: ${body.describe}",
       slots: [one("body", ["SelectBlock"])],
     },
-    SwitchBlock: body("switchbody", "cases", "item", "items"),
-    SelectBlock: body("switchbody", "cases", "item", "items"),
+    SwitchBlock: cases,
+    SelectBlock: cases,
     Case: {
       kind: "case",
       label: "case",
@@ -658,7 +679,7 @@ export const goTable: BlockTable = {
     },
   },
   // (`make` and `new` before a type are words of the grammar and not names: they are the called name all the same, as in `make(x)`)
-  textRuns: { names: ["make", "new"], row: "VariableName" },
+  textRuns: { names: ["make", "new"], row: "MakeName" },
   lineComment: "//",
   trailingComma: true,
   separators: {

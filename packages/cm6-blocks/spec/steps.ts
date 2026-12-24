@@ -210,9 +210,16 @@ export function removeOracle(
   }
   const t = ed.view.state.doc.toString();
   // (what follows a line comment has to stay on a line of its own, blank space and all: `f(a # c`, and `)` on the next line)
+  // (only the sign of this language: CSS has none, and `var(--gap)` is no comment. Seed 5147 of 2026-12-24)
+  const sign = ed.language.table.lineComment;
+  const comments =
+    sign &&
+    new RegExp(
+      `[ \\t]*${sign.replace(/[/\-;#]/g, "\\$&")}[^\\n]*\\n\\s*(?=[)\\]}])`,
+      "g"
+    );
   const count = (re: RegExp, x: string): number =>
-    (x.replace(/[ \t]*(#|\/\/|--|;)[^\n]*\n\s*(?=[)\]}])/g, "").match(re) ?? [])
-      .length;
+    ((comments ? x.replace(comments, "") : x).match(re) ?? []).length;
   for (const [what, re] of [
     ["a blank before a closing bracket", / [)\]}]/g],
     ["a comma before a closing bracket", /,\s*[)\]}]/g],

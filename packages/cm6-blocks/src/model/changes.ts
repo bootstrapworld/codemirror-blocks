@@ -183,7 +183,11 @@ export function createChanges(host: ChangesHost) {
     const own = rowOf(slot?.owner.rowKey)?.slots?.find(
       (q) => q.name === slot?.name
     )?.blank;
-    const left = own ?? rowOf(n.rowKey)?.blank ?? blankOf(slot);
+    const ofRow = rowOf(n.rowKey)?.blank;
+    const left =
+      own ??
+      (typeof ofRow === "function" ? ofRow(t.slice(n.from, n.to)) : ofRow) ??
+      blankOf(slot);
     // (a Python body ends with the line break after it, which stays)
     const to = n.from + t.slice(n.from, n.to).trimEnd().length;
     if (!left) {
@@ -336,6 +340,46 @@ export function createChanges(host: ChangesHost) {
 
   const isSign = (n: BNode): boolean =>
     n.kind === "operator" || n.kind === "keyword";
+  /** the operands and operators of an operation whose list is `slot`: the first operand can be in a place of its own before the list */
+  function operation(slot: Slot): { items: BNode[]; first?: BNode } {
+    const before = slot.owner.slots[slot.owner.slots.indexOf(slot) - 1] as
+      Slot | undefined;
+    const first = before?.kind === "one" ? before.nodes[0] : undefined;
+    const items = [...(first ? [first] : []), ...slot.nodes].filter(
+      (n) => n.kind !== "comment"
+    );
+    return { items, first };
+  }
+  const hasOperands = (slot: Slot | null): slot is Slot =>
+    !!slot &&
+    !!table.nodes[slot.owner.rowKey ?? ""]?.slots?.find(
+      (q) => q.name === slot.name
+    )?.operands;
+  /**
+   * The operators that would go from between two operands that stay (`a + b` minus `+`), with those beside them that go too. An operator of two
+   * words can lose one of them (`a not in b`, `a is not b`): that is for the parser to say, and `words` is true.
+   */
+  function loneOperators(going: BNode[]): { run: BNode[]; words: boolean }[] {
+    const goes = new Set(going);
+    const out: { run: BNode[]; words: boolean }[] = [];
+    for (const slot of new Set(going.map((n) => slotOfN(n)))) {
+      if (!hasOperands(slot)) continue;
+      const { items } = operation(slot);
+      for (let i = 0; i < items.length; i++) {
+        if (!goes.has(items[i])) continue;
+        let j = i;
+        while (j + 1 < items.length && goes.has(items[j + 1])) j++;
+        const run = items.slice(i, j + 1);
+        const prev = items[i - 1] as BNode | undefined;
+        const next = items[j + 1] as BNode | undefined;
+        i = j;
+        if (!prev || !next || !isSign(run[0]) || !isSign(run[run.length - 1]))
+          continue;
+        out.push({ run, words: isSign(prev) || isSign(next) });
+      }
+    }
+    return out;
+  }
   /**
    * What is written where operands of `slot` go (`operands`). The blocks go in runs of neighbours: a run with an operator at one end is as good
    * as gone (`a + b` minus `+ b`), and one with an operand at both ends leaves the blank for its first (`a + b` minus `b`: `a + ___`); the
@@ -348,12 +392,7 @@ export function createChanges(host: ChangesHost) {
   ): { changes: TextChange[]; done: BNode[] } {
     const changes: TextChange[] = [];
     const done: BNode[] = [];
-    const before = slot.owner.slots[slot.owner.slots.indexOf(slot) - 1] as
-      Slot | undefined;
-    const first = before?.kind === "one" ? before.nodes[0] : undefined;
-    const items = [...(first ? [first] : []), ...slot.nodes].filter(
-      (n) => n.kind !== "comment"
-    );
+    const { items, first } = operation(slot);
     for (let i = 0; i < items.length; i++) {
       if (!going.has(items[i])) continue;
       let j = i;
@@ -409,7 +448,35 @@ export function createChanges(host: ChangesHost) {
       const items = slot.nodes.filter((k) => k.kind !== "comment");
       const required = of?.required;
       if (!required || !items.length || !items.every((k) => goes.has(k))) {
-        if (!of?.operands) continue;
+        if (of?.needed) {
+          for (const n of items) {
+            if (!goes.has(n)) continue;
+            const i = items.indexOf(n);
+            const left = of.needed({
+              text: currentText(),
+              node: n,
+              prev: items
+                .slice(0, i)
+                .filter((k) => !goes.has(k))
+                .pop(),
+              next: items.slice(i + 1).find((k) => !goes.has(k)),
+            });
+            if (left === undefined) continue;
+            blanked.add(n);
+            changes.push(
+              typeof left === "string"
+                ? {
+                    from: n.from,
+                    to:
+                      n.from +
+                      currentText().slice(n.from, n.to).trimEnd().length,
+                    insert: left,
+                  }
+                : left
+            );
+          }
+        }
+        if (of?.operands !== true) continue;
         const gone = operandsGone(slot, goes);
         changes.push(...gone.changes);
         for (const n of gone.done) blanked.add(n);
@@ -532,6 +599,7 @@ export function createChanges(host: ChangesHost) {
     isWhitespaceAt,
     atChange,
     emptiedLists,
+    loneOperators,
     mergeChanges,
     pasteSpot,
     rootPasteChange,

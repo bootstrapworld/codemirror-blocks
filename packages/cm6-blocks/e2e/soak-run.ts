@@ -998,7 +998,7 @@ export async function runChromium(
         const canRead =
           (await writeClip(sentinel)) && (await readClip()) === sentinel;
         // (what a copy takes: the selected blocks, else the focused one; a cut takes only the selected ones)
-        const expected: string | null = await evaluate((cut: boolean) => {
+        const { expected, refused } = (await evaluate((cut: boolean) => {
           const ed = (window as any).demo.ed;
           const sel = ed.selectedBlocks();
           const f = ed.focusedNode();
@@ -1011,8 +1011,14 @@ export async function runChromium(
                 : f && ed.slotOfNode(f) && !cut
                   ? [f]
                   : [];
-          return nodes.length ? ed.copyTexts(nodes).join("\n") : null;
-        }, s.how === "cut");
+          // (nor is an operator cut from between its operands: seed 708 of 2026-12-24)
+          const refused = cut && ed.leavesNoOperator(nodes);
+          return {
+            expected:
+              nodes.length && !refused ? ed.copyTexts(nodes).join("\n") : null,
+            refused,
+          };
+        }, s.how === "cut")) as { expected: string | null; refused: boolean };
         const before = await text();
         await press(s.how === "cut" ? "Mod+x" : "Mod+c");
         await page.waitForTimeout(30);
@@ -1028,12 +1034,23 @@ export async function runChromium(
               `${s.how} left ${JSON.stringify(String(got).slice(0, 60))} on the clipboard, not ${JSON.stringify(want.slice(0, 60))}`
             );
         }
+        if (canRead && refused && !skip.has("clipboard")) {
+          const got = await readClip();
+          if (got !== sentinel)
+            throw new Finding(
+              "clipboard",
+              `a refused cut left ${JSON.stringify(String(got).slice(0, 60))} on the clipboard`
+            );
+        }
         if (
-          s.how === "copy" &&
+          (s.how === "copy" || refused) &&
           !skip.has("clipboard") &&
           (await text()) !== before
         )
-          throw new Finding("clipboard", "a copy changed the program");
+          throw new Finding(
+            "clipboard",
+            `a ${refused ? "refused cut" : "copy"} changed the program`
+          );
         if (s.how === "cut" && (expected !== null || (await text()) !== before))
           editsMade++;
         if (!canRead && !expected) return;

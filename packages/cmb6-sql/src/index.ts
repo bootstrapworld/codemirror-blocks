@@ -21,6 +21,16 @@ const items = (name: string, take: string[] | "*", blank?: string) => ({
   ...(blank ? { blank } : {}),
 });
 
+/** the clauses that the others of a query cannot do without: its `SELECT`, and the `FROM` of a `JOIN` */
+const ofQuery: NonNullable<
+  NonNullable<BlockRow["slots"]>[number]["needed"]
+> = ({ node, next }) =>
+  node.rowKey === "SelectClause"
+    ? "SELECT ___"
+    : node.rowKey === "FromClause" && next?.kind === "join"
+      ? "FROM ___"
+      : undefined;
+
 /** a statement or subquery: its clauses */
 const query = (
   kind: string,
@@ -30,7 +40,7 @@ const query = (
   kind,
   label,
   describe: `${label}: \${clauses.describe}`,
-  slots: [items("clauses", "*", "SELECT ___")],
+  slots: [{ ...items("clauses", "*", "SELECT ___"), needed: ofQuery }],
   ...more,
 });
 
@@ -171,7 +181,7 @@ export const sqlTable: BlockTable = {
       slots: [
         one("table", ["#0"]),
         list("columns", ["ColumnList"]),
-        items("source", "*", "VALUES (___)"),
+        { ...items("source", "*", "VALUES (___)"), needed: ofQuery },
       ],
     },
     ColumnList: {
@@ -201,7 +211,14 @@ export const sqlTable: BlockTable = {
       label: "update statement",
       keyword: "UPDATE",
       describe: "update ${table}: ${clauses.describe}",
-      slots: [one("table", ["#0"]), items("clauses", "*", "SET ___ = ___")],
+      slots: [
+        one("table", ["#0"]),
+        {
+          ...items("clauses", "*", "SET ___ = ___"),
+          needed: ({ node }) =>
+            node.rowKey === "SetClause" ? "SET ___ = ___" : undefined,
+        },
+      ],
     },
     SetClause: {
       kind: "clause",

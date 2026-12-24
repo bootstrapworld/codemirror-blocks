@@ -230,7 +230,7 @@ export const cppEs: Locale = {
       "entrada",
       "leer de ${stream}: ${items.length|valor|valores}"
     ),
-    BinaryExpression: L("operación", "${left} ${op} ${right}"),
+    BinaryExpression: L("operación", "${left} ${rest.spaced}"),
     UnaryExpression: L("operación unaria", "${op} ${value}"),
     Dereference: unary("valor apuntado por"),
     AddressOf: unary("dirección de"),

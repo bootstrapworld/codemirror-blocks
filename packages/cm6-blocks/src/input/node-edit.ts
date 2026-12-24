@@ -9,6 +9,12 @@ import type { BNode, Slot, TextChange } from "../model/types";
 import type { BlockTable } from "../language/lezer";
 import { outermost, siblingsAcross, type EyeHost } from "./eye-siblings";
 
+/** why an operator is not deleted, cut or dragged away from between its operands (`leavesNoOperator`) */
+export const OPERATOR_STAYS =
+  "Cannot delete: an operator stays between its operands";
+export const OPERATOR_NOT_MOVED =
+  "Cannot move: an operator stays between its operands";
+
 /** Delete: say what goes, clear the block selection, remove the nodes (comments that go with them stay, as in the old editor) */
 export function deleteNodes(ed: EditorInternals, nodes: BNode[]): void {
   ed.say(
@@ -297,7 +303,7 @@ export function planEyeMove(
       (n) => n.kind === "operator" && eye.parentOf(n)?.kind === "binary"
     )
   )
-    return "Cannot move: an operator stays between its operands";
+    return OPERATOR_NOT_MOVED;
   if ([...outs, nb].some((n) => unclosed(info, rng(n), n.kind)))
     return "Cannot move: a string is not closed";
   const own = info.slotOf(sorted[0]);

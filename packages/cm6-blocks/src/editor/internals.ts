@@ -162,6 +162,8 @@ export interface EditorInternals extends BlockEditor {
   refuseAt(at: number, snippet: string): string | null;
   /** the message that refuses `replaceText` with these arguments, or null */
   refuseReplace(node: BNode, snippet: string): string | null;
+  /** would taking these blocks out leave two operands with no operator between them (`a + b` minus `+`)? Then the user may not */
+  leavesNoOperator(nodes: BNode[]): boolean;
   /**
    * the message that refuses this paste (`over`: replacing the block; else after / before it), or null if it parses; throws when the paste
    * cannot go anywhere ("no place for it beside this block"). Writes nothing.

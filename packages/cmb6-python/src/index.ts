@@ -3,6 +3,7 @@ import { parser } from "@lezer/python";
 import type { SyntaxNode } from "@lezer/common";
 import pythonCss from "./python.css";
 import {
+  DEFAULT_BLANK,
   leaf,
   list,
   one,
@@ -44,7 +45,19 @@ const comprehension = (label: string): BlockRow => ({
   kind: "comprehension",
   label,
   describe: `${label} with \${parts.length|part|parts}`,
-  slots: [{ ...list("parts", "*"), required: true }],
+  slots: [
+    {
+      ...list("parts", "*"),
+      required: true,
+      // (each part has its place, but for a condition, which goes with its `if`)
+      needed: ({ text, node }) => {
+        const test = /\s+if\s+$/.exec(text.slice(0, node.from));
+        return test
+          ? { from: test.index, to: node.to, insert: "" }
+          : DEFAULT_BLANK;
+      },
+    },
+  ],
 });
 
 export const pythonTable: BlockTable = {

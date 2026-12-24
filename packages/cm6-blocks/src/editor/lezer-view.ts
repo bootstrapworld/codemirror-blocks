@@ -627,6 +627,7 @@ export function createBlockEditor(
     isWhitespaceAt,
     atChange,
     emptiedLists,
+    loneOperators,
     mergeChanges,
     pasteSpot,
     rootPasteChange,
@@ -1029,6 +1030,14 @@ export function createBlockEditor(
         return null;
       }
     },
+    leavesNoOperator: (nodes) =>
+      loneOperators(nodes).some(({ run, words }) => {
+        if (!words) return true;
+        const t = currentText();
+        return removeChanges(run, t, table).some(
+          (c) => refusal(language, t, c) !== null
+        );
+      }),
     templates: () =>
       Object.entries(table.templates ?? {}).map(([name, t]) => ({
         name,

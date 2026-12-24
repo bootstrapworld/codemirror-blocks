@@ -65,6 +65,8 @@ export const spanishMessages: Partial<Messages> = {
       "No se puede mover: una línea de comentario pertenece a su bloque; seleccione el bloque completo para moverlo",
     "Cannot move: an operator stays between its operands":
       "No se puede mover: un operador se queda entre sus operandos",
+    "Cannot delete: an operator stays between its operands":
+      "No se puede borrar: un operador se queda entre sus operandos",
     "Cannot move: a string is not closed":
       "No se puede mover: una cadena no está cerrada",
     "Cannot move: statements would change which part they belong to":

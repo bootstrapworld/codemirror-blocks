@@ -696,8 +696,8 @@ export const cppTable: BlockTable = {
     BinaryExpression: {
       kind: "binary",
       label: "operation",
-      describe: "${left} ${op} ${right}",
-      slots: [one("left", ["#0"]), one("op", ["#1"]), one("right", ["#2"])],
+      describe: "${left} ${rest.spaced}",
+      slots: [one("left", ["#0"]), { ...list("rest", "*"), operands: true }],
     },
     UnaryExpression: {
       kind: "unary",

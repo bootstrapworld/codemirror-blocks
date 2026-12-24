@@ -33,6 +33,7 @@ export const goEs: Locale = {
     Bool: L("booleano"),
     Nil: L("nil"),
     VariableName: L("nombre"),
+    MakeName: L("nombre"),
     DefName: L("nombre"),
     FieldName: L("nombre de campo"),
     LabelName: L("nombre de etiqueta"),

@@ -59,8 +59,18 @@ export interface BlockRow {
       boolean | ((text: string, from: number, to: number) => string | false);
     /**
      * the blocks of this list are operands with their operators between them, blocks too (`+ b`): an operand that goes without an operator
-     * beside it leaves the blank
-     */ operands?: boolean;
+     * beside it leaves the blank. "optional": it leaves nothing (`0..9`, `0..`), but an operator alone still stays
+     */ operands?: boolean | "optional";
+    /**
+     * what one block that goes leaves where the rest of the list cannot do without it (the `SELECT` of a query, the first `case` of a
+     * `switch`): a text in its place, or the change that takes it out. `prev` and `next` are the blocks beside it that stay. Undefined: the
+     * list closes up. When all of the list goes it is for `required` to say.
+     */ needed?: (at: {
+      text: string;
+      node: BNode;
+      prev?: BNode;
+      next?: BNode;
+    }) => string | TextChange | undefined;
     /** the sign between places that each mean something else (the `;` of `for (a; b; c)`): it stays when the block of a place goes */ places?: string;
     /** some of what is between its blocks is neither a block nor a separator (the `=` of `(a, b = 1)`): it goes when all of them go */ whole?: boolean;
     /** signs that may be between two blocks of this list, beside the one that is written (Lua's `{ 1; 2 }`) */ alsoBetween?: string;
@@ -80,9 +90,9 @@ export interface BlockRow {
   suffix?: string;
   /**
    * the text that a block of this row leaves where a block has to be (a "one" slot whose own row has no `blank`), when the table's `blank` is
-   * not valid there: `{ }` for a body, `=` for `+=`; "" leaves nothing (`not`)
+   * not valid there: `{ }` for a body, `=` for `+=`; "" leaves nothing (`not`). A function of the block's own text, where that says it
    */
-  blank?: string;
+  blank?: string | ((own: string) => string);
   /** EXPERIMENTAL (may change after 1.0).
    * Some of the node's blocks make groups, that go into list slot `slot` as nodes of table row `row`:
    *  - `tokens`: each bare token (`elif`, `else`, `except`) starts a group (its keyword is the token) of the
