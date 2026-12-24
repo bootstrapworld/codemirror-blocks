@@ -848,6 +848,7 @@ export const cppTable: BlockTable = {
     );
   },
   lineComment: "//",
+  lineContinues: true,
   separators: {
     parts: "; ",
     args: ", ",

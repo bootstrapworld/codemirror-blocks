@@ -239,6 +239,8 @@ export interface BlockTable {
   noComments?: boolean;
   /** the sign that starts a line comment (`;`, `//`, `#`): used to write a comment above a block */
   lineComment?: string;
+  /** a `\` at the end of a line goes on to the next line (Python, C++): between blocks it is blank space, and goes with it */
+  lineContinues?: boolean;
   /**
    * OPTIONAL: which block a comment goes with. Absent, the generic rule holds: a comment after a block on its line goes with that block, else
    * a comment directly above a block (only a line break between) goes with the block below; a blank line breaks it. The rule is asked for

@@ -96,6 +96,32 @@ describe("line breaks and blanks", () => {
   });
 });
 
+describe("a line that goes on after a `\\`", () => {
+  test.each<[string, string, string[], string]>([
+    ["python", "f(\\\n    aa)", ["aa"], "f()"],
+    ["python", "f(\\\n    aa\\\n)", ["aa"], "f()"],
+    ["python", "[\\\n  \\\n    aa, bb]", ["aa", "bb"], "[]"],
+    ["python", "f(aa, \\\n    bb)", ["bb"], "f(aa)"],
+    ["python", "f(aa \\\n    , bb)", ["bb"], "f(aa)"],
+    ["python", "f(aa, \\\n    bb)", ["aa"], "f(bb)"],
+    ["python", "f(aa, \\\n    bb, cc)", ["bb"], "f(aa, \\\n    cc)"],
+    ["python", "del aa, \\\n    bb\n", ["bb"], "del aa\n"],
+    [
+      "python",
+      "def f(aa=\\\n    bb):\n    pass\n",
+      ["bb"],
+      "def f(aa):\n    pass\n",
+    ],
+    ["cpp", "int x = f(\\\n    aa);", ["aa"], "int x = f();"],
+    ["cpp", "int x = f(aa, \\\n    bb);", ["bb"], "int x = f(aa);"],
+  ])("the `\\` goes with the blanks (%s, %j)", (lang, text, what, want) => {
+    expect(without(lang, text, what)).toBe(want);
+  });
+  test("one in a string stays", () => {
+    expect(without("python", 'f("a\\\nb", cc)', ["cc"])).toBe('f("a\\\nb")');
+  });
+});
+
 describe("a part written with a sign of its own", () => {
   test("a default value goes with its `=`", () => {
     expect(without("python", "def f(a=1, b=2):\n    pass\n", ["1"])).toBe(

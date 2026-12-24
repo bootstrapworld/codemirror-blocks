@@ -786,15 +786,17 @@ function removeRun(run: Run, text: string, table: BlockTable): TextChange[] {
  */
 export function removeChanges(
   nodes: BNode[],
-  text: string,
+  source: string,
   table: BlockTable,
   refilled?: Slot
 ): TextChange[] {
+  // (a `\` at the end of a line is read as a space, one for one, so that the positions hold: left behind alone, `f(a, \)`, it is an error)
+  const text = table.lineContinues ? source.replace(/\\(?=\n)/g, " ") : source;
   const roots = nodes.filter((n) => !n.slot);
   const listed = new Set(nodes.filter((n) => !!n.slot));
   const slots = new Set([...listed].map((n) => n.slot!));
   return [
-    ...rootRemovals(roots, text).values(),
+    ...rootRemovals(roots, source).values(),
     ...[...slots].flatMap((slot) => {
       const row = rowOf(slot, table);
       if (row?.places) return removeFromPlaces(slot, listed, text, row.places);

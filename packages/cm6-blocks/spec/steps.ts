@@ -146,8 +146,9 @@ export function removeOracle(
       beforeFresh = fresh.map((r) => shape(r, (c) => goneKeys.has(key(c))));
   }
   // the text, whatever the blocks: only the removed blocks and the blanks and commas between blocks may be different
+  // (a `\` at the end of a line is a blank too, where the language goes on to the next line after it: seed 8240778)
   const norm = (x: string): string =>
-    x
+    (ed.language.table.lineContinues ? x.replace(/\\(?=\n)/g, " ") : x)
       .replace(/[\s,]+/g, " ")
       .replace(/ ?([()[\]{};:]) ?/g, "$1")
       .trim();
