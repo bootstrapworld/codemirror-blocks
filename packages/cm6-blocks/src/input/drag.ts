@@ -1,7 +1,7 @@
 import { createAutoScroll } from "./autoscroll";
 import type { EditorInternals } from "../editor/internals";
 import { dropLineAt } from "../draw/drop-line";
-import { focusedElement } from "../draw/focus";
+import { elementAt, focusedElement, treesOf } from "../draw/focus";
 import { refuseWhenDamaged } from "./edit-guard";
 import { rootOf } from "../model/node";
 import type { BNode, Slot } from "../model/types";
@@ -97,14 +97,16 @@ export function createDrag(host: DragHost) {
     y: number,
     nodeId: number | null
   ): { target: AnyTarget; mark: Element | null } | null {
-    const el = doc.elementFromPoint(x, y);
+    const el = elementAt(dom, x, y);
     const can = el?.closest(".TrashCan");
     if (can) return { target: { trash: can }, mark: can };
     if (!el || !dom.contains(el)) return null;
     const gap = renderer.gapOf(el);
     if (gap && gap.slot.pieces) return null;
-    if (gap)
-      return openGap([el, ...(doc.elementsFromPoint?.(x, y) ?? [])], x, y);
+    if (gap) {
+      const tree = dom.getRootNode() as Document | ShadowRoot;
+      return openGap([el, ...(tree.elementsFromPoint?.(x, y) ?? [])], x, y);
+    }
     const hit = renderer.nodeOf(el);
     if (!hit) {
       // not over any block: bare whitespace of the editor, a drop there writes the block at that spot (edited: the old editor's drop on whitespace)
@@ -152,7 +154,7 @@ export function createDrag(host: DragHost) {
             };
   /** a drag let go over the editor but not over a place that takes it (the old editor beeps there; let go elsewhere, it does nothing) */
   const overEditor = (e: PointerEvent): boolean => {
-    const el = doc.elementFromPoint(e.clientX, e.clientY);
+    const el = elementAt(dom, e.clientX, e.clientY);
     return !!el && dom.contains(el);
   };
   /** a block drag let go outside the editor: the page's `onDropOutside` gets the blocks' source text (a copy: the blocks stay) */
@@ -181,11 +183,33 @@ export function createDrag(host: DragHost) {
     cy: number;
   }
   let tdrag: TDrag | null = null;
+  /** the window's corner, as the picture that follows the pointer measures from it (see `showGhost`) */
+  let corner = { x: 0, y: 0 };
+  /**
+   * Put the picture that follows the pointer in the page: in its body, or for an editor in a shadow root in that root, which has the styles.
+   * There the component may have a transform around it, and `position: fixed` measures from that and not from the window.
+   */
+  function showGhost(ghost: HTMLElement): void {
+    const root = dom.getRootNode();
+    corner = { x: 0, y: 0 };
+    if ("host" in root) {
+      const probe = doc.createElement("div");
+      probe.style.cssText = "position: fixed; left: 0; top: 0";
+      root.appendChild(probe);
+      const { left, top } = probe.getBoundingClientRect();
+      corner = { x: left, y: top };
+      probe.remove();
+      root.appendChild(ghost);
+    } else (doc.body ?? dom).appendChild(ghost);
+  }
+  function placeGhost(ghost: HTMLElement, x: number, y: number): void {
+    ghost.style.left = `${x - corner.x}px`;
+    ghost.style.top = `${y - corner.y}px`;
+  }
   /** a small label that follows the pointer, above a finger (so that the finger does not hide it); it takes no pointer events, so it never swallows `elementFromPoint` */
   function moveGhost(d: TDrag): void {
     if (!d.ghost) return;
-    d.ghost.style.left = `${d.cx + (d.touch ? 0 : 14)}px`;
-    d.ghost.style.top = `${d.cy + (d.touch ? -52 : 14)}px`;
+    placeGhost(d.ghost, d.cx + (d.touch ? 0 : 14), d.cy + (d.touch ? -52 : 14));
   }
   // the holes that are marked (remembered, not looked up: an element that CodeMirror took out of the page during the drag (a scroll, a collapse) is kept by the renderer and drawn again later, and must not come back marked)
   const holeMarked = new Set<Element>();
@@ -313,14 +337,13 @@ export function createDrag(host: DragHost) {
       // a finger: gaps and holes grow to a size a finger can hit; no scrolling, no menu, no selection until it is let go
       dom.classList.add("blocks-touch-drag");
       markHoles(true);
-      doc.addEventListener("contextmenu", noScroll, true);
-      doc.addEventListener("selectstart", noScroll, true);
+      holdMenus();
     }
     const g = doc.createElement("div");
     g.className = "blocks-drag-ghost";
     g.textContent = d.name;
     g.setAttribute("aria-hidden", "true");
-    (doc.body ?? dom).appendChild(g);
+    showGhost(g);
     d.ghost = g;
     moveGhost(d);
   }
@@ -339,8 +362,7 @@ export function createDrag(host: DragHost) {
     // grown heights, 3 times their own, and a scroll into them gave up (a block's drag, soak seed 1202). They are given their estimates
     // again)
     if (grown) ed.reseedHeights();
-    doc.removeEventListener("contextmenu", noScroll, true);
-    doc.removeEventListener("selectstart", noScroll, true);
+    freeMenus();
     doc.removeEventListener("pointermove", tMove, true);
     doc.removeEventListener("pointerup", tUp, true);
     doc.removeEventListener("pointercancel", tdone, true);
@@ -442,6 +464,22 @@ export function createDrag(host: DragHost) {
   const noScroll = (e: Event): void => {
     if (e.cancelable) e.preventDefault();
   };
+  /** while a finger drags: no menu and no text selection (`selectstart` does not leave a shadow root, so every tree is listened to) */
+  let quiet = new Set<Node>();
+  function holdMenus(): void {
+    quiet = treesOf(dom).trees;
+    for (const t of quiet) {
+      t.addEventListener("contextmenu", noScroll, true);
+      t.addEventListener("selectstart", noScroll, true);
+    }
+  }
+  function freeMenus(): void {
+    for (const t of quiet) {
+      t.removeEventListener("contextmenu", noScroll, true);
+      t.removeEventListener("selectstart", noScroll, true);
+    }
+    quiet.clear();
+  }
   /*
    * The listener that holds a finger's scrolling off is registered ONCE, here, before any touch begins, not when the long press is over: iOS Safari
    * only lets a touchmove listener prevent scrolling if it was there when the touch started (and treats document-level ones as passive unless
@@ -477,13 +515,12 @@ export function createDrag(host: DragHost) {
       n.textContent = `+${d.group.length - 1}`;
       box.appendChild(n);
     }
-    (doc.body ?? dom).appendChild(box);
+    showGhost(box);
     return box;
   }
   function moveBlockGhost(d: Drag, x: number, y: number): void {
     if (!d.ghost || !d.grab) return;
-    d.ghost.style.left = `${x - d.grab.dx}px`;
-    d.ghost.style.top = `${y - d.grab.dy - (d.touch ? 60 : 0)}px`;
+    placeGhost(d.ghost, x - d.grab.dx, y - d.grab.dy - (d.touch ? 60 : 0));
   }
   function begin(d: Drag): void {
     host.commitOpen();
@@ -496,16 +533,14 @@ export function createDrag(host: DragHost) {
     if (d.touch) {
       dom.classList.add("blocks-touch-drag");
       markHoles(true);
-      doc.addEventListener("contextmenu", noScroll, true);
-      doc.addEventListener("selectstart", noScroll, true);
+      holdMenus();
     }
   }
   function clearDrag(): void {
     const grown = !!drag?.on && drag.touch;
     if (!tdrag?.on) auto.stop();
     if (drag?.timer) clearTimeout(drag.timer);
-    doc.removeEventListener("contextmenu", noScroll, true);
-    doc.removeEventListener("selectstart", noScroll, true);
+    freeMenus();
     dom.classList.remove("blocks-touch-drag");
     markHoles(false);
     if (drag) {

@@ -1,6 +1,6 @@
 /*
- * Where the focus is, for an editor that may be in a shadow root. `document.activeElement` is then the root's host for everything in the
- * root, so the editor's code asks here and never there.
+ * Where the focus is, and what is under a point, for an editor that may be in a shadow root. The document answers with the root's host for
+ * everything in the root (`activeElement`, `elementFromPoint`), so the editor's code asks here and never there.
  */
 
 /**
@@ -37,4 +37,21 @@ export function treesOf(el: Element): { trees: Set<Node>; hosts: Element[] } {
   }
   trees.add(el.ownerDocument);
   return { trees, hosts };
+}
+
+/**
+ * The topmost element at a point of the window, as it is seen from the tree `near` is in: an element of that tree or of one around it (one
+ * of the page that lies over the editor, or beside it). In the plain page this is `document.elementFromPoint`.
+ */
+export function elementAt(near: Element, x: number, y: number): Element | null {
+  const { hosts } = treesOf(near);
+  let el = near.ownerDocument.elementFromPoint(x, y);
+  // (from the page inwards, one root at a time: a root asked about a point outside it answers differently in each browser)
+  for (let i = hosts.length - 1; i >= 0 && el === hosts[i]; i--) {
+    const root = (i > 0 ? hosts[i - 1] : near).getRootNode() as ShadowRoot;
+    const inside = root.elementFromPoint(x, y);
+    if (inside?.getRootNode() !== root) break; // (it is on the host, beside what is in it)
+    el = inside;
+  }
+  return el;
 }
