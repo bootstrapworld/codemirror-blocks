@@ -186,6 +186,8 @@ table (`BlockTable` in `src/language/lezer.ts`, with every field documented):
 - When the last block of a list is removed, the sign goes with it. `keepSign` keeps it
   (Pyret's `extend t using x: end`), and `required` leaves a blank in the block's place,
   for a part that cannot be missing (the `x` of `x = 5`).
+- `rules`: the block of this place says how the rest of its owner is read (the name of a
+  `<script>`). It cannot be deleted, cut or dragged away where the rest would not parse.
 - `signs`: bare tokens that make one block with what follows them (Python's `*args`,
   JavaScript's `...xs`). `trailingComma`: a line of a list ends in a comma (Go).
 - `messages` and `words`: what the editor says that is not in a row, in the

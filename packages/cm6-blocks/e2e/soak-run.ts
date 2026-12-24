@@ -1011,8 +1011,8 @@ export async function runChromium(
                 : f && ed.slotOfNode(f) && !cut
                   ? [f]
                   : [];
-          // (nor is an operator cut from between its operands: seed 708 of 2026-12-24)
-          const refused = cut && ed.leavesNoOperator(nodes);
+          // (nor is an operator cut from between its operands, or the name of a `<script>`: seed 708 of 2026-12-24)
+          const refused = cut && !!ed.whyStays(nodes);
           return {
             expected:
               nodes.length && !refused ? ed.copyTexts(nodes).join("\n") : null,

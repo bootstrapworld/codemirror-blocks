@@ -74,6 +74,10 @@ export interface BlockRow {
     /** the sign between places that each mean something else (the `;` of `for (a; b; c)`): it stays when the block of a place goes */ places?: string;
     /** some of what is between its blocks is neither a block nor a separator (the `=` of `(a, b = 1)`): it goes when all of them go */ whole?: boolean;
     /** signs that may be between two blocks of this list, beside the one that is written (Lua's `{ 1; 2 }`) */ alsoBetween?: string;
+    /**
+     * the block of this place says how the rest of its owner is read (`<script>`: what is in it is no HTML): the user cannot take it away
+     * where what is left would not parse
+     */ rules?: boolean;
     /** the text left here when what has to be there is deleted, where the table's `blank` is not valid (an XML tag name) */ blank?: string;
   }[];
   leaf?: boolean; // a value: its source text is its value

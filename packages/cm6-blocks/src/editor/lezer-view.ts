@@ -752,20 +752,53 @@ export function createBlockEditor(
     return best;
   }
 
+  /** `cs` with what the language needs added to them (`adjustChanges`) */
+  const adjusted = (cs: TextChange[]): TextChange[] =>
+    table.adjustChanges?.(
+      currentText(),
+      cs.map((c) => ({ ...c, insert: c.insert ?? "" }))
+    ) ?? cs;
   function dispatchAll(cs: TextChange[]): void {
     stats.edits++;
     view.dispatch({
-      changes:
-        table.adjustChanges?.(
-          currentText(),
-          cs.map((c) => ({ ...c, insert: c.insert ?? "" }))
-        ) ?? cs,
+      changes: adjusted(cs),
       annotations: [isolateHistory.of("full")],
       userEvent: "input.block",
     });
   }
   const sortedNodes = (ns: BNode[]): BNode[] =>
     ns.sort((a, b) => a.from - b.from || a.to - b.to);
+  /** the changes that take out `nodes` (in the order of the text), and those of them that leave something in their place in a list */
+  function planRemoval(nodes: BNode[]): {
+    changes: TextChange[];
+    blanked: Set<BNode>;
+  } {
+    const inList = (n: BNode): boolean =>
+      !!slotOfN(n) && slotOfN(n)!.kind !== "one" && !slotOfN(n)!.pieces;
+    const { changes, blanked } = emptiedLists(nodes);
+    const cs: TextChange[] = [
+      ...changes,
+      ...nodes
+        // (a hole that is not in the text, the value of `let x;`: there is nothing to take out, and nothing to leave)
+        .filter((n) => !inList(n) && n.kind !== "blank" && !blanked.has(n))
+        .map((n): TextChange =>
+          !slotOfN(n) ? strayRemoval(n) : leaveBlank(n)
+        ),
+      ...removeChanges(
+        nodes.filter((n) => inList(n) && !blanked.has(n)),
+        currentText(),
+        table
+      ),
+    ];
+    return { changes: mergeChanges(cs), blanked };
+  }
+  /** is `n` in a place whose block says how the rest of its owner is read (`rules`)? */
+  const rulesItsOwner = (n: BNode): boolean => {
+    const slot = slotOfN(n);
+    return !!table.nodes[slot?.owner.rowKey ?? ""]?.slots?.find(
+      (q) => q.name === slot?.name
+    )?.rules;
+  };
   const recorder = createRecorder(
     initialText,
     options.activityLimit ?? DEFAULT_LIMIT
@@ -1066,14 +1099,28 @@ export function createBlockEditor(
         return null;
       }
     },
-    leavesNoOperator: (nodes) =>
-      loneOperators(nodes).some(({ run, words }) => {
-        if (!words) return true;
-        const t = currentText();
-        return removeChanges(run, t, table).some(
-          (c) => refusal(language, t, c) !== null
-        );
-      }),
+    whyStays(nodes) {
+      const t = currentText();
+      const operator = loneOperators(nodes).some(
+        ({ run, words }) =>
+          !words ||
+          removeChanges(run, t, table).some(
+            (c) => refusal(language, t, c) !== null
+          )
+      );
+      if (operator) return "operator";
+      if (!nodes.some(rulesItsOwner)) return null;
+      const { state } = view;
+      const rest = state
+        .changes(adjusted(planRemoval(sortedNodes([...nodes])).changes))
+        .apply(state.doc)
+        .toString();
+      const errors = (roots: BNode[]): number =>
+        errorsIn(roots, 0, Infinity).length;
+      return errors(language.parse(rest)) > errors(liveValue().roots)
+        ? "name"
+        : null;
+    },
     templates: () =>
       Object.entries(table.templates ?? {}).map(([name, t]) => ({
         name,
@@ -1217,36 +1264,17 @@ export function createBlockEditor(
       for (let c: BNode | null = f; c; c = parentOfN(c))
         if (sorted.includes(c)) inside = true;
       const firstPlace = placeSteps(node);
-      const t = currentText();
-      const inList = (n: BNode): boolean =>
-        !!slotOfN(n) && slotOfN(n)!.kind !== "one" && !slotOfN(n)!.pieces;
-      const emptied = emptiedLists(sorted);
-      const cs: TextChange[] = [
-        ...emptied.changes,
-        ...sorted
-          // (a hole that is not in the text, the value of `let x;`: there is nothing to take out, and nothing to leave)
-          .filter(
-            (n) => !inList(n) && n.kind !== "blank" && !emptied.blanked.has(n)
-          )
-          .map((n): TextChange =>
-            !slotOfN(n) ? strayRemoval(n) : leaveBlank(n)
-          ),
-        ...removeChanges(
-          sorted.filter((n) => inList(n) && !emptied.blanked.has(n)),
-          t,
-          table
-        ),
-      ];
+      const { changes, blanked } = planRemoval(sorted);
       holdFocus = inside;
       // (the old editor beeps when a delete leaves a hole where a block has to be)
       const leaves =
-        emptied.blanked.size > 0 ||
+        blanked.size > 0 ||
         sorted.some(
           (n) =>
             slotOfN(n) && (slotOfN(n)!.kind === "one" || slotOfN(n)!.pieces)
         );
       try {
-        if (cs.length) dispatchAll(mergeChanges(cs));
+        if (changes.length) dispatchAll(changes);
         if (leaves) ed.sound("beep", "left-blank");
       } finally {
         holdFocus = false;

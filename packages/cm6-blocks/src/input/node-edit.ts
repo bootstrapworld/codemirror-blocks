@@ -9,11 +9,20 @@ import type { BNode, Slot, TextChange } from "../model/types";
 import type { BlockTable } from "../language/lezer";
 import { outermost, siblingsAcross, type EyeHost } from "./eye-siblings";
 
-/** why an operator is not deleted, cut or dragged away from between its operands (`leavesNoOperator`) */
-export const OPERATOR_STAYS =
-  "Cannot delete: an operator stays between its operands";
-export const OPERATOR_NOT_MOVED =
+const OPERATOR_NOT_MOVED =
   "Cannot move: an operator stays between its operands";
+/** what is said when blocks may not be deleted or cut, and when they may not be dragged away: by the reason (`whyStays`) */
+export const STAYS = {
+  operator: {
+    delete: "Cannot delete: an operator stays between its operands",
+    move: OPERATOR_NOT_MOVED,
+  },
+  name: {
+    delete:
+      "Cannot delete: this name says how the rest of its element is read; edit it, or delete the whole element",
+    move: "Cannot move: this name says how the rest of its element is read",
+  },
+};
 
 /** Delete: say what goes, clear the block selection, remove the nodes (comments that go with them stay, as in the old editor) */
 export function deleteNodes(ed: EditorInternals, nodes: BNode[]): void {

@@ -35,3 +35,6 @@ no line break appears in the page. Two texts that an edit would bring together a
 
 A name cannot be missing, so deleting one leaves a placeholder to type over: `x-tag` for a tag name (`wbr` for an empty element)
 and `data-name` for an attribute name.
+
+Some names say how the element is read: `<script>` and `<textarea>` hold text, not markup, and `<svg>` has empty elements of its own.
+Where what is in the element would not parse without its name, the name cannot be deleted. Edit it, or delete the element.

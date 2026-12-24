@@ -67,6 +67,10 @@ export const spanishMessages: Partial<Messages> = {
       "No se puede mover: un operador se queda entre sus operandos",
     "Cannot delete: an operator stays between its operands":
       "No se puede borrar: un operador se queda entre sus operandos",
+    "Cannot delete: this name says how the rest of its element is read; edit it, or delete the whole element":
+      "No se puede borrar: este nombre dice cómo se lee el resto de su elemento; edítelo, o borre el elemento entero",
+    "Cannot move: this name says how the rest of its element is read":
+      "No se puede mover: este nombre dice cómo se lee el resto de su elemento",
     "Cannot move: a string is not closed":
       "No se puede mover: una cadena no está cerrada",
     "Cannot move: statements would change which part they belong to":
