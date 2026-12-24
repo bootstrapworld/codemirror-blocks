@@ -52,6 +52,11 @@ export function createClipboard(host: ClipboardHost) {
     const sel = ed.selectedBlocks();
     return sel.length ? (ed.focusedNode() ?? sel[0]) : ed.focusedNode();
   };
+  /** the block a paste is about: the one the event is on, else (Firefox: the event is on the page's body) the focused one */
+  const pasteActive = (e: Event): BNode | null => {
+    if (dom.contains(e.target as Node | null)) return active(e);
+    return ed.mode === "blocks" ? ed.focusedNode() : null;
+  };
   /** the selected blocks, else the focused one: what copy and cut take (in document order) */
   const takes = (node: BNode): BNode[] => {
     const sel = ed.selectedBlocks();
@@ -92,7 +97,7 @@ export function createClipboard(host: ClipboardHost) {
     }
   }
   function onPaste(e: ClipboardEvent, d: Record<string, unknown>): void {
-    const node = active(e);
+    const node = pasteActive(e);
     if (!node) return;
     const text = e.clipboardData?.getData("text/plain") || clip;
     e.preventDefault();
@@ -158,7 +163,8 @@ export function createClipboard(host: ClipboardHost) {
     );
   };
   // (a page selection OUTSIDE the editor, a label above it say, makes the browser send the copy there though a block of the editor has the
-  // keyboard focus: the copy is the editor's when the focus is in a block, as a copy of a selection that starts in the editor's own lines)
+  // keyboard focus: the copy is the editor's when the focus is in a block, as a copy of a selection that starts in the editor's own lines;
+  // Firefox sends every paste to the page's body when what has the focus is not editable, as a block is not)
   const onOutsideEv = (e: Event) => {
     const t = e.target as Node | null;
     if (treesOf(dom).hosts.includes(t as Element)) return; // (it is in a tree further in, which hears it too)
@@ -166,13 +172,15 @@ export function createClipboard(host: ClipboardHost) {
     if (!t || dom.contains(t) || !a || !dom.contains(a)) return;
     if (a.closest(".blocks-edit") || (t as Element).closest?.(".cm-editor"))
       return; // (a box of ours, or the copy of another editor)
-    (e.type === "cut" ? onCutEv : onCopyEv)(e);
+    ({ cut: onCutEv, copy: onCopyEv, paste: onPasteEv })[
+      e.type as "cut" | "copy" | "paste"
+    ](e);
   };
   const onPasteEv = (e: Event) => {
     const d: Record<string, unknown> = {};
     ed.act(
       "paste",
-      active(e),
+      pasteActive(e),
       d,
       () => onPaste(e as ClipboardEvent, d),
       () => !d.text
@@ -189,6 +197,7 @@ export function createClipboard(host: ClipboardHost) {
       for (const t of trees) {
         t.addEventListener("copy", onOutsideEv, true);
         t.addEventListener("cut", onOutsideEv, true);
+        t.addEventListener("paste", onOutsideEv, true);
       }
       dom.addEventListener("paste", onPasteEv, true);
     },
@@ -198,6 +207,7 @@ export function createClipboard(host: ClipboardHost) {
       for (const t of trees) {
         t.removeEventListener("copy", onOutsideEv, true);
         t.removeEventListener("cut", onOutsideEv, true);
+        t.removeEventListener("paste", onOutsideEv, true);
       }
       dom.removeEventListener("paste", onPasteEv, true);
     },
