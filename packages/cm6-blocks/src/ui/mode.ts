@@ -328,7 +328,7 @@ export function mountModeToggle(
       !a ||
       a === doc.body ||
       a === doc.documentElement ||
-      (took && a === ed.view.contentDOM)
+      (took && focusedElement(ed.view.dom) === ed.view.contentDOM)
     )
       button.focus();
     // (a press while the toolbar is still opening makes the switch that is on its way, at once, and that is all it does)

@@ -139,9 +139,34 @@ export function scopeCss(css: string, scope: string): string {
   );
 }
 
+/** the sheets that shadow roots of a page share, by their text */
+const adopted = new WeakMap<Document, Map<string, CSSStyleSheet>>();
+
 /**
- * The editor's sheets go into the root its element is in (the document, or a shadow root), once each: a `<style data-cm6-blocks="core">` and
- * one for the language (`table.css`). Nothing else in the page is touched.
+ * Give a shadow root the sheet `css`; false where the browser cannot. CodeMirror's own sheet is adopted by a shadow root, and an adopted sheet
+ * comes after every `<style>` there, though in the page it comes before the editor's: so the editor's are adopted too, after it, and of two
+ * rules that weigh the same the editor's holds in both.
+ */
+function adopt(root: ShadowRoot, css: string): boolean {
+  const doc = root.ownerDocument;
+  const Sheet = (doc.defaultView as typeof globalThis | null)?.CSSStyleSheet;
+  if (!root.adoptedStyleSheets || !Sheet) return false;
+  let sheets = adopted.get(doc);
+  if (!sheets) adopted.set(doc, (sheets = new Map()));
+  let sheet = sheets.get(css);
+  if (!sheet) {
+    sheet = new Sheet();
+    sheet.replaceSync(css);
+    sheets.set(css, sheet);
+  }
+  if (!root.adoptedStyleSheets.includes(sheet))
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+  return true;
+}
+
+/**
+ * The editor's sheets go into the root its element is in, once each: in the document a `<style data-cm6-blocks="core">` and one for the
+ * language (`table.css`), in a shadow root two adopted sheets. Nothing else in the page is touched.
  */
 export function injectSheets(
   el: Element,
@@ -152,6 +177,7 @@ export function injectSheets(
   const doc = el.ownerDocument;
   const put = (name: string, css: string | undefined): void => {
     if (!css) return;
+    if ("host" in root && adopt(root, css)) return;
     const have = Array.from(
       root.querySelectorAll?.("style[data-cm6-blocks]") ?? []
     ).some((s) => s.getAttribute("data-cm6-blocks") === name);
@@ -178,7 +204,7 @@ export type {
   LezerStats,
   EditorInternals,
 } from "./internals";
-import type { InternalOptions, EditorInternals } from "./internals";
+import type { InternalOptions, EditorInternals, Held } from "./internals";
 
 /** the view members the editor answers itself (setState also sets up the editor's own extensions; focus and hasFocus count a block) */
 type Overridden = "setState" | "focus" | "hasFocus";
@@ -538,6 +564,9 @@ export function createBlockEditor(
   let moving = false;
   /** an edit that puts focus where it wants (a removal) holds the generic restore back, so that focus does not visit the parent on the way */
   let holdFocus = false;
+  /** the focus is on its way out of the editor (see `leaveFocus`): no block takes it, and the one that would have is `left` */
+  let leaving = false;
+  let left: Held | null = null;
   const snapshots = createEditSnapshots({
     renderer,
     places,
@@ -549,7 +578,7 @@ export function createBlockEditor(
     parentOf: parentOfN,
     pendingAt: () => ed.pendingAt(),
     moving: () => moving,
-    holdFocus: () => holdFocus,
+    holdFocus: () => holdFocus || leaving,
     restored: () => void stats.focusRestores++,
   });
   const focusHistory = createFocusHistory({
@@ -558,6 +587,7 @@ export function createBlockEditor(
     view: () => view,
     gone: () => gone,
     isBlockMode,
+    leftAt: () => (leaving && lastId !== null ? byId(lastId) : null),
     restored: () => void stats.focusRestores++,
   });
 
@@ -1154,7 +1184,8 @@ export function createBlockEditor(
         null;
       if (n) ed.focusDrawn(n);
       // (a block that is not drawn cannot take the focus: the text takes it, so that the keys go somewhere)
-      if (!view.contentDOM.contains(focusedElement(view.dom))) view.focus();
+      if (!leaving && !view.contentDOM.contains(focusedElement(view.dom)))
+        view.focus();
     },
     removeNode(node) {
       ed.removeNodes([node]);
@@ -1738,10 +1769,25 @@ export function createBlockEditor(
         node = near;
       }
       if (!isDrawn(node)) return;
+      if (leaving) {
+        lastId = node.id;
+        left = ed.hold(node);
+        return;
+      }
       const el = renderer.element(node);
       el.focus();
       if (typeof el.scrollIntoView === "function")
         el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    },
+    leaveFocus(fn) {
+      leaving = true;
+      try {
+        fn();
+        if (left) ed.focusHeld(left); // (an edit can have put another block in its place)
+      } finally {
+        leaving = false;
+        left = null;
+      }
     },
     focusedNode: focusedBlock,
     get mode() {
@@ -1823,8 +1869,14 @@ export function createBlockEditor(
       if (!u.transactions.length) heights.drawViewport();
     }),
   ];
+  // (the tree `parent` is in: for a parent shown in a slot, CodeMirror would take the shadow root that has the slot, and put its styles there)
+  const tree = parent.getRootNode();
   view = new EditorView({
     parent,
+    root:
+      tree === parent.ownerDocument || "adoptedStyleSheets" in tree
+        ? (tree as Document | ShadowRoot)
+        : undefined,
     state: EditorState.create({
       doc: initialText,
       extensions: [userComp.of(options.extensions ?? []), ...ownExtensions()],
@@ -1936,7 +1988,7 @@ export function createBlockEditor(
     listen,
     gone: () => gone,
     blockMode: isBlockMode,
-    held: () => holdFocus,
+    held: () => holdFocus || leaving,
     lastId: () => lastId,
     byId,
     hiddenByFold,

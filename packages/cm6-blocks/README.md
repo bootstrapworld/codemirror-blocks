@@ -66,6 +66,19 @@ error-report hooks `onReport`, `onError`, `reportRepo` and
 report (the error, program, activity log, browser) that the person can copy or
 open as a GitHub issue; nothing is sent by the editor itself.
 
+### In a web component
+
+The editor works in a shadow root, open or closed, as it does in the page: its
+styles go into the root, and the focus, drag and drop, the clipboard and the
+dialogs know what is around it.
+
+- Make the editor when its parent element is in the root: that is when it is
+  decided where the styles go. The component itself need not be in the page yet.
+- A trash can (class `TrashCan`) can be in the same root or in the page around
+  it. In another component, the class goes on the component's own element.
+- `mountModeToggle` belongs in the root the editor is in: the styles of the
+  button and the toolbar are there.
+
 ### The editor's API
 
 The public API is `BlockEditor` and `BlockEditorOptions` in `src/editor/api.ts`, and the

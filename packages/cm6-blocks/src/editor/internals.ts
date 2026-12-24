@@ -108,6 +108,8 @@ export interface LezerStats {
 export interface EditorInternals extends BlockEditor {
   /** `focusNode` for a block that is drawn: nothing happens, and nothing scrolls, for one that CodeMirror has not drawn */
   focusDrawn(node: BNode): void;
+  /** run `fn`, and leave the focus where it is whatever it writes: the block that would have taken it is only remembered (`lastFocused`) */
+  leaveFocus(fn: () => void): void;
   readonly doc: Doc;
   readonly language: LezerLanguage;
   readonly renderer: Renderer;
