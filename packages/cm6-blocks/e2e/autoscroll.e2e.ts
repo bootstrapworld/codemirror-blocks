@@ -382,13 +382,8 @@ for (const lang of Object.keys(LONG)) {
         await page.evaluate(() => (window as any).demo.ed.view.focus());
         await page.keyboard.press("ControlOrMeta+z");
         expect(await doc(page)).toBe(original);
-        // (the redo is Ctrl-Y here (Cmd-Shift-Z on a Mac), not Ctrl-Shift-Z: on CI (Linux, with the phone emulation of this describe) Ctrl-Shift-Z went BACK a
-        // step, past the test's load, to the demo's own sample, where Ctrl-Y redid properly. Why is not known; what is under test here is
-        // the auto-scroll, which needs the moved document back, so it is the key that works that is used. The mouse test, on a
-        // desktop emulation, redoes with Ctrl-Shift-Z)
-        await page.keyboard.press(
-          process.platform === "darwin" ? "Meta+Shift+z" : "Control+y"
-        );
+        // (Playwright says `z` for the letter with Shift, as a keyboard does with Caps Lock on: src/input/redo-key.ts)
+        await page.keyboard.press("ControlOrMeta+Shift+z");
         expect(await doc(page)).toBe(after);
         if (kind === "block") {
           // and back to the top, with a finger

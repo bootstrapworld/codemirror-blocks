@@ -50,6 +50,7 @@ import {
   touchesLocked,
   type AtomicLockHost,
 } from "./atomic-lock";
+import { redoKey } from "../input/redo-key";
 import { wholeNodes } from "../input/structured-motion";
 import { asMode, modeField, setMode, type Mode } from "./mode-state";
 import { wrapCalls } from "./wrapped-calls";
@@ -1881,6 +1882,7 @@ export function createBlockEditor(
     editGuardFilter(
       (s) => lstate(structuredHost.whole as EditorInternals, s).errs.length
     ),
+    redoKey,
     keymap.of([...defaultKeymap, ...historyKeymap]),
     field,
     patchPage,
