@@ -57,6 +57,10 @@ export interface BlockRow {
      * function of the text and the range of the blocks: what is left there, or `false` (`v => 1` leaves `() => 1`, and `(v) => 1` is right already)
      */ required?:
       boolean | ((text: string, from: number, to: number) => string | false);
+    /**
+     * the blocks of this list are operands with their operators between them, blocks too (`+ b`): an operand that goes without an operator
+     * beside it leaves the blank
+     */ operands?: boolean;
     /** the sign between places that each mean something else (the `;` of `for (a; b; c)`): it stays when the block of a place goes */ places?: string;
     /** some of what is between its blocks is neither a block nor a separator (the `=` of `(a, b = 1)`): it goes when all of them go */ whole?: boolean;
     /** signs that may be between two blocks of this list, beside the one that is written (Lua's `{ 1; 2 }`) */ alsoBetween?: string;

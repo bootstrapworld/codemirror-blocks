@@ -146,7 +146,7 @@ export const cssTable: BlockTable = {
       kind: "binary",
       label: "operation",
       describe: "${parts.spaced}",
-      slots: [list("parts", "*")],
+      slots: [{ ...list("parts", "*"), operands: true }],
     },
     ParenthesizedValue: {
       kind: "paren",

@@ -158,7 +158,7 @@ export const pyretTable: BlockTable = {
       kind: "binary",
       label: "operation",
       describe: "${left} ${rest.spaced}",
-      slots: [one("left", ["#0"]), list("rest", "*")],
+      slots: [one("left", ["#0"]), { ...list("rest", "*"), operands: true }],
     },
     App: {
       kind: "call",

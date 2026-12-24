@@ -69,7 +69,7 @@ const parts = (kind: string, label: string): BlockRow => ({
   kind,
   label,
   describe: "${parts.spaced}",
-  slots: [items("parts", "*")],
+  slots: [{ ...items("parts", "*"), operands: true }],
 });
 
 export const sqlTable: BlockTable = {
@@ -194,6 +194,7 @@ export const sqlTable: BlockTable = {
       brackets: true,
       describe: "row of ${values.and}",
       slots: [items("values", "*")],
+      blank: "(___)",
     },
     UpdateStatement: {
       kind: "update",

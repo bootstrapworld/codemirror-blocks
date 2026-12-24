@@ -71,7 +71,7 @@ export const pythonTable: BlockTable = {
       kind: "binary",
       label: "operation",
       describe: "${left} ${rest.spaced}",
-      slots: [one("left", ["#0"]), list("rest", "*")],
+      slots: [one("left", ["#0"]), { ...list("rest", "*"), operands: true }],
     },
     UnaryExpression: {
       kind: "unary",
@@ -389,7 +389,7 @@ export const pythonTable: BlockTable = {
       kind: "conditional",
       label: "conditional",
       describe: "conditional: ${parts.spaced}",
-      slots: [{ ...list("parts", "*"), required: true }],
+      slots: [{ ...list("parts", "*"), required: true, operands: true }],
     },
     YieldStatement: {
       kind: "yield",

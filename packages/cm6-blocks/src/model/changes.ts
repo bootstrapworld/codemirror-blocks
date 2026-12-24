@@ -334,22 +334,87 @@ export function createChanges(host: ChangesHost) {
     return { from, to };
   }
 
+  const isSign = (n: BNode): boolean =>
+    n.kind === "operator" || n.kind === "keyword";
   /**
-   * The lists that cannot be empty (`required`) and that all go with `going`: the blank is written where each was, and its blocks (`blanked`)
-   * need no other removal
+   * What is written where operands of `slot` go (`operands`). The blocks go in runs of neighbours: a run with an operator at one end is as good
+   * as gone (`a + b` minus `+ b`), and one with an operand at both ends leaves the blank for its first (`a + b` minus `b`: `a + ___`); the
+   * others of the run go as from any list. The first operand can be in a place of its own before the list: with the operator after it, it goes
+   * whole (`a + b` minus `a +`: `b`), and alone it leaves its blank as every such block does.
    */
-  function emptiedLists(going: BNode[]): {
+  function operandsGone(
+    slot: Slot,
+    going: Set<BNode>
+  ): { changes: TextChange[]; done: BNode[] } {
+    const changes: TextChange[] = [];
+    const done: BNode[] = [];
+    const before = slot.owner.slots[slot.owner.slots.indexOf(slot) - 1] as
+      Slot | undefined;
+    const first = before?.kind === "one" ? before.nodes[0] : undefined;
+    const items = [...(first ? [first] : []), ...slot.nodes].filter(
+      (n) => n.kind !== "comment"
+    );
+    for (let i = 0; i < items.length; i++) {
+      if (!going.has(items[i])) continue;
+      let j = i;
+      while (j + 1 < items.length && going.has(items[j + 1])) j++;
+      const run = items.slice(i, j + 1);
+      const next = items[j + 1] as BNode | undefined;
+      i = j;
+      if (isSign(run[0])) continue;
+      if (!isSign(run[run.length - 1])) {
+        if (run[0] === first) continue;
+        changes.push(leaveBlank(run[0]));
+        done.push(run[0]);
+      } else if (run[0] === first && next) {
+        const { from } = first;
+        // (a comment or a bracket that is no block is not ours to take: `(a) + b`)
+        const all = [...run, next];
+        if (
+          all.some(
+            (n, k) =>
+              k > 0 &&
+              currentText()
+                .slice(all[k - 1].to, n.from)
+                .trim() !== ""
+          )
+        )
+          continue;
+        changes.push({ from, to: next.from, insert: "" });
+        done.push(...run);
+      }
+    }
+    return { changes, done };
+  }
+
+  /**
+   * The blocks of `going` that leave something else than their list closed up, and what is written for them; they (`blanked`) need no other
+   * removal. The lists that cannot be empty (`required`) and that all go: the blank is written where each was. Operands: see `operandsGone`.
+   */
+  function emptiedLists(
+    going: BNode[],
+    refilled?: Slot
+  ): {
     changes: TextChange[];
     blanked: Set<BNode>;
   } {
     const changes: TextChange[] = [];
     const blanked = new Set<BNode>();
-    for (const slot of new Set(going.map((n) => slotOfN(n)!))) {
+    const goes = new Set(going);
+    for (const slot of new Set(going.map((n) => slotOfN(n)))) {
+      if (!slot || slot === refilled || slot.kind === "one" || slot.pieces)
+        continue;
       const row = table.nodes[slot.owner.rowKey ?? ""];
-      const required = row?.slots?.find((q) => q.name === slot.name)?.required;
-      if (!required) continue;
+      const of = row?.slots?.find((q) => q.name === slot.name);
       const items = slot.nodes.filter((k) => k.kind !== "comment");
-      if (!items.length || !items.every((k) => going.includes(k))) continue;
+      const required = of?.required;
+      if (!required || !items.length || !items.every((k) => goes.has(k))) {
+        if (!of?.operands) continue;
+        const gone = operandsGone(slot, goes);
+        changes.push(...gone.changes);
+        for (const n of gone.done) blanked.add(n);
+        continue;
+      }
       const { from, to } = withParens(
         items[0].from,
         items[items.length - 1].to,

@@ -1174,12 +1174,14 @@ export function createBlockEditor(
       const t = currentText();
       const inList = (n: BNode): boolean =>
         !!slotOfN(n) && slotOfN(n)!.kind !== "one" && !slotOfN(n)!.pieces;
-      const emptied = emptiedLists(sorted.filter(inList));
+      const emptied = emptiedLists(sorted);
       const cs: TextChange[] = [
         ...emptied.changes,
         ...sorted
           // (a hole that is not in the text, the value of `let x;`: there is nothing to take out, and nothing to leave)
-          .filter((n) => !inList(n) && n.kind !== "blank")
+          .filter(
+            (n) => !inList(n) && n.kind !== "blank" && !emptied.blanked.has(n)
+          )
           .map((n): TextChange =>
             !slotOfN(n) ? strayRemoval(n) : leaveBlank(n)
           ),

@@ -45,14 +45,21 @@ describe("an edit that would leave text that does not parse is refused", () => {
   test.each([
     ["Delete", (ed: EditorInternals) => press(ed, "Delete")],
     ["cut", (ed: EditorInternals) => clipboard(ed, "cut", "")],
-  ])("%s of an operand, which the operator needs", (_name, act) => {
+  ])("%s of the operator between two operands", (_name, act) => {
     const ed = structured("javascript", PROGRAM);
-    select(ed, "b");
+    select(ed, "+");
     act(ed);
     expect(text(ed)).toBe(PROGRAM);
     expect(ed.said).toContain(REFUSAL);
     expect(undoDepth(ed.view.state)).toBe(0);
   });
+});
+
+test("Delete of an operand leaves the blank, which parses", () => {
+  const ed = structured("javascript", "a + b;");
+  select(ed, "b");
+  press(ed, "Delete");
+  expect(text(ed)).toBe("a + ___;");
 });
 
 test("a paste over part of a node is an ordinary paste of the text", () => {

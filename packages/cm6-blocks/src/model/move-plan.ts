@@ -159,11 +159,13 @@ export function createMovePlanner(host: MoveHost) {
     const inList = (n: BNode): boolean =>
       slotOf(n)!.kind !== "one" && !slotOf(n)!.pieces;
     const listed = nodes.filter(inList);
-    const emptied = edits.emptiedLists(
-      listed.filter((n) => slotOf(n) !== refilled)
-    );
+    const emptied = edits.emptiedLists(nodes, refilled);
     return edits.mergeChanges([
-      ...nodes.filter((n) => !inList(n) && n.kind !== "blank").map(leaveBlank),
+      ...nodes
+        .filter(
+          (n) => !inList(n) && n.kind !== "blank" && !emptied.blanked.has(n)
+        )
+        .map(leaveBlank),
       ...emptied.changes,
       ...removeChanges(
         listed.filter((n) => !emptied.blanked.has(n)),
