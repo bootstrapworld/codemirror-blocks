@@ -96,7 +96,9 @@ BreakStatement { kw<"break"> }
 ContinueStatement[@dynamicPrecedence=1] { ckw<"continue"> }
 ReturnStatement { kw<"return"> commaList<expression>? }
 
-TypeAlias { ckw<"export">? ckw<"type"> DefName Generics? "=" Type }
+// (`type` is a name where a statement can be one too, and `P = string` a statement: the alias comes first)
+TypeAlias[@dynamicPrecedence=1] { exported? ckw<"type"> DefName Generics? "=" Type }
+exported[@dynamicPrecedence=1] { ckw<"export"> }
 
 expression {
   Number |

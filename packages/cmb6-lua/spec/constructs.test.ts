@@ -48,6 +48,15 @@ test.each([
   ["for i = 1, 3, 2 do end", "for(i | 1 | 3 | 2 | block())"],
   ["for k, v in pairs(t) do end", "for(k v | block() | call(pairs | t))"],
   ["export type P<T> = { x: T }", "type-definition(P | <T> | { x: T })"],
+  // (with a statement after it, `type` is not a name of its own before `P = string`)
+  [
+    "type P = string\nlocal x = 1",
+    "type-definition(P |  | string) ; declare(x | 1)",
+  ],
+  [
+    "export type P = string\nf()",
+    "type-definition(P |  | string) ; call(f | )",
+  ],
   [
     "x = if a then b elseif c then d else e",
     "assign(x | if-value(a | b | elseif(c | d) | e))",
