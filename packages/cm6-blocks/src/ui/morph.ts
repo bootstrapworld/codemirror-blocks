@@ -13,6 +13,7 @@
  * Where the toolbar is a `.toolbar-pane` child of the editor element, it opens before the words float to the blocks, and closes after they float
  * to the text (see core.css, `data-morph-toolbar`).
  */
+import { treesOf } from "../draw/focus";
 
 /** where a word is on the page, and how it looks */
 type Word = {
@@ -384,20 +385,29 @@ export function switchWithMorph(
     } else {
       root.removeAttribute(TOOLBAR);
     }
-    window.removeEventListener("keydown", onKey, true);
-    window.removeEventListener("pointerdown", onPointer, true);
+    for (const t of listened) {
+      t.removeEventListener("keydown", onKey, true);
+      t.removeEventListener("pointerdown", onPointer, true);
+    }
     window.removeEventListener("resize", cancel);
     mp.scroller.removeEventListener("scroll", onScroll);
     if (active === handle) active = null;
   };
   // (the toggle button's own press is left to its click: that is what says whether this is switched at once or the other way: see mode.ts)
+  const { trees, hosts } = treesOf(root);
+  const listened = [...trees].map((t) =>
+    t === root.ownerDocument ? window : t
+  );
   const onButton = (e: Event) =>
     e.target instanceof Element && !!e.target.closest(".blocks-toggle-btn");
-  function onKey(e: KeyboardEvent) {
-    if (onButton(e) && (e.key === "Enter" || e.key === " ")) return;
+  function onKey(e: Event) {
+    if (hosts.includes(e.target as Element)) return; // (it is in a tree further in, which hears it too)
+    const { key } = e as KeyboardEvent;
+    if (onButton(e) && (key === "Enter" || key === " ")) return;
     cancel();
   }
   function onPointer(e: Event) {
+    if (hosts.includes(e.target as Element)) return;
     if (!onButton(e)) cancel();
   }
   // (the switch itself can move the lines: only a scroll that goes on from where the switch left them ends it)
@@ -662,8 +672,10 @@ export function switchWithMorph(
 
   const handle = { cancel, waiting: () => waiting };
   active = handle;
-  window.addEventListener("keydown", onKey, true);
-  window.addEventListener("pointerdown", onPointer, true);
+  for (const t of listened) {
+    t.addEventListener("keydown", onKey, true);
+    t.addEventListener("pointerdown", onPointer, true);
+  }
   window.addEventListener("resize", cancel);
   mp.scroller.addEventListener("scroll", onScroll);
 

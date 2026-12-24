@@ -2,8 +2,8 @@
  * What the old editor's dialogs get from react-modal (`components/Dialog.tsx`), for the dialogs of this package (help, search):
  * while a dialog is open the rest of the page is hidden from screen readers (react-modal puts `aria-hidden="true"` on the app element;
  * here the app element is not known, so every sibling of the dialog and of its ancestors gets it, which is the whole page but the
- * dialog) and cannot be reached (`inert`, where the browser has it), the focus stays inside the dialog, and everything is put back as
- * it was when the dialog goes, whichever way it goes.
+ * dialog, also around a shadow root that the dialog is in) and cannot be reached (`inert`, where the browser has it), the focus stays
+ * inside the dialog, and everything is put back as it was when the dialog goes, whichever way it goes.
  */
 import { focusedElement, treesOf } from "../draw/focus";
 
@@ -33,6 +33,13 @@ const isLive = (e: Element): boolean =>
   e.getAttribute("role") === "status" ||
   e.getAttribute("role") === "alert";
 
+/** what `node` is in, as the page shows it: the slot it is shown in, its parent, or the host of the shadow root it is at the top of */
+const shownIn = (node: Element): Element | null =>
+  node.assignedSlot ??
+  node.parentElement ??
+  (node.parentNode as Partial<ShadowRoot> | null)?.host ??
+  null;
+
 /**
  * Hide everything but `dialog` (and what it sits in) from screen readers and from the keyboard and the pointer, and keep the focus
  * inside it. Returns the function that puts it all back: call it BEFORE moving the focus back to where it was.
@@ -43,12 +50,8 @@ export function modalOpen(
 ): () => void {
   const doc = dialog.ownerDocument;
   const mine: Element[] = [];
-  for (
-    let node: Element = dialog;
-    node.parentElement;
-    node = node.parentElement
-  ) {
-    for (const sib of Array.from(node.parentElement.children)) {
+  for (let node: Element | null = dialog; node; node = shownIn(node)) {
+    for (const sib of Array.from(node.parentNode?.children ?? [])) {
       if (sib === node || NEVER.has(sib.tagName) || isLive(sib)) continue;
       const saved = hidden.get(sib);
       if (saved) saved.count++;
