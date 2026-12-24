@@ -19,6 +19,8 @@ export function sameAtoms(
   const atoms = (t: string): string =>
     t
       .replace(/\/\//g, " // ")
+      // (a comment of HTML can touch the text beside it: `-->x`. Seed 484891)
+      .replace(/<!--|-->/g, " $& ")
       .split(/[\s()[\]{},:;#]+/)
       .filter(Boolean)
       .sort()

@@ -127,3 +127,16 @@ describe("a comment that touches the word before it is a block of the list, thou
     expect(text(ed)).toBe(source);
   });
 });
+
+describe("HTML: a block that moves with the comment that touches it (soak seed 484891)", () => {
+  test("no space comes between them", () => {
+    const ed = make("html", "><!-- c -->x\n<b></b>\n");
+    const [block] = ed.roots();
+    ed.moveNodes([block], { slot: ed.doc.program.slots[0], index: 3 });
+    expect(text(ed)).toContain("><!-- c -->");
+    expect(squeeze(text(ed))).toBe("x><!--c--><b></b>");
+    expect(checkBlockEditor(ed)).toEqual([]);
+    undo(ed.view);
+    expect(text(ed)).toBe("><!-- c -->x\n<b></b>\n");
+  });
+});

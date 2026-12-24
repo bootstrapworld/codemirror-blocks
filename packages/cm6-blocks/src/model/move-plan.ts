@@ -312,12 +312,17 @@ export function createMovePlanner(host: MoveHost) {
         !textOf(before).endsWith("\n")
       );
     });
+    /** is there nothing between piece `i` and the one before it, not a space? (In HTML one more is another text) */
+    const abuts = (i: number): boolean =>
+      !commas && nodes[i - 1].to === nodes[i].from;
     /** what comes between piece `i` and the one before it */
     const joinBefore = (i: number): string => {
       if (i === 0) return "";
       const join =
         trails[i] || (commas && isFirst(i) && !heads[i - 1])
-          ? " "
+          ? abuts(i)
+            ? ""
+            : " "
           : heads[i - 1] && (commas || !goesOn)
             ? newLine
             : sep;
