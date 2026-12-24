@@ -9,9 +9,13 @@ import {
 import { checkBlockEditor as check } from "./editor/check";
 import type { BlockEditor, BlockEditorOptions } from "./editor/api";
 export type { BlockEditor, BlockEditorOptions, NodeRef } from "./editor/api";
-/** a block editor in `parent` (or, CodeMirror's way, from one configuration object) */
+/** a block editor in `parent`, an element or a shadow root (or, CodeMirror's way, from one configuration object) */
 export const createBlockEditor: {
-  (parent: HTMLElement, text: string, options: BlockEditorOptions): BlockEditor;
+  (
+    parent: HTMLElement | ShadowRoot,
+    text: string,
+    options: BlockEditorOptions
+  ): BlockEditor;
   (config: BlockEditorOptions): BlockEditor;
 } = create;
 /** for a language's tests: what is wrong with the drawn blocks of an editor (empty when nothing is) */

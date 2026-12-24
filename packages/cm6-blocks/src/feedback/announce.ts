@@ -6,7 +6,7 @@ import type { Messages } from "./messages";
  * into the words said (the editor's phrasebook, in the editor's locale).
  */
 export function createAnnouncer(
-  parent: HTMLElement,
+  parent: HTMLElement | ShadowRoot,
   words: (raw: string) => string
 ) {
   const said: string[] = [];

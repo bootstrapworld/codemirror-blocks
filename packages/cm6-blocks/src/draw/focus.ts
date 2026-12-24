@@ -21,6 +21,40 @@ export function innermostFocused(near: Element): Element | null {
 }
 
 /**
+ * Is it something inside `el` that has the focus (or gets it), and not `el` itself? The page names a component for any field in its shadow
+ * root. A closed root shows nothing, so this says yes also for what may be one: a custom element, or an element that takes no focus of its own.
+ */
+export const hidesField = (el: HTMLElement): boolean =>
+  !!el.shadowRoot ||
+  el.localName.includes("-") ||
+  (el.tabIndex < 0 && !el.hasAttribute("tabindex") && !el.isContentEditable);
+
+/**
+ * Remember what has the focus, for a dialog that is about to take it: the function that is returned gives it back. A field in the closed
+ * shadow root of another component cannot be named here, but the browser knows it: a native `<dialog>` gives the focus back when it closes to
+ * what had it when it was opened. So one is opened now, not shown, and closed at the end, with the focus in it for that moment.
+ */
+export function rememberFocus(near: HTMLElement): () => void {
+  const before = innermostFocused(near) as HTMLElement | null;
+  const doc = near.ownerDocument;
+  const keeper = doc.createElement("dialog");
+  if (!before || before === doc.body || !hidesField(before) || !keeper.show)
+    return () => {
+      if (before?.isConnected) before.focus();
+    };
+  keeper.tabIndex = -1;
+  keeper.style.display = "none";
+  near.appendChild(keeper);
+  keeper.show();
+  return () => {
+    keeper.style.cssText = "position: fixed; opacity: 0; pointer-events: none";
+    keeper.focus({ preventScroll: true });
+    keeper.close();
+    keeper.remove();
+  };
+}
+
+/**
  * The trees `el` is in: its own (the page, or a shadow root), and those of the hosts around it, out to the page. To hear what happens around
  * `el`, listen in all of them: an event names a host for anything inside its root (so one that names a host of `el` is for the tree further
  * in to judge), and a move of the focus is heard only in the trees it crosses.

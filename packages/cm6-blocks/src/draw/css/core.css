@@ -244,8 +244,12 @@
   align-items: center;
   justify-content: center;
 }
+/* (the margin, the border, the overflow and the like of these pictures: a browser gives a popover its own, see `showGhost` in drag.ts) */
 .blocks-drag-ghost {
   position: fixed;
+  margin: 0;
+  border: 0;
+  overflow: visible;
   z-index: 3000;
   pointer-events: none;
   transform: translateX(-50%);
@@ -553,6 +557,11 @@
   position: fixed;
   z-index: 3000;
   margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  color: inherit;
+  background: none;
   pointer-events: none;
   opacity: 0.65;
 }
@@ -647,7 +656,8 @@
 }
 /* the words of a switch between text and blocks float (morph.ts): the text of the editor is not drawn, copies of the words are, over it.
    (the fill, not `color`: the color the text will have is what the words that float to it are made, and is read from it) */
-.Editor[data-morphing] .cm-content * {
+.Editor[data-morphing] .cm-content *,
+.cm-editor[data-morphing] .cm-content * {
   -webkit-text-fill-color: transparent !important;
 }
 /* the toolbar is open whenever the words float, so that nothing is moving under them: going to blocks it is opened first, while the editor is
@@ -657,11 +667,14 @@
   grid-template-rows: 1fr;
   opacity: 1;
 }
-/* (and the blocks come in with the words, and not before) */
-.Editor.blocks[data-morphing] .cm-content {
+/* (and the blocks come in with the words, and not before. The editor's own element is marked too when it is in a shadow root that the button is
+   not in: no rule reaches into it from around the button) */
+.Editor.blocks[data-morphing] .cm-content,
+.cm-editor[data-morphing~="blocks"] .cm-content {
   opacity: 0;
 }
-.Editor.blocks[data-morphing="play"] .cm-content {
+.Editor.blocks[data-morphing="play"] .cm-content,
+.cm-editor[data-morphing="blocks play"] .cm-content {
   opacity: 1;
   animation: cmb-morph-in 900ms ease-out both;
 }

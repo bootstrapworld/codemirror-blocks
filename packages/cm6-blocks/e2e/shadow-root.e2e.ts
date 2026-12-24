@@ -773,12 +773,26 @@ const STEPS: Record<
       const text = "((f x y) | (g 1 2) | (h 3)";
       await e.run(`void t.ed.setMode("text")`);
       await e.run(`t.ed.view.dispatch({ changes: { from: 0, insert: "(" } })`);
-      await e.run("void t.island.focus()");
-      await e.expect(text, "island");
-      await e.run("t.toggle.toggle()");
-      await e.expect(text, "Close");
-      await e.keys("Escape");
-      await e.expect(text, "island");
+      // (the second field of a component that gives its focus to the first)
+      await e.run(`(() => {
+        const host = t.add(document.body, "div", "");
+        t.two = host.attachShadow({ mode: "closed", delegatesFocus: true });
+        t.add(t.two, "input", "first");
+        t.second = t.add(t.two, "input", "second");
+      })()`);
+      for (const field of ["island", "closedIsland", "second"]) {
+        const has = () =>
+          e.run(`t.${field}.getRootNode().activeElement === t.${field}`);
+        await e.run(`void t.${field}.focus()`);
+        expect(await has()).toBe(true);
+        await e.run("t.toggle.toggle()");
+        await e.expect(text, "Close");
+        await e.keys("Escape");
+        await expect.poll(has, field).toBe(true);
+        await e.page.waitForTimeout(120);
+        expect(await has(), field).toBe(true);
+        expect(await e.count("dialog, .blocks-mode-error")).toBe(0);
+      }
     },
   },
   "help and search": {
@@ -903,6 +917,56 @@ const STEPS: Record<
       }
     },
   },
+  "the mode button and its dialog look as they do in the page": {
+    places: MORE_PLACES,
+    async steps(e) {
+      await e.run(`void t.ed.setMode("text")`);
+      await e.run(`t.ed.view.dispatch({ changes: { from: 0, insert: "(" } })`);
+      await e.run("t.toggle.toggle()");
+      const look = (selector: string, ...props: string[]) =>
+        e.run(`t.seen("${selector}").map((el) => {
+          const s = getComputedStyle(el);
+          return ${JSON.stringify(props)}.map((p) => s.getPropertyValue(p)).join(", ");
+        })`);
+      expect(
+        await look("#toggle", "position", "width", "height", "border-radius")
+      ).toEqual(["absolute, 34px, 34px, 3px"]);
+      // (its name is for screen readers only)
+      expect(await look("#toggle .btn-title", "position", "width")).toEqual([
+        "absolute, 1px",
+      ]);
+      expect(
+        await look(".blocks-mode-error", "position", "background-color")
+      ).toEqual(["fixed, rgb(0, 0, 0)"]);
+      expect(await look(".blocks-overlay", "position")).toEqual(["fixed"]);
+    },
+  },
+  "the text is not seen under the words that float when the mode is switched": {
+    places: MORE_PLACES,
+    async steps(e) {
+      for (const mode of ["text", "blocks"]) {
+        // (at each frame while the words float: is any text of the editor drawn in its color, with the lines not see-through?)
+        const seen = await e.run(`(async () => {
+          const lines = t.ed.view.contentDOM;
+          const out = [];
+          t.toggle.toggle();
+          const until = performance.now() + 4000;
+          while (performance.now() < until) {
+            if (document.querySelector(".cmb-morph")) {
+              const line = lines.querySelector(".cm-line *");
+              const fill = line && getComputedStyle(line).webkitTextFillColor;
+              if (fill && fill !== "rgba(0, 0, 0, 0)") out.push(t.ed.mode + " " + fill);
+              const { opacity, animationName } = getComputedStyle(lines);
+              if (t.ed.mode === "blocks" && opacity === "1" && animationName === "none") out.push("blocks at once");
+            } else if (t.ed.mode === "${mode}") break;
+            await new Promise(requestAnimationFrame);
+          }
+          return [t.ed.mode, [...new Set(out)], t.seen("[data-morphing]").length];
+        })()`);
+        expect(seen).toEqual([mode, [], 0]);
+      }
+    },
+  },
   "a block is dragged to a gap, onto a value and to an empty line": {
     places: MORE_PLACES,
     async steps(e) {
@@ -982,6 +1046,47 @@ const STEPS: Record<
         await e.expect("(f x y) | (g (h 3) 1 2)", "(h 3)");
       },
     },
+  "the picture of a dragged block is not cut off by the component": {
+    async steps(e) {
+      // (with a transform, the component is what `position: fixed` measures from, and what it hides is hidden)
+      await e.run(`void (t.into.host && Object.assign(t.into.host.style, {
+        transform: "translate(40px, 30px)", overflow: "hidden", color: "rgb(1, 2, 3)",
+      }))`);
+      await e.page.waitForTimeout(350);
+      /** the look of the picture, and whether it is seen at a point under the component */
+      const picture = (selector: string) =>
+        e.run(`t.seen("${selector}").map((el) => {
+          el.style.pointerEvents = "auto"; // (to be found)
+          const r = el.getBoundingClientRect();
+          const at = el.getRootNode().elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          el.style.pointerEvents = "";
+          const s = getComputedStyle(el);
+          return [el.contains(at), s.borderTopWidth, s.overflowX, s.paddingLeft, s.backgroundColor];
+        })`);
+      const [x, y] = await e.drag(at("(h 3)"), "[400, 700]");
+      expect(
+        await e.run("t.ed.view.dom.getBoundingClientRect().bottom")
+      ).toBeLessThan(y - 50);
+      expect(await picture(".blocks-drag-preview")).toEqual([
+        [true, "0px", "visible", "0px", "rgba(0, 0, 0, 0)"],
+      ]);
+      await e.keys("Escape");
+      await e.page.mouse.up();
+      expect(await e.count(".blocks-drag-preview")).toBe(0);
+      // (and that of a template)
+      await e.run(`(() => {
+        const item = t.add(document.body, "button", "item", "a template");
+        item.addEventListener("pointerdown", (ev) => t.ed.beginTemplateDrag(ev, "number"));
+      })()`);
+      await e.drag("t.middle(document.querySelector('#item'))", `[${x}, ${y}]`);
+      expect(await picture(".blocks-drag-ghost")).toEqual([
+        [true, "0px", "visible", "12px", "rgb(26, 115, 232)"],
+      ]);
+      await e.keys("Escape");
+      await e.page.mouse.up();
+      expect(await e.count(".blocks-drag-ghost")).toBe(0);
+    },
+  },
   "a block dragged to the edge of the editor scrolls it": {
     program: FAR,
     async steps(e) {
@@ -1273,7 +1378,15 @@ const STEPS: Record<
       await e.page.mouse.down();
       await e.page.mouse.move(x + 20, y + 5, { steps: 3 });
       await e.page.mouse.move(to[0], to[1], { steps: 5 });
+      // (it is marked, also where the editor's styles are not)
+      const mark = () =>
+        e.run(`(() => {
+          const s = getComputedStyle(document.querySelector("#trash"));
+          return [s.backgroundColor, s.outlineStyle];
+        })()`);
+      expect(await mark()).toEqual(["rgba(26, 115, 232, 0.35)", "dashed"]);
       await e.page.mouse.up();
+      expect(await mark()).toEqual(["rgba(0, 0, 0, 0)", "none"]);
       await e.expect("(f x why) |  | (h 3)", "(h 3)");
     },
   },

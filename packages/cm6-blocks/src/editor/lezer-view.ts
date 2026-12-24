@@ -127,82 +127,7 @@ import {
   refusal,
 } from "../language/explain";
 import type { BNode, Slot, TextChange } from "../model/types";
-import coreCss from "../draw/css/core.css";
-import statementsCssText from "../draw/css/statements.css";
-
-/**
- * `css` with every selector under `:where(scope)`: the same specificity, but for that language only. The sheet of the statement languages
- * (`statementsCss`) is part of each of their sheets, and the sheets of the languages a page has used stay in it, so a rule of it that was not
- * scoped drew every other language too (a Scheme definition was a block, not a grid, once C++ had been on the page). No at-rules in it.
- */
-export function scopeCss(css: string, scope: string): string {
-  return css.replace(/\/\*[\s\S]*?\*\//g, "").replace(
-    /([^{}]+)\{/g,
-    (_m, sel: string) =>
-      sel
-        .split(/,(?![^(]*\))/)
-        .map((x) => `${scope} ${x.trim()}`)
-        .join(", ") + " {"
-  );
-}
-
-/** the sheets that shadow roots of a page share, by their text */
-const adopted = new WeakMap<Document, Map<string, CSSStyleSheet>>();
-
-/**
- * Give a shadow root the sheet `css`; false where the browser cannot. CodeMirror's own sheet is adopted by a shadow root, and an adopted sheet
- * comes after every `<style>` there, though in the page it comes before the editor's: so the editor's are adopted too, after it, and of two
- * rules that weigh the same the editor's holds in both.
- */
-function adopt(root: ShadowRoot, css: string): boolean {
-  const doc = root.ownerDocument;
-  const Sheet = (doc.defaultView as typeof globalThis | null)?.CSSStyleSheet;
-  if (!root.adoptedStyleSheets || !Sheet) return false;
-  let sheets = adopted.get(doc);
-  if (!sheets) adopted.set(doc, (sheets = new Map()));
-  let sheet = sheets.get(css);
-  if (!sheet) {
-    sheet = new Sheet();
-    sheet.replaceSync(css);
-    sheets.set(css, sheet);
-  }
-  if (!root.adoptedStyleSheets.includes(sheet))
-    root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
-  return true;
-}
-
-/**
- * The editor's sheets go into the root its element is in, once each: in the document a `<style data-cm6-blocks="core">` and one for the
- * language (`table.css`), in a shadow root two adopted sheets. Nothing else in the page is touched.
- */
-export function injectSheets(
-  el: Element,
-  table: { lang?: string; css?: string }
-): void {
-  const root = el.getRootNode() as Document | ShadowRoot;
-  const host: Node = (root as Document).head ?? root;
-  const doc = el.ownerDocument;
-  const put = (name: string, css: string | undefined): void => {
-    if (!css) return;
-    if ("host" in root && adopt(root, css)) return;
-    const have = Array.from(
-      root.querySelectorAll?.("style[data-cm6-blocks]") ?? []
-    ).some((s) => s.getAttribute("data-cm6-blocks") === name);
-    if (have) return;
-    const st = doc.createElement("style");
-    st.setAttribute("data-cm6-blocks", name);
-    st.textContent = css;
-    host.appendChild(st);
-  };
-  put("core", coreCss);
-  // (the statement languages begin their sheet with the shared one)
-  const css =
-    table.lang && table.css?.startsWith(statementsCssText)
-      ? scopeCss(statementsCssText, `:where(.blocks-lang-${table.lang})`) +
-        table.css.slice(statementsCssText.length)
-      : table.css;
-  put(table.lang ?? "lang", css);
-}
+import { injectSheets } from "../draw/sheets";
 
 export type {
   InternalOptions,
@@ -218,20 +143,20 @@ type Overridden = "setState" | "focus" | "hasFocus";
 
 /** `createBlockEditor(parent, text, options)`, or CodeMirror 6's way: `createBlockEditor({parent, doc, extensions, parser, table, ...})` */
 export function createBlockEditor(
-  parent: HTMLElement,
+  parent: HTMLElement | ShadowRoot,
   text: string,
   options: InternalOptions
 ): EditorInternals;
 export function createBlockEditor(config: InternalOptions): EditorInternals;
 export function createBlockEditor(
-  parentOrConfig: HTMLElement | InternalOptions,
+  parentOrConfig: HTMLElement | ShadowRoot | InternalOptions,
   givenText?: string,
   givenOptions?: InternalOptions
 ): EditorInternals {
   const inParts = typeof givenText === "string";
   const options = (inParts ? givenOptions : parentOrConfig) as InternalOptions;
   const parent =
-    (inParts ? (parentOrConfig as HTMLElement) : options.parent) ??
+    (inParts ? (parentOrConfig as HTMLElement | ShadowRoot) : options.parent) ??
     document.createElement("div");
   const initialText = inParts ? givenText : String(options.doc ?? "");
   const { parser } = options;

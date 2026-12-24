@@ -1,5 +1,6 @@
-import { scopeCss } from "../src/editor/lezer-view";
-import { injectSheets } from "../src/editor/lezer-view";
+import { injectSheets, scopeCss } from "../src/draw/sheets";
+import coreCss from "../src/draw/css/core.css";
+import dropTargetCss from "../src/draw/css/drop-target.css";
 import { statementsCss } from "../src/index";
 
 test("every selector of a sheet goes under the scope, commas inside :has() kept", () => {
@@ -35,4 +36,10 @@ test("the shared statements sheet reaches only the language that brings it", () 
         part.trim().startsWith(":where(.blocks-lang-cpp)") ||
           part.includes(".own")
       ).toBe(true);
+});
+
+test("a drop target outside the editor's shadow root has the rule of the core sheet", () => {
+  const rule = dropTargetCss.slice(dropTargetCss.indexOf(".blocks"));
+  expect(rule).toMatch(/^\.blocks-drop-target \{[^{}]+\}\s*$/);
+  expect(coreCss).toContain("\n" + rule);
 });

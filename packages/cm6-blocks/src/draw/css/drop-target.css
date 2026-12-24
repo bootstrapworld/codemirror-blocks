@@ -1,0 +1,5 @@
+/* what a drop would go to, for an element of the page that is outside the editor's shadow root (see `injectDropTarget` in sheets.ts): the same rule as in core.css */
+.blocks-drop-target {
+  background: rgba(26, 115, 232, 0.35) !important;
+  outline: 2px dashed #1a73e8;
+}

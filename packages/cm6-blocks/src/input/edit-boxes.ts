@@ -1,7 +1,7 @@
 import { EditorView } from "@codemirror/view";
 import type { Held, EditorInternals } from "../editor/internals";
 import { LOCKED } from "../editor/atomic-lock";
-import { focusedElement, innermostFocused } from "../draw/focus";
+import { focusedElement, hidesField, innermostFocused } from "../draw/focus";
 import { plainComment } from "../draw/render";
 import { phrase } from "../feedback/messages";
 import type { BNode, Slot } from "../model/types";
@@ -11,15 +11,6 @@ export type Field = HTMLInputElement | HTMLTextAreaElement;
 
 /** what the user does that can move the focus: a mouse press moves it to what is under the pointer, and the click that ends it moves it again */
 const GESTURES = ["keydown", "mousedown", "click"] as const;
-
-/**
- * Is the focus going to something inside `to`, and not to `to` itself? A `relatedTarget` names a component for any field in its shadow root. A
- * closed root shows nothing, so this says yes also for what may be one: a custom element, or an element that takes no focus of its own.
- */
-const hidesField = (to: HTMLElement): boolean =>
-  !!to.shadowRoot ||
-  to.localName.includes("-") ||
-  (to.tabIndex < 0 && !to.hasAttribute("tabindex") && !to.isContentEditable);
 
 /** what the edit boxes need from the interaction layer */
 export interface EditBoxHost {

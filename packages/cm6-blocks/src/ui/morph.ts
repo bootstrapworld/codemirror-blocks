@@ -68,6 +68,8 @@ export type MorphParts = {
    * other heights, and left alone the editor can come to rest on another part: the words would then slide in from far away.)
    */
   anchor?: { save(): () => number };
+  /** the editor's own element, when it is not inside the element that is switched as this file sees it (a shadow root between them): it gets the mark that the words float too */
+  apart?: HTMLElement;
 };
 
 /** the most outline boxes that are animated */
@@ -375,6 +377,7 @@ export function switchWithMorph(
     clearTimeout(timer);
     layer?.remove();
     root.removeAttribute("data-morphing");
+    mp.apart?.removeAttribute("data-morphing");
     // (a toolbar that was held open closes now; one that was opened for the
     // switch has the mode that keeps it open, a moment after it is switched)
     // (not if another switch has begun since: the marker is its own then)
@@ -498,6 +501,7 @@ export function switchWithMorph(
   const animate = (after: Word[]) => {
     // (the blocks come in with the words: see Editor.less)
     root.setAttribute("data-morphing", "play");
+    if (toBlocks) mp.apart?.setAttribute("data-morphing", "blocks play");
     scrolled = mp.scroller.scrollTop;
     playing = true;
     const view = viewOf(root, mp);
@@ -661,12 +665,14 @@ export function switchWithMorph(
     }
     fragments = before.map((w) => makeWord(w, made));
     root.setAttribute("data-morphing", "");
+    mp.apart?.setAttribute("data-morphing", "");
     // (going to text, the toolbar stays open while the words float)
     if (!toBlocks) root.setAttribute(TOOLBAR, "");
     if (!switchOnce()) {
       stop();
       return;
     }
+    if (toBlocks) mp.apart?.setAttribute("data-morphing", "blocks");
     play();
   };
 

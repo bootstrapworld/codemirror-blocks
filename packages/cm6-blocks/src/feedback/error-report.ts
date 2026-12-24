@@ -200,8 +200,8 @@ ${JSON.stringify(r)}
 
 /** what the error notice needs from the editor */
 export interface NoticeHost {
-  /** the element the notice goes in */
-  parent: HTMLElement;
+  /** the element (or shadow root) the notice goes in */
+  parent: HTMLElement | ShadowRoot;
   /** the report of the last error, made when it is asked for (null if there is none) */
   report(): ErrorReport | null;
   onReport?: (report: ErrorReport) => void;
