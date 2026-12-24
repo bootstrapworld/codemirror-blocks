@@ -12,6 +12,15 @@ export type Field = HTMLInputElement | HTMLTextAreaElement;
 /** what the user does that can move the focus: a mouse press moves it to what is under the pointer, and the click that ends it moves it again */
 const GESTURES = ["keydown", "mousedown", "click"] as const;
 
+/**
+ * Is the focus going to something inside `to`, and not to `to` itself? A `relatedTarget` names a component for any field in its shadow root. A
+ * closed root shows nothing, so this says yes also for what may be one: a custom element, or an element that takes no focus of its own.
+ */
+const hidesField = (to: HTMLElement): boolean =>
+  !!to.shadowRoot ||
+  to.localName.includes("-") ||
+  (to.tabIndex < 0 && !to.hasAttribute("tabindex") && !to.isContentEditable);
+
 /** what the edit boxes need from the interaction layer */
 export interface EditBoxHost {
   ed: EditorInternals;
@@ -235,9 +244,17 @@ export function createEditBoxes(host: EditBoxHost) {
         queueMicrotask(takeFocusBack);
         return;
       }
-      finish();
-      if (t.trim() !== "" && !dead())
-        ed.act(log.action, target(), { how: "blur", text: t }, () => commit(t));
+      const write = (): void => {
+        finish();
+        if (t.trim() !== "" && !dead())
+          ed.act(log.action, target(), { how: "blur", text: t }, () =>
+            commit(t)
+          );
+      };
+      // (a field that cannot be named here gets the focus from the browser when the blur is over, unless the focus was moved during it)
+      if (to && !dom.contains(to) && hidesField(to))
+        return ed.leaveFocus(write);
+      write();
       if (to && to.isConnected && to.focus) to.focus();
     };
     input.addEventListener("blur", (e) => {
@@ -574,8 +591,6 @@ export function createEditBoxes(host: EditBoxHost) {
         ed.clearPending();
         // (a block takes focus, as when the old editor's quarantine closes; an editor with none keeps it itself)
         ed.focusEditor();
-        // (a toggle to text mode can come before the blur that closes the box: the block readers throw there)
-        if (ed.mode !== "blocks" || !ed.focusedNode()) view.focus();
       },
       (t) => {
         try {

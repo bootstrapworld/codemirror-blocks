@@ -4,6 +4,7 @@ import type { EditorView } from "@codemirror/view";
 import { focusedElement } from "../draw/focus";
 import type { Renderer } from "../draw/render";
 import type { createPlaces, PathStep } from "../editor/places";
+import type { BNode } from "../model/types";
 
 /** what the focus history reads from the editor */
 export interface FocusHistoryHost {
@@ -14,6 +15,8 @@ export interface FocusHistoryHost {
   /** the editor is destroyed */
   gone(): boolean;
   isBlockMode(): boolean;
+  /** the block that an edit would give the focus, while the focus is left where it is (`leaveFocus`); else null */
+  leftAt(): BNode | null;
   /** count one focus given back to a block */
   restored(): void;
 }
@@ -44,9 +47,10 @@ export function createFocusHistory(host: FocusHistoryHost) {
     if (!view) return null;
     const active = focusedElement(view.dom);
     const node =
-      active && view.contentDOM.contains(active)
+      host.leftAt() ??
+      (active && view.contentDOM.contains(active)
         ? renderer.nodeOf(active)
-        : null;
+        : null);
     return node ? pathOf(node) : null;
   }
   /** the next key or touch, or a microtask after the edit, settles which block the edit left focused: read it then, not while the edit is going */

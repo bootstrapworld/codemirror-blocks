@@ -178,7 +178,7 @@ export type {
   LezerStats,
   EditorInternals,
 } from "./internals";
-import type { InternalOptions, EditorInternals } from "./internals";
+import type { InternalOptions, EditorInternals, Held } from "./internals";
 
 /** the view members the editor answers itself (setState also sets up the editor's own extensions; focus and hasFocus count a block) */
 type Overridden = "setState" | "focus" | "hasFocus";
@@ -538,6 +538,9 @@ export function createBlockEditor(
   let moving = false;
   /** an edit that puts focus where it wants (a removal) holds the generic restore back, so that focus does not visit the parent on the way */
   let holdFocus = false;
+  /** the focus is on its way out of the editor (see `leaveFocus`): no block takes it, and the one that would have is `left` */
+  let leaving = false;
+  let left: Held | null = null;
   const snapshots = createEditSnapshots({
     renderer,
     places,
@@ -549,7 +552,7 @@ export function createBlockEditor(
     parentOf: parentOfN,
     pendingAt: () => ed.pendingAt(),
     moving: () => moving,
-    holdFocus: () => holdFocus,
+    holdFocus: () => holdFocus || leaving,
     restored: () => void stats.focusRestores++,
   });
   const focusHistory = createFocusHistory({
@@ -558,6 +561,7 @@ export function createBlockEditor(
     view: () => view,
     gone: () => gone,
     isBlockMode,
+    leftAt: () => (leaving && lastId !== null ? byId(lastId) : null),
     restored: () => void stats.focusRestores++,
   });
 
@@ -1145,7 +1149,8 @@ export function createBlockEditor(
         null;
       if (n) ed.focusDrawn(n);
       // (a block that is not drawn cannot take the focus: the text takes it, so that the keys go somewhere)
-      if (!view.contentDOM.contains(focusedElement(view.dom))) view.focus();
+      if (!leaving && !view.contentDOM.contains(focusedElement(view.dom)))
+        view.focus();
     },
     removeNode(node) {
       ed.removeNodes([node]);
@@ -1729,10 +1734,25 @@ export function createBlockEditor(
         node = near;
       }
       if (!isDrawn(node)) return;
+      if (leaving) {
+        lastId = node.id;
+        left = ed.hold(node);
+        return;
+      }
       const el = renderer.element(node);
       el.focus();
       if (typeof el.scrollIntoView === "function")
         el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    },
+    leaveFocus(fn) {
+      leaving = true;
+      try {
+        fn();
+        if (left) ed.focusHeld(left); // (an edit can have put another block in its place)
+      } finally {
+        leaving = false;
+        left = null;
+      }
     },
     focusedNode: focusedBlock,
     get mode() {
@@ -1927,7 +1947,7 @@ export function createBlockEditor(
     listen,
     gone: () => gone,
     blockMode: isBlockMode,
-    held: () => holdFocus,
+    held: () => holdFocus || leaving,
     lastId: () => lastId,
     byId,
     hiddenByFold,
