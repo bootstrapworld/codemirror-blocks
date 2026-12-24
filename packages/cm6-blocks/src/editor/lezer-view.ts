@@ -139,9 +139,34 @@ export function scopeCss(css: string, scope: string): string {
   );
 }
 
+/** the sheets that shadow roots of a page share, by their text */
+const adopted = new WeakMap<Document, Map<string, CSSStyleSheet>>();
+
 /**
- * The editor's sheets go into the root its element is in (the document, or a shadow root), once each: a `<style data-cm6-blocks="core">` and
- * one for the language (`table.css`). Nothing else in the page is touched.
+ * Give a shadow root the sheet `css`; false where the browser cannot. CodeMirror's own sheet is adopted by a shadow root, and an adopted sheet
+ * comes after every `<style>` there, though in the page it comes before the editor's: so the editor's are adopted too, after it, and of two
+ * rules that weigh the same the editor's holds in both.
+ */
+function adopt(root: ShadowRoot, css: string): boolean {
+  const doc = root.ownerDocument;
+  const Sheet = (doc.defaultView as typeof globalThis | null)?.CSSStyleSheet;
+  if (!root.adoptedStyleSheets || !Sheet) return false;
+  let sheets = adopted.get(doc);
+  if (!sheets) adopted.set(doc, (sheets = new Map()));
+  let sheet = sheets.get(css);
+  if (!sheet) {
+    sheet = new Sheet();
+    sheet.replaceSync(css);
+    sheets.set(css, sheet);
+  }
+  if (!root.adoptedStyleSheets.includes(sheet))
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+  return true;
+}
+
+/**
+ * The editor's sheets go into the root its element is in, once each: in the document a `<style data-cm6-blocks="core">` and one for the
+ * language (`table.css`), in a shadow root two adopted sheets. Nothing else in the page is touched.
  */
 export function injectSheets(
   el: Element,
@@ -152,6 +177,7 @@ export function injectSheets(
   const doc = el.ownerDocument;
   const put = (name: string, css: string | undefined): void => {
     if (!css) return;
+    if ("host" in root && adopt(root, css)) return;
     const have = Array.from(
       root.querySelectorAll?.("style[data-cm6-blocks]") ?? []
     ).some((s) => s.getAttribute("data-cm6-blocks") === name);
@@ -1834,8 +1860,14 @@ export function createBlockEditor(
       if (!u.transactions.length) heights.drawViewport();
     }),
   ];
+  // (the tree `parent` is in: for a parent shown in a slot, CodeMirror would take the shadow root that has the slot, and put its styles there)
+  const tree = parent.getRootNode();
   view = new EditorView({
     parent,
+    root:
+      tree === parent.ownerDocument || "adoptedStyleSheets" in tree
+        ? (tree as Document | ShadowRoot)
+        : undefined,
     state: EditorState.create({
       doc: initialText,
       extensions: [userComp.of(options.extensions ?? []), ...ownExtensions()],
