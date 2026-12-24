@@ -73,6 +73,7 @@ const stmts = (
   label,
   describe: `\${body.length|${singular}|${plural}}`,
   slots: [list("body", "*")],
+  blank: "{ }",
 });
 
 /** `extends`, `implements`, `throws`: a word and what it names, which come and go together */
@@ -137,7 +138,11 @@ const assignment = (label: string, describe: string): BlockRow => ({
   kind: "assign",
   label,
   describe,
-  slots: [one("target", ["#0"]), one("op", ["AssignOp"]), one("value", ["#2"])],
+  slots: [
+    one("target", ["#0"]),
+    { ...one("op", ["AssignOp"]), blank: "=" },
+    one("value", ["#2"]),
+  ],
 });
 
 const operators = [
@@ -255,6 +260,7 @@ export const javaTable: BlockTable = {
     ),
     EnumBody: {
       kind: "enumbody",
+      blank: "{ }",
       label: "enum body",
       describe: "${constants.length|constant|constants}",
       slots: [
@@ -360,7 +366,7 @@ export const javaTable: BlockTable = {
       describe: "if ${test}[?else:, with an else]",
       slots: [
         one("test", ["#0"]),
-        one("then", ["#1"]),
+        { ...one("then", ["#1"]), blank: "{ }" },
         {
           ...list("else", ["@after:else"]),
           before: " else ",
@@ -373,7 +379,7 @@ export const javaTable: BlockTable = {
       label: "while",
       keyword: "while",
       describe: "while ${test}",
-      slots: [one("test", ["#0"]), one("body", ["#1"])],
+      slots: [one("test", ["#0"]), { ...one("body", ["#1"]), blank: "{ }" }],
     },
     DoStatement: {
       kind: "do",
@@ -381,7 +387,7 @@ export const javaTable: BlockTable = {
       keyword: "do",
       describe: "do ${body.describe}, while ${test}",
       slots: [
-        one("body", ["#0"]),
+        { ...one("body", ["#0"]), blank: "{ }" },
         { ...one("test", ["#1"]), before: " while " },
       ],
     },
@@ -392,7 +398,7 @@ export const javaTable: BlockTable = {
       describe: "for loop[?parts: over ${parts.header}]: ${body.describe}",
       slots: [
         { ...list("parts", ["ForSpec"]), places: ";" },
-        { ...one("body", []), take: "*" },
+        { ...one("body", []), take: "*", blank: "{ }" },
       ],
     },
     EnhancedForStatement: {
@@ -405,7 +411,7 @@ export const javaTable: BlockTable = {
         type(),
         one("name", ["Definition"]),
         { ...one("iterable", ["ForSpec"]), before: " : " },
-        { ...one("body", []), take: "*" },
+        { ...one("body", []), take: "*", blank: "{ }" },
       ],
     },
     ReturnStatement: {
@@ -450,7 +456,10 @@ export const javaTable: BlockTable = {
       kind: "labeled",
       label: "labeled statement",
       describe: "label ${label}: ${body.describe}",
-      slots: [one("label", ["Label"]), { ...one("body", []), take: "*" }],
+      slots: [
+        one("label", ["Label"]),
+        { ...one("body", []), take: "*", blank: "{ }" },
+      ],
     },
     SynchronizedStatement: {
       kind: "synchronized",
@@ -477,6 +486,7 @@ export const javaTable: BlockTable = {
     },
     DefaultLabel: {
       ...leaf("case", "default case"),
+      blank: "case ___",
       through: ":",
       describe: "default",
     },
@@ -486,7 +496,7 @@ export const javaTable: BlockTable = {
       describe: "${label.describe}: ${body.describe}",
       slots: [
         one("label", ["SwitchLabel"]),
-        { ...one("body", []), take: "*", before: " -> " },
+        { ...one("body", []), take: "*", before: " -> ", blank: "{ }" },
       ],
     },
     TryStatement: {
@@ -553,19 +563,22 @@ export const javaTable: BlockTable = {
       kind: "unary",
       label: "unary operation",
       describe: "${op} ${value}",
-      slots: [one("op", ["ArithOp", "LogicOp", "BitOp"]), one("value", ["#1"])],
+      slots: [
+        { ...one("op", ["ArithOp", "LogicOp", "BitOp"]), blank: "" },
+        one("value", ["#1"]),
+      ],
     },
     UpdateExpression: {
       kind: "update",
       label: "update",
       describe: "${op} ${value}",
-      slots: [one("op", ["UpdateOp"]), one("value", ["#1"])],
+      slots: [{ ...one("op", ["UpdateOp"]), blank: "" }, one("value", ["#1"])],
     },
     PostfixUpdate: {
       kind: "update",
       label: "update",
       describe: "${value} ${op}",
-      slots: [one("value", ["#0"]), one("op", ["UpdateOp"])],
+      slots: [one("value", ["#0"]), { ...one("op", ["UpdateOp"]), blank: "" }],
     },
     AssignmentExpression: assignment("assignment", "set ${target} to ${value}"),
     UpdateAssignment: assignment(

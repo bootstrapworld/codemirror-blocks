@@ -90,7 +90,7 @@ function placesOf(text: string, insert: string): number[] {
 
 export function createMovePlanner(host: MoveHost) {
   const { table, parentOf, slotOf, ownerOf, commentsOf, edits } = host;
-  const { indentAt, blankOf, isLineComment } = edits;
+  const { indentAt, leaveBlank, isLineComment } = edits;
   const textOf = (n: BNode): string => host.text().slice(n.from, n.to);
   const textBetween = (from: number, to: number): string =>
     host.text().slice(from, to);
@@ -163,9 +163,7 @@ export function createMovePlanner(host: MoveHost) {
       listed.filter((n) => slotOf(n) !== refilled)
     );
     return edits.mergeChanges([
-      ...nodes
-        .filter((n) => !inList(n) && n.kind !== "blank")
-        .map((n) => ({ from: n.from, to: n.to, insert: blankOf(slotOf(n)) })),
+      ...nodes.filter((n) => !inList(n) && n.kind !== "blank").map(leaveBlank),
       ...emptied.changes,
       ...removeChanges(
         listed.filter((n) => !emptied.blanked.has(n)),

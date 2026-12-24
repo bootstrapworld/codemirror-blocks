@@ -174,6 +174,29 @@ export function createChanges(host: ChangesHost) {
   const isBlank = (n: BNode): boolean =>
     n.kind === "blank" ||
     (n.slots.length === 0 && n.value === blankOf(slotOfN(n)));
+
+  /** the change that takes `n` out of a place that has to hold a block: what stands for the missing part is written there */
+  function leaveBlank(n: BNode): TextChange {
+    const t = currentText();
+    const rowOf = (key?: string) => table.nodes[key ?? ""];
+    const slot = slotOfN(n);
+    const own = rowOf(slot?.owner.rowKey)?.slots?.find(
+      (q) => q.name === slot?.name
+    )?.blank;
+    const left = own ?? rowOf(n.rowKey)?.blank ?? blankOf(slot);
+    // (a Python body ends with the line break after it, which stays)
+    const to = n.from + t.slice(n.from, n.to).trimEnd().length;
+    if (!left) {
+      const end = to + /^[ \t]*/.exec(t.slice(to))![0].length;
+      // (`return!a` minus its `!`: the words stay apart)
+      const glued = /\w$/.test(t.slice(0, n.from)) && /^\w/.test(t.slice(end));
+      return { from: n.from, to: end, insert: glued ? " " : "" };
+    }
+    // (`auto& n` minus `& n`: the hole must not run into the word before it, nor into the one after it, as in `-x`)
+    const lead = /\w$/.test(t.slice(0, n.from)) && /^\w/.test(left) ? " " : "";
+    const trail = /^\w/.test(t.slice(to)) && /\w$/.test(left) ? " " : "";
+    return { from: n.from, to, insert: lead + left + trail };
+  }
   const indentAt = (pos: number): string => {
     const t = currentText();
     return (
@@ -434,7 +457,7 @@ export function createChanges(host: ChangesHost) {
     onOwnLine,
     ownLineChange,
     topLevelChange,
-    blankOf,
+    leaveBlank,
     isBlank,
     indentAt,
     literalLines,

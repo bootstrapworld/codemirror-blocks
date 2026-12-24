@@ -35,6 +35,7 @@ const body = (label: string, keyword?: string): BlockRow => ({
   ...(keyword ? { keyword } : {}),
   describe: "${body.length|statement|statements}",
   slots: [list("body", "*")],
+  blank: keyword ?? "",
 });
 
 /** the parts of a function after its name */
@@ -159,7 +160,7 @@ export const luaTable: BlockTable = {
       describe: "${target} ${op} ${value}",
       slots: [
         one("target", ["#0"]),
-        one("op", ["CompoundOp"]),
+        { ...one("op", ["CompoundOp"]), blank: "=" },
         one("value", ["#2"]),
       ],
     },
@@ -186,7 +187,7 @@ export const luaTable: BlockTable = {
       describe: `function ${withParams}`,
       slots: funcSlots,
     },
-    Block: body("body"),
+    Block: { ...body("body"), blank: "end" },
 
     IfStatement: {
       kind: "if",
@@ -216,7 +217,7 @@ export const luaTable: BlockTable = {
       describe: "while ${test}: ${body.describe}",
       slots: [one("test", "*"), one("body", ["DoBlock"])],
     },
-    DoBlock: body("loop body", "do"),
+    DoBlock: { ...body("loop body", "do"), blank: "do end" },
     DoStatement: {
       kind: "do",
       label: "do block",
@@ -341,7 +342,7 @@ export const luaTable: BlockTable = {
       kind: "unary",
       label: "unary operation",
       describe: "${op} ${value}",
-      slots: [one("op", ["#0"]), one("value", ["#1"])],
+      slots: [{ ...one("op", ["#0"]), blank: "" }, one("value", ["#1"])],
     },
     CastExpression: {
       kind: "cast",

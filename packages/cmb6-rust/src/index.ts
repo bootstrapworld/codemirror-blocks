@@ -192,6 +192,7 @@ const items = (
   label,
   describe: `\${${name}.length|${singular}|${plural}}`,
   slots: [list(name, "*")],
+  blank: "{ }",
 });
 
 /** a `struct` or `union` with named fields (`body`), or without: a unit or tuple struct */
@@ -295,6 +296,7 @@ export const rustTable: BlockTable = {
       label: "block",
       describe: "${body.length|statement|statements}",
       slots: [list("body", "*")],
+      blank: "{ }",
     },
     ExpressionStatement: {
       kind: "statement",
@@ -321,7 +323,7 @@ export const rustTable: BlockTable = {
       label: "unary operation",
       describe: "${op} ${value}",
       slots: [
-        one("op", ["ArithOp", "LogicOp", "DerefOp"]),
+        { ...one("op", ["ArithOp", "LogicOp", "DerefOp"]), blank: "" },
         one("value", ["#1"]),
       ],
     },
@@ -366,7 +368,7 @@ export const rustTable: BlockTable = {
       describe: "${target} ${op} ${value}",
       slots: [
         one("target", ["#0"]),
-        one("op", ["UpdateOp"]),
+        { ...one("op", ["UpdateOp"]), blank: "=" },
         one("value", ["#2"]),
       ],
     },
@@ -454,7 +456,14 @@ export const rustTable: BlockTable = {
       describe: "macro ${name} with ${args.describe}",
       slots: [
         one("name", ["#0"]),
-        one("args", ["ParenthesizedTokens", "BracketedTokens", "BracedTokens"]),
+        {
+          ...one("args", [
+            "ParenthesizedTokens",
+            "BracketedTokens",
+            "BracedTokens",
+          ]),
+          blank: "()",
+        },
       ],
     },
     ...rows(["ParenthesizedTokens", "BracketedTokens", "BracedTokens"], {
@@ -706,6 +715,7 @@ export const rustTable: BlockTable = {
       label: "declarations",
       describe: "${body.length|declaration|declarations}",
       slots: [list("body", "*")],
+      blank: "{ }",
     },
     ModItem: {
       kind: "module",
@@ -797,7 +807,7 @@ export const rustTable: BlockTable = {
         "${item.describe}, with ${attributes.length|attribute|attributes}",
       slots: [
         list("attributes", ["Attribute"]),
-        { name: "item", kind: "one", take: "*" },
+        { name: "item", kind: "one", take: "*", blank: "struct ___;" },
       ],
     },
   },

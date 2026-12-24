@@ -108,7 +108,8 @@ export const sqlTable: BlockTable = {
     IfExists: leaf("keyword", "if exists"),
     IfNotExists: leaf("keyword", "if not exists"),
     ...rows(["ArithOp", "CompareOp", "LogicOp"], leaf("operator", "operator")),
-    ...rows(["LikeOp", "InOp", "IsOp", "BetweenOp"], leaf("operator", "test")),
+    ...rows(["LikeOp", "InOp", "IsOp"], leaf("operator", "test")),
+    BetweenOp: { ...leaf("operator", "test"), blank: "BETWEEN" },
     PrimaryKey: leaf("constraint", "primary key"),
     NotNull: leaf("constraint", "not null"),
     NullAllowed: leaf("constraint", "null allowed"),
@@ -308,7 +309,7 @@ export const sqlTable: BlockTable = {
       label: "exists test",
       keyword: "EXISTS",
       describe: "exists ${query.describe}",
-      slots: [one("query", ["#0"])],
+      slots: [{ ...one("query", ["#0"]), blank: "(SELECT ___)" }],
     },
     CallExpression: {
       kind: "call",

@@ -152,6 +152,7 @@ const body = (
   label,
   describe: `\${body.length|${singular}|${plural}}`,
   slots: [list("body", "*")],
+  blank: "{ }",
 });
 
 const members = (
@@ -164,6 +165,7 @@ const members = (
   label,
   describe: `\${${name}.length|${singular}|${plural}}`,
   slots: [list(name, "*")],
+  blank: "{ }",
 });
 
 const sliceRow = (parts: string[], describe: string): BlockRow => ({
@@ -218,7 +220,7 @@ export const goTable: BlockTable = {
     LogicOp: leaf("operator", "operator"),
     BitOp: leaf("operator", "operator"),
     DerefOp: leaf("operator", "operator"),
-    UpdateOp: leaf("operator", "operator"),
+    UpdateOp: { ...leaf("operator", "operator"), blank: "=" },
     IncDecOp: leaf("operator", "operator"),
     LineComment: { ...leaf("comment", "comment"), topLevelOnly: true },
     BlockComment: { ...leaf("comment", "comment"), topLevelOnly: true },
@@ -235,14 +237,17 @@ export const goTable: BlockTable = {
       label: "import",
       keyword: "import",
       describe: "import ${spec.describe}",
-      slots: [one("spec", ["#0"])],
+      slots: [{ ...one("spec", ["#0"]), blank: '""' }],
     },
     ImportGroup: group("import", "imports"),
     ImportSpec: {
       kind: "import-spec",
       label: "imported package",
       describe: "${path}[?alias: as ${alias}]",
-      slots: [list("alias", ["DefName"]), one("path", ["String"])],
+      slots: [
+        list("alias", ["DefName"]),
+        { ...one("path", ["String"]), blank: '""' },
+      ],
     },
     DotImport: leaf("import-spec", "dot import"),
 
@@ -375,6 +380,7 @@ export const goTable: BlockTable = {
       kind: "receiver",
       label: "receiver",
       describe: "receiver ${params}",
+      blank: "(___)",
       slots: [list("params", "*")],
     },
     Results: {
@@ -422,7 +428,10 @@ export const goTable: BlockTable = {
       kind: "assign",
       label: "increment or decrement",
       describe: "${target} ${op}",
-      slots: [one("target", ["#0"]), one("op", ["IncDecOp"])],
+      slots: [
+        one("target", ["#0"]),
+        { ...one("op", ["IncDecOp"]), blank: "++" },
+      ],
     },
     SendStatement: {
       kind: "send",
@@ -463,7 +472,7 @@ export const goTable: BlockTable = {
       label: "unary operation",
       describe: "${op} ${value}",
       slots: [
-        one("op", ["ArithOp", "LogicOp", "BitOp", "DerefOp"]),
+        { ...one("op", ["ArithOp", "LogicOp", "BitOp", "DerefOp"]), blank: "" },
         one("value", "*"),
       ],
     },

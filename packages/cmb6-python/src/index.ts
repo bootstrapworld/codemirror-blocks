@@ -65,7 +65,7 @@ export const pythonTable: BlockTable = {
     None: { ...leaf("literal", "none"), dataType: "other" },
     ArithOp: leaf("operator", "operator"),
     CompareOp: leaf("operator", "operator"),
-    UpdateOp: leaf("operator", "operator"),
+    UpdateOp: { ...leaf("operator", "operator"), blank: "=" },
     KwOp: leaf("operator", "operator"),
     BinaryExpression: {
       kind: "binary",
@@ -77,7 +77,10 @@ export const pythonTable: BlockTable = {
       kind: "unary",
       label: "unary operation",
       describe: "${op} ${value}",
-      slots: [one("op", ["KwOp", "ArithOp"]), one("value", ["#1"])],
+      slots: [
+        { ...one("op", ["KwOp", "ArithOp"]), blank: "" },
+        one("value", ["#1"]),
+      ],
     },
     AssignStatement: {
       kind: "assign",
@@ -298,7 +301,12 @@ export const pythonTable: BlockTable = {
         "${definition.describe}, with ${decorators.length|decorator|decorators}",
       slots: [
         list("decorators", ["Decorator"]),
-        { name: "definition", kind: "one", take: "*" },
+        {
+          name: "definition",
+          kind: "one",
+          take: "*",
+          blank: "def ___(): ___",
+        },
       ],
     },
     Decorator: {
@@ -432,6 +440,7 @@ export const pythonTable: BlockTable = {
     },
     ImportName: { ...leaf("literal", "name"), dataType: "symbol" },
     Body: {
+      blank: ": ___",
       kind: "body",
       label: "body",
       describe: "${body.length|statement|statements}",

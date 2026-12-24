@@ -327,7 +327,7 @@ export const cppTable: BlockTable = {
     CompareOp: leaf("operator", "operator"),
     LogicOp: leaf("operator", "operator"),
     BitOp: leaf("operator", "operator"),
-    UpdateOp: leaf("operator", "operator"),
+    UpdateOp: { ...leaf("operator", "operator"), blank: "=" },
     LineComment: { ...leaf("comment", "comment"), topLevelOnly: true },
     BlockComment: { ...leaf("comment", "comment"), topLevelOnly: true },
 
@@ -491,7 +491,7 @@ export const cppTable: BlockTable = {
       kind: "member-initializer",
       label: "member initializer",
       describe: "initialize ${name} with ${value.describe}",
-      slots: [one("name", ["#0"]), one("value", ["#1"])],
+      slots: [one("name", ["#0"]), { ...one("value", ["#1"]), blank: "()" }],
     },
     LambdaExpression: {
       kind: "lambda",
@@ -512,7 +512,7 @@ export const cppTable: BlockTable = {
         one("body", ["CompoundStatement"]),
       ],
     },
-    LambdaCaptureSpecifier: leaf("capture", "captures"),
+    LambdaCaptureSpecifier: { ...leaf("capture", "captures"), blank: "[]" },
     TrailingReturnType: leaf("type", "return type"),
 
     ClassSpecifier: classRow("class", "class"),
@@ -523,6 +523,7 @@ export const cppTable: BlockTable = {
       kind: "block",
       label: "members",
       describe: "${body.length|member|members}",
+      blank: "{ }",
       slots: [list("body", "*")],
     },
     FriendDeclaration: {
@@ -561,6 +562,7 @@ export const cppTable: BlockTable = {
       kind: "block",
       label: "block",
       describe: "${body.length|statement|statements}",
+      blank: "{ }",
       slots: [list("body", "*")],
     },
     ExpressionStatement: {
@@ -578,7 +580,7 @@ export const cppTable: BlockTable = {
       describe: "if ${test}[?else:, with an else]",
       slots: [
         one("test", ["#0"]),
-        one("then", ["#1"]),
+        { ...one("then", ["#1"]), blank: "{ }" },
         {
           ...list("else", ["@after:else"]),
           before: " else ",
@@ -591,7 +593,7 @@ export const cppTable: BlockTable = {
       label: "while",
       keyword: "while",
       describe: "while ${test}",
-      slots: [one("test", ["#0"]), one("body", ["#1"])],
+      slots: [one("test", ["#0"]), { ...one("body", ["#1"]), blank: "{ }" }],
     },
     DoStatement: {
       kind: "do",
@@ -599,7 +601,7 @@ export const cppTable: BlockTable = {
       keyword: "do",
       describe: "do ${body.describe}, while ${test}",
       slots: [
-        one("body", ["#0"]),
+        { ...one("body", ["#0"]), blank: "{ }" },
         { ...one("test", ["#1"]), before: " while " },
       ],
     },
@@ -611,7 +613,7 @@ export const cppTable: BlockTable = {
       describe: "for loop[?parts: over ${parts.header}]: ${body.describe}",
       slots: [
         { ...list("parts", "*"), places: ";" },
-        one("body", ["@after:)"]),
+        { ...one("body", ["@after:)"]), blank: "{ }" },
       ],
     },
     ForRangeLoop: {
@@ -624,7 +626,7 @@ export const cppTable: BlockTable = {
         one("type", ["#0"]),
         one("var", ["#1"]),
         { ...one("iterable", ["#2"]), before: " : " },
-        one("body", ["@after:)"]),
+        { ...one("body", ["@after:)"]), blank: "{ }" },
       ],
     },
     SwitchStatement: {
@@ -701,7 +703,7 @@ export const cppTable: BlockTable = {
       kind: "unary",
       label: "unary operation",
       describe: "${op} ${value}",
-      slots: [one("op", ["#0"]), one("value", ["#1"])],
+      slots: [{ ...one("op", ["#0"]), blank: "" }, one("value", ["#1"])],
     },
     Dereference: unary("dereference", "*", "value at"),
     AddressOf: unary("address-of", "&", "address of"),
@@ -709,13 +711,13 @@ export const cppTable: BlockTable = {
       kind: "update",
       label: "increment or decrement",
       describe: "${value} ${op}",
-      slots: [one("value", ["#0"]), one("op", ["#1"])],
+      slots: [one("value", ["#0"]), { ...one("op", ["#1"]), blank: "" }],
     },
     PrefixUpdate: {
       kind: "update",
       label: "increment or decrement",
       describe: "${op} ${value}",
-      slots: [one("op", ["#0"]), one("value", ["#1"])],
+      slots: [{ ...one("op", ["#0"]), blank: "" }, one("value", ["#1"])],
     },
     AssignmentExpression: {
       kind: "assign",

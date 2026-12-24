@@ -61,7 +61,10 @@ export const javascriptTable: BlockTable = {
       kind: "unary",
       label: "unary operation",
       describe: "${op} ${value}",
-      slots: [one("op", ["LogicOp", "ArithOp", "KwOp"]), one("value", ["#1"])],
+      slots: [
+        { ...one("op", ["LogicOp", "ArithOp", "KwOp"]), blank: "" },
+        one("value", ["#1"]),
+      ],
     },
     AssignmentExpression: {
       kind: "assign",
@@ -78,7 +81,7 @@ export const javascriptTable: BlockTable = {
       describe: "${target} ${op} ${value}",
       slots: [
         one("target", ["#0"]),
-        one("op", ["UpdateOp"]),
+        { ...one("op", ["UpdateOp"]), blank: "=" },
         one("value", ["#2"]),
       ],
     },
@@ -175,6 +178,7 @@ export const javascriptTable: BlockTable = {
     },
     ClassBody: {
       ...stmts("classbody", "class body"),
+      blank: "{ }",
       describe: "${body.length|member|members}",
     },
     MethodDeclaration: {
@@ -209,6 +213,7 @@ export const javascriptTable: BlockTable = {
     },
     SwitchBody: {
       ...stmts("switchbody", "cases"),
+      blank: "{ }",
       describe: "${body.length|item|items}",
     },
     CaseLabel: {
@@ -443,7 +448,7 @@ export const javascriptTable: BlockTable = {
       kind: "postfix",
       label: "postfix operation",
       describe: "${value}${op}",
-      slots: [one("value", ["#0"]), one("op", ["ArithOp"])],
+      slots: [one("value", ["#0"]), { ...one("op", ["ArithOp"]), blank: "" }],
     },
     ExportDeclaration: {
       kind: "export",
@@ -504,6 +509,7 @@ export const javascriptTable: BlockTable = {
     Star: { ...leaf("literal", "star"), dataType: "symbol" },
     Block: {
       ...stmts("block", "block"),
+      blank: "{ }",
       describe: "${body.length|statement|statements}",
     },
     ExpressionStatement: {

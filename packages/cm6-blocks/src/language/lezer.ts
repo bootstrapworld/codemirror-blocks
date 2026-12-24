@@ -74,6 +74,11 @@ export interface BlockRow {
   trimEnd?: boolean;
   /** a sign that ends the block although the parser's node stops before it (the `;` after a C++ class): only blank space between */
   suffix?: string;
+  /**
+   * the text that a block of this row leaves where a block has to be (a "one" slot whose own row has no `blank`), when the table's `blank` is
+   * not valid there: `{ }` for a body, `=` for `+=`; "" leaves nothing (`not`)
+   */
+  blank?: string;
   /** EXPERIMENTAL (may change after 1.0).
    * Some of the node's blocks make groups, that go into list slot `slot` as nodes of table row `row`:
    *  - `tokens`: each bare token (`elif`, `else`, `except`) starts a group (its keyword is the token) of the

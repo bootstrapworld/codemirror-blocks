@@ -617,7 +617,7 @@ export function createBlockEditor(
     changeFor,
     ownLineChange,
     topLevelChange,
-    blankOf,
+    leaveBlank,
     isBlank,
     indentAt,
     literalLines,
@@ -1181,9 +1181,7 @@ export function createBlockEditor(
           // (a hole that is not in the text, the value of `let x;`: there is nothing to take out, and nothing to leave)
           .filter((n) => !inList(n) && n.kind !== "blank")
           .map((n): TextChange =>
-            !slotOfN(n)
-              ? strayRemoval(n)
-              : { from: n.from, to: n.to, insert: blankOf(slotOfN(n)) }
+            !slotOfN(n) ? strayRemoval(n) : leaveBlank(n)
           ),
         ...removeChanges(
           sorted.filter((n) => inList(n) && !emptied.blanked.has(n)),

@@ -71,6 +71,7 @@ const stmts = (
   label,
   describe: `\${body.length|${singular}|${plural}}`,
   slots: [list("body", "*")],
+  blank: "{ }",
 });
 
 /** a field or a local variable */
@@ -123,7 +124,11 @@ const assignment = (label: string, describe: string): BlockRow => ({
   kind: "assign",
   label,
   describe,
-  slots: [one("target", ["#0"]), one("op", ["AssignOp"]), one("value", ["#2"])],
+  slots: [
+    one("target", ["#0"]),
+    { ...one("op", ["AssignOp"]), blank: "=" },
+    one("value", ["#2"]),
+  ],
 });
 
 /** `get`, `set` or `init`, and what it does */
@@ -206,7 +211,7 @@ export const csharpTable: BlockTable = {
     WhereClause: leaf("type", "type constraint"),
     Modifiers: leaf("keyword", "modifiers"),
     ParameterModifier: leaf("keyword", "parameter modifier"),
-    AccessorKeyword: leaf("keyword", "accessor"),
+    AccessorKeyword: { ...leaf("keyword", "accessor"), blank: "get" },
     NotPattern: leaf("keyword", "not"),
     ...rows(operators, leaf("operator", "operator")),
     LineComment: { ...leaf("comment", "comment"), topLevelOnly: true },
@@ -282,6 +287,7 @@ export const csharpTable: BlockTable = {
     ClassBody: stmts("classbody", "class body", "member", "members"),
     EnumBody: {
       kind: "enumbody",
+      blank: "{ }",
       label: "enum body",
       describe: "${constants.length|constant|constants}",
       slots: [list("constants", ["EnumConstant"])],
@@ -346,6 +352,7 @@ export const csharpTable: BlockTable = {
       keyword: "=>",
       describe: "gives ${value}",
       slots: [one("value", ["#0"])],
+      blank: "=> ___",
     },
     MethodDeclaration: method(true),
     MethodSignature: method(false),
@@ -397,7 +404,7 @@ export const csharpTable: BlockTable = {
     },
     IfStatement: worded("if", "if", "if", "if ${test}[?else:, with an else]", [
       one("test", ["#0"]),
-      one("then", ["#1"]),
+      { ...one("then", ["#1"]), blank: "{ }" },
       {
         ...list("else", ["@after:else"]),
         before: " else ",
@@ -406,14 +413,17 @@ export const csharpTable: BlockTable = {
     ]),
     WhileStatement: worded("while", "while", "while", "while ${test}", [
       one("test", ["#0"]),
-      one("body", ["#1"]),
+      { ...one("body", ["#1"]), blank: "{ }" },
     ]),
     DoStatement: worded(
       "do",
       "do-while",
       "do",
       "do ${body.describe}, while ${test}",
-      [one("body", ["#0"]), { ...one("test", ["#1"]), before: " while " }]
+      [
+        { ...one("body", ["#0"]), blank: "{ }" },
+        { ...one("test", ["#1"]), before: " while " },
+      ]
     ),
     ForStatement: worded(
       "for",
@@ -422,7 +432,7 @@ export const csharpTable: BlockTable = {
       "for loop[?parts: over ${parts.header}]: ${body.describe}",
       [
         { ...list("parts", ["ForSpec"]), places: ";" },
-        { ...one("body", []), take: "*" },
+        { ...one("body", []), take: "*", blank: "{ }" },
       ]
     ),
     ForEachStatement: worded(
@@ -434,7 +444,7 @@ export const csharpTable: BlockTable = {
         type(),
         one("name", ["Definition"]),
         { ...one("iterable", ["ForSpec"]), before: " in " },
-        { ...one("body", []), take: "*" },
+        { ...one("body", []), take: "*", blank: "{ }" },
       ]
     ),
     ReturnStatement: worded(
@@ -466,7 +476,7 @@ export const csharpTable: BlockTable = {
       "lock",
       "lock",
       "lock on ${lock}: ${body.describe}",
-      [one("lock", ["#0"]), { ...one("body", []), take: "*" }]
+      [one("lock", ["#0"]), { ...one("body", []), take: "*", blank: "{ }" }]
     ),
     UsingStatement: worded(
       "using",
@@ -475,7 +485,7 @@ export const csharpTable: BlockTable = {
       "using ${resource}: ${body.describe}",
       [
         one("resource", ["ResourceSpecification"]),
-        { ...one("body", []), take: "*" },
+        { ...one("body", []), take: "*", blank: "{ }" },
       ]
     ),
     Resource: {
@@ -488,7 +498,10 @@ export const csharpTable: BlockTable = {
       kind: "labeled",
       label: "labeled statement",
       describe: "label ${label}: ${body.describe}",
-      slots: [one("label", ["Label"]), { ...one("body", []), take: "*" }],
+      slots: [
+        one("label", ["Label"]),
+        { ...one("body", []), take: "*", blank: "{ }" },
+      ],
     },
     SwitchStatement: worded(
       "switch",
@@ -523,6 +536,7 @@ export const csharpTable: BlockTable = {
     },
     SwitchExpressionBody: {
       kind: "arms",
+      blank: "{ }",
       label: "switch arms",
       describe: "${body.length|choice|choices}",
       slots: [list("body", "*")],
@@ -578,19 +592,22 @@ export const csharpTable: BlockTable = {
       kind: "unary",
       label: "unary operation",
       describe: "${op} ${value}",
-      slots: [one("op", ["ArithOp", "LogicOp", "BitOp"]), one("value", ["#1"])],
+      slots: [
+        { ...one("op", ["ArithOp", "LogicOp", "BitOp"]), blank: "" },
+        one("value", ["#1"]),
+      ],
     },
     UpdateExpression: {
       kind: "update",
       label: "update",
       describe: "${op} ${value}",
-      slots: [one("op", ["UpdateOp"]), one("value", ["#1"])],
+      slots: [{ ...one("op", ["UpdateOp"]), blank: "" }, one("value", ["#1"])],
     },
     PostfixUpdate: {
       kind: "update",
       label: "update",
       describe: "${value} ${op}",
-      slots: [one("value", ["#0"]), one("op", ["UpdateOp"])],
+      slots: [one("value", ["#0"]), { ...one("op", ["UpdateOp"]), blank: "" }],
     },
     AssignmentExpression: assignment("assignment", "set ${target} to ${value}"),
     UpdateAssignment: assignment(
