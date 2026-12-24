@@ -17,6 +17,10 @@ const page_ = buildSync({
   stdin: {
     contents: `
       import { schemeParser, schemeTable } from "../../cmb6-scheme/src";
+      import { javascriptParser, javascriptTable } from "../../cmb6-javascript/src";
+      import { pythonParser, pythonTable } from "../../cmb6-python/src";
+      import { pyretParser, pyretTable } from "../../cmb6-pyret/src";
+      import { lineNumbers } from "@codemirror/view";
       import { createBlockEditor } from "../src/editor/lezer-view";
       import { mountModeToggle } from "../src/ui/mode";
       const roots = new Map(); // (a closed root cannot be asked of its host)
@@ -50,22 +54,44 @@ const page_ = buildSync({
           add(document.body, "input", "outside");
           add(document.body, "div", "trash", "trash").className = "TrashCan";
           const into =
-            where === "page"
-              ? document.body
-              : where === "open"
-                ? shadow(document.body, "open")
-                : shadow(shadow(document.body, "open"), "closed");
+            where === "open"
+              ? shadow(document.body, "open")
+              : where === "nested"
+                ? shadow(shadow(document.body, "open"), "closed")
+                : document.body;
           this.island = add(shadow(document.body, "open"), "input", "island");
+          this.closedIsland = add(shadow(document.body, "closed"), "input", "closedIsland");
           add(into, "input", "beside");
           const app = add(into, "div", "app");
-          const parent = add(app, "div", "editor");
+          let parent = add(app, "div", "editor");
           parent.style.height = height + "px";
+          if (where === "slot") {
+            const root = shadow(app, "open");
+            add(add(root, "section", "card"), "button", "ofCard");
+            add(root.getElementById("card"), "slot", "place");
+            root.host.appendChild(parent);
+          }
+          if (where === "bare") {
+            parent = shadow(parent, "closed");
+            parent.host.style.height = "100%";
+          }
           ed = createBlockEditor(parent, text, { parser: schemeParser, table: schemeTable });
           ed.view.dom.style.height = "100%";
           this.ed = ed;
           this.into = into;
-          this.toggle = mountModeToggle(ed, app, { outlines: false });
+          this.around = parent.parentNode ?? parent;
+          this.toggle = mountModeToggle(ed, where === "slot" ? parent : app, { outlines: false });
           this.toggle.button.id = "toggle";
+        },
+        /** an editor of a language, in an element of its own in \`into\` (\`around\`: beside the first editor) */
+        another(into, lang, text) {
+          const [parser, table] = {
+            scheme: [schemeParser, schemeTable],
+            javascript: [javascriptParser, javascriptTable],
+            python: [pythonParser, pythonTable],
+            pyret: [pyretParser, pyretTable],
+          }[lang];
+          return createBlockEditor(add(into, "div", "another"), text, { parser, table, extensions: [lineNumbers()] });
         },
         add,
         find,
@@ -82,6 +108,8 @@ const page_ = buildSync({
           if (n) return slice(n);
           return a.id || a.name || a.textContent || a.className;
         },
+        /** the elements that match, in the page and in every shadow root */
+        seen: (selector) => [document, ...roots.values()].flatMap((r) => [...r.querySelectorAll(selector)]),
         /** the point of a block to press: the middle of its left edge, where a compound block has no other block */
         point(text) {
           const r = ed.renderer.element(find(text)).getBoundingClientRect();
@@ -114,6 +142,12 @@ const PLACES = {
   "the page": "page",
   "a shadow root": "open",
   "a closed shadow root in another": "nested",
+};
+/** and for what depends on what is around the editor: */
+const MORE_PLACES = {
+  ...PLACES,
+  "a shadow root that holds only the editor, not its mode button": "bare",
+  "a slot of a component": "slot",
 };
 
 /** a comment whose popup has several lines */
@@ -162,7 +196,35 @@ class Editor {
     for (const k of keys) await this.page.keyboard.press(k);
   }
   type = (text: string): Promise<void> => this.page.keyboard.type(text);
+  /** press at one point and move to another (expressions for `run`), with the button still held; gives the point that the pointer is at */
+  async drag(from: string, to: string): Promise<[number, number]> {
+    const [x, y] = await this.run(from);
+    const [toX, toY] = await this.run(to);
+    const { mouse } = this.page;
+    await mouse.move(x, y);
+    await mouse.down();
+    await mouse.move(x + 12, y + 4, { steps: 3 });
+    await mouse.move(toX, toY, { steps: 5 });
+    return [toX, toY];
+  }
+  async drop(from: string, to: string): Promise<void> {
+    await this.drag(from, to);
+    await this.page.mouse.up();
+  }
+  /** how many elements match, in the page and in every shadow root */
+  count = (selector: string): Promise<number> =>
+    this.run(`t.seen(${JSON.stringify(selector)}).length`);
 }
+
+/** where to take hold of a block, and the middle of one of the gaps in it (expressions for `run`) */
+const at = (block: string) => `t.point(${JSON.stringify(block)})`;
+const gapOf = (block: string, i = 0) =>
+  `t.middle(t.ed.renderer.element(t.find(${JSON.stringify(block)})).querySelectorAll(".blocks-gap")[${i}])`;
+/** the empty line at the end of the program */
+const LAST_LINE = `(() => {
+  const c = t.ed.view.coordsAtPos(t.text().length);
+  return [c.left + 40, (c.top + c.bottom) / 2];
+})()`;
 
 /** open the box of `y` with a text that does not parse: it is refused, and red */
 async function refuse(e: Editor): Promise<void> {
@@ -224,13 +286,14 @@ async function cameBack(e: Editor): Promise<void> {
   ).toBe(true);
 }
 
-/** what is done in every place: the name of the test, its steps, and the program and height of the editor when not the usual ones (`touch`: with a touch screen) */
+/** what is done in every place: the name of the test, its steps, and the program and height of the editor and the places when not the usual ones (`touch`: with a touch screen) */
 const STEPS: Record<
   string,
   {
     program?: string;
     height?: number;
     touch?: boolean;
+    places?: Record<string, string>;
     steps(e: Editor): Promise<void>;
   }
 > = {
@@ -636,11 +699,13 @@ const STEPS: Record<
     },
   },
   "the mode is switched": {
+    places: MORE_PLACES,
     async steps(e) {
       const mode = () => e.run("t.ed.mode");
       await e.focus("(g 1 2)");
       await e.run(`void t.ed.setMode("text")`);
       await e.expect("(f x y) | (g 1 2) | (h 3)", "the text");
+      expect(await e.run("t.ed.view.hasFocus")).toBe(true);
       await e.type("7 ");
       await e.expect("(f x y) | 7 (g 1 2) | (h 3)", "the text");
       await e.run(`void t.ed.setMode("blocks")`);
@@ -652,6 +717,7 @@ const STEPS: Record<
   },
   "the mode button has the focus after a press, also when the editor updates during it":
     {
+      places: MORE_PLACES,
       async steps(e) {
         const text = "(f x y) | (g 1 2) | (h 3)";
         const mode = () => e.run("t.ed.mode");
@@ -802,6 +868,401 @@ const STEPS: Record<
       expect(await e.run("t.ed.hasFocus")).toBe(true);
     },
   },
+  "the editor looks as it does in the page": {
+    places: MORE_PLACES,
+    async steps(e) {
+      for (const [lang, text] of Object.entries({
+        scheme: "(define (f x) ; words\n  (if (> x 0) x (f 1)))\n",
+        javascript:
+          "function f(x) {\n  return x > 0 ? x : f(1); // words\n}\nlet y = 2;\n",
+        python:
+          "def f(x):\n    if x > 0: # words\n        return x\ny = f(1)\n",
+      })) {
+        // (the styles of every element, here and then in the page: an editor there can bring the page styles that one here lacks)
+        const looks = await e.run(`(async () => {
+          const seen = [];
+          for (const into of [t.around, document.body]) {
+            const ed = t.another(into, "${lang}", ${JSON.stringify(text)});
+            await new Promise((r) => setTimeout(r, 200));
+            seen.push([...ed.view.dom.querySelectorAll("*")].map((el) => {
+              const s = getComputedStyle(el);
+              return [el.className, [...s].map((name) => name + ": " + s.getPropertyValue(name))];
+            }));
+            ed.view.dom.parentElement.remove();
+            ed.destroy();
+          }
+          const [a, b] = seen;
+          return [
+            a.length > 20 && a.length === b.length,
+            a.flatMap(([name, list], i) =>
+              list.filter((s) => !b[i]?.[1].includes(s)).map((s) => name + " " + s)
+            ).slice(0, 10),
+          ];
+        })()`);
+        expect(looks, lang).toEqual([true, []]);
+      }
+    },
+  },
+  "a block is dragged to a gap, onto a value and to an empty line": {
+    places: MORE_PLACES,
+    async steps(e) {
+      await e.drop(at("(h 3)"), gapOf("(g 1 2)"));
+      await e.expect("(f x y) | (g (h 3) 1 2)", "(h 3)");
+      await e.drop(at("(h 3)"), at("y"));
+      await e.expect("(f x (h 3)) | (g 1 2)", "(h 3)");
+      await e.drop(at("(h 3)"), LAST_LINE);
+      // (the line that it was on first is still there, empty)
+      await e.expect("(f x) | (g 1 2) |  | (h 3)", "(h 3)");
+    },
+  },
+  "a block goes to the nearest of two gaps that lie over each other": {
+    async steps(e) {
+      // (during a drag a gap takes the pointer around it too: the gap of the return type lies over the last one of the parameters)
+      await e.run(
+        `void (t.second = t.another(t.around, "pyret", "fun f(a): 1 end\\nx\\n"))`
+      );
+      const root = (i: number) =>
+        `t.second.renderer.element(t.second.roots()[${i}])`;
+      const gap = `t.middle(${root(0)}.querySelector(".blocks-gap[data-slot=params][data-index='1']"))`;
+      await e.drop(`t.middle(${root(1)})`, gap);
+      await expect
+        .poll(() => e.run("t.second.view.state.doc.line(1).text"))
+        .toBe("fun f(a, x): 1 end");
+    },
+  },
+  "what is under a dragged block is marked, and its picture follows the pointer":
+    {
+      async steps(e) {
+        const text = "(f x y) | (g 1 2) | (h 3)";
+        const picture = async () => {
+          const [x0, y0] = await e.run(at("(h 3)"));
+          const box = await e.run(
+            `t.ed.renderer.element(t.find("(h 3)")).getBoundingClientRect().toJSON()`
+          );
+          const [x, y] = await e.drag(at("(h 3)"), gapOf("(g 1 2)"));
+          expect(await e.count(".blocks-gap.blocks-drop-target")).toBe(1);
+          expect(
+            await e.run(`t.seen(".blocks-drag-preview").map((el) => {
+              const r = el.getBoundingClientRect();
+              const s = getComputedStyle(el);
+              const near = (a, b) => Math.abs(a - b) <= 1; // (WebKit's pointer is on whole pixels)
+              return [
+                s.position,
+                s.pointerEvents,
+                near(r.left, ${x - (x0 - box.left)}) && near(r.top, ${y - (y0 - box.top)}),
+              ];
+            })`)
+          ).toEqual([["fixed", "none", true]]);
+        };
+        await picture();
+        await e.page.mouse.move(
+          ...((await e.run(at("1"))) as [number, number])
+        );
+        expect(await e.count(".blocks-drop-replace")).toBe(1);
+        await e.page.mouse.move(
+          ...((await e.run(LAST_LINE)) as [number, number])
+        );
+        expect(await e.count(".blocks-drop-target")).toBe(0);
+        expect(await e.count(".cm-dropCursor")).toBe(1);
+        await e.keys("Escape");
+        await e.page.mouse.up();
+        expect(
+          await e.count(
+            ".blocks-drag-preview, .cm-dropCursor, .blocks-dragging"
+          )
+        ).toBe(0);
+        await e.expect(text, "(h 3)");
+        // (in a component that is moved by a transform, `position: fixed` measures from the component)
+        await e.run(
+          `void (t.into.host && (t.into.host.style.transform = "translate(40px, 30px)"))`
+        );
+        await e.page.waitForTimeout(350);
+        await picture();
+        await e.page.mouse.up();
+        await e.expect("(f x y) | (g (h 3) 1 2)", "(h 3)");
+      },
+    },
+  "a block dragged to the edge of the editor scrolls it": {
+    program: FAR,
+    async steps(e) {
+      const { mouse } = e.page;
+      const box = await e.run(
+        "t.ed.view.scrollDOM.getBoundingClientRect().toJSON()"
+      );
+      await e.drag(at("(f x y)"), `[${box.left + 200}, ${box.bottom - 3}]`);
+      await expect
+        .poll(() => e.run("t.ed.view.scrollDOM.scrollTop"))
+        .toBeGreaterThan(400);
+      // (what it is over is found again as the lines go by)
+      await mouse.move(box.left + 200, box.top + 100);
+      await mouse.move(
+        ...((await e.run(`(() => {
+          const y = t.ed.view.scrollDOM.getBoundingClientRect().top + 100;
+          const gap = t.seen(".blocks-gap").find((g) => g.getBoundingClientRect().top > y);
+          return t.middle(gap);
+        })()`)) as [number, number])
+      );
+      await mouse.up();
+      await expect
+        .poll(e.text)
+        .toMatch(/^\n(\(g 1 2\)\n)+\(g \(f x y\) 1 2\)\n/);
+    },
+  },
+  "a block let go outside the editor is given to the page": {
+    async steps(e) {
+      await e.run(
+        "void (t.given = [], t.ed.options.onDropOutside = (d) => t.given.push(d.text))"
+      );
+      // (a block that is no place for a drop is not outside)
+      await e.drop(at("(h 3)"), at("(g 1 2)"));
+      expect(await e.run("t.given")).toEqual([]);
+      await e.drop(at("(h 3)"), "t.middle(t.into.querySelector('#beside'))");
+      await e.drop(at("(h 3)"), "t.middle(document.querySelector('#outside'))");
+      expect(await e.run("t.given")).toEqual(["(h 3)", "(h 3)"]);
+      expect(await e.text()).toBe(PROGRAM);
+    },
+  },
+  "a template is dragged from a toolbar in the page, and from one beside the editor":
+    {
+      async steps(e) {
+        await e.run(`(() => {
+          for (const [into, id] of [[document.body, "far"], [t.into, "near"]])
+            t.add(into, "button", id, "a template").addEventListener("pointerdown", (ev) =>
+              t.ed.beginTemplateDrag(ev, "number"));
+        })()`);
+        const tool = (id: string) => `t.middle(t.seen("#${id}")[0])`;
+        const [x, y] = await e.drag(tool("far"), gapOf("(g 1 2)"));
+        expect(await e.count(".blocks-gap.blocks-drop-target")).toBe(1);
+        // (its name is a little below the pointer)
+        expect(
+          await e.run(`t.seen(".blocks-drag-ghost").map((el) => {
+            const r = el.getBoundingClientRect();
+            const near = (a, b) => Math.abs(a - b) <= 1;
+            return [
+              getComputedStyle(el).position,
+              near((r.left + r.right) / 2, ${x + 14}) && near(r.top, ${y + 14}),
+            ];
+          })`)
+        ).toEqual([["fixed", true]]);
+        await e.page.mouse.up();
+        await expect.poll(e.text).toBe("(f x y)\n(g 0 1 2)\n(h 3)\n");
+        await e.drop(tool("near"), gapOf("(h 3)"));
+        await expect.poll(e.text).toBe("(f x y)\n(g 0 1 2)\n(h 0 3)\n");
+        expect(await e.count(".blocks-drag-ghost")).toBe(0);
+      },
+    },
+  "a block is dragged with a finger, and no text is selected by it": {
+    touch: true,
+    async steps(e) {
+      const send = (type: string, where: string) =>
+        e.run(`(() => {
+          const [clientX, clientY] = ${where};
+          t.held ??= t.ed.renderer.element(t.find("(h 3)"));
+          t.held.dispatchEvent(new PointerEvent("${type}", {
+            clientX, clientY, pointerId: 7, pointerType: "touch", bubbles: true, cancelable: true, composed: true,
+          }));
+        })()`);
+      /** (what the browser sends when a long press begins to select text: this event does not leave a shadow root) */
+      const selects = () =>
+        e.run(
+          `t.held.dispatchEvent(new Event("selectstart", { bubbles: true, cancelable: true }))`
+        );
+      await send("pointerdown", at("(h 3)"));
+      expect(await selects()).toBe(true);
+      await e.page.waitForTimeout(450);
+      expect(await selects()).toBe(false);
+      await send("pointermove", gapOf("(g 1 2)"));
+      await send("pointerup", gapOf("(g 1 2)"));
+      await expect.poll(e.text).toBe("(f x y)\n(g (h 3) 1 2)\n\n");
+      expect(
+        await e.run(
+          `t.ed.view.contentDOM.dispatchEvent(new Event("selectstart", { bubbles: true, cancelable: true }))`
+        )
+      ).toBe(true);
+    },
+  },
+  "a block is dragged to a trash can beside the editor": {
+    async steps(e) {
+      await e.run(
+        `void (t.add(t.into, "div", "bin", "trash").className = "TrashCan")`
+      );
+      const bin = "t.middle(t.into.querySelector('#bin'))";
+      await e.drag(at("(g 1 2)"), bin);
+      expect(await e.count("#bin.blocks-drop-target")).toBe(1);
+      await e.page.mouse.up();
+      await e.expect("(f x y) |  | (h 3)", "(h 3)");
+      expect(await e.count("#bin.blocks-drop-target")).toBe(0);
+    },
+  },
+  "nothing around an open dialog can be reached": {
+    places: MORE_PLACES,
+    async steps(e) {
+      // (one that the page has put out of reach itself stays so)
+      await e.run(
+        `void t.add(document.body, "p", "shut").setAttribute("inert", "yes")`
+      );
+      const state = () =>
+        e.run(`t.seen("*").filter((el) => el.matches("[inert], [aria-hidden]"))
+          .map((el) => [el.id || el.className, el.getAttribute("inert"), el.getAttribute("aria-hidden")])`);
+      const before = await state();
+      /** the fields that take the focus */
+      const reached = () =>
+        e.run(`t.seen("#outside, #island, #closedIsland, #beside, #ofCard").filter((el) => {
+          el.focus();
+          return el.getRootNode().activeElement === el;
+        }).map((el) => el.id).sort()`);
+      const all = await reached();
+      expect(all).toEqual([
+        "beside",
+        "closedIsland",
+        "island",
+        ...((await e.count("#ofCard")) ? ["ofCard"] : []),
+        "outside",
+      ]);
+      const text = "(f x y) | (g 1 2) | (h 3)";
+      for (const [open, close] of [
+        ["Shift+Control+Slash", "Escape"],
+        ["F3", "Escape"],
+      ]) {
+        await e.focus("(g 1 2)");
+        await e.keys(open);
+        await expect.poll(() => e.count(".blocks-overlay")).toBe(1);
+        expect(await reached()).toEqual([]);
+        expect(
+          await e.run(
+            `t.seen("#label, #trash, #ofCard").every((el) => el.matches("[inert][aria-hidden=true]"))`
+          )
+        ).toBe(true);
+        await e.keys(close);
+        await e.expect(text, "(g 1 2)");
+        expect(await state()).toEqual(before);
+      }
+      expect(await reached()).toEqual(all);
+    },
+  },
+  "the mode button pressed again while the toolbar opens makes the switch at once":
+    {
+      async steps(e) {
+        const mode = () => e.run("t.ed.mode");
+        await e.run(`(() => {
+          const pane = document.createElement("div");
+          pane.className = "toolbar-pane";
+          pane.textContent = "a toolbar";
+          pane.style.transitionDuration = "1.2s"; // (time enough for two presses on a busy computer)
+          t.toggle.button.after(pane);
+          t.ed.setMode("text");
+        })()`);
+        await e.page.waitForTimeout(1300);
+        const twice: (() => Promise<void>)[] = [
+          async () => {
+            const [x, y] = await e.run("t.middle(t.toggle.button)");
+            await e.press(x, y, 20);
+            await e.press(x, y, 20);
+          },
+          async () => {
+            await e.run("void t.toggle.button.focus()");
+            await e.keys("Enter", "Enter");
+          },
+        ];
+        for (const press of twice) {
+          await press();
+          // (the second one says "now", it does not switch back)
+          expect(await mode()).toBe("blocks");
+          await e.page.waitForTimeout(300);
+          expect(await mode()).toBe("blocks");
+          await e.run(`void t.ed.setMode("text")`);
+          await e.page.waitForTimeout(1300);
+        }
+        // (any other press ends the wait too)
+        await e.clickOn("t.toggle.button");
+        expect(await mode()).toBe("text");
+        await e.clickOn("t.into.querySelector('#beside')");
+        expect(await mode()).toBe("blocks");
+      },
+    },
+  "a box is left for a field in another component": {
+    async steps(e) {
+      const fields = ["island", "closedIsland"];
+      let y = "y";
+      for (const field of fields) {
+        const next = `${y}${y}`;
+        await e.click(y);
+        await e.type(next);
+        await e.clickOn(`t.${field}`);
+        await e.expect(`(f x ${next}) | (g 1 2) | (h 3)`, field);
+        await e.type("typed");
+        expect(await e.run(`t.${field}.value`)).toBe("typed");
+        // (the editor knows which block it was: it has the focus when the editor is given it, and after an undo)
+        await e.run("void t.ed.focus()");
+        await e.expect(`(f x ${next}) | (g 1 2) | (h 3)`, next);
+        await e.focus("(h 3)");
+        await e.keys("ControlOrMeta+z");
+        await e.expect(`(f x ${y}) | (g 1 2) | (h 3)`, y);
+        await e.keys("ControlOrMeta+Shift+z");
+        y = next;
+        // (nothing to write)
+        await e.click("1");
+        await e.clickOn(`t.${field}`);
+        await e.expect(`(f x ${y}) | (g 1 2) | (h 3)`, field);
+        // (a new block)
+        await e.clickOn(GAP);
+        await e.type("7");
+        await e.clickOn(`t.${field}`);
+        await e.expect(`(f x ${y}) | (g 7 1 2) | (h 3)`, field);
+        await e.run("void t.ed.focus()");
+        await e.expect(`(f x ${y}) | (g 7 1 2) | (h 3)`, "7");
+        await e.keys("ControlOrMeta+z");
+        // (text typed at the top level)
+        await e.run("t.ed.topLevelInput(0, 0, '(a)', 'type')");
+        await e.clickOn(`t.${field}`);
+        await e.expect(`(a) | (f x ${y}) | (g 1 2) | (h 3)`, field);
+        await e.focus("(g 1 2)");
+        await e.keys("ControlOrMeta+z");
+        // (a script moves the focus)
+        await e.click(y);
+        await e.type("z");
+        await e.run(`void t.${field}.focus()`);
+        await e.expect("(f x z) | (g 1 2) | (h 3)", field);
+        await e.focus("(g 1 2)");
+        await e.keys("ControlOrMeta+z");
+      }
+      // (a refused one keeps the focus)
+      await e.click(y);
+      await e.type("(a");
+      await e.clickOn("t.closedIsland");
+      await e.expect(`(f x ${y}) | (g 1 2) | (h 3)`, "box: (a");
+    },
+  },
+  "a box is left for the second field of a component that gives its focus to the first":
+    {
+      async steps(e) {
+        let name = "y";
+        // (a component that says itself that it takes the focus is known by its open root, or by its name)
+        for (const [tag, mode, tabindex] of [
+          ["div", "closed", ""],
+          ["div", "open", "0"],
+          ["two-fields", "closed", "0"],
+        ]) {
+          await e.run(`(() => {
+            const host = t.add(document.body, "${tag}", "");
+            if ("${tabindex}") host.tabIndex = ${tabindex || -1};
+            t.two = host.attachShadow({ mode: "${mode}", delegatesFocus: true });
+            t.add(t.two, "input", "first");
+            t.add(t.two, "input", "second");
+          })()`);
+          await e.click(name);
+          name += "z";
+          await e.type(name);
+          await e.clickOn("t.two.getElementById('second')");
+          await expect.poll(e.text).toBe(`(f x ${name})\n(g 1 2)\n(h 3)\n`);
+          await e.page.waitForTimeout(120);
+          expect(
+            await e.run("t.two.activeElement?.id"),
+            [tag, mode, tabindex].join(" ")
+          ).toBe("second");
+        }
+      },
+    },
   "a block is dragged to the trash can": {
     async steps(e) {
       const [x, y] = await e.run(`t.point("(g 1 2)")`);
@@ -825,10 +1286,11 @@ for (const engine of [chromium, webkit])
       browser = await engine.launch();
     });
     test.afterAll(() => browser.close());
-    for (const [name, { program, height, touch, steps }] of Object.entries(
-      STEPS
-    ))
-      for (const [place, where] of Object.entries(PLACES))
+    for (const [
+      name,
+      { program, height, touch, places, steps },
+    ] of Object.entries(STEPS))
+      for (const [place, where] of Object.entries(places ?? PLACES))
         test(`${engine.name()}, ${place}: ${name}`, async () => {
           const page = await browser.newPage({
             viewport: { width: 1100, height: 800 },
