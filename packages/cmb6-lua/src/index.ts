@@ -92,6 +92,7 @@ export const luaTable: BlockTable = {
   syntax: {
     pairs: { quotes: "\"'`" },
     blockComment: ["--[[", "]]"],
+    commentLevel: "=",
     strings: "\"'`",
   },
   lineComment: "--",

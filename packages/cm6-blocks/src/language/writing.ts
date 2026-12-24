@@ -4,7 +4,7 @@
  */
 import type { Tree } from "@lezer/common";
 import type { BNode, ReadonlySlot, Slot, TextChange } from "../model/types";
-import { DEFAULT_BLANK, type BlockTable } from "./lezer";
+import { DEFAULT_BLANK, type BlockTable, type Syntax } from "./lezer";
 
 /** `texts` written one after another as items of `slot` */
 export function joinItems(
@@ -187,13 +187,73 @@ function tightInsert(
   return { from: at, to: at, insert: (lead ? sep : "") + snippet };
 }
 
+/** the signs of a block comment of level `n`: Lua's `--[[` and `]]` are `--[==[` and `]==]` at level 2 (`commentLevel`) */
+const signsOfLevel = (
+  [open, close]: [string, string],
+  sign: string,
+  n: number
+): [string, string] => [
+  open.slice(0, -1) + sign.repeat(n) + open.slice(-1),
+  close.slice(0, 1) + sign.repeat(n) + close.slice(1),
+];
+
+/** what opens and closes the block comment that starts at `at` in `source`; undefined when none does */
+export function blockSigns(
+  syntax: Syntax | undefined,
+  source: string,
+  at = 0
+): [string, string] | undefined {
+  const { blockComment, commentLevel } = syntax ?? {};
+  if (!blockComment) return undefined;
+  if (source.startsWith(blockComment[0], at)) return blockComment;
+  if (!commentLevel) return undefined;
+  const levels = at + blockComment[0].length - 1;
+  let n = 0;
+  while (source.startsWith(commentLevel, levels + n)) n++;
+  const signs = signsOfLevel(blockComment, commentLevel, n);
+  return source.startsWith(signs[0], at) ? signs : undefined;
+}
+
+/**
+ * The block comment `signs` with other words in it. They may not close it early: its level is raised, or, in a language without levels, the
+ * signs in the words are left out. `isComment`: is a text one comment and nothing else (where comments nest, an opening sign counts too)?
+ */
+export function blockCommentOf(
+  syntax: Syntax | undefined,
+  signs: [string, string],
+  words: string,
+  isComment: (source: string) => boolean
+): string {
+  const { blockComment, commentLevel } = syntax ?? {};
+  const write = ([open, close]: [string, string], w: string): string =>
+    `${open} ${w} ${close}`;
+  let [open, close] = signs;
+  if (blockComment && commentLevel) {
+    while (words.includes(close))
+      [open, close] = signsOfLevel(
+        blockComment,
+        commentLevel,
+        open.length - blockComment[0].length + 1
+      );
+    return write([open, close], words);
+  }
+  if (!words.includes(open) && !words.includes(close))
+    return write(signs, words);
+  let w = words;
+  for (const sign of [close, open]) {
+    if (isComment(write(signs, w))) break;
+    while (w.includes(sign)) w = w.replace(sign, "");
+  }
+  return write(signs, w);
+}
+
 /** is `source` a comment that goes on to the end of its line? */
 export function isLineComment(table: BlockTable, source: string): boolean {
-  const { lineComment, syntax: { blockComment } = {} } = table;
+  const { lineComment, syntax } = table;
   return (
     !!lineComment &&
     source.startsWith(lineComment) &&
-    !(blockComment && source.startsWith(blockComment[0]))
+    !blockSigns(syntax, source)
   );
 }
 
@@ -202,16 +262,15 @@ function lastComment(
   table: BlockTable,
   gap: string
 ): "line" | "block" | "none" | undefined {
-  const [open, close] = table.syntax?.blockComment ?? ["", ""];
   let rest = gap.trim();
   let last: "line" | "block" | "none" = "none";
   while (rest) {
-    last = !!open && rest.startsWith(open) ? "block" : "line";
-    if (last === "line" && !isLineComment(table, rest)) return undefined;
-    const end =
-      last === "block"
-        ? rest.indexOf(close, open.length) + close.length
-        : (rest + "\n").indexOf("\n");
+    const signs = blockSigns(table.syntax, rest);
+    if (!signs && !isLineComment(table, rest)) return undefined;
+    last = signs ? "block" : "line";
+    const end = signs
+      ? rest.indexOf(signs[1], signs[0].length) + signs[1].length
+      : (rest + "\n").indexOf("\n");
     rest = rest.slice(end).trim();
   }
   return last;

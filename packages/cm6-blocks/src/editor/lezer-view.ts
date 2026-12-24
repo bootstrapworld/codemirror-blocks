@@ -68,7 +68,13 @@ import {
   localized,
   keyOfNode,
 } from "../language/lezer";
-import { fillTemplate, removeChanges, joinItems } from "../language/writing";
+import {
+  blockCommentOf,
+  blockSigns,
+  fillTemplate,
+  removeChanges,
+  joinItems,
+} from "../language/writing";
 import { Renderer } from "../draw/render";
 import { createHeights } from "../draw/heights";
 export type { HeightStats } from "../draw/heights";
@@ -1404,14 +1410,28 @@ export function createBlockEditor(
       // (a comment block is its own comment: the shortcut edits it, and emptying the box removes it)
       const host = node.kind === "comment" ? node : ed.commentHost(node);
       const c = node.kind === "comment" ? node : commentOf(host);
-      let t = words.replace(/\s+/g, " ").trim();
+      const t = words.replace(/\s+/g, " ").trim();
       // (a language with block comments only writes them around the words)
       const around = table.lineComment ? undefined : table.syntax?.blockComment;
       const prefix = table.lineComment ?? around?.[0] ?? "#";
-      const written = (w: string): string =>
-        around ? `${around[0]} ${w} ${around[1]}` : `${prefix} ${w}`;
-      // (and words may not close the comment early)
-      if (around) while (t.includes(around[1])) t = t.replace(around[1], "");
+      const isComment = (source: string): boolean => {
+        let whole = false;
+        let error = false;
+        parser.parse(source).iterate({
+          enter(n) {
+            error ||= n.type.isError;
+            whole ||=
+              table.nodes[n.name]?.kind === "comment" &&
+              n.from === 0 &&
+              n.to === source.length;
+          },
+        });
+        return whole && !error;
+      };
+      const inside = (signs: [string, string]): string =>
+        blockCommentOf(table.syntax, signs, t, isComment);
+      const written = (): string =>
+        around ? inside(around) : `${prefix} ${t}`;
       if (c) {
         if (!t) {
           if (slotOfN(c)) ed.removeNode(c);
@@ -1420,15 +1440,12 @@ export function createBlockEditor(
         }
         const raw = curText().slice(c.from, c.to);
         // (asked first: Lua's `--[[` and Pyret's `#|` start with the sign of a line comment, which would take the rest of the line)
-        const signs = table.syntax?.blockComment;
-        const block =
-          signs && raw.startsWith(signs[0])
-            ? signs
-            : !around && raw.startsWith(prefix)
-              ? null
-              : [raw.slice(0, 2), raw.slice(-2)];
-        if (block) while (t.includes(block[1])) t = t.replace(block[1], "");
-        const next = block ? `${block[0]} ${t} ${block[1]}` : written(t);
+        const signs = blockSigns(table.syntax, raw);
+        const next = signs
+          ? inside(signs)
+          : !around && raw.startsWith(prefix)
+            ? written()
+            : inside([raw.slice(0, 2), raw.slice(-2)]);
         if (next !== raw) dispatch({ from: c.from, to: c.to, insert: next });
         return;
       }
@@ -1442,7 +1459,7 @@ export function createBlockEditor(
       dispatch({
         from: host.from,
         to: host.from,
-        insert: `${written(t)}\n${indent}`,
+        insert: `${written()}\n${indent}`,
       });
     },
     collapse(node, on) {

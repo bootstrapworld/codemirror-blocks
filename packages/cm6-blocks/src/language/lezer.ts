@@ -147,6 +147,11 @@ export interface Syntax {
   pairs?: { brackets?: string; quotes?: string };
   /** what opens and closes a block comment */
   blockComment?: [string, string];
+  /**
+   * a character that may stand any number of times inside the opening sign, before its last character, and then as many times after the
+   * first one of the closing sign (`=` in Lua: `--[[ ]]`, `--[==[ ]==]`)
+   */
+  commentLevel?: string;
   /** the characters that delimit a string (default: both quotes and the backtick) */
   strings?: string;
   /** those of them whose string may run over several lines (default: the backtick) */
