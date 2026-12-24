@@ -36,6 +36,7 @@ const STAY: [string, string][] = [
   ["svg", '<svg><path d="M0 0" /></svg>\n'],
   ["svg", '<svg width="1"><g><path d="M0 0" /></g></svg>\n'],
   ["math", "<math><mi/></math>\n"],
+  ["style", '<style>a::after { content: "<b>" }</style>\n'],
 ];
 test.each(STAY)("Delete does not take the name %s from %j", (name, program) => {
   const ed = make("html", program);
@@ -49,6 +50,11 @@ const GO: [string, string, string][] = [
   ["script", "<script>f();</script>\n", "<x-tag>f();</x-tag>\n"],
   ["script", '<script src="a"></script>\n', '<x-tag src="a"></x-tag>\n'],
   ["g", "<svg><g><path /></g></svg>\n", "<svg><x-tag><path /></x-tag></svg>\n"],
+  ["svg", "<svg><g></g></svg>\n", "<x-tag><g></g></x-tag>\n"],
+  ["math", "<math><mi>x</mi></math>\n", "<x-tag><mi>x</mi></x-tag>\n"],
+  ["textarea", "<textarea>a b</textarea>\n", "<x-tag>a b</x-tag>\n"],
+  ["style", "<style>a > b { }</style>\n", "<x-tag>a > b { }</x-tag>\n"],
+  ["title", "<title>a</title>\n", "<x-tag>a</x-tag>\n"],
 ];
 test.each(GO)("Delete takes the name %s from %j", (name, program, want) => {
   const ed = make("html", program);
