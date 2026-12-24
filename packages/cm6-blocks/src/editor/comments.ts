@@ -35,67 +35,105 @@ export function createComments(host: CommentHost) {
     table.syntax?.blockComment?.[0] ?? "",
   ].filter(Boolean);
   /**
-   * Comments inside a block whose slots are all "one" (a Scheme `define`) are not blocks (there is no list to hold them): they are read from
-   * the owner's text (the parser, run on that text alone, finds the comments; those inside a child are the child's) and stand for the
-   * comment of the child next to them. They are made up (no id, no slot), and cached while the owner's text is the same.
+   * Comments inside a block that no list of it holds (in a Scheme `define`, which has none; beside the sign of a place for one block, as in
+   * `x = /* c *\/ 1`) are not blocks: they are read from the owner's text (the parser, run on that text alone, finds the comments; those
+   * inside a child are the child's) and stand for the comment of the child next to them. They are made up (no id, no slot), and cached while
+   * the owner's text is the same.
    */
   const strays = new WeakMap<
     BNode,
-    { src: string; at: number; list: BNode[] }
+    { doc: string; src: string; at: number; list: BNode[] }
   >();
-  const allOne = (o: BNode): boolean =>
-    o.kind !== "program" &&
-    o.slots.length > 0 &&
-    o.slots.every((s) => s.kind === "one" && !s.pieces);
-  const strayComments = (owner: BNode): BNode[] => {
-    if (!allOne(owner)) return [];
-    const src = curText().slice(owner.from, owner.to);
-    if (!SIGNS.some((g) => src.includes(g))) return [];
-    const have = strays.get(owner);
-    if (have && have.src === src && have.at === owner.from) return have.list;
-    const kids = owner.slots.flatMap((s) => s.nodes);
-    const list: BNode[] = [];
-    parser.parse(src).iterate({
-      enter(n) {
-        if (!commentNames.has(n.name)) return;
-        const a = n.from + owner.from;
-        const b = n.to + owner.from;
-        if (kids.some((k) => k.from <= a && b <= k.to)) return;
-        list.push({
-          id: -1,
-          kind: "comment",
-          from: a,
-          to: b,
-          parent: owner,
-          slot: null,
-          slots: [],
-          value: curText().slice(a, b),
-        });
-      },
-    });
-    strays.set(owner, { src, at: owner.from, list });
-    return list;
+  const childrenOf = (o: BNode): BNode[] =>
+    o.slots.flatMap((s) => s.nodes).sort((a, b) => a.from - b.from);
+  /** is there a comment's sign in the block's own text, between its children? (Asked of every drawn block after an edit: no parse, no copy) */
+  const hasSign = (owner: BNode, kids: BNode[]): boolean => {
+    let at = owner.from;
+    const signBefore = (to: number): boolean => {
+      const own = to > at ? curText().slice(at, to) : "";
+      return SIGNS.some((g) => own.includes(g));
+    };
+    for (const k of kids) {
+      if (signBefore(k.from)) return true;
+      at = Math.max(at, k.to);
+    }
+    return signBefore(owner.to);
   };
-  /** the text change that removes a stray comment: it, and the line break and indentation after it (or the spaces before it) */
+  const strayComments = (owner: BNode): BNode[] => {
+    if (owner.kind === "program" || !owner.slots.length) return [];
+    const doc = curText();
+    const at = owner.from;
+    const have = strays.get(owner);
+    // (each child of a long list asks this of its parent: the children are looked through once for each text of the document)
+    if (have && have.doc === doc && have.at === at) return have.list;
+    const keep = (src: string, list: BNode[]): BNode[] => {
+      strays.set(owner, { doc, src, at, list });
+      return list;
+    };
+    const kids = childrenOf(owner);
+    if (!hasSign(owner, kids)) return keep("", []);
+    const src = doc.slice(at, owner.to);
+    if (have && have.src === src && have.at === at) return keep(src, have.list);
+    /** the comments in the owner's own text that a parse of `within` (the owner, or a block around it) finds */
+    const read = (within: BNode): BNode[] => {
+      const list: BNode[] = [];
+      parser.parse(curText().slice(within.from, within.to)).iterate({
+        enter(n) {
+          if (!commentNames.has(n.name)) return;
+          const from = n.from + within.from;
+          const to = n.to + within.from;
+          if (from < owner.from || to > owner.to) return;
+          if (kids.some((k) => k.from <= from && to <= k.to)) return;
+          list.push({
+            id: -1,
+            kind: "comment",
+            from,
+            to,
+            parent: owner,
+            slot: null,
+            slots: [],
+            value: curText().slice(from, to),
+          });
+        },
+      });
+      return list;
+    };
+    let list = read(owner);
+    if (!list.length) {
+      // (a part that does not parse alone, Pyret's `r #| c |# :: Number`: the top-level block it is in does)
+      let root = owner;
+      for (let p = parentOfN(root); p && p.kind !== "program"; p = parentOfN(p))
+        root = p;
+      if (root !== owner) list = read(root);
+    }
+    return keep(src, list);
+  };
+  /**
+   * The text change that removes a stray comment: it, and the line break and indentation after it, or the blanks before it where what follows
+   * needs none (`x = 1 /* c *\/;`, but `of /* c *\/[1]`: the blank stays, and two words that only the comment kept apart get one)
+   */
   const strayRemoval = (n: BNode): TextChange => {
-    const after = /^[ \t]*\r?\n[ \t]*/.exec(curText().slice(n.to, n.to + 400));
+    const t = curText();
+    const line = /^[ \t]*\r?\n[ \t]*/.exec(t.slice(n.to, n.to + 400));
+    const to = n.to + (line ? line[0].length : 0);
     let from = n.from;
-    if (!after) while (from > 0 && /[ \t]/.test(curText()[from - 1])) from--;
-    return { from, to: n.to + (after ? after[0].length : 0), insert: "" };
+    if (!line && /^[\s)\]},;]?$/.test(t.charAt(to)))
+      while (from > 0 && /[ \t]/.test(t[from - 1])) from--;
+    const glued = /^\w\w$/.test(t.charAt(from - 1) + t.charAt(to));
+    return { from, to, insert: glued ? " " : "" };
   };
   /** does this block have a comment of the kind above in its own text (the renderer repaints the children of such a block after an edit)? */
   const hasStrays = (o: BNode): boolean => strayComments(o).length > 0;
-  /** the siblings of a block or comment, in order (the made-up comments of an all-"one" owner among them) */
+  /** the siblings of a block or comment, in order: those in its list, or for a made-up comment all that is in the block around it */
   const sibsOf = (n: BNode): BNode[] | null => {
+    const slot = slotOfN(n);
+    if (slot) return slot.nodes;
     const owner = parentOfN(n);
-    if (owner && allOne(owner)) {
-      const st = strayComments(owner);
-      if (!st.length) return null;
-      return [...owner.slots.flatMap((s) => s.nodes), ...st].sort(
-        (a, b) => a.from - b.from
-      );
-    }
-    return slotOfN(n) ? slotOfN(n)!.nodes : null;
+    return owner
+      ? [...childrenOf(owner), ...strayComments(owner)].sort(
+          (a, b) => a.from - b.from
+        )
+      : null;
   };
   const trailing = (a: BNode | undefined, c: BNode): boolean =>
     !!a &&
@@ -106,6 +144,7 @@ export function createComments(host: CommentHost) {
   /**
    * The ONE place that says which block a comment goes with (everything else asks `ownerOf` / `commentsOf`): the generic rule is the block
    * before it when the comment is after that block on its line, else the block directly after it (only a line break and indentation between).
+   * A made-up comment cannot be shown as a block of its own, so it goes with a block all the same: the next one, else the one before.
    */
   const ownerOf = (c: BNode): BNode | null => {
     if (c.kind !== "comment") return null;
@@ -138,17 +177,27 @@ export function createComments(host: CommentHost) {
       /^[ \t]*\r?\n[ \t]*$/.test(curText().slice(c.to, next.from))
     )
       return next;
-    return null;
+    if (slotOfN(c)) return null;
+    // (a hole that is not in the text is no block to see the comment on, unless there is no other)
+    const near = [...sibs.slice(j + 1), ...sibs.slice(0, j).reverse()];
+    return (
+      near.find((x) => ok(x) && x.kind !== "blank") ?? near.find(ok) ?? null
+    );
   };
   /** the comments that go with a block, in text order (the one above it, then the one after it on its line) */
   const commentsOf = (n: BNode): BNode[] => {
-    if (!slotOfN(n) || n.kind === "comment" || n.kind === "error") return [];
-    const sibs = sibsOf(n);
-    if (!sibs) return [];
+    const slot = slotOfN(n);
+    if (!slot || n.kind === "comment" || n.kind === "error") return [];
+    const sibs = slot.nodes;
     const i = sibs.indexOf(n);
     // (a rule may attach a comment to a block that is not next to it: every comment of the list is asked)
     const near = table.attach ? sibs : [sibs[i - 1], sibs[i + 1]];
-    return near.filter((c) => c && c.kind === "comment" && ownerOf(c) === n);
+    const parent = parentOfN(n);
+    const made = parent ? strayComments(parent) : [];
+    const own = [...near, ...made].filter(
+      (c) => c && c.kind === "comment" && ownerOf(c) === n
+    );
+    return made.length ? own.sort((a, b) => a.from - b.from) : own;
   };
   /** the first of them (the one a block shows and edits) */
   const commentOf = (n: BNode): BNode | null => commentsOf(n)[0] ?? null;

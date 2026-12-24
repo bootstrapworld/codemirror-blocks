@@ -39,6 +39,7 @@ export interface RenderStats {
 export function plainComment(raw: string): string {
   return raw
     .trim()
+    .replace(/^--\[(=*)\[([^]*)\]\1\]$/, "$2") // (Lua)
     .replace(/^(#\||\/\*|<!--)/, "")
     .replace(/(\|#|\*\/|-->)$/, "")
     .replace(/^\s*(;+|\/\/+|#+|--+)/, "")

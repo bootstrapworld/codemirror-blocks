@@ -1377,12 +1377,15 @@ export function createBlockEditor(
           return;
         }
         const raw = curText().slice(c.from, c.to);
+        // (asked first: Lua's `--[[` and Pyret's `#|` start with the sign of a line comment, which would take the rest of the line)
+        const signs = table.syntax?.blockComment;
         const block =
-          !around && raw.startsWith(prefix)
-            ? null
-            : around && raw.startsWith(around[0])
-              ? around
+          signs && raw.startsWith(signs[0])
+            ? signs
+            : !around && raw.startsWith(prefix)
+              ? null
               : [raw.slice(0, 2), raw.slice(-2)];
+        if (block) while (t.includes(block[1])) t = t.replace(block[1], "");
         const next = block ? `${block[0]} ${t} ${block[1]}` : written(t);
         if (next !== raw) dispatch({ from: c.from, to: c.to, insert: next });
         return;
@@ -1503,7 +1506,8 @@ export function createBlockEditor(
         throw new Error("nothing to replace");
       if (texts.length > 1 && (slot.kind !== "list" || slot.pieces))
         throw new Error("a place for one block takes one block");
-      const c = commentOf(node);
+      // (a comment that is in no list stays: it may be all that keeps two words apart, or have a sign between it and the block)
+      const c = commentsOf(node).find((x) => slotOfN(x)) ?? null;
       const from = Math.min(node.from, c ? c.from : node.from);
       const to = Math.max(
         node.to,

@@ -513,7 +513,9 @@ export function createEditBoxes(host: EditBoxHost) {
     }
     if (!slot || slot.kind !== "list" || slot.pieces) return;
     // (a new sibling before a block that has a comment above it goes above the comment)
-    const lead = after ? null : ed.commentOf(node);
+    // (not a comment that is in no list: it is no place in this one)
+    const own = after ? null : ed.commentOf(node);
+    const lead = own && slot.nodes.includes(own) ? own : null;
     const i = first
       ? -1
       : slot.nodes.indexOf(lead && lead.to <= node.from ? lead : node);

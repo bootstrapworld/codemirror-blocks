@@ -740,8 +740,12 @@ export function lezerLanguage(
         members,
       });
       return next;
-    } else if (!row.topLevelOnly || top)
+    } else if (!row.topLevelOnly || top) {
       out.push({ node, key, path: [...path, c.name, key] });
+      if (row.leaf && !top)
+        for (const k of commentsAtEnd(c, text))
+          rowCands(k, k, keyOf(k, text), path, out, text, top);
+    }
     // a comment inside a block: a candidate that no slot numbers or takes; build1 files it into a list
     else if (row.kind === "comment")
       out.push({ node: c, key, path: [...path, c.name, key] });
@@ -763,14 +767,19 @@ export function lezerLanguage(
     if (table.nodes[nextKey])
       rowCands(next, next, nextKey, [], members, text, false);
     else innerCands(next, [], members, text);
-    if (members.length !== 1 || isComment(members[0])) return sign;
-    const node = { from: sign.from, to: next.to, name: "Signed" };
+    const [block, ...more] = members;
+    if (!block || isComment(block) || !more.every(isComment)) return sign;
+    const to = more.length
+      ? block.node.from + bareText(block.node, text).length
+      : next.to;
+    const node = { from: sign.from, to, name: "Signed" };
     out.push({
       node: node as unknown as SyntaxNode,
       key,
       path: [...path, key],
-      members,
+      members: [block],
     });
+    out.push(...more);
     return next;
   }
 
@@ -973,6 +982,35 @@ export function lezerLanguage(
     flush();
   }
 
+  /**
+   * The comments that end a leaf, in the order of the text. Lezer puts one that touches a word INSIDE its token (`x/* c *\/` is one
+   * VariableName), and its incremental parse one that follows a statement without a `;` (`x` + a line break + `/* c *\/`).
+   */
+  function commentsAtEnd(c: SyntaxNode, text: string): SyntaxNode[] {
+    const found: SyntaxNode[] = [];
+    let end = c.to;
+    for (
+      let k = c.firstChild && c.lastChild;
+      k &&
+      table.nodes[keyOf(k, text)]?.kind === "comment" &&
+      // (not one with more of the node after it: the `/* a *\/` of a Rust `/* /* a *\/ *\/`)
+      !text.slice(k.to, end).trim();
+      k = k.prevSibling
+    ) {
+      end = k.from;
+      found.unshift(k);
+    }
+    return found;
+  }
+
+  /** the text of a leaf, which does not hold the comments that end it */
+  function bareText(c: SyntaxNode, text: string): string {
+    const [first] = commentsAtEnd(c, text);
+    return first
+      ? text.slice(c.from, first.from).trimEnd()
+      : text.slice(c.from, c.to);
+  }
+
   function leaf(
     kind: string,
     c: SyntaxNode,
@@ -980,22 +1018,8 @@ export function lezerLanguage(
     offset: number,
     extra: Partial<BNode> = {}
   ): BNode {
-    // (Lezer's incremental parse can put the comment that follows a statement without a `;` INSIDE the last token of it: `x` + a line
-    // break + `/* c */` is then one VariableName that ends after the comment. A leaf does not hold the comments that end it)
-    let end = c.to;
-    if (c.firstChild) {
-      for (
-        let k = c.lastChild;
-        k &&
-        table.nodes[keyOf(k, text)]?.kind === "comment" &&
-        // (not one with more of the node after it: the `/* a */` of a Rust `/* /* a */ */`)
-        !text.slice(k.to, end).trim();
-        k = k.prevSibling
-      )
-        end = k.from;
-      if (end < c.to) end = c.from + text.slice(c.from, end).trimEnd().length;
-    }
-    const src = text.slice(c.from, end);
+    const src = bareText(c, text);
+    const end = c.from + src.length;
     const b = makeNode(kind, [], {
       from: c.from + offset,
       to: end + offset,
