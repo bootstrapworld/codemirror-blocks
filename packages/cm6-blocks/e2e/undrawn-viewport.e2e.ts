@@ -71,3 +71,62 @@ for (const lang of ["scheme", "javascript", "python"])
     expect(seen.problems).toEqual([]);
     expect(errors).toEqual([]);
   });
+
+// A viewport that one block fills has no text that is not replaced, and CodeMirror takes a viewport for changed only when that text is another:
+// a jump from the inside of one long block to the inside of another chose the new viewport and drew nothing, without a word (soak seed 31001713).
+test("a jump from the inside of a long block to the inside of another draws it, and its line number", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  await page.goto("/index.html?lang=javascript");
+  await page.waitForFunction(() => !!(window as any).demo?.ed);
+  const jumps = await page.evaluate(async () => {
+    const w = window as any;
+    const f = (k: number) =>
+      `function f${k}() {\n${`  g(${k});\n`.repeat(120)}}\n`;
+    w.demo.show([0, 1, 2, 3].map(f).join(""));
+    const { ed } = w.demo; // (`show` makes a new editor, and a new `demo`)
+    const { view } = ed;
+    const frames = async (n: number) => {
+      for (let i = 0; i < n; i++)
+        await new Promise<void>((r) => requestAnimationFrame(() => r()));
+    };
+    const s = view.scrollDOM as HTMLElement;
+    const middle = (k: number) => {
+      const b = view.lineBlockAt(ed.roots()[k].from);
+      return b.top + b.height / 2;
+    };
+    await frames(5);
+    const out: unknown[] = [];
+    for (const k of [1, 3, 0, 2]) {
+      s.scrollTop = middle(k);
+      await frames(1);
+      const box = s.getBoundingClientRect();
+      const shown = [...view.contentDOM.querySelectorAll(".cm-line")]
+        .filter((l: any) => {
+          const r = l.getBoundingClientRect();
+          return r.top < box.top + 100 && r.bottom > box.bottom - 100;
+        })
+        .map((l: any) => /f\d/.exec(l.textContent)?.[0]);
+      await frames(5);
+      const n = String(view.state.doc.lineAt(ed.roots()[k].from).number);
+      out.push({
+        filled: view.visibleRanges.length === 0,
+        shown,
+        number: [
+          ...view.dom.querySelectorAll(".cm-lineNumbers .cm-gutterElement"),
+        ].some((g: any) => g.textContent === n && g.offsetHeight > 1000),
+        problems: w.demo.check(),
+      });
+    }
+    return out;
+  });
+  expect(jumps).toEqual(
+    [1, 3, 0, 2].map((k) => ({
+      filled: true,
+      shown: [`f${k}`],
+      number: true,
+      problems: [],
+    }))
+  );
+});

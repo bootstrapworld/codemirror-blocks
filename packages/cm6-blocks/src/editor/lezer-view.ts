@@ -1842,9 +1842,9 @@ export function createBlockEditor(
       renderer.setLocked(lockedIds(lockHost, u.state));
       if (u.heightChanged || u.viewportChanged || u.geometryChanged)
         heights.checkLater();
-      // (an update without a transaction is a measure's; one with a transaction has drawn its viewport)
-      if (!u.transactions.length) heights.drawViewport();
+      heights.updated(u);
     }),
+    EditorView.domEventObservers({ scroll: () => heights.afterScroll() }),
   ];
   // (the tree `parent` is in: for a parent shown in a slot, CodeMirror would take the shadow root that has the slot, and put its styles there)
   const tree = parent.getRootNode();

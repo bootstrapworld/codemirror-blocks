@@ -3,7 +3,7 @@
  * the estimates of the roots CodeMirror has not drawn, the re-measure a change of a root's size asks for, and what is left to do when
  * CodeMirror's measure loop gives up: draw the viewport it chose last, and draw the gutter's numbers beside their lines again.
  */
-import { BlockType, EditorView } from "@codemirror/view";
+import { BlockType, EditorView, type ViewUpdate } from "@codemirror/view";
 import type { Renderer } from "./render";
 import type { BNode } from "../model/types";
 import { walk } from "../model/doc";
@@ -36,7 +36,7 @@ export interface HeightStats {
   cappedStale: number;
   /** gutter redraws (`syncGutters`) the check made, when only the numbers disagreed with the lines */
   gutterSyncs: number;
-  /** times a measure loop gave up and left lines of its last viewport off the page, and they were drawn (`drawViewport`) */
+  /** times CodeMirror left lines of its viewport off the page, and they were drawn: a measure loop gave up (`drawViewport`), or it did not take the viewport for a new one (`afterScroll`) */
   redraws: number;
   /**
    * checks skipped because the editor is not in view (`view.inView`): CodeMirror measures nothing then, by design, so the page's lines
@@ -187,6 +187,23 @@ export function createHeights(host: HeightHost) {
     hstats.redraws++;
     view.dispatch({});
   };
+  /** the viewport of the last update CodeMirror made */
+  let told = { from: 0, to: 0 };
+  /** is the viewport another one than `told`? (by its range: inside a very long block, each measure makes the same viewport anew) */
+  const untold = (): boolean =>
+    told.from !== view.viewport.from || told.to !== view.viewport.to;
+  /**
+   * After a scroll: an update for a viewport that CodeMirror chose without one. It takes a viewport for changed only when the text in it that
+   * no decoration replaces is another (`computeVisibleRanges`), and a viewport that one long block fills has none: a jump from the inside of one
+   * such block to the inside of another drew nothing, and the editor stayed empty (soak seed 31001713). It takes no repair token: a scrollbar
+   * dragged over long blocks needs one after the other, and as it is an update of its own (see `updated`), it cannot go round.
+   */
+  const afterScroll = (): void =>
+    afterMeasure(() => {
+      if (!untold() || !view.inView) return;
+      hstats.redraws++;
+      view.dispatch({});
+    });
   /**
    * CodeMirror's own heights of the lines it draws are older than the page: a line is taller than the height CodeMirror holds for it (a
    * block laid out again after a drop, with nothing that told the measure loop: soak seed 9057, `lineWrapping` on, a gutter 5 px off
@@ -354,21 +371,23 @@ export function createHeights(host: HeightHost) {
       return;
     }
     hstats.gutterSyncs++;
-    afterMeasure(() => {
-      const plugins = (
-        view as unknown as {
-          plugins?: {
-            value?: { gutters?: unknown; syncGutters?: unknown };
-          }[];
-        }
-      ).plugins;
-      const gutterView = plugins
-        ?.map((p) => p.value)
-        .find((v) => v && v.gutters && typeof v.syncGutters === "function");
-      (
-        gutterView as { syncGutters(d: boolean): void } | undefined
-      )?.syncGutters(false);
-    });
+    afterMeasure(syncGutters);
+  };
+  /** draws the gutter again from the heights CodeMirror holds (its own `syncGutters`) */
+  const syncGutters = (): void => {
+    const plugins = (
+      view as unknown as {
+        plugins?: {
+          value?: { gutters?: unknown; syncGutters?: unknown };
+        }[];
+      }
+    ).plugins;
+    const gutterView = plugins
+      ?.map((p) => p.value)
+      .find((v) => v && v.gutters && typeof v.syncGutters === "function");
+    (gutterView as { syncGutters(d: boolean): void } | undefined)?.syncGutters(
+      false
+    );
   };
   // a line's height can change without a document change (a box opens in a block, the mouse is over a gap that grows, a block takes the focus):
   // CodeMirror's own observer does not see it (the editor box has a fixed height, so the content's size does not change), and the gutter
@@ -641,14 +660,24 @@ export function createHeights(host: HeightHost) {
     /** the view the heights are kept for, once it is made */
     attach(v: EditorView): void {
       view = v;
+      told = v.viewport;
     },
     stats: (): HeightStats => ({ ...hstats }),
     /** CodeMirror is to read the line heights again (a block's height changed without a document change) */
     remeasure: remeasureHeights,
     /** compare the gutter with the lines after the next measure */
     checkLater: checkGutterLater,
-    /** a measure is over: draw what it left undrawn */
-    drawViewport,
+    /** CodeMirror made an update; one without a transaction is a measure's: draw what it left undrawn (one with a transaction has drawn its viewport) */
+    updated(u: ViewUpdate): void {
+      const moved = untold();
+      told = u.view.viewport;
+      // (the gutter is drawn only by an update that says that something changed: not by the one of `afterScroll`)
+      if (moved && !(u.viewportChanged || u.docChanged || u.heightChanged))
+        syncGutters();
+      if (!u.transactions.length) drawViewport();
+    },
+    /** the page or the editor is scrolled, and CodeMirror is about to measure: draw what it does not tell of */
+    afterScroll,
     /** the same, with the cap of repairs reset (a new action: a press ended, the mode changed) */
     checkAfresh(): void {
       gutterRepairs = 0;
