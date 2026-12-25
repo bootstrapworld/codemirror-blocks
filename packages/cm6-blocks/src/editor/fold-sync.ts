@@ -36,6 +36,7 @@ import {
 import { type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import type { BNode } from "../model/types";
 import { changeCollapsed, collapsedField, setCollapsed } from "./id-state";
+import { modeField } from "./mode-state";
 
 export interface FoldSyncHost {
   ready(): boolean;
@@ -290,6 +291,9 @@ export function foldSync(h: FoldSyncHost): Extension {
   // in the update itself: a view cannot be changed while it is being updated): a fold that CodeMirror drops without an effect (the cursor moves
   // into it, its text is deleted) expands the block; a block that the reparse no longer has leaves its fold behind; a collapsed block that
   // came to span lines, or came back with an undo, gets its fold.
+  // It waits while an input method is composing text (`compositionStarted`): CodeMirror keeps the text node that is being composed as it is,
+  // and a fold put over that text leaves lines out of its drawing, which throws at the next change (soak seeds 30014385 and 30017530). What
+  // waited is mended when the composition ends, or at the next update after it (a browser that never says that it ended).
   const mend = ViewPlugin.fromClass(
     class {
       // (a view that is given a whole new state (`setState`) has its plugins made again and sees no update: mend what that state has)
@@ -299,6 +303,10 @@ export function foldSync(h: FoldSyncHost): Extension {
       }
       update(u: ViewUpdate) {
         if (!u.startState.field(foldState, false) || !h.ready()) return;
+        if (waiting.has(u.view) && !u.view.compositionStarted) {
+          waiting.delete(u.view);
+          queueMicrotask(() => settleFolds(u.view));
+        }
         const unchanged =
           !u.docChanged &&
           u.startState.field(collapsedField) ===
@@ -317,6 +325,14 @@ export function foldSync(h: FoldSyncHost): Extension {
         pending.set(u.view, job);
         if (first) queueMicrotask(() => settleFolds(u.view));
       }
+    },
+    {
+      eventObservers: {
+        // (a moment later: CodeMirror's own observer of this event is the one that ends the composition)
+        compositionend(_e, view) {
+          if (waiting.delete(view)) queueMicrotask(() => settleFolds(view));
+        },
+      },
     }
   );
 
@@ -350,6 +366,10 @@ export function foldSync(h: FoldSyncHost): Extension {
   function mendNow(view: EditorView): void {
     const job = pending.get(view);
     if (!job) return;
+    if (view.compositionStarted) {
+      waiting.add(view);
+      return;
+    }
     pending.delete(view);
     if (!view.dom.isConnected) return;
     const st = view.state;
@@ -368,6 +388,20 @@ export function foldSync(h: FoldSyncHost): Extension {
       const n = h.resolve(st, id);
       const r = n && foldRangeFor(h, st, n);
       if (r) wanted.set(id, r);
+    }
+    // Where the text is typed, a fold never closes over the cursor: a collapsed block that came to span lines under the typing expands, as when
+    // the cursor moves into its fold. (One whose fold already had the cursor in it keeps it: only its range is another one now.)
+    const head = st.selection.main.head;
+    const hidden = (r: Range | undefined): boolean =>
+      !!r && r.from < head && r.to > head;
+    const over = [...wanted].filter(
+      ([id, r]) => hidden(r) && !folded(st, r) && !hidden(recorded.get(id))
+    );
+    if (over.length && st.field(modeField).mode !== "blocks") {
+      view.dispatch({
+        effects: changeCollapsed.of({ remove: over.map(([id]) => id) }),
+      });
+      return;
     }
     const wantedRanges = [...wanted.values()];
     const off: Range[] = [];
@@ -400,6 +434,8 @@ const pending = new WeakMap<
   EditorView,
   { gone: Set<number>; run: () => void }
 >();
+/** the views whose folds are mended when the composition in them is over */
+const waiting = new WeakSet<EditorView>();
 
 /** mend the folds of a view now rather than a moment after its last update (the soak checks the state at once) */
 export function settleFolds(view: EditorView): void {

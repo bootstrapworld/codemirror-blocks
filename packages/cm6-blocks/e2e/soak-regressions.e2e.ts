@@ -4134,3 +4134,119 @@ test(
     },
   })
 );
+test(
+  "soak seed 30014385: no fold is put over text that an input method is composing (CodeMirror's drawing then missed lines, and threw at the next change)",
+  replay({
+    engine: "chromium",
+    seed: 30014385,
+    language: "pyret",
+    code: '[list: ] + acc\nfun fact(lst, h):\n  h = 70\nend\nwhen x():\n  lam(total): [list: [list: 63, "s5", n], "s2"] end\nend\n',
+    steps: [
+      {
+        op: "touchDrag",
+        a: 0.21702136076055467,
+        b: 0.968163185287267,
+        where: "gap",
+      },
+      {
+        op: "swipe",
+        a: 0.02265925332903862,
+        dir: "up",
+      },
+      {
+        op: "insertText",
+        a: 0.823124767281115,
+        b: 0.5161724344361573,
+        text: "1",
+      },
+      {
+        op: "dragSelection",
+        a: 0.18389436649158597,
+        b: 0.3557573158759624,
+        n: 4,
+      },
+      {
+        op: "removeNode",
+        a: 0.2792773663531989,
+        b: 0.12175116688013077,
+      },
+      {
+        op: "key",
+        key: "Space",
+        a: 0.4157071732915938,
+      },
+      {
+        op: "focus",
+        a: 0.7454655948095024,
+      },
+      {
+        op: "search",
+        text: "x",
+        next: false,
+      },
+      {
+        op: "focus",
+        a: 0.5844231608789414,
+      },
+      {
+        op: "tap",
+        a: 0.7739494726993144,
+        twice: false,
+      },
+      {
+        op: "typeIntoBlock",
+        a: 0.744993333471939,
+        text: "ab",
+        accept: false,
+      },
+      {
+        op: "pasteMulti",
+        a: 0.7952393426094204,
+        text: "{a: 1}\nx\nx + 1\nx + 1",
+        accept: true,
+      },
+      {
+        op: "ime",
+        a: 0.3226335486397147,
+        target: "box",
+        parts: ["n", "ni"],
+        final: "你",
+        cancel: false,
+        accept: true,
+        back: false,
+      },
+      {
+        op: "topLevelType",
+        a: 0.9585868595167994,
+        text: "42",
+        accept: true,
+        how: "type",
+      },
+      {
+        op: "focus",
+        a: 0.9414250447880477,
+      },
+      {
+        op: "ime",
+        a: 0.2633200695272535,
+        target: "text",
+        parts: ["x"],
+        final: "x y",
+        cancel: false,
+        accept: false,
+        back: true,
+      },
+    ],
+    motion: "reduced",
+    editor: {
+      lineNumbers: true,
+      lineWrapping: false,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+    },
+  })
+);

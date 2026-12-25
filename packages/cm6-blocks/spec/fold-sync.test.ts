@@ -144,6 +144,64 @@ describe("the same state in every mode", () => {
   });
 });
 
+describe("typing in a collapsed block (soak seeds 30014385 and 30017530)", () => {
+  const ONE = "fun f(x): x end\n\nfun g(y):\n  y\nend\n";
+  /** a function of one line, collapsed in blocks mode, in text mode with the cursor after its header */
+  const collapsedLine = () => {
+    // (no fold service: the block's own range, and a block of one line has none)
+    const ed = make("pyret", ONE, { extensions: codeFolding() });
+    const { id } = fnode(ed, "f");
+    ed.collapse(fnode(ed, "f"), true);
+    expect(folds(ed)).toEqual([]);
+    expect(ed.setMode("text")).toBeNull();
+    ed.view.dispatch({ selection: { anchor: ONE.indexOf(" x end") } });
+    return { ed, id };
+  };
+  const typeAt = (ed: EditorInternals, at: number, s: string, head: number) => {
+    ed.view.dispatch({
+      changes: { from: at, insert: s },
+      selection: { anchor: head },
+      userEvent: "input.type",
+    });
+  };
+  const settled = () => new Promise((r) => setTimeout(r, 0));
+
+  test("a block that comes to span lines around the cursor expands: no fold hides the cursor", async () => {
+    const { ed, id } = collapsedLine();
+    const at = ONE.indexOf(" x end");
+    typeAt(ed, at, "\n  y\n", at + 4);
+    await settled();
+    expect(folds(ed)).toEqual([]);
+    expect(ed.view.state.field(collapsedField).has(id)).toBe(false);
+  });
+
+  test("with the cursor somewhere else the block stays collapsed, and is folded", async () => {
+    const { ed, id } = collapsedLine();
+    const at = ONE.indexOf(" x end");
+    typeAt(ed, at, "\n  y\n", 0);
+    await settled();
+    expect(folds(ed).length).toBe(1);
+    expect(ed.view.state.field(collapsedField).has(id)).toBe(true);
+  });
+
+  test("while an input method composes, the folds wait; they are mended when it ends", async () => {
+    const { ed } = collapsedLine();
+    const at = ONE.indexOf(" x end");
+    const send = (type: string) =>
+      ed.view.contentDOM.dispatchEvent(
+        new CompositionEvent(type, { bubbles: true, data: "" })
+      );
+    send("compositionstart");
+    typeAt(ed, at, "\n  y\n", 0);
+    await settled();
+    expect(ed.view.compositionStarted).toBe(true);
+    expect(folds(ed)).toEqual([]);
+    send("compositionend");
+    await settled();
+    expect(folds(ed).length).toBe(1);
+  });
+});
+
 describe("the collapseAll option", () => {
   test("blocks collapsed as the editor is made are folded (soak seed 473608)", () => {
     const ed = make("pyret", PYRET, { ...withFolding, collapseAll: true });
