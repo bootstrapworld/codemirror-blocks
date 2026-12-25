@@ -124,7 +124,7 @@ export function checkBlockEditor(ed: EditorInternals): string[] {
     for (const t of [own, freshTree])
       t.iterate({
         enter: (n) => {
-          if (isDamage(ed.language.table, n)) errors = true;
+          if (isDamage(ed.language.table, n, text)) errors = true;
         },
       });
     // (Lezer puts a skipped comment in another node when it reads on from an old tree: inside the statement before it, which ends without a

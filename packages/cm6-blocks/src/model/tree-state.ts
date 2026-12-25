@@ -352,7 +352,7 @@ export function createTreeState(host: TreeHost) {
         starts,
         tree,
         fragments: TreeFragment.addTree(tree),
-        errs: errorsOf(table, tree),
+        errs: errorsOf(table, tree, s),
         patches: null,
         ranks: IdMap.empty.batch((b) => {
           roots.forEach((r, i) => b.set(r.id, i));

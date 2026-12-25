@@ -155,3 +155,31 @@ test("a value put into a comma list gets a comma", () => {
   );
   ed.destroy();
 });
+
+test("a comment with no end is a parse error, as in the other languages", () => {
+  const parent = document.createElement("div");
+  document.body.appendChild(parent);
+  const ed = createBlockEditor(parent, "a { b: c }\n/* d */\n", {
+    parser: cssParser as never,
+    table: cssTable,
+  });
+  expect(ed.modeProblem()).toBeNull();
+  ed.setMode("text");
+  // (the `*/` goes: the comment is then all that follows; `/*/` does not end one either)
+  for (const [text, line] of [
+    ["a { b: c }\n/* d \ne { f: g }\n", 2],
+    ["/*/", 1],
+  ] as const) {
+    ed.view.dispatch({
+      changes: { from: 0, to: ed.view.state.doc.length, insert: text },
+    });
+    expect(ed.setMode("blocks")).toBe(
+      `The comment on line ${line} has no end: it needs a */`
+    );
+  }
+  ed.view.dispatch({
+    changes: { from: 0, to: ed.view.state.doc.length, insert: "/* d */" },
+  });
+  expect(ed.setMode("blocks")).toBeNull();
+  ed.destroy();
+});

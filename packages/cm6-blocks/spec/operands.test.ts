@@ -14,7 +14,7 @@ const parses = (id: string, t: string): boolean => {
   let ok = true;
   const parser = L.parser as Parameters<typeof lezerLanguage>[0];
   parser.parse(t).iterate({
-    enter: (n) => void (ok &&= !n.type.isError && !L.table.damaged?.(n)),
+    enter: (n) => void (ok &&= !n.type.isError && !L.table.damaged?.(n, t)),
   });
   return ok;
 };

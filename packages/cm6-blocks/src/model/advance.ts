@@ -357,7 +357,7 @@ export function createAdvance(
     const errs = errors.clean
       ? built
           .filter((r) => !kept.has(r))
-          .flatMap((r) => errorsOf(table, tree, r.from, r.to))
+          .flatMap((r) => errorsOf(table, tree, s, r.from, r.to))
       : errors.errs;
     // The page is patched for what changed, but not here: a transaction that is made and dropped (a filter, a test) must leave the page as it
     // is. The patches are kept with the new state and made once the view has taken it (`patchPage`, a plugin).

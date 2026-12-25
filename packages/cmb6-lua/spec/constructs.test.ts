@@ -317,7 +317,7 @@ test("the demo's constructs sample and a loop's continue have nothing damaged", 
     const bad: string[] = [];
     luaParser.parse(code).iterate({
       enter: (n) => {
-        if (n.type.isError || luaTable.damaged!(n))
+        if (n.type.isError || luaTable.damaged!(n, code))
           bad.push(code.slice(n.from, n.from + 30));
       },
     });

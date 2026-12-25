@@ -3283,6 +3283,48 @@ it(
   })
 );
 it(
+  "seed 30026481: a CSS comment with no end is a parse error: no block is moved before it, where it would comment out what follows",
+  replay({
+    engine: "jsdom",
+    seed: 30026481,
+    language: "css",
+    code: 'a { color: red; &:hover { color: blue } b: c }\n@font-face { font-family: "A"; src: url(a.woff) }\n',
+    steps: [
+      {
+        op: "brokenText",
+        a: 0.4833809162955731,
+        w: "/* abc",
+        nl: true,
+        back: false,
+      },
+      {
+        op: "keys",
+        a: 0.7027026996947825,
+        mode: "structured",
+        presses: [
+          {
+            c: "moveUp",
+            o: false,
+            p: false,
+          },
+        ],
+      },
+    ],
+    motion: "reduced",
+    editor: {
+      lineNumbers: false,
+      lineWrapping: false,
+      collapseAll: true,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+      freshParseBelow: 0,
+    },
+  })
+);
+it(
   "seed 30052842: the comment after the last name of a `const` is still there after a move (no fault: the soak's rule read only the comments that are blocks)",
   replay({
     engine: "jsdom",

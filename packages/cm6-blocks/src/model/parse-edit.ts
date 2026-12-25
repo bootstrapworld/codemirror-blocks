@@ -168,7 +168,7 @@ function misread(env: ParseEnv, e: Edit, tree: Tree): boolean {
   const { v, tr, changes, s } = e;
   // A tree that had an error and now has none: Lezer's incremental parse can keep the structure that the recovery gave to the text after the
   // error, and the text that is now right reads differently from a fresh parse (a Python body that goes on past its dedent).
-  if (v.errs.length && !hasDamage(env.table, tree)) return true;
+  if (v.errs.length && !hasDamage(env.table, tree, s)) return true;
   // Lost blocks: after an edit inside a long comment that follows other statements, the tree has the comment and what is after it, and
   // nothing of the statements before it, though there is no error. Text that no top-level node covers is the sign.
   if (lostText(tree, s)) return true;

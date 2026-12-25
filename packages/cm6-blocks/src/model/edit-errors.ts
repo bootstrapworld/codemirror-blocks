@@ -12,10 +12,11 @@ import type { Edit, OldRoots } from "./edit";
 import { firstIndex } from "./first-index";
 import type { Span } from "./state";
 
-/** where the damage in `tree` is (of the nodes that touch [from, to]), in the order of the tree */
+/** where the damage in `tree`, the parse of `text`, is (of the nodes that touch [from, to]), in the order of the tree */
 export function errorsOf(
   table: BlockTable,
   tree: Tree,
+  text: string,
   from = 0,
   to = tree.length
 ): Span[] {
@@ -24,7 +25,7 @@ export function errorsOf(
     from,
     to,
     enter: (n) => {
-      if (isDamage(table, n)) out.push([n.from, n.to]);
+      if (isDamage(table, n, text)) out.push([n.from, n.to]);
     },
   });
   return out;
@@ -33,6 +34,7 @@ export function errorsOf(
 export function hasDamage(
   table: BlockTable,
   tree: Tree,
+  text: string,
   from = 0,
   to = tree.length
 ): boolean {
@@ -41,7 +43,7 @@ export function hasDamage(
     from,
     to,
     enter: (n) => {
-      if (isDamage(table, n)) found = true;
+      if (isDamage(table, n, text)) found = true;
       return !found;
     },
   });
@@ -93,7 +95,7 @@ function touchedErr(
     if (next) hi = Math.max(hi, next.from);
   }
   // (one more at each end: a recovery node of no width at the end of the touched part, `(` + a comment + the recovery, is not inside it)
-  return hasDamage(table, tree, Math.max(0, lo - 1), hi + 1);
+  return hasDamage(table, tree, e.s, Math.max(0, lo - 1), hi + 1);
 }
 
 export function checkErrors(
@@ -115,7 +117,7 @@ export function checkErrors(
   // (all of the new tree's: an incremental parse can make an error before the first change, made by the text after it, in a root that no
   // change touches; that root is then not kept)
   const key = (x: Span): string => x[0] + ":" + x[1];
-  const merged = new Map(errorsOf(table, tree).map((x) => [key(x), x]));
+  const merged = new Map(errorsOf(table, tree, e.s).map((x) => [key(x), x]));
   const errs = [...merged.values()].sort(byPlace);
   /** are the errors `was` of the old tree, moved by the change, the errors `now` of the new one? */
   const same = (was: Span[], now: Span[]): boolean =>

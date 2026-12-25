@@ -1,6 +1,6 @@
 // CSS blocks from @lezer/css. Raw trees: spec/constructs.test.ts.
 import { parser } from "@lezer/css";
-import type { SyntaxNode } from "@lezer/common";
+import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common";
 import cssCss from "./css.css";
 import { namedColors } from "./colors";
 import {
@@ -69,6 +69,16 @@ const media = (
   slots: [{ ...list("query", "*"), ...query }, list("body", ["Block"])],
 });
 
+/** is `text` a comment that nothing closes? */
+const openComment = (text: string): boolean =>
+  text.startsWith("/*") && !text.slice(2).endsWith("*/");
+/**
+ * The parser lets a comment go on to the end of the text. It is damage, as in the other languages: a block that a move puts after such a
+ * comment would become part of it (soak seed 30026481).
+ */
+const damaged = (n: SyntaxNodeRef, text: string): boolean =>
+  n.name === "Comment" && openComment(text.slice(n.from, n.to));
+
 export const cssTable: BlockTable = {
   lang: "css",
   syntax: {
@@ -78,6 +88,11 @@ export const cssTable: BlockTable = {
     multiline: "",
   },
   adjustChanges: semicolonChanges,
+  damaged,
+  explain: (text, from, to) =>
+    openComment(text.slice(from, to))
+      ? `The comment on line ${text.slice(0, from).split("\n").length} has no end: it needs a */`
+      : undefined,
   terminator,
   css: statementsCss + cssCss,
   nodes: {

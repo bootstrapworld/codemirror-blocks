@@ -730,7 +730,7 @@ describe("a list that is emptied leaves a program that parses", () => {
     const { parser, table } = LANGUAGES.find((l) => l.id === lang)!;
     let ok = true;
     (parser as Parameters<typeof lezerLanguage>[0]).parse(text).iterate({
-      enter: (n) => void (ok &&= !n.type.isError && !table.damaged?.(n)),
+      enter: (n) => void (ok &&= !n.type.isError && !table.damaged?.(n, text)),
     });
     return ok;
   };

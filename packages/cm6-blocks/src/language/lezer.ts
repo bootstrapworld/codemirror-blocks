@@ -190,10 +190,10 @@ export interface BlockTable {
     changes: readonly TextChange[]
   ) => TextChange[];
   /**
-   * OPTIONAL: whether `node` is a parse error although the parser did not mark it as one (an HTML closing tag that closes nothing).
+   * OPTIONAL: whether `node` of `text` is a parse error although the parser did not mark it as one (an HTML closing tag that closes nothing).
    * A damaged node is drawn as an "error" block, and counts as the parser's own errors do.
    */
-  damaged?(node: SyntaxNodeRef): boolean;
+  damaged?(node: SyntaxNodeRef, text: string): boolean;
   /**
    * OPTIONAL: whether `node`, which the parser marked as a parse error, is nothing wrong after all (C++: the line break that a
    * directive on the last line does not have). It is not drawn and does not count.
@@ -559,13 +559,17 @@ const nothingThere = (n: SyntaxNode): boolean =>
   !n.parent.parent;
 
 /**
- * Is `n` damage: a parse error of Lezer's, or what the table says is one (`BlockTable.damaged`)? A text with nothing in it has nothing
+ * Is `n`, of the tree of `text`, damage: a parse error of Lezer's, or what the table says is one (`BlockTable.damaged`)? A text with nothing in it has nothing
  * wrong with it.
  */
-export const isDamage = (table: BlockTable, n: SyntaxNodeRef): boolean =>
+export const isDamage = (
+  table: BlockTable,
+  n: SyntaxNodeRef,
+  text: string
+): boolean =>
   n.type.isError
     ? !nothingThere(n.node) && !table.harmless?.(n)
-    : !!table.damaged?.(n);
+    : !!table.damaged?.(n, text);
 
 /** the source text a node was built from (undefined if this adapter did not build it): the exact source of every node this adapter built (to print it again) */
 export const sourceOf = (n: BNode): string | undefined => n.src;
@@ -693,7 +697,7 @@ export function lezerLanguage(
     for (let c = n.firstChild; c; c = c.nextSibling) {
       if (c.to <= claimed || words?.takes(c, text)) continue;
       endWords();
-      if (isDamage(table, c)) {
+      if (isDamage(table, c, text)) {
         out.push({ node: c, key: "@error", path });
         continue;
       }
@@ -786,7 +790,7 @@ export function lezerLanguage(
     text: string
   ): SyntaxNode {
     const next = sign.nextSibling;
-    if (!next || isDamage(table, next)) return sign;
+    if (!next || isDamage(table, next, text)) return sign;
     const members: Cand[] = [];
     const nextKey = keyOf(next, text);
     if (table.nodes[nextKey])

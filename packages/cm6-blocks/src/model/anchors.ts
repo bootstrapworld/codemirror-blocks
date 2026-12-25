@@ -91,7 +91,7 @@ export function createAnchors(
       // (a root that is or was broken is built whole: how the parser recovers can change the reading of text far from the error, with no
       // error in it, a Go call `a.b(c)` as a conversion to the type `a.b`. The errors are read from the NEW tree: one before the first change
       // can be new, made by text after it)
-      if (hasError(o) || hasDamage(env.table, tree, from, to)) return;
+      if (hasError(o) || hasDamage(env.table, tree, e.s, from, to)) return;
       current = copyOf(o);
     },
     inner(c) {
