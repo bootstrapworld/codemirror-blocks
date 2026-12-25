@@ -224,3 +224,32 @@ test("a `;` taken by the block before it is no block of its own", () => {
     "int x;",
   ]);
 });
+
+test("a type that is a declaration of its own has its `;`, and takes it along in a move", () => {
+  const code =
+    "struct A;\nenum E : int;\nvoid f() {\n  class B;\n  int x = 1;\n}\n";
+  const [a, e, f] = language.parse(code);
+  const text = (n: { from: number; to: number }) => code.slice(n.from, n.to);
+  expect([a, e].map(text)).toEqual(["struct A;", "enum E : int;"]);
+  const body = f.slots.find((s) => s.name === "body")!;
+  const inner = body.nodes.flatMap((n) =>
+    n.slots.length ? n.slots.flatMap((s) => s.nodes) : [n]
+  );
+  expect(inner.concat(body.nodes).map(text)).toContain("class B;");
+  // (part of another declaration: the `;` is that one's)
+  const [using] = language.parse("using X = int;\n");
+  expect([using.from, using.to]).toEqual([0, 14]);
+
+  const parent = document.createElement("div");
+  document.body.appendChild(parent);
+  const ed = createBlockEditor(parent, "struct A;\nint x = 1;\nint y;\n", {
+    parser: cppParser as never,
+    table: cppTable,
+  });
+  const roots = ed.roots();
+  ed.moveNodes([roots[0]], { slot: ed.slotOfNode(roots[0])!, index: 2 });
+  expect(ed.view.state.doc.toString()).toBe(
+    "\nint x = 1;\nstruct A;\nint y;\n"
+  );
+  ed.destroy();
+});

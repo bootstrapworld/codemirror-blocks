@@ -65,6 +65,9 @@ function typeFamily(type: string): string | undefined {
     return "TypeNumber";
   return undefined;
 }
+/** is a type a statement of its own (`struct A;`), and not a part of one? */
+const isStatement = (type: SyntaxNode): boolean =>
+  /^(Program|CompoundStatement)$/.test(type.parent?.name ?? "");
 const nameNodes = [
   "Identifier",
   "FieldIdentifier",
@@ -316,6 +319,8 @@ export const cppTable: BlockTable = {
     OperatorName: leaf("literal", "operator name"),
     OperatorCast: leaf("literal", "conversion operator"),
     ...rows(typeNodes, leaf("type", "type")),
+    // (`struct A;`, a declaration of its own: the parser gives the `;` to no node)
+    TypeStatement: { ...leaf("type", "type"), suffix: ";" },
     ...Object.fromEntries(
       Object.entries(typeFamilies).map(([k, family]) => [
         k,
@@ -919,7 +924,11 @@ export const cppTable: BlockTable = {
       case "PrimitiveType":
       case "SizedTypeSpecifier":
       case "ScopedTypeIdentifier":
-        return typeFamily(text.slice(n.from, n.to));
+        return isStatement(n)
+          ? "TypeStatement"
+          : typeFamily(text.slice(n.from, n.to));
+      case "TemplateType":
+        return isStatement(n) ? "TypeStatement" : undefined;
       case "TypeIdentifier": {
         const d = n.parent?.parent?.parent?.parent;
         return d?.name === "Declaration" && madeWith(d)
@@ -928,10 +937,16 @@ export const cppTable: BlockTable = {
       }
       case "ClassSpecifier":
       case "StructSpecifier":
-        return n.getChild("FieldDeclarationList") ? undefined : "TypeRef";
+        return n.getChild("FieldDeclarationList")
+          ? undefined
+          : isStatement(n)
+            ? "TypeStatement"
+            : "TypeRef";
       case "EnumSpecifier":
         return !n.getChild("EnumeratorList")
-          ? "TypeRef"
+          ? isStatement(n)
+            ? "TypeStatement"
+            : "TypeRef"
           : n.getChild("class") || n.getChild("struct")
             ? "EnumClass"
             : undefined;

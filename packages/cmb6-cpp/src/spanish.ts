@@ -58,6 +58,7 @@ export const cppEs: Locale = {
         "PlaceholderTypeSpecifier",
         "TypeDescriptor",
         "TypeRef",
+        "TypeStatement",
       ],
       L("tipo")
     ),
