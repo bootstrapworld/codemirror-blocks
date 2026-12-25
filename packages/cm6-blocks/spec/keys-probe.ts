@@ -1,7 +1,11 @@
 // What the `keys` soak op reads from an editor, shared by the jsdom runner (spec/soak-jsdom.ts) and the browser runner (e2e/soak-run.ts, through the
 // demo page's `demo.keysProbe`) so both judge a move by the same rule: the top-level blocks, the leaves, the parse damage and the move's allowed changes.
 import { walk } from "../src/model/doc";
-import { EditorInternals, structureOf } from "../src/editor/lezer-view";
+import {
+  checkerAccess,
+  EditorInternals,
+  structureOf,
+} from "../src/editor/lezer-view";
 import type { BNode } from "../src/model/types";
 export { sameAtoms } from "./keys-atoms";
 
@@ -33,7 +37,24 @@ export function keysProbe(ed: EditorInternals, structured: boolean): KeysProbe {
     structured ? host.rangeOf(view.state, n) : { from: n.from, to: n.to };
   const leaves: string[] = [];
   const comments: string[] = [];
-  const seen = new Set<string>();
+  const seen = new Set<number>();
+  // (once per place in the text: a block tree may hold one comment under more than one block)
+  const comment = (r: { from: number; to: number }): void => {
+    if (seen.has(r.from)) return;
+    seen.add(r.from);
+    comments.push(
+      // (exactly as written: the lines inside a block comment are its text, and a move leaves them alone. This was `.replace(/\s+/g, " ")` until
+      // seed 17602141 re-indented one and the check said nothing)
+      view.state.doc.sliceString(r.from, r.to).trim()
+    );
+  };
+  // (and those no list holds, which are no blocks: the one after the last name of a `const`, before its `;`. Seed 30052842)
+  const { nodes } = ed.options.table;
+  view.state.field(checkerAccess(ed).field).tree.iterate({
+    enter: (n) => {
+      if (nodes[n.name]?.kind === "comment") comment(n);
+    },
+  });
   const lineOf = (p: number): number => view.state.doc.lineAt(p).number;
   let statementsShareLine = false;
   const visit = (n: BNode): void => {
@@ -45,15 +66,7 @@ export function keysProbe(ed: EditorInternals, structured: boolean): KeysProbe {
     }
     if (n.kind !== "program" && n.kind !== "error") {
       const r = range(n);
-      // (once per place in the text: a block tree may hold one comment under more than one block)
-      if (r && n.kind === "comment" && !seen.has(`${r.from}:${r.to}`)) {
-        seen.add(`${r.from}:${r.to}`);
-        comments.push(
-          // (exactly as written: the lines inside a block comment are its text, and a move leaves them alone. This was `.replace(/\s+/g, " ")` until
-          // seed 17602141 re-indented one and the check said nothing)
-          view.state.doc.sliceString(r.from, r.to).trim()
-        );
-      }
+      if (r && n.kind === "comment") comment(r);
       if (r && n.slots.every((sl) => !sl.nodes.length))
         leaves.push(view.state.doc.sliceString(r.from, r.to));
     }

@@ -364,7 +364,11 @@ export async function runChromium(
         break;
     }
     await page.waitForTimeout(100);
-    return true;
+    // (a box whose text is refused keeps the focus, also one that was scrolled away when the block was clicked: the editor brings it back, and
+    // the keys are the box's. Seed 31001186: a copy went to the box)
+    return !(await evaluate(() =>
+      document.activeElement?.classList.contains("blocks-edit")
+    ));
   };
   const press = async (k: string) => {
     if (k === "Backspace" && (await backspaceIsBack())) return;

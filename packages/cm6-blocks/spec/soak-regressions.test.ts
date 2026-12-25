@@ -3282,3 +3282,89 @@ it(
     motion: "reduced",
   })
 );
+it(
+  "seed 30052842: the comment after the last name of a `const` is still there after a move (no fault: the soak's rule read only the comments that are blocks)",
+  replay({
+    engine: "jsdom",
+    seed: 30052842,
+    language: "javascript",
+    code: '(g) => y - g();\nconst f = "s3";\n\n(lst) => lst(acc());\nwhile (true) {\n  function fact(total, lst) {\n    h();\n  }\n}\n\nfunction h(f, n) {\n  function g(f, lst) {\n    return f.n(y(lst /* c */, true));\n  }\n  (lst) => true - null;\n}\n\n// note\nconst g = lst(y(true, 88 - h), true),\n  x = total(null, fact.n("s3", h));\n',
+    steps: [
+      {
+        op: "replaceDoc",
+        text: 'function lst(g, ...acc) {\n  var x = lst(y < 92, true);\n}\ntrue;\nx = (lst) => 6 ? total("s9", null) : {a: true, b: null};\nconst acc = y, total = "s4" /* c */, lst = [];\n',
+      },
+      {
+        op: "keys",
+        a: 0.8236710967030376,
+        mode: "structured",
+        presses: [
+          {
+            c: "out",
+            o: true,
+            p: true,
+          },
+          {
+            c: "moveDown",
+            o: true,
+            p: false,
+          },
+        ],
+      },
+    ],
+    motion: "full",
+    editor: {
+      lineNumbers: true,
+      lineWrapping: false,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+      freshParseBelow: 0,
+    },
+  })
+);
+it(
+  "seed 30089839: the bracket on a line of its own stays there when the comments before it are removed (no fault: the soak's rule took it for a new blank before the bracket)",
+  replay({
+    engine: "jsdom",
+    seed: 30089839,
+    language: "python",
+    code: "__all__ = ['build',\n           'build_py',\n           'build_ext',\n           'build_clib',\n           'build_scripts',\n           'clean',\n           'install',\n           'install_lib',\n           'install_headers',\n           'install_scripts',\n           'install_data',\n           'sdist',\n           'register',\n           'bdist',\n           'bdist_dumb',\n           'bdist_rpm',\n           'bdist_wininst',\n           'check',\n           'upload',\n           # These two are reserved for future use:\n           #'bdist_sdux',\n           #'bdist_pkgtool',\n           # Note:\n           # bdist_packager is not included because it only provides\n           # an abstract base class\n          ]\n\n",
+    steps: [
+      {
+        op: "keys",
+        a: 0.7718260211404413,
+        mode: "blocks",
+        presses: [
+          {
+            c: "siblings",
+            o: false,
+            p: true,
+          },
+          {
+            c: "select",
+            o: true,
+            p: true,
+          },
+        ],
+      },
+      {
+        op: "removeSelection",
+      },
+    ],
+    motion: "full",
+    editor: {
+      lineNumbers: false,
+      lineWrapping: false,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+    },
+  })
+);

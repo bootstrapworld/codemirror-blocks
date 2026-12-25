@@ -229,7 +229,12 @@ export function removeOracle(
     // (a JavaScript elision, `[, 2]` or `[a, , b]`, is a comma that stands for a hole: the removal of what follows it leaves it, as it must)
     if (/[[,]\s*,/.test(text) && what !== "a blank before a closing bracket")
       continue;
-    if (count(re, t) > count(re, text))
+    // (the bracket that was on a line of its own after a comment is there still when the comment went too: `['a',\n # c\n ]`. Seed 30089839)
+    const had =
+      what === "a blank before a closing bracket"
+        ? (text.match(re) ?? []).length
+        : count(re, text);
+    if (count(re, t) > had)
       throw new Error(
         `a removal left ${what}: ${JSON.stringify(t)} (was ${JSON.stringify(text)})`
       );
