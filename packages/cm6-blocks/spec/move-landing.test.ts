@@ -47,3 +47,14 @@ test("the language put a `;` before the block", () => {
   );
   expect(focused(ed)).toBe("SELECT a FROM t;");
 });
+
+test("a line that is indented less than the block stays as it is, move after move (soak seed 30115018)", () => {
+  const block = "  f(\n    /* one\ntwo\n   three */\n    1\n  );";
+  const ed = make("javascript", `{\n${block}\n  g();\n  h();\n}\n`);
+  const list = () => ed.roots()[0].slots[0];
+  for (const index of [2, 3]) {
+    const slot = list();
+    ed.moveNodes([slot.nodes[index - 2]], { slot, index });
+  }
+  expect(ed.view.state.doc.toString()).toBe(`{\n  g();\n  h();\n${block}\n}\n`);
+});

@@ -145,9 +145,14 @@ export function createMovePlanner(host: MoveHost) {
     // (a comment is moved as it is written: the lines inside a block comment are its text, and are not dedented or indented again. Seed 17602141)
     const isComment = node.kind === "comment";
     const literal = isComment ? new Set<number>() : edits.literalLines(text);
-    const own = isComment
-      ? text
-      : edits.dedent(text, indentAt(node.from), literal);
+    const indent = indentAt(node.from);
+    // (nor is a line that is indented less than the block: there is nothing to take off it, and with the new indentation put on, each move would
+    // push it further in. Seed 30115018, in a comment inside the block)
+    if (indent)
+      text.split("\n").forEach((line, i) => {
+        if (i > 0 && line.trim() && !line.startsWith(indent)) literal.add(i);
+      });
+    const own = isComment ? text : edits.dedent(text, indent, literal);
     return { node, text: own.replace(/\s+$/, ""), isComment, literal };
   }
 

@@ -3325,6 +3325,77 @@ it(
   })
 );
 it(
+  "seed 30115018: a move leaves a line that is indented less than its block as it is, in a comment inside the block",
+  replay({
+    engine: "jsdom",
+    seed: 30115018,
+    language: "xml",
+    code: '<a:b n=\'3\'>\n  <x xml:lang="en" id="a">\n    <!-- a b -->\n  </x>\n  <x class="x y"/>\n</a:b>\n<a:b/>\n<a:b><x>x</x> a b c</a:b>\n',
+    steps: [
+      {
+        op: "structuredType",
+        a: 0.5910403430461884,
+        len: 0,
+        how: "cut",
+        w: "(",
+      },
+      {
+        op: "structuredEdit",
+        a: 0.12010888755321503,
+        b: 0.23214009799994528,
+        n: 3,
+        what: "cut",
+      },
+      {
+        op: "structuredType",
+        a: 0.5420048928353935,
+        len: 8,
+        how: "paste",
+        w: "(",
+      },
+      {
+        op: "brokenText",
+        a: 0.41932458453811705,
+        w: "<x",
+        nl: true,
+        back: true,
+      },
+      {
+        op: "structuredEdit",
+        a: 0.3366753803566098,
+        b: 0.5146440125536174,
+        n: 2,
+        what: "delete",
+      },
+      {
+        op: "keys",
+        a: 0.19411976332776248,
+        mode: "structured",
+        presses: [
+          {
+            c: "moveDown",
+            o: false,
+            p: true,
+          },
+        ],
+      },
+    ],
+    motion: "reduced",
+    editor: {
+      lineNumbers: false,
+      lineWrapping: false,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+      folding: true,
+      locks: 174859100,
+    },
+  })
+);
+it(
   "seed 30052842: the comment after the last name of a `const` is still there after a move (no fault: the soak's rule read only the comments that are blocks)",
   replay({
     engine: "jsdom",
