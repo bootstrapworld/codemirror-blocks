@@ -420,6 +420,15 @@
   z-index: 999;
   pointer-events: none;
 }
+/* (a block with several comments: one under the other, with a line between them) */
+.blocks-comment-part {
+  display: block;
+}
+.blocks-comment-part + .blocks-comment-part {
+  margin-top: 3px;
+  padding-top: 3px;
+  border-top: 1px solid #888;
+}
 .blocks-has-comment:focus:not(.blocks-collapsed) > .blocks-comment {
   display: block;
 }

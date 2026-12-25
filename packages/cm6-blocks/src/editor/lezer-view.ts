@@ -69,9 +69,9 @@ import {
   localized,
   keyOfNode,
 } from "../language/lezer";
+import { withWords } from "../language/comment-text";
 import {
   blockCommentOf,
-  blockSigns,
   fillTemplate,
   removeChanges,
   joinItems,
@@ -186,7 +186,7 @@ export function createBlockEditor(
   const table: BlockTable = { ...tableIn(localeCode) };
   const msg: Messages = { ...messagesOf(table.messages) };
   const language = lezerLanguage(parser, table);
-  const renderer = new Renderer(language);
+  const renderer = new Renderer(language, msg);
   renderer.slotOf = (n) => slotOfN(n);
   const heights = createHeights({
     gone: () => gone,
@@ -1332,6 +1332,7 @@ export function createBlockEditor(
       return "selected";
     },
     commentOf: (n) => commentOf(n),
+    commentsOf: (n) => commentsOf(n),
     isAttachedComment: (n) => isAttached(n),
     remeasureHeights: () => heights.remeasure(),
     reseedHeights: () => {
@@ -1358,22 +1359,26 @@ export function createBlockEditor(
         c = parentOfN(c)!;
       }
     },
-    setComment(node, words) {
+    setComment(node, words, which = 0) {
       live(node);
       if (table.noComments) return ed.say(ed.msg.noComments);
       // (a comment block is its own comment: the shortcut edits it, and emptying the box removes it)
       const host = node.kind === "comment" ? node : ed.commentHost(node);
-      const c = node.kind === "comment" ? node : commentOf(host);
+      const own = node.kind === "comment" ? [node] : commentsOf(host);
+      const c = own[which] as BNode | undefined;
+      if (!c && own.length)
+        throw new Error(`the block has no comment ${which}: ${own.length}`);
       const t = words.replace(/\s+/g, " ").trim();
       // (a language with block comments only writes them around the words)
       const around = table.lineComment ? undefined : table.syntax?.blockComment;
       const prefix = table.lineComment ?? around?.[0] ?? "#";
-      const isComment = (source: string): boolean => {
+      /** is `source` one comment and nothing else, also with `then` right after it? */
+      const isComment = (source: string, then = ""): boolean => {
         let whole = false;
         let error = false;
-        parser.parse(source).iterate({
+        parser.parse(source + then).iterate({
           enter(n) {
-            error ||= n.type.isError;
+            error ||= n.type.isError && !then;
             whole ||=
               table.nodes[n.name]?.kind === "comment" &&
               n.from === 0 &&
@@ -1382,10 +1387,6 @@ export function createBlockEditor(
         });
         return whole && !error;
       };
-      const inside = (signs: [string, string]): string =>
-        blockCommentOf(table.syntax, signs, t, isComment);
-      const written = (): string =>
-        around ? inside(around) : `${prefix} ${t}`;
       if (c) {
         if (!t) {
           if (slotOfN(c)) ed.removeNode(c);
@@ -1393,17 +1394,21 @@ export function createBlockEditor(
           return;
         }
         const raw = curText().slice(c.from, c.to);
-        // (asked first: Lua's `--[[` and Pyret's `#|` start with the sign of a line comment, which would take the rest of the line)
-        const signs = blockSigns(table.syntax, raw);
-        const next = signs
-          ? inside(signs)
-          : !around && raw.startsWith(prefix)
-            ? written()
-            : inside([raw.slice(0, 2), raw.slice(-2)]);
+        // (what is glued to the comment is not to become a part of it: `#;(g 2)3` with the word `x`)
+        const glued = /^\S?/.exec(curText().charAt(c.to))![0];
+        const next = withWords(
+          table,
+          raw,
+          words,
+          (s) => isComment(s) && (!glued || isComment(s, glued))
+        );
         if (next !== raw) dispatch({ from: c.from, to: c.to, insert: next });
         return;
       }
       if (!t) return;
+      const written = around
+        ? blockCommentOf(table.syntax, around, t, isComment)
+        : `${prefix} ${t}`;
       const lineStart = curText().lastIndexOf("\n", host.from - 1) + 1;
       const indent = (
         curText()
@@ -1413,7 +1418,7 @@ export function createBlockEditor(
       dispatch({
         from: host.from,
         to: host.from,
-        insert: `${written()}\n${indent}`,
+        insert: `${written}\n${indent}`,
       });
     },
     collapse(node, on) {
@@ -2165,6 +2170,7 @@ function acceptIds(
     "slotOfNode",
     "isBlank",
     "commentOf",
+    "commentsOf",
     "replaceText",
     "setComment",
     "copyText",

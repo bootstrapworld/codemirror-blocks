@@ -221,7 +221,7 @@ export function checkBlockEditor(ed: EditorInternals): string[] {
         `root ${r.id} is in the viewport and its element is not in the document`
       );
     if (!freshR) {
-      freshR = new Renderer(ed.language);
+      freshR = new Renderer(ed.language, ed.msg);
       freshR.slotOf = ed.renderer.slotOf;
       freshR.attached = ed.renderer.attached;
       freshR.isAttached = ed.renderer.isAttached;

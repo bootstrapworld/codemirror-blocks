@@ -10,8 +10,13 @@ export const spanishMessages: Partial<Messages> = {
   editing: (what) =>
     `editando ${what}.  Use Enter para guardar, y Alt-Q para cancelar`,
   noComments: "este lenguaje no tiene comentarios",
-  editingComment: (words) =>
-    `editando el comentario: ${words}.  Use Enter para guardar, y Alt-Q para cancelar`,
+  editingComment: (words, at) =>
+    at
+      ? `editando el comentario ${at.n} de ${at.count}: ${words}.  Use Enter para guardar, Alt-Q para cancelar, y Shift-Ctrl-] para ir al siguiente comentario`
+      : `editando el comentario: ${words}.  Use Enter para guardar, y Alt-Q para cancelar`,
+  withComment: (what, words) => `${what}, con el comentario: ${words}`,
+  withComments: (what, words) =>
+    `${what}, con ${words.length} comentarios: ${words.join("; ")}`,
   inserted: (what) => `se insertó ${what}`,
   changed: (what) => `se cambió a ${what}`,
   deleted: (what) => `se borró ${what}`,
@@ -140,7 +145,8 @@ export const spanishMessages: Partial<Messages> = {
     "The issue page is open: read it and submit it there":
       "La página de la incidencia está abierta: léala y envíela allí",
     "Clear the selection": "Quitar la selección",
-    "Edit the comment of the block": "Editar el comentario del bloque",
+    "Edit the comment of the block (again: its next comment)":
+      "Editar el comentario del bloque (otra vez: el siguiente)",
     "Show this list of keys": "Mostrar esta lista de teclas",
     "Move the focus to the toolbar (Tab there comes back)":
       "Llevar el foco a la barra de herramientas (Tab allí regresa)",

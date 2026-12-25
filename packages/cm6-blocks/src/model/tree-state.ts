@@ -113,7 +113,7 @@ export function createTreeState(host: TreeHost) {
     return n.slots.some((s) => s.name !== shown && s.nodes.length > 0);
   };
   renderer.foldable = foldable;
-  renderer.attached = commentOf;
+  renderer.attached = commentsOf;
   renderer.isAttached = isAttached;
   renderer.mayHaveStrays = hasStrays;
   const stats: LezerStats = {

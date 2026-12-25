@@ -217,16 +217,18 @@ export function blockSigns(
 /**
  * The block comment `signs` with other words in it. They may not close it early: its level is raised, or, in a language without levels, the
  * signs in the words are left out. `isComment`: is a text one comment and nothing else (where comments nest, an opening sign counts too)?
+ * `around`: what is between the signs and the words.
  */
 export function blockCommentOf(
   syntax: Syntax | undefined,
   signs: [string, string],
   words: string,
-  isComment: (source: string) => boolean
+  isComment: (source: string) => boolean,
+  [before, after]: [string, string] = [" ", " "]
 ): string {
   const { blockComment, commentLevel } = syntax ?? {};
   const write = ([open, close]: [string, string], w: string): string =>
-    `${open} ${w} ${close}`;
+    open + before + w + after + close;
   let [open, close] = signs;
   if (blockComment && commentLevel) {
     while (words.includes(close))

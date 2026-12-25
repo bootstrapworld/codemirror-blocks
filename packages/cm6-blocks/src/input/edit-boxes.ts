@@ -2,8 +2,9 @@ import { EditorView } from "@codemirror/view";
 import type { Held, EditorInternals } from "../editor/internals";
 import { LOCKED } from "../editor/atomic-lock";
 import { focusedElement, hidesField, innermostFocused } from "../draw/focus";
-import { plainComment } from "../draw/render";
+import { wordsOf } from "../language/comment-text";
 import { phrase } from "../feedback/messages";
+import { commandOf } from "./keys";
 import type { BNode, Slot } from "../model/types";
 
 /** an edit box's element */
@@ -35,6 +36,8 @@ export function createEditBoxes(host: EditBoxHost) {
     target: Held | null;
     /** Enter on an empty box commits (the comment box: emptying it removes the comment, a feature of this editor) */
     emptyEnterCommits?: boolean;
+    /** the comment key in the box writes the text and closes it, then calls this (the box of a block's next comment) */
+    next?: () => void;
   };
   const insertingLabel = (): string =>
     phrase(ed.msg, "inserting.  Use Enter to save, and Alt-Q to cancel");
@@ -201,6 +204,13 @@ export function createEditBoxes(host: EditBoxHost) {
       } else if (e.key === "Escape" || (e.altKey && e.code === "KeyQ")) {
         e.preventDefault();
         ed.act(log.action + "Cancel", target(), {}, finish);
+      } else if (log.next && commandOf(e, false) === "editComment") {
+        e.preventDefault();
+        const t = input.value;
+        finish();
+        if (dead()) return;
+        ed.act(log.action, target(), { how: "next", text: t }, () => commit(t));
+        log.next();
       }
     }) as EventListener);
     /**
@@ -396,30 +406,47 @@ export function createEditBoxes(host: EditBoxHost) {
     );
   }
 
-  /** Shift-Ctrl-]: a box for the comment of a block (the old editor's "Edit Comment") */
-  function editComment(node: BNode): void {
+  /**
+   * Shift-Ctrl-]: a box for the comment of a block (the old editor's "Edit Comment"). A block can have several (one above it, one after it on
+   * its line): the box is for the one at `which`, and the same key in it saves it and goes on to the next, after the last one to the first
+   */
+  function editComment(node: BNode, which = 0): void {
     if (refusedStays()) return;
     if (ed.language.table.noComments) return ed.say(ed.msg.noComments);
     // (a comment block is its own comment: the same box, on the words, and emptying it removes the block)
     const commented = node.kind === "comment" ? node : ed.commentHost(node);
     if (renderer.isCollapsed(commented)) ed.collapse(commented, false);
-    const c = node.kind === "comment" ? node : ed.commentOf(commented);
+    const own = node.kind === "comment" ? [node] : ed.commentsOf(commented);
+    const c = own[which] as BNode | undefined;
+    const at = own.length > 1 ? { n: which + 1, count: own.length } : undefined;
     const raw = c ? view.state.doc.sliceString(c.from, c.to) : "";
-    const words = c ? plainComment(raw) : "";
+    const words = c ? wordsOf(ed.language.table, raw) : "";
     ed.say(
       c
-        ? ed.msg.editingComment(words)
+        ? ed.msg.editingComment(words, at)
         : "adding a comment.  Use Enter to save, and Alt-Q to cancel"
     );
     const h = ed.hold(commented);
+    /** the box is closed and its text written: on to the next comment (an emptied one is gone, and the next has its place) */
+    const next = (): void => {
+      const n = ed.held(h);
+      const left = n ? ed.commentsOf(n).length : 0;
+      if (n && left)
+        editComment(n, (left < own.length ? which : which + 1) % left);
+    };
     box(
-      { action: "comment", target: h, emptyEnterCommits: true },
+      {
+        action: "comment",
+        target: h,
+        emptyEnterCommits: true,
+        ...(at ? { next } : {}),
+      },
       words,
       (input) => {
         input.setAttribute(
           "aria-label",
           c
-            ? ed.msg.editingComment(words)
+            ? ed.msg.editingComment(words, at)
             : phrase(
                 ed.msg,
                 "adding a comment.  Use Enter to save, and Alt-Q to cancel"
@@ -433,11 +460,14 @@ export function createEditBoxes(host: EditBoxHost) {
       (t) => {
         try {
           const n = ed.held(h);
-          if (n) ed.setComment(n, t);
+          if (n) ed.setComment(n, t, which);
         } catch (err) {
           ed.lastError = (err as Error).message;
         }
-      }
+      },
+      true,
+      // (an input would drop the line breaks, and leaving the box would write that)
+      words.includes("\n")
     );
   }
 

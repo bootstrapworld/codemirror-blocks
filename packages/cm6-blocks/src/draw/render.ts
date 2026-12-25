@@ -11,6 +11,9 @@ import {
   selectionField,
   setSelection,
 } from "../editor/id-state";
+import { englishMessages, type Messages } from "../feedback/messages";
+import { wordsOf } from "../language/comment-text";
+import type { BlockTable } from "../language/lezer";
 import type { BNode, Language, Slot, TreeChange } from "../model/types";
 import { focusedElement } from "./focus";
 
@@ -33,17 +36,6 @@ export interface RenderStats {
   created: number;
   removed: number;
   attrWrites: number;
-}
-
-/** the words of a comment, without its signs (the line comment sign, or the block comment brackets) */
-export function plainComment(raw: string): string {
-  return raw
-    .trim()
-    .replace(/^--\[(=*)\[([^]*)\]\1\]$/, "$2") // (Lua)
-    .replace(/^(#\||\/\*|<!--)/, "")
-    .replace(/(\|#|\*\/|-->)$/, "")
-    .replace(/^\s*(;+|\/\/+|#+|--+)/, "")
-    .trim();
 }
 
 const FLAGS = [
@@ -77,8 +69,8 @@ function drawnIn(slot: Slot): BNode[] {
 }
 
 export class Renderer {
-  /** the comment that goes with a block (the editor says which: see `commentOf` in comments.ts) */
-  attached: (node: BNode) => BNode | null = () => null;
+  /** the comments that go with a block, in the order of the text (the editor says which: see `commentsOf` in comments.ts) */
+  attached: (node: BNode) => readonly BNode[] = () => [];
   /** has the block something that collapsing it would hide? (the editor says) */
   foldable: (node: BNode) => boolean = (n) =>
     n.slots.length > 0 || n.kind === "comment";
@@ -173,11 +165,19 @@ export class Renderer {
     return out;
   }
 
-  /** the spoken label of a block: what the language says, and "with comment: ..." when a comment goes with it */
+  /** the words of a comment, without its signs */
+  private wordsOf(comment: BNode): string {
+    return wordsOf(this.language.table ?? {}, comment.value ?? "");
+  }
+
+  /** the spoken label of a block: what the language says, and "with comment: ..." when a comment goes with it (all of them, when several do) */
   labelOf(node: BNode): string {
-    const c = this.attached(node);
+    const words = this.attached(node).map((c) => this.wordsOf(c));
     const base = this.language.describe(node);
-    return c ? `${base}, with comment: ${plainComment(c.value ?? "")}` : base;
+    if (!words.length) return base;
+    return words.length === 1
+      ? this.msg.withComment(base, words[0])
+      : this.msg.withComments(base, words);
   }
 
   /** the spoken label of every drawn block, again (the language's words changed) */
@@ -257,12 +257,12 @@ export class Renderer {
   }
 
   private paintComment(el: HTMLElement, node: BNode): void {
-    const c = this.attached(node);
-    if (c) this.marked.add(node.id);
+    const words = this.attached(node).map((c) => this.wordsOf(c));
+    if (words.length) this.marked.add(node.id);
     else this.marked.delete(node.id);
-    flagClass(el, "blocks-has-comment", !!c);
-    if (c) {
-      const t = plainComment(c.value ?? "");
+    flagClass(el, "blocks-has-comment", words.length > 0);
+    if (words.length) {
+      const t = words.join("\n");
       this.setAttr(el, "data-comment", t);
       this.setAttr(el, "title", t);
       // (the popup: shown while the block has focus, hidden from a screen reader, which has the words in the block's label)
@@ -274,7 +274,20 @@ export class Renderer {
         pop.setAttribute("aria-hidden", "true");
         el.prepend(pop);
       }
-      if (pop.textContent !== t) pop.textContent = t;
+      // (several comments: each in a part of its own, with a line between them)
+      if (words.length === 1) {
+        if (pop.childElementCount || pop.textContent !== t) pop.textContent = t;
+      } else if (
+        pop.childElementCount !== words.length ||
+        words.some((w, i) => pop.children[i].textContent !== w)
+      )
+        pop.replaceChildren(
+          ...words.map((w) => {
+            const part = this.create("span", "blocks-comment-part");
+            part.textContent = w;
+            return part;
+          })
+        );
     } else if (el.hasAttribute("data-comment")) {
       el.removeAttribute("data-comment");
       el.removeAttribute("title");
@@ -294,7 +307,11 @@ export class Renderer {
   /** the blocks that are collapsed (only their head is drawn) */
   private folded = new Set<number>();
 
-  constructor(private language: Language) {}
+  constructor(
+    private language: Language & { table?: BlockTable },
+    /** the editor's words: the same object while the locale changes */
+    private msg: Messages = englishMessages
+  ) {}
 
   element(node: BNode): HTMLElement {
     if (node.kind === "program")

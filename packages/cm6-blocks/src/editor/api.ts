@@ -126,8 +126,13 @@ export interface BlockEditor extends ViewSurface {
   clearSelection(): void;
   /** the comment block that goes with a block (directly above it, or after it on its line), if any */
   commentOf(node: NodeRef): BNode | null;
-  /** set the words of the comment of a block: writes a line comment above it if there is none; empty text removes the comment */
-  setComment(node: NodeRef, words: string): void;
+  /** all the comments that go with a block, in the order of the text (one above it, and one after it on its line): `commentOf` is the first */
+  commentsOf(node: NodeRef): BNode[];
+  /**
+   * set the words of the comment of a block: writes a line comment above it if there is none; empty text removes the comment. `which` is
+   * the comment's place in `commentsOf(node)`, for a block with several (default: the first)
+   */
+  setComment(node: NodeRef, words: string, which?: number): void;
   /** collapse (only the head and an ellipsis are drawn; the inside is not reachable) or expand a compound block; the text is untouched */
   collapse(node: NodeRef, on: boolean): void;
   /** collapse / expand every block */

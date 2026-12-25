@@ -17,7 +17,12 @@ export interface Messages {
   and: string;
   /** "editing x.  Use Enter to save, and Alt-Q to cancel" */
   editing(what: string): string;
-  editingComment(words: string): string;
+  /** the comment box: `at` says which comment of the block it is, when there are several ("editing comment 1 of 2: words. ...") */
+  editingComment(words: string, at?: { n: number; count: number }): string;
+  /** the label of a block that has a comment: "x, with comment: words" */
+  withComment(what: string, words: string): string;
+  /** the label of a block that has several: "x, with 2 comments: words; more words" */
+  withComments(what: string, words: readonly string[]): string;
   noComments: string;
   /** "inserted x" / "changed x" / "deleted x": the words of one edit (a few of them are said together, joined with `and`) */
   inserted(what: string): string;
@@ -57,8 +62,13 @@ export const englishMessages: Messages = {
   and: " and ",
   editing: (what) => `editing ${what}.  Use Enter to save, and Alt-Q to cancel`,
   noComments: "this language has no comments",
-  editingComment: (words) =>
-    `editing comment: ${words}.  Use Enter to save, and Alt-Q to cancel`,
+  editingComment: (words, at) =>
+    at
+      ? `editing comment ${at.n} of ${at.count}: ${words}.  Use Enter to save, Alt-Q to cancel, and Shift-Ctrl-] to go to the next comment`
+      : `editing comment: ${words}.  Use Enter to save, and Alt-Q to cancel`,
+  withComment: (what, words) => `${what}, with comment: ${words}`,
+  withComments: (what, words) =>
+    `${what}, with ${words.length} comments: ${words.join("; ")}`,
   inserted: (what) => `inserted ${what}`,
   changed: (what) => `changed ${what}`,
   deleted: (what) => `deleted ${what}`,

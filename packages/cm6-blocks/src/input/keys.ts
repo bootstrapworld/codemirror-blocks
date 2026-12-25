@@ -92,7 +92,7 @@ const BLOCK_KEYS: KeySpec[] = [
   },
   {
     command: "editComment",
-    description: "Edit the comment of the block",
+    description: "Edit the comment of the block (again: its next comment)",
     keys: ["Shift-Ctrl-]"],
     test: (e) =>
       e.ctrlKey &&

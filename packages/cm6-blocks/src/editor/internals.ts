@@ -188,6 +188,7 @@ export interface EditorInternals extends BlockEditor {
   toggleSelect(node: BNode): "selected" | "unselected" | "refused";
 
   commentOf(node: BNode): BNode | null;
+  commentsOf(node: BNode): BNode[];
   /** is `node` a comment that goes with a block? (Such a comment is not drawn as a block: it is the popup of its block.) */
   isAttachedComment(node: BNode): boolean;
   /** a block's height changed without a document change (an edit box opened or closed): tell CodeMirror to read the line heights again (the gutter's) */
@@ -197,7 +198,7 @@ export interface EditorInternals extends BlockEditor {
   /** the block a comment written for `node` goes with: the outermost block that starts where `node` does and is first on its line */
   commentHost(node: BNode): BNode;
 
-  setComment(node: BNode, words: string): void;
+  setComment(node: BNode, words: string, which?: number): void;
 
   collapse(node: BNode, on: boolean): void;
 

@@ -97,7 +97,7 @@ the editor's own and may change.
 
 | for                 | members                                                                                                        |
 | ------------------- | -------------------------------------------------------------------------------------------------------------- |
-| the tree            | `roots()`, `parentOfNode`, `slotOfNode`, `latest`, `isBlank`, `commentOf`, `errorCount`                        |
+| the tree            | `roots()`, `parentOfNode`, `slotOfNode`, `latest`, `isBlank`, `commentOf`, `commentsOf`, `errorCount`          |
 | editing             | `insertText`, `replaceText`, `removeNodes`, `moveNodes`, `pasteText`, `copyText`, `setComment`, `edit`         |
 | a toolbar           | `templates()`, `insertTemplate`, `beginTemplateDrag`                                                           |
 | selection and focus | `selection()`, `selectedBlocks()`, `toggleSelect`, `clearSelection`, `focusNode`, `focusedNode`, `focusEditor` |
