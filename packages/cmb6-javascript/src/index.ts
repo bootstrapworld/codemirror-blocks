@@ -1,5 +1,4 @@
 // JavaScript blocks from @lezer/javascript. Raw trees: spec/lezer.test.ts "raw trees".
-import { parser } from "@lezer/javascript";
 import type { SyntaxNode } from "@lezer/common";
 import javascriptCss from "./javascript.css";
 import {
@@ -17,6 +16,7 @@ import {
 } from "@bootstrapworld/cm6-blocks";
 import { asiChanges } from "./asi";
 import { emptyChange, startsWithComma } from "./imports";
+import { parser } from "./parser";
 const stmts = (kind: string, label: string): BlockRow => ({
   kind,
   label,
