@@ -915,13 +915,15 @@ export function removeChanges(
   ];
 }
 
+/** the brackets that close, in the order of `([{` */
 const CLOSING = ")]}";
 
 /**
  * Where the closing bracket of the empty list `slot` is, or -1: the list has no brackets, and nothing says where its first block goes.
  * A slot that takes the items of a node (`ParamList`, `ArgList`, a CSS `Block`) has the brackets of that node, which the tree holds even
  * when there is nothing in it; one that takes whatever the block has (`[]`, `{}`, `(f)`) has those of the block itself, unless they are
- * another slot's (the `}` of `function f() { g(); }` is its body's).
+ * another slot's (the `}` of `function f() { g(); }` is its body's). A block that is a pair of brackets with nothing in it (the body of an
+ * `enum`) has no such node: the brackets are its own.
  */
 function closingBracket(
   text: string,
@@ -954,8 +956,12 @@ function closingBracket(
     });
     return at;
   };
-  if (own.some((s) => s.take !== "*")) return bracketOf(own);
   const last = to - 1;
+  if (own.some((s) => s.take !== "*")) {
+    const at = bracketOf(own);
+    const pair = CLOSING["([{".indexOf(text[from])];
+    return at < 0 && !taken.length && pair && text[last] === pair ? last : at;
+  }
   return CLOSING.includes(text[last]) &&
     !taken.some((b) => b.from <= last && b.to >= to) &&
     bracketOf(other) !== last
@@ -1050,6 +1056,9 @@ export function insertEmptyChange(
   )!;
   if (last && onlyComments(table, last) && text.slice(end, at).includes("\n"))
     return { from: end, to: end, insert: "\n" + indent + snippet };
+  // (`{ }`: a space on either side)
+  if (/^[([{] $/.test(text.slice(at - 2, at)))
+    return { from: at, to: at, insert: snippet + " " };
   const pad = /[\s([{]/.test(text[at - 1]) ? "" : " ";
   return { from: at, to: at, insert: pad + snippet };
 }

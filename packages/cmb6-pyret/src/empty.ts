@@ -1,5 +1,6 @@
 // Where Pyret puts what goes into a list with nothing in it, when that is a part with a word of its own: `doc:` before the body of a
-// function, `where:` before its `end`, `sharing:` before the `where:` or the `end` of a data definition.
+// function, `where:` before its `end`, `sharing:` before the `where:` or the `end` of a data definition. And the first binding of a `for`:
+// nothing in the tree says where its `()` is.
 import type { BlockTable, TextChange } from "@bootstrapworld/cm6-blocks";
 
 type ReadonlySlot = Parameters<NonNullable<BlockTable["emptyChange"]>>[0];
@@ -28,6 +29,10 @@ function before(
   return at(end, `${space}${has ? "" : `${word} `}${snippet} `);
 }
 
+/** `()` with nothing but comments in it (each can be read in one way only: no pattern that takes forever) */
+const EMPTY_PARENS =
+  /^\s*\((?:[^()#]|#\|(?:[^|]|\|(?!#))*\|#|#(?!\|)[^\n]*\n)*\)/;
+
 export function emptyChange(
   slot: ReadonlySlot,
   text: string,
@@ -42,6 +47,13 @@ export function emptyChange(
       return before(text, close, "where:", snippet);
     case "sharing":
       return before(text, first("where")?.from ?? close, "sharing:", snippet);
+    case "binds": {
+      const start = first("iterator")?.to ?? to;
+      const parens = EMPTY_PARENS.exec(text.slice(start, to));
+      if (!parens) return undefined;
+      const end = start + parens[0].length - 1;
+      return at(end, (/[\s(]/.test(text[end - 1]) ? "" : " ") + snippet);
+    }
     case "doc": {
       const body = first("body");
       if (!body) return undefined;
