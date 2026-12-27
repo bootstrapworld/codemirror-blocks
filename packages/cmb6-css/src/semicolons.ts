@@ -206,7 +206,11 @@ function startsStatement(
   q: number
 ): boolean {
   const rest = masked.slice(q);
-  return /^(@|[^{};]*\{)/.test(rest) || rules.declaration.test(rest);
+  // (`(1px) {`, `{` and `using ($x) {` go on with Sass's `@include a`)
+  return (
+    /^(@|(?!using\s*\()[^{};()][^{};]*\{)/.test(rest) ||
+    rules.declaration.test(rest)
+  );
 }
 
 function depth(masked: string, at: number): number {
