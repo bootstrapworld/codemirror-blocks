@@ -5,6 +5,7 @@
 import type { Parser, Tree } from "@lezer/common";
 import { contentHash } from "../model/hash";
 import { isDamage } from "../language/lezer";
+import { withoutSkippedRules } from "../language/skipped-rules";
 import {
   checkerAccess,
   isDrawnRoot,
@@ -113,7 +114,9 @@ export function checkBlockEditor(ed: EditorInternals): string[] {
       return void out.push(`${live.length} roots, expected ${ref.length}`);
     live.forEach((r, i) => compare(r, ref[i], `roots[${i}]`));
   };
-  const freshTree = (ed.options.parser as Parser).parse(text);
+  const freshTree = withoutSkippedRules(ed.options.parser as Parser).parse(
+    text
+  );
   const fresh = ed.language.parse(text);
   const diff: string[] = [];
   compareLists(roots, fresh, diff);

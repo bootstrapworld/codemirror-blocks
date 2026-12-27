@@ -10,6 +10,7 @@
  */
 import type { Messages } from "../feedback/messages";
 import { describeNode } from "./describe";
+import { withoutSkippedRules } from "./skipped-rules";
 import type { Parser, SyntaxNode, SyntaxNodeRef, Tree } from "@lezer/common";
 import type { Extension } from "@codemirror/state";
 import { BlockNode, makeNode } from "../model/node";
@@ -650,10 +651,8 @@ export function cloneTree(
 /** the slots of a leaf (shared: a leaf has none, and nothing adds one) */
 const NO_SLOTS: Slot[] = Object.freeze([]) as unknown as Slot[];
 
-export function lezerLanguage(
-  parser: Parser,
-  table: BlockTable
-): LezerLanguage {
+export function lezerLanguage(given: Parser, table: BlockTable): LezerLanguage {
+  const parser = withoutSkippedRules(given);
   let innerKeep: ((c: InnerCand) => BNode | null) | null = null;
   /** the level of the block being built (a top-level block is 1); only kept while an `inner` keeper is given */
   let level = 0;

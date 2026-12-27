@@ -70,6 +70,7 @@ import {
   keyOfNode,
 } from "../language/lezer";
 import { withWords } from "../language/comment-text";
+import { withoutSkippedRules } from "../language/skipped-rules";
 import {
   blockCommentOf,
   fillTemplate,
@@ -161,7 +162,7 @@ export function createBlockEditor(
     (inParts ? (parentOrConfig as HTMLElement | ShadowRoot) : options.parent) ??
     document.createElement("div");
   const initialText = inParts ? givenText : String(options.doc ?? "");
-  const { parser } = options;
+  const parser = withoutSkippedRules(options.parser);
   const baseTable = options.table;
   const localeList = localesOf(baseTable, options.editorLocales);
   let localeCode = localeList.some((l) => l.code === options.locale)
