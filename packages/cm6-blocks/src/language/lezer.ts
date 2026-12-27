@@ -1097,13 +1097,25 @@ export function lezerLanguage(
       ? groupsOf(g, n, blocks)
       : { rest: blocks, groups: [] };
     fill(b, row, rest, n, text, offset);
+    const grouped: BNode[] = [];
     if (g) {
       const slot = b.slots.find((q) => q.name === g.slot) as Slot;
       for (const group of groups)
-        slot.nodes.push(adopt(b, slot, groupBlock(g, group, n, text, offset)));
+        grouped.push(adopt(b, slot, groupBlock(g, group, n, text, offset)));
+      slot.nodes.push(...grouped);
     }
-    for (const cd of parts)
-      if (isComment(cd)) fileComment(b, row, cd, text, offset);
+    for (const cd of parts) {
+      if (!isComment(cd)) continue;
+      // (a comment inside a group is the group's: beside it in the list, its text would be in two blocks, and a move of the group wrote it
+      // twice, and a removal left the commas. Soak seed 474101: `w, x /* c */ y, z` in CSS)
+      const { from, to } = cd.node;
+      const around = grouped.find(
+        (k) => k.from <= from + offset && k.to >= to + offset
+      );
+      if (around)
+        fileComment(around, table.nodes[around.rowKey ?? ""], cd, text, offset);
+      else fileComment(b, row, cd, text, offset);
+    }
     blanks(b, row);
     return b;
   }

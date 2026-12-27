@@ -156,6 +156,12 @@ export function checkBlockEditor(ed: EditorInternals): string[] {
         say(mine.length ? `(not what its own tree gives) ${d}` : d);
   }
 
+  let damaged = false;
+  state.field(inner.field).tree.iterate({
+    enter: (n) => {
+      if (isDamage(ed.language.table, n, text)) damaged = true;
+    },
+  });
   const seen = new Set<BNode>();
   const links = (n: BNode, path: string): void => {
     if (seen.has(n)) return say(`${path}: in the tree twice`);
@@ -175,6 +181,12 @@ export function checkBlockEditor(ed: EditorInternals): string[] {
           (top && ed.parentOfNode(c) !== n)
         )
           say(`${path}.${slot.name}[${i}]: parent/slot link wrong`);
+        // (what is put back together from a text with an error can be out of order)
+        const before = slot.nodes[i - 1] as BNode | undefined;
+        if (!damaged && before && c.from < before.to)
+          say(
+            `${path}.${slot.name}[${i}] [${c.from},${c.to}) begins inside the block before it [${before.from},${before.to})`
+          );
         links(c, `${path}.${slot.name}[${i}]`);
       });
     }

@@ -3481,3 +3481,314 @@ it(
     },
   })
 );
+it(
+  "seed 474101: a comment inside a part of a CSS list is in that part's block: removing the part takes its comma",
+  replay({
+    engine: "jsdom",
+    seed: 474101,
+    language: "css",
+    code: 'a { font-family: translate(var(--gap) 82%) }\nnav, #box:hover {\n  display: translate(calc(91px + var(--gap)));\n}\nmain { font-family: rgb(21, 171, 0) }\n/* a b c */\nnav {\n  /* note */\n  font-family: rgb(69, 183, 0), auto;\n  display: calc("s6" + translate(red)) !important;\n  margin: rgb(127, 245, 0) red var(--gap);\n  color: 7;\n}\n',
+    steps: [
+      {
+        op: "multiSelect",
+        a: 0.9385007347445935,
+        n: 5,
+        then: "cutPaste",
+        b: 0.44296542345546186,
+      },
+      {
+        op: "pasteMulti",
+        a: 0.8743528560735285,
+        text: "#fff\n#fff\n#fff\na { color: red }",
+        accept: false,
+      },
+      {
+        op: "pasteMulti",
+        a: 0.1101644926238805,
+        text: "a { color: red }\n#fff",
+        accept: true,
+      },
+      {
+        op: "structuredType",
+        a: 0.06637134309858084,
+        len: 1,
+        how: "cut",
+        w: ";",
+      },
+      {
+        op: "toggleMode",
+        a: 0.7367146420292556,
+      },
+      {
+        op: "keys",
+        a: 0.5290987975895405,
+        mode: "blocks",
+        presses: [
+          {
+            c: "previous",
+            o: true,
+            p: true,
+          },
+          {
+            c: "moveUp",
+            o: false,
+            p: true,
+          },
+          {
+            c: "extendNext",
+            o: false,
+            p: true,
+          },
+        ],
+      },
+      {
+        op: "removeSelection",
+      },
+    ],
+    motion: "reduced",
+    editor: {
+      lineNumbers: false,
+      lineWrapping: false,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+      locks: 840867287,
+    },
+  })
+);
+it(
+  "seed 479541: a list written one block to a line stays so when a block is moved in it",
+  replay({
+    engine: "jsdom",
+    seed: 479541,
+    language: "scheme",
+    code: "[]\n",
+    steps: [
+      {
+        op: "key",
+        key: "Shift+<",
+        a: 0.9847428798675537,
+      },
+      {
+        op: "clearSelection",
+      },
+      {
+        op: "replaceDoc",
+        text: "; a comment\n(define (fact n)\n  (if (<= n 1)\n      1\n      (* n (fact (- n 1)))))\n(fact 5)\n",
+      },
+      {
+        op: "pasteMulti",
+        a: 0.3250934900715947,
+        text: "(g 1)\n(g 1)\n(f)\n#t",
+        accept: true,
+      },
+      {
+        op: "typeIntoBlock",
+        a: 0.46289351931773126,
+        text: "7",
+        accept: true,
+      },
+      {
+        op: "keys",
+        a: 0.38439636770635843,
+        mode: "blocks",
+        presses: [
+          {
+            c: "noise",
+            o: true,
+            p: false,
+            k: "Meta",
+          },
+        ],
+      },
+      {
+        op: "keys",
+        a: 0.33782376907765865,
+        mode: "blocks",
+        presses: [
+          {
+            c: "last",
+            o: false,
+            p: false,
+          },
+          {
+            c: "extendNext",
+            o: true,
+            p: true,
+          },
+          {
+            c: "noise",
+            o: false,
+            p: false,
+            k: "Meta",
+          },
+          {
+            c: "last",
+            o: true,
+            p: false,
+          },
+          {
+            c: "select",
+            o: false,
+            p: true,
+          },
+          {
+            c: "noise",
+            o: false,
+            p: false,
+            k: "Dead",
+          },
+        ],
+      },
+      {
+        op: "structuredEdit",
+        a: 0.48704848671332,
+        b: 0.018672529375180602,
+        n: 1,
+        what: "moveDown",
+      },
+      {
+        op: "select",
+        a: 0.6537930741906166,
+      },
+      {
+        op: "insertText",
+        a: 0.629440451040864,
+        b: 0.0915933286305517,
+        text: "x\n(define y 2)",
+      },
+      {
+        op: "textEdit",
+        a: 0.9598857101518661,
+        len: 1,
+        w: '"',
+      },
+      {
+        op: "editBox",
+        a: 0.7574877154547721,
+        text: "42",
+        accept: true,
+      },
+      {
+        op: "editBox",
+        a: 0.6506387556437403,
+        text: "a b c",
+        accept: true,
+      },
+      {
+        op: "undoRun",
+        n: 2,
+        redo: false,
+      },
+      {
+        op: "clearSelection",
+      },
+      {
+        op: "insertTemplateAt",
+        t: 0.49344385298900306,
+        a: 0.7968399017117918,
+        b: 0.8483296318445355,
+      },
+      {
+        op: "toggleMode",
+        a: 0.9660710250027478,
+      },
+      {
+        op: "multiSelect",
+        a: 0.926873384276405,
+        n: 3,
+        then: "delete",
+        b: 0.3595660929568112,
+      },
+      {
+        op: "moveNode",
+        a: 0.3500394211150706,
+        b: 0.5656375735998154,
+      },
+      {
+        op: "collapse",
+        a: 0.20404837606474757,
+        on: false,
+      },
+      {
+        op: "key",
+        key: "ArrowDown",
+        a: 0.2186185298487544,
+      },
+      {
+        op: "removeNode",
+        a: 0.1640467825345695,
+        b: 0.027710448252037168,
+      },
+      {
+        op: "pasteText",
+        a: 0.3504719550255686,
+        text: "7\n(f)\n(g 1)\nx",
+        before: false,
+      },
+      {
+        op: "removeNode",
+        a: 0.8018245161511004,
+        b: 0.011736931512132287,
+      },
+      {
+        op: "structuredEdit",
+        a: 0.7614110363647342,
+        b: 0.5577912807930261,
+        n: 2,
+        what: "copyPaste",
+      },
+      {
+        op: "keys",
+        a: 0.3439127067103982,
+        mode: "structured",
+        presses: [
+          {
+            c: "moveUp",
+            o: false,
+            p: true,
+          },
+          {
+            c: "next",
+            o: true,
+            p: false,
+          },
+          {
+            c: "moveDown",
+            o: false,
+            p: false,
+          },
+          {
+            c: "moveDown",
+            o: false,
+            p: true,
+          },
+          {
+            c: "moveUp",
+            o: false,
+            p: true,
+          },
+          {
+            c: "foldAt",
+            o: true,
+            p: false,
+          },
+        ],
+      },
+    ],
+    motion: "full",
+    editor: {
+      lineNumbers: false,
+      lineWrapping: false,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+    },
+  })
+);

@@ -30,19 +30,55 @@ export function terminatorOf(
     : "";
 }
 
+/** what the table says is between two blocks of `slot` */
+const tableSeparator = (table: BlockTable, text: string, slot: Slot): string =>
+  table.separatorFor?.(slot, text) ??
+  rowOf(slot, table)?.sep ??
+  table.separators?.[slot.name] ??
+  table.separators?.[slot.owner.kind] ??
+  " ";
+/** are there commas between the blocks of `slot`? */
+const hasCommas = (table: BlockTable, text: string, slot: Slot): boolean =>
+  tableSeparator(table, text, slot).includes(",");
+
+/** what is written between two blocks of `slot`: what the table says, and a line break where the list has one at each */
 export function separatorFor(
   table: BlockTable,
   text: string,
   slot: Slot
 ): string {
-  const own = table.separatorFor?.(slot, text);
-  if (own !== undefined) return own;
-  return (
-    rowOf(slot, table)?.sep ??
-    table.separators?.[slot.name] ??
-    table.separators?.[slot.owner.kind] ??
-    " "
+  const sep = tableSeparator(table, text, slot);
+  // (statements have a line each: the table says how)
+  if (sep.includes("\n") && !sep.includes(",")) return sep;
+  return lineBreakIn(text, slot, sep) ?? sep;
+}
+
+/**
+ * The separator `sep` of a list that is written one block to a line (the first may be right after the bracket), with the list's own line break
+ * and indentation, so that a block that is moved or put there has a line of its own too. Undefined: two of its blocks share a line.
+ */
+function lineBreakIn(
+  text: string,
+  slot: Slot,
+  sep: string
+): string | undefined {
+  // (`slot` may be the list without the blocks that move: how it is written is for all of them to say)
+  const list = slot.owner.slots.find((s) => s.name === slot.name) ?? slot;
+  const blocks = list.nodes.filter((n) => n.kind !== "comment");
+  const gaps = blocks
+    .slice(1)
+    .map((n, i) => text.slice(blocks[i].to, Math.max(n.from, blocks[i].to)));
+  if (!gaps.length || !gaps.every((g) => g.includes("\n"))) return undefined;
+  // (as it is written there: a comma that starts the line, a `\\` that ends it)
+  const plain = gaps.find(
+    (g) =>
+      g.split("\n").length === 2 && g.replace(/\\\n|\s/g, "") === sep.trim()
   );
+  if (plain !== undefined) return plain.replace(/[ \t]+\n/, "\n");
+  if (gaps.some((g) => g.includes("\\\n"))) return undefined;
+  // (with comments or blank lines in all the gaps)
+  const at = text.lastIndexOf("\n", blocks[blocks.length - 1].from - 1) + 1;
+  return sep.trimEnd() + "\n" + /^[ \t]*/.exec(text.slice(at))![0];
 }
 
 /** `insertChange` for comments, in a list with commas: a comma is between blocks, so they need none, only the end of a line comment's line */
@@ -434,7 +470,7 @@ function runsOf(
   const others = slot.owner.slots
     .filter((q) => q !== slot)
     .flatMap((q) => q.nodes);
-  const commas = separatorFor(table, text, slot).includes(",");
+  const commas = hasCommas(table, text, slot);
   const runs: Run[] = [];
   let before: BNode | undefined; // (the last block that is no comment, and the last of those that stay)
   let kept: BNode | undefined;
@@ -553,8 +589,7 @@ function removeAfter(
     // (a list that ended in a comma ends in the one before the comment now, or in none when no block stays)
     const own = kept && commaOf(kept, run.slot, text, table);
     const comma =
-      separatorFor(table, text, run.slot).includes(",") &&
-      (!kept || (own && own.at < from))
+      hasCommas(table, text, run.slot) && (!kept || (own && own.at < from))
         ? /^\s*,/.exec(text.slice(last.to))
         : null;
     const to = last.to + (comma ? comma[0].length : 0);
@@ -583,7 +618,7 @@ export function commaOf(
   text: string,
   table: BlockTable
 ): { at: number; past: BNode[] } | null {
-  if (!separatorFor(table, text, slot).includes(",")) return null;
+  if (!hasCommas(table, text, slot)) return null;
   const ns = slot.nodes;
   const start = ns.indexOf(block);
   for (let i = start; ; i++) {

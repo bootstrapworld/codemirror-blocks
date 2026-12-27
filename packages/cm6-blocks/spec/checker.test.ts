@@ -56,6 +56,14 @@ describe("the checker names a tree that is not the text's", () => {
     expect(said()).toMatch(/1 slots, expected 0/);
   });
 
+  test("a block that begins inside the one before it", () => {
+    const last = one();
+    const [a, b] = last.slot!.nodes as Broken[];
+    expect(b).toBe(last);
+    a.to = b.from + 1;
+    expect(said()).toMatch(/begins inside the block before it/);
+  });
+
   test("a child that is missing, and an id that byId still holds", () => {
     const slot = root().slots.find((s) => s.nodes.length > 0)!;
     (slot.nodes as BNode[]).pop();

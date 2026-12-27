@@ -278,6 +278,22 @@ describe("within a list, every choice of blocks to every gap", () => {
     ["javascript", "a line each", (l) => `f(\n  ${l.join(",\n  ")}\n);\n`],
     [
       "javascript",
+      "a line each, the first after the bracket",
+      (l) => `f(${l.join(",\n  ")});\n`,
+    ],
+    [
+      "python",
+      "a line each, with a comma after the last",
+      (l) => `x = [\n    ${l.join(",\n    ")},\n]\n`,
+    ],
+    ["scheme", "a line each", (l) => `(f ${l.join("\n   ")})\n`],
+    [
+      "sql",
+      "a line each, with the comma before the block",
+      (l) => `SELECT ${l.join("\n     , ")}\nFROM t;\n`,
+    ],
+    [
+      "javascript",
       "statements",
       (l) => `if (x) {\n${l.map((n) => `  ${n};\n`).join("")}}\n`,
     ],
@@ -287,7 +303,7 @@ describe("within a list, every choice of blocks to every gap", () => {
       (l) => `if x:\n${l.map((n) => `    ${n}\n`).join("")}y\n`,
     ],
     ["css", "values", (l) => `a { b: ${l.join(" ")}; }\n`],
-  ])("%s, %s", (lang, layout, write) => {
+  ])("%s, %s", (lang, _, write) => {
     const text = write(items);
     // (a statement has its `;`)
     const named = (n: string): string =>
@@ -307,11 +323,8 @@ describe("within a list, every choice of blocks to every gap", () => {
           ...stay(items.slice(gap)),
         ]);
         const plan = p.move(chosen.map(named), where, true);
-        // (blocks that come together in a list with a line for each are on one line: only their order counts there)
-        const flat = (t: string): string =>
-          layout === "a line each" ? t.replace(/\s+/g, " ") : t;
-        const got = flat(plan ? apply(text, plan) : text);
-        expect([said, got]).toEqual([said, flat(want)]);
+        const got = plan ? apply(text, plan) : text;
+        expect([said, got]).toEqual([said, want]);
         if (!plan) continue;
         const after = apply(text, plan);
         for (const { node, at } of plan.moved)

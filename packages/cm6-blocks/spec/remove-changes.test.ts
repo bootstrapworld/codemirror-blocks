@@ -244,12 +244,12 @@ describe("what is not the list's to take", () => {
   });
   test("a comment inside the block that goes is not a block after it", () => {
     const text = "a { color: b /* c */ red, 3px; }";
-    expect(without("css", text, ["b /* c */ red"])).toBe("a { color: , 3px; }");
+    expect(without("css", text, ["b /* c */ red"])).toBe("a { color: 3px; }");
   });
   test("a comment inside the block before it goes alone", () => {
     const text = "a { transition: opacity 1s, color /* c */ 2s; }";
     expect(without("css", text, ["/* c */"])).toBe(
-      "a { transition: opacity 1s, color  2s; }"
+      "a { transition: opacity 1s, color 2s; }"
     );
   });
   test("a comma that is a block of its own stays (a text that does not parse)", () => {
