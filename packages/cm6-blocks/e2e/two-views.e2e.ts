@@ -102,3 +102,55 @@ test("the button hides the second view, and the first goes on alone", async ({
   await page.waitForSelector("#editor .blocks-value");
   expect(await problems(page)).toEqual([]);
 });
+
+test("the bar between the views resizes them, by dragging and with the keys", async ({
+  page,
+}) => {
+  const bar = page.locator("#splitBar");
+  const width = async (id: string): Promise<number> =>
+    (await page.locator(id).boundingBox())!.width;
+  const all = (await width("#app")) + (await width("#app2"));
+  expect(await width("#app")).toBeCloseTo(all / 2, 0);
+
+  const box = (await bar.boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + 2, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 2 + 150, y, { steps: 5 });
+  await page.mouse.up();
+  expect(await width("#app")).toBeCloseTo(all / 2 + 150, 0);
+  expect(await width("#app2")).toBeCloseTo(all / 2 - 150, 0);
+  // (it is let go: the mouse moves on without it)
+  await page.mouse.move(box.x - 100, y);
+  expect(await width("#app")).toBeCloseTo(all / 2 + 150, 0);
+
+  await expect(bar).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(bar).toHaveAttribute("aria-valuenow", "15");
+  expect(await width("#app")).toBeCloseTo(all * 0.15, 0);
+  await page.keyboard.press("ArrowRight");
+  await expect(bar).toHaveAttribute("aria-valuenow", "17");
+  await bar.dblclick();
+  expect(await width("#app")).toBeCloseTo(all / 2, 0);
+  expect(await problems(page)).toEqual([]);
+
+  // one view has all the room, and no bar
+  await page.click("#second");
+  await expect(bar).toBeHidden();
+  expect(await width("#app")).toBe(page.viewportSize()!.width);
+});
+
+test("on a narrow page the bar lies between the views", async ({ page }) => {
+  await page.setViewportSize({ width: 500, height: 800 });
+  const bar = page.locator("#splitBar");
+  await expect(bar).toHaveAttribute("aria-orientation", "horizontal");
+  const before = (await page.locator("#app").boundingBox())!;
+  const box = (await bar.boundingBox())!;
+  await page.mouse.move(box.x + 200, box.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 200, box.y + 4 - 80, { steps: 5 });
+  await page.mouse.up();
+  const after = (await page.locator("#app").boundingBox())!;
+  expect(after.height).toBeCloseTo(before.height - 80, 0);
+  expect(after.width).toBe(500);
+});

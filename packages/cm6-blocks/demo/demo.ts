@@ -17,6 +17,7 @@ import { outlineStats } from "../src/ui/morph";
 import { mountKeyProbe } from "./key-probe";
 import { mountSpeechPanel } from "./speech-panel";
 import { sharedDocument } from "./shared-document";
+import { mountSplitBar } from "./split-bar";
 import { spanishEditor } from "../src/feedback/locales/es";
 import { withLocales } from "../src/language/lezer";
 
@@ -158,6 +159,12 @@ function hideSecond(): void {
   $("editor2").textContent = "";
 }
 
+mountSplitBar(
+  $("splitBar"),
+  [$("app"), $("app2")],
+  matchMedia("(max-width: 600px)")
+);
+
 /** show or hide the second view of the document; it starts in `mode`, or in the mode the first one is not in */
 function showSecond(
   on: boolean,
@@ -165,6 +172,7 @@ function showSecond(
 ): void {
   hideSecond();
   $("app2").hidden = !on;
+  $("splitBar").hidden = !on;
   $("app2").classList.toggle("Editor", on); // (the page has one `.Editor` for each view that is shown)
   $("second").setAttribute("aria-pressed", String(on));
   if (!on) return;

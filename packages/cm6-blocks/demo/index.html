@@ -87,16 +87,28 @@
         display: flex;
         flex-direction: column;
       }
-      .views > .Editor + .Editor {
-        border-left: 1px solid #ccc;
+      /* (the line is one pixel wide, and what can be grabbed is wider) */
+      .split-bar {
+        flex: none;
+        width: 9px;
+        background: linear-gradient(#ccc, #ccc) center / 1px 100% no-repeat;
+        cursor: col-resize;
+        touch-action: none;
+      }
+      .split-bar[aria-orientation="horizontal"] {
+        width: auto;
+        height: 9px;
+        background-size: 100% 1px;
+        cursor: row-resize;
+      }
+      .split-bar:hover,
+      .split-bar:focus-visible {
+        background: #4a7ebb;
+        outline: none;
       }
       @media (max-width: 600px) {
         .views {
           flex-direction: column;
-        }
-        .views > .Editor + .Editor {
-          border-left: none;
-          border-top: 1px solid #ccc;
         }
       }
       .codemirror-pane {
@@ -184,6 +196,16 @@
           </div>
         </div>
       </div>
+      <!-- (dragged, or moved with the arrow keys: see split-bar.ts) -->
+      <div
+        class="split-bar"
+        id="splitBar"
+        role="separator"
+        tabindex="0"
+        aria-label="Size of the two views"
+        aria-controls="app"
+        hidden
+      ></div>
       <!-- (another editor on the same document, with a mode of its own: a change in one is made in the other, see shared-document.ts) -->
       <div id="app2" role="region" aria-label="Second view" hidden>
         <div class="codemirror-pane">
