@@ -90,6 +90,7 @@ export { allowStale, staleReads } from "../model/stale";
 import { createChanges } from "../model/changes";
 import { createCheckedRemoval, type Removal } from "../model/checked-removal";
 import { apart, looseWords } from "../model/loose-words";
+import { createGlue } from "../model/glued";
 import { createMovePlanner } from "../model/move-plan";
 import { createFocusGuard, type FocusGuard } from "../input/focus-guard";
 import { createEditSnapshots } from "../input/edit-snapshot";
@@ -566,6 +567,11 @@ export function createBlockEditor(
   const currentText = () => view.state.doc.toString();
   /** the id of the block that last took the focus (looked up in the current state when it is asked for) */
   let lastId: number | null = null;
+  const glue = createGlue({
+    errs: () => liveValue().errs,
+    slice: (from, to) => view.state.sliceDoc(Math.max(from, 0), to),
+    slotOf: (n) => slotOfN(n),
+  });
   const edits = createChanges({
     table,
     language,
@@ -579,6 +585,7 @@ export function createBlockEditor(
     groupOf: (n) => groupOf(n),
     tailOf: (n) => tailOf(n),
     strayComments: (owner) => strayComments(owner),
+    glue,
   });
   const {
     changeFor,
@@ -606,6 +613,7 @@ export function createBlockEditor(
     slotOf: (n) => slotOfN(n),
     ownerOf: (c) => ownerOf(c),
     commentsOf: (n) => commentsOf(n),
+    glue,
     edits,
   });
   /** Nodes are only good until the next change that rebuilds their root: refuse a stale one (throws). */
@@ -1019,6 +1027,9 @@ export function createBlockEditor(
     roots: () => liveValue().roots,
     parentOfNode: parentOfN,
     slotOfNode: slotOfN,
+    wordOf: glue.wordOf,
+    isWhole: glue.isWhole,
+    isClear: glue.isClear,
     insertText(slot, index, snippet) {
       live(slot.owner);
       dispatch(ownLineChange(slot, index, snippet));
@@ -1152,7 +1163,7 @@ export function createBlockEditor(
         if (slotOfN(n) && takes(slotOfN(n)!)) {
           slot = slotOfN(n)!;
           ref = n;
-          index = slotOfN(n)!.nodes.indexOf(n) + 1;
+          index = glue.clearGap(slot, slotOfN(n)!.nodes.indexOf(n) + 1);
           break;
         }
       }
@@ -1205,7 +1216,8 @@ export function createBlockEditor(
         hole = f.hole;
         change = replaceChange(target.blank, snippet);
       } else {
-        const { slot, index } = target;
+        const { slot } = target;
+        const index = glue.clearGap(slot, target.index);
         live(slot.owner);
         if (slot.pieces)
           throw new Error(

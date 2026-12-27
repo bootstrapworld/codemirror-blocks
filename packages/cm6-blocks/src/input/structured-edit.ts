@@ -92,6 +92,9 @@ const moveInfo = (h: EditHost, s: EditorState): MoveInfo => ({
   openBody: (n) => isOpenBody(h.editor().options.table, n),
   slotOf: (n) => h.slotOf(s, n),
   attached: (n) => h.attached(n),
+  wordOf: (n) => h.editor().wordOf(n),
+  isWhole: (n) => h.editor().isWhole(n),
+  isClear: (slot, index) => h.editor().isClear(slot, index),
   range: (n) => range(h, s, n),
   between: (a, b) => s.doc.sliceString(a, b),
   eye: {

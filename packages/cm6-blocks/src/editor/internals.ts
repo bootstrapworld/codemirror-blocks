@@ -125,6 +125,12 @@ export interface EditorInternals extends BlockEditor {
   insertText(slot: Slot, index: number, snippet: string): void;
   parentOfNode(n: BNode): BNode | null;
   slotOfNode(n: BNode): Slot | null;
+  /** `n` and the blocks of its list that are pieces of one word with it, cut apart by a parse error (model/glued.ts) */
+  wordOf(n: BNode): BNode[];
+  /** is all of that word in the list of `n`? */
+  isWhole(n: BNode): boolean;
+  /** is the gap `index` of `slot` in no such word? */
+  isClear(slot: Slot, index: number): boolean;
 
   insertTemplate(name: string, anchor?: BNode | null): BNode | null;
   /**

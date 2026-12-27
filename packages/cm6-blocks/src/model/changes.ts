@@ -11,6 +11,7 @@ import {
   insertEmptyChange,
   isLineComment as isLineCommentOf,
 } from "../language/writing";
+import type { Glue } from "./glued";
 import type { BNode, Slot, TextChange } from "./types";
 
 /** what the text edits are worked out from */
@@ -31,6 +32,8 @@ export interface ChangesHost {
   tailOf(n: BNode): BNode;
   /** the comments in a block that no list of it holds (comments.ts) */
   strayComments(owner: BNode): BNode[];
+  /** which blocks are pieces of one word (glued.ts) */
+  glue: Glue;
 }
 
 /**
@@ -44,6 +47,7 @@ export function createChanges(host: ChangesHost) {
   const slotOfN = host.slotOf;
   const groupOf = host.groupOf;
   const tailOf = host.tailOf;
+  const lastOf = (nodes: BNode[]): BNode => nodes[nodes.length - 1];
   /** the text change that writes `snippet` as element `index` of a list slot (an empty list too) */
   function changeFor(slot: Slot, index: number, snippet: string): TextChange {
     if (slot.pieces)
@@ -293,6 +297,9 @@ export function createChanges(host: ChangesHost) {
   function atChange(pos: number, snippet: string): TextChange {
     if (!isWhitespaceAt(pos)) throw new Error("not between blocks");
     const t = currentText();
+    // (between two top-level pieces of one word: after the word)
+    const touched = host.roots().find((r) => r.to === pos && r.from < pos);
+    if (touched) pos = lastOf(host.glue.wordOf(touched)).to;
     const before = t.slice(t.lastIndexOf("\n", pos - 1) + 1, pos);
     const eol = t.indexOf("\n", pos);
     const after = t.slice(pos, eol < 0 ? t.length : eol);
@@ -578,7 +585,11 @@ export function createChanges(host: ChangesHost) {
         ref = n;
         // (before a block that has a comment is above it, after is below it: the comments go with the block)
         const at = n !== anchor ? n : before ? groupOf(n).nodes[0] : tailOf(n);
-        index = slotOfN(n)!.nodes.indexOf(at) + (before ? 0 : 1);
+        index = host.glue.clearGap(
+          slot,
+          slotOfN(n)!.nodes.indexOf(at) + (before ? 0 : 1),
+          before
+        );
         break;
       }
       if (
@@ -617,7 +628,9 @@ export function createChanges(host: ChangesHost) {
     snippet: string
   ): TextChange {
     const t = currentText();
-    const pos = before ? groupOf(anchor).from : tailOf(anchor).to;
+    const pos = before
+      ? host.glue.wordOf(groupOf(anchor).nodes[0])[0].from
+      : lastOf(host.glue.wordOf(tailOf(anchor))).to;
     const ls = t.lastIndexOf("\n", pos - 1) + 1;
     let le = t.indexOf("\n", pos);
     if (le < 0) le = t.length;

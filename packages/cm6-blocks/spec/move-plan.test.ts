@@ -3,6 +3,7 @@ import { createComments } from "../src/editor/comments";
 import { lezerLanguage, type BlockTable } from "../src/language/lezer";
 import { createChanges } from "../src/model/changes";
 import { walk } from "../src/model/doc";
+import { createGlue } from "../src/model/glued";
 import {
   createMovePlanner,
   type MovePlan,
@@ -27,6 +28,11 @@ function program(lang: string, text: string, own: Partial<BlockTable> = {}) {
     slotOf: (n: BNode) => n.slot ?? (n === all ? null : top),
   };
   const comments = createComments({ ...tree, parser });
+  const glue = createGlue({
+    errs: () => [],
+    slice: (from, to) => text.slice(from, to),
+    slotOf: tree.slotOf,
+  });
   const edits = createChanges({
     ...tree,
     ...comments,
@@ -35,6 +41,7 @@ function program(lang: string, text: string, own: Partial<BlockTable> = {}) {
     tree: () => parser.parse(text),
     roots: () => roots,
     topSlot: () => top,
+    glue,
   });
   const textOf = (n: BNode): string => text.slice(n.from, n.to).trimEnd();
   /** the outermost block whose text is `src` */
@@ -54,7 +61,7 @@ function program(lang: string, text: string, own: Partial<BlockTable> = {}) {
     const slot = tree.slotOf(n)!;
     return { slot, index: slot.nodes.indexOf(n) + (how === "after" ? 1 : 0) };
   };
-  const plan = createMovePlanner({ ...tree, ...comments, edits });
+  const plan = createMovePlanner({ ...tree, ...comments, glue, edits });
   return {
     textOf,
     move: (what: string | string[], where: string | number, close = false) =>

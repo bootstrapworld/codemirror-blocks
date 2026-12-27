@@ -3,6 +3,7 @@
  * were, and how they are written at the new place (indentation, separators, line breaks). Nothing here changes the document: the editor
  * dispatches the plan, and then finds the moved blocks again by it.
  */
+import { isInner, type Glue } from "./glued";
 import { isWord } from "./loose-words";
 import type { BlockTable } from "../language/lezer";
 import {
@@ -35,6 +36,8 @@ export interface MoveHost {
   /** which block a comment goes with, and the comments of a block (comments.ts) */
   ownerOf(c: BNode): BNode | null;
   commentsOf(n: BNode): BNode[];
+  /** which blocks are pieces of one word (glued.ts) */
+  glue: Glue;
   /** the edits all the editor's operations are made of (changes.ts) */
   edits: ReturnType<typeof createChanges>;
 }
@@ -44,6 +47,8 @@ interface Piece {
   node: BNode;
   text: string;
   isComment: boolean;
+  /** is it one word with the piece before it? Then nothing is written between them */
+  joined: boolean;
   /** the lines of the text that are inside a string: they are the string's text, and are not indented */
   literal: Set<number>;
 }
@@ -90,7 +95,7 @@ function placesOf(text: string, insert: string): number[] {
 }
 
 export function createMovePlanner(host: MoveHost) {
-  const { table, parentOf, slotOf, ownerOf, commentsOf, edits } = host;
+  const { table, parentOf, slotOf, ownerOf, commentsOf, glue, edits } = host;
   const { indentAt, leaveBlank, isLineComment } = edits;
   const textOf = (n: BNode): string => host.text().slice(n.from, n.to);
   const textBetween = (from: number, to: number): string =>
@@ -112,8 +117,13 @@ export function createMovePlanner(host: MoveHost) {
   function areThere(moving: BNode[], target: MoveTarget): boolean {
     if (!("slot" in target)) return false;
     const at = moving.map((n) => target.slot.nodes.indexOf(n));
+    // (an error with no text can be between two pieces of a word)
+    const isNext = (i: number, before: number): boolean =>
+      target.slot.nodes
+        .slice(before + 1, i)
+        .every((n) => n.kind === "error" && n.from === n.to);
     return (
-      at.every((i, k) => i >= 0 && (k === 0 || i === at[k - 1] + 1)) &&
+      at.every((i, k) => i >= 0 && (k === 0 || isNext(i, at[k - 1]))) &&
       target.index >= at[0] &&
       target.index <= at[at.length - 1] + 1
     );
@@ -141,7 +151,21 @@ export function createMovePlanner(host: MoveHost) {
     return [...new Set([...nodes, ...comments])].sort(byPlace);
   }
 
-  function pieceOf(node: BNode): Piece {
+  /** the blocks with the other pieces of the words that they are in, but no piece that holds the target or one of the blocks */
+  function wholeWords(nodes: BNode[], dest: BNode | false): BNode[] {
+    const held = dest ? [...nodes, dest] : nodes;
+    const words = nodes
+      .map(glue.wordOf)
+      .filter((word) =>
+        word.every(
+          (piece) =>
+            nodes.includes(piece) || !held.some((n) => isInside(n, piece))
+        )
+      );
+    return [...new Set([...nodes, ...words.flat()])].sort(byPlace);
+  }
+
+  function pieceOf(node: BNode, nth: number, nodes: BNode[]): Piece {
     const text = textOf(node);
     // (a comment is moved as it is written: the lines inside a block comment are its text, and are not dedented or indented again. Seed 17602141)
     const isComment = node.kind === "comment";
@@ -154,7 +178,9 @@ export function createMovePlanner(host: MoveHost) {
         if (i > 0 && line.trim() && !line.startsWith(indent)) literal.add(i);
       });
     const own = isComment ? text : edits.dedent(text, indent, literal);
-    return { node, text: own.replace(/\s+$/, ""), isComment, literal };
+    const before = nodes[nth - 1] as BNode | undefined;
+    const joined = !!before && glue.wordOf(node).includes(before);
+    return { node, text: own.replace(/\s+$/, ""), isComment, joined, literal };
   }
 
   /**
@@ -204,25 +230,44 @@ export function createMovePlanner(host: MoveHost) {
     return { ...gone, from, to };
   }
 
+  /** the deletions of the pieces of a word as one, which can be all that is on a line */
+  function inOne(changes: TextChange[], pieces: Piece[]): TextChange[] {
+    const cuts = pieces.filter((p) => p.joined).map((p) => p.node.from);
+    const out: TextChange[] = [];
+    for (const c of changes) {
+      const last = out[out.length - 1] as TextChange | undefined;
+      if (
+        last?.to === c.from &&
+        cuts.includes(c.from) &&
+        !last.insert &&
+        !c.insert
+      )
+        out[out.length - 1] = { ...last, to: c.to };
+      else out.push(c);
+    }
+    return out;
+  }
+
   /** the pieces at a bare place between the top-level blocks, each on a line of its own */
   function atPlace(at: number, pieces: Piece[]): Written {
     let text = "";
     const starts = pieces.map((p, i) => {
-      if (i) text += "\n";
+      if (i && !p.joined) text += "\n";
       text += p.text;
       return text.length - p.text.length;
     });
     return { change: edits.atChange(at, text), text, starts };
   }
 
-  /** the one piece in the place of a block or a hole */
-  function inPlaceOf(blank: BNode, piece: Piece): Written {
-    const text = edits.reindent(
-      piece.text,
-      indentAt(blank.from),
-      piece.literal
-    );
-    return { change: edits.replaceChange(blank, text), text, starts: [0] };
+  /** the one block (all the pieces of its word) in the place of a block or a hole */
+  function inPlaceOf(blank: BNode, pieces: Piece[]): Written {
+    let text = "";
+    const starts = pieces.map((p) => {
+      const at = text.length;
+      text += edits.reindent(p.text, indentAt(blank.from), p.literal);
+      return at;
+    });
+    return { change: edits.replaceChange(blank, text), text, starts };
   }
 
   /**
@@ -325,7 +370,7 @@ export function createMovePlanner(host: MoveHost) {
       !commas && nodes[i - 1].to === nodes[i].from;
     /** what comes between piece `i` and the one before it */
     const joinBefore = (i: number): string => {
-      if (i === 0) return "";
+      if (i === 0 || pieces[i].joined) return "";
       const join =
         trails[i] || (commas && isFirst(i) && !heads[i - 1])
           ? abuts(i)
@@ -352,6 +397,7 @@ export function createMovePlanner(host: MoveHost) {
       const parts: {
         text: string;
         join: string;
+        joined: boolean;
         startsLine: boolean;
         /** how long the comments above the block are */
         lead: number;
@@ -380,6 +426,7 @@ export function createMovePlanner(host: MoveHost) {
           parts.push({
             text: alone && goesOn ? text + "\n" : text,
             join: joinBefore(i),
+            joined: p.joined,
             startsLine: heads[i],
             lead: 0,
           });
@@ -389,7 +436,8 @@ export function createMovePlanner(host: MoveHost) {
       let text = "";
       const ends = parts.map((part, k) => {
         // (what the block before needs to stay apart from this one)
-        if (k) text += terminatorOf(table, slot, parts[k - 1].text);
+        if (k && !part.joined)
+          text += terminatorOf(table, slot, parts[k - 1].text);
         text += part.join + part.text;
         return text.length;
       });
@@ -454,8 +502,7 @@ export function createMovePlanner(host: MoveHost) {
     }
     // (a list's own sign that needs no separator, a slice's `:`, is no part of a word)
     const sign = "slot" in target ? target.slot.tight : undefined;
-    const inWord = (c: string | undefined): boolean =>
-      c !== undefined && c !== sign && /[^\s()[\]{},;]/.test(c);
+    const inWord = (c: string | undefined): boolean => c !== sign && isInner(c);
     if (inWord(t[put.from - 1]) && inWord(insert[0])) insert = " " + insert;
     if (
       inWord(t[put.to]) &&
@@ -472,9 +519,13 @@ export function createMovePlanner(host: MoveHost) {
    */
   return function planMoveText(
     nodes: BNode[],
-    target: MoveTarget,
+    place: MoveTarget,
     closeLine = false
   ): MovePlan | null {
+    const target =
+      "slot" in place
+        ? { ...place, index: glue.clearGap(place.slot, place.index) }
+        : place;
     const asked = [...nodes].sort(byPlace);
     const dest =
       "blank" in target ? target.blank : "slot" in target && target.slot.owner;
@@ -484,11 +535,11 @@ export function createMovePlanner(host: MoveHost) {
       throw new Error("a hole takes one block");
     if (asked.length === 1 && isThere(asked[0], target)) return null;
 
-    const moving = withComments(asked, target);
+    const moving = withComments(wholeWords(asked, dest), target);
     if (areThere(moving, target)) return null;
     const pieces = moving.map(pieceOf);
     const taken = takeOut(moving, "slot" in target ? target.slot : undefined);
-    const gone = closeLine ? taken.map(withItsLine) : taken;
+    const gone = closeLine ? inOne(taken, pieces).map(withItsLine) : taken;
     /** the text written at `to`, with the change that does it and all the changes in order; null: it would be in text that goes */
     const writeAt = (
       to: MoveTarget
@@ -497,7 +548,7 @@ export function createMovePlanner(host: MoveHost) {
         "at" in to
           ? atPlace(to.at, pieces)
           : "blank" in to
-            ? inPlaceOf(to.blank, pieces[0])
+            ? inPlaceOf(to.blank, pieces)
             : intoGap(to.slot, to.index, pieces, gone);
       const put = keptApart(written.change, gone, to);
       // (a change that takes the blanks before it, to start a line, where a block that goes takes them too)

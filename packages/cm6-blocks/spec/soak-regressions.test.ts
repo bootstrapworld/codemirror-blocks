@@ -3860,3 +3860,93 @@ it(
     },
   })
 );
+it(
+  "seed 40002534: a rule that starts in the middle of a word that does not parse (`10px`) moves with the whole word",
+  replay({
+    engine: "jsdom",
+    seed: 40002534,
+    language: "css",
+    code: '#box { margin: red var(--gap) }\nmain {\n  &:hover {\n    --gap: rgb(24, 156, 0);\n    /* note */\n    width: #0af;\n    margin: red;\n  }\n}\n.main, #card {\n  color: translate(13%) "s1";\n  width: auto\n}\n.main, card {\n}\n',
+    steps: [
+      {
+        op: "keys",
+        a: 0.09347529173828661,
+        mode: "structured",
+        presses: [{ c: "last", o: false, p: true }],
+      },
+      { op: "replaceText", a: 0.8599246994126588, text: '10px\n"s"\n"s"' },
+      { op: "key", key: "Backspace", a: 0.025114809395745397 },
+      {
+        op: "pasteMulti",
+        a: 0.6515556562226266,
+        text: "#fff\nauto\nvar(--gap)\ncolor: red",
+        accept: false,
+      },
+      {
+        op: "keys",
+        a: 0.9061155647505075,
+        mode: "structured",
+        presses: [
+          { c: "next", o: false, p: false },
+          { c: "moveUp", o: true, p: false },
+        ],
+      },
+    ],
+    motion: "reduced",
+    editor: {
+      lineNumbers: true,
+      lineWrapping: true,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+      freshParseBelow: 0,
+    },
+  })
+);
+it(
+  "seed 38001649: an element moves past the whole of a comment that is not one (`<!-a`), not into it",
+  replay({
+    engine: "jsdom",
+    seed: 38001649,
+    language: "xml",
+    code: '<name id="a">\n  <item>\n  </item>\n</name>\n<x xml:lang="en"><a:b><name class="x y">a b c</name></a:b> a b c</x>\n\n<list v="t &lt; u">\n</list>\n',
+    steps: [
+      {
+        op: "commentNear",
+        a: 0.3798193682450801,
+        dir: -1,
+        text: "a b c",
+        accept: true,
+      },
+      { op: "textEdit", a: 0.5710681318305433, len: 2, w: "" },
+      {
+        op: "brokenText",
+        a: 0.2932340460829437,
+        w: "a < b",
+        nl: false,
+        back: true,
+      },
+      {
+        op: "keys",
+        a: 0.03464575810357928,
+        mode: "structured",
+        presses: [{ c: "moveDown", o: false, p: true }],
+      },
+    ],
+    motion: "reduced",
+    editor: {
+      lineNumbers: false,
+      lineWrapping: false,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+      locks: 592292459,
+    },
+  })
+);

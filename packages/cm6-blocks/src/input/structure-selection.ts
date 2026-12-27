@@ -139,6 +139,9 @@ export function createStructureSelection(host: StructureSelectionHost) {
     const info: MoveInfo = {
       slotOf: (x) => ed.slotOfNode(x),
       attached: (x) => ed.isAttachedComment(x),
+      wordOf: (x) => ed.wordOf(x),
+      isWhole: (x) => ed.isWhole(x),
+      isClear: (slot, index) => ed.isClear(slot, index),
       range: (x) => ({ from: x.from, to: x.to }),
       between: (a, b) => view.state.sliceDoc(a, b),
       eye,

@@ -13,6 +13,7 @@ import { outermost, siblingsAcross, type EyeHost } from "./eye-siblings";
 const OPERATOR_NOT_MOVED =
   "Cannot move: an operator stays between its operands";
 const READ_DIFFERENTLY = "Cannot move there: the code would read differently";
+const NOT_SEPARATED = "Cannot move: the two are not separated";
 const NO_BLOCK = "That would leave part of the program in no block";
 /** what is said when blocks may not be deleted or cut, and when they may not be dragged away: by the reason (`whyStays`, `planDelete`) */
 export const STAYS = {
@@ -108,6 +109,10 @@ export function placeTexts(
 export interface MoveInfo {
   slotOf(n: BNode): Slot | null;
   attached(n: BNode): boolean;
+  /** `n` and the blocks of its list that are pieces of one word with it (glued.ts) */
+  wordOf(n: BNode): BNode[];
+  isWhole(n: BNode): boolean;
+  isClear(slot: Slot, index: number): boolean;
   range(n: BNode): { from: number; to: number } | null;
   /** the text between two offsets */
   between(from: number, to: number): string;
@@ -169,7 +174,12 @@ function units(
         return;
       }
     }
-    out.push({ start: pending ?? i, end: i });
+    // (a piece of a word that an error cuts is moved past with the rest of the word)
+    const [head] = info.wordOf(n);
+    const start = head === n ? i : nodes.indexOf(head);
+    while (out.length && out[out.length - 1].end >= start)
+      pending = Math.min(pending ?? i, out.pop()!.start);
+    out.push({ start: Math.min(pending ?? i, start), end: i });
     pending = null;
   });
   return out;
@@ -195,16 +205,19 @@ export function planMove(
   const last = idx(nodes[nodes.length - 1]);
   const b = us.findIndex((u) => u.start <= last && last <= u.end);
   if (a < 0 || b < 0) return "This node cannot be moved";
+  // (past an error that is one word with something outside the list, the `@` of `for@ x`, there is no gap)
+  const toGap = (index: number): { slot: Slot; index: number } | string =>
+    info.isClear(slot, index) ? { slot, index } : NOT_SEPARATED;
   if (dir < 0)
     return a > 0
-      ? { slot, index: us[a - 1].start }
+      ? toGap(us[a - 1].start)
       : "Already first: nothing before it to move past";
   // (comments that go with no block, after the last block: a block is put before them, where it already is. Seed 17201345)
   const restIsComments = slot.nodes
     .slice(us[b].end + 1)
     .every((n) => n.kind === "comment" && !info.attached(n));
   return b + 1 < us.length && !restIsComments
-    ? { slot, index: us[b + 1].end + 1 }
+    ? toGap(us[b + 1].end + 1)
     : "Already last: nothing after it to move past";
 }
 
@@ -240,12 +253,10 @@ const SEPARATOR = /^[\s,;()[\]{}]?$/;
  * separators on its outside, since it gets new neighbours.
  */
 function unseparated(info: MoveInfo, a: Rng, b: Rng, mid: string): string {
-  if (!/[\s,;()[\]{}]/.test(mid))
-    return "Cannot move: the two are not separated";
+  if (!/[\s,;()[\]{}]/.test(mid)) return NOT_SEPARATED;
   const before = a.from > 0 ? info.between(a.from - 1, a.from) : "";
   const after = info.between(b.to, b.to + 1);
-  if (!SEPARATOR.test(before) || !SEPARATOR.test(after))
-    return "Cannot move: the two are not separated";
+  if (!SEPARATOR.test(before) || !SEPARATOR.test(after)) return NOT_SEPARATED;
   return "";
 }
 
@@ -327,10 +338,14 @@ function splitsCommentBlock(info: MoveInfo, nodes: readonly BNode[]): string {
  */
 export function planEyeMove(
   info: MoveInfo,
-  nodes: BNode[],
+  asked: BNode[],
   dir: 1 | -1
 ): { slot: Slot; index: number } | SwapPlan | string {
   const eye = info.eye;
+  // (a word that an error cuts moves whole: its other pieces come along)
+  const nodes = [
+    ...new Set(asked.flatMap((n) => [n, ...info.wordOf(n)])),
+  ].filter((n) => n.kind !== "error" || asked.includes(n));
   const rng = (n: BNode) => info.range(n) as { from: number; to: number };
   const sorted = [...nodes].sort((a, b) => rng(a).from - rng(b).from);
   if (sorted.some((n) => !info.slotOf(n))) return "This node cannot be moved";
@@ -363,14 +378,20 @@ export function planEyeMove(
     sorted.every((n) => info.slotOf(n) === own) &&
     info.slotOf(nb) === own
   ) {
-    const a = trimmed(info, rng(outs[0]));
-    const z = trimmed(info, rng(outs[outs.length - 1]));
-    const b = trimmed(info, rng(nb));
+    const word = (n: BNode): Rng => {
+      const pieces = info.wordOf(n);
+      const to = rng(pieces[pieces.length - 1]).to;
+      return trimmed(info, { from: rng(pieces[0]).from, to });
+    };
+    const a = word(sorted[0]);
+    const z = word(sorted[sorted.length - 1]);
+    const b = word(nb);
     const glued =
       dir < 0
         ? unseparated(info, b, z, info.between(b.to, a.from))
         : unseparated(info, a, b, info.between(z.to, b.from));
     if (glued) return glued;
+    if (![...sorted, nb].every((n) => info.isWhole(n))) return NOT_SEPARATED;
     return planMove(info, sorted, dir);
   }
   // another slot: the texts swap
