@@ -88,6 +88,8 @@ const malformedAround = (
   tree: Tree,
   changes: readonly ChangedRange[]
 ): boolean => {
+  // (many changes in one list are in the same few nodes: each is looked through once. A small node, in a buffer, has no tree of its own)
+  const done = new Set<Tree>();
   for (const c of changes) {
     for (const [pos, side] of [
       [c.fromB, -1],
@@ -96,6 +98,9 @@ const malformedAround = (
       [c.toB, 1],
     ] as const) {
       for (let n = tree.resolveInner(pos, side); n.parent; n = n.parent) {
+        const own = n.tree;
+        if (own && done.has(own)) continue;
+        if (own) done.add(own);
         for (let k = n.firstChild; k; k = k.nextSibling)
           if (k.from < n.from || k.to > n.to) return true;
       }
@@ -109,7 +114,8 @@ const malformedAround = (
  * parse of just that stretch of text makes of them (`parse`): the types and ranges of ALL the nodes that lie in it, nested ones too (when one statement holds the stretch, its top level is the same whatever Lezer did inside it). Lezer reuses a node that ends
  * before the change though what follows it reaches it: a `function f() ` with no body, then a long comment, then a `{...}` pasted after the
  * comment is the body of a fresh parse and a separate block in the incremental one (the node's lookahead does not see past the comment). The
- * cost is a parse of the two statements and what is between them (and of the change), not of the document
+ * cost is a parse of the two statements and what is between them (and of the change), not of the document. Changes whose stretches meet are
+ * read as one: 1,600 changes in one statement are one parse of it, not 1,600
  */
 const differsAround = (
   tree: Tree,
@@ -117,6 +123,7 @@ const differsAround = (
   changes: readonly ChangedRange[],
   parse: (text: string) => Tree
 ): boolean => {
+  const stretches: { from: number; to: number }[] = [];
   for (const c of changes) {
     const x = tree.cursor();
     // (the node before the change, not the comments that come between it and the change)
@@ -128,6 +135,13 @@ const differsAround = (
     const y = tree.cursor();
     const to = y.childAfter(c.toB) ? y.to : text.length;
     if (to < from) continue;
+    const last = stretches[stretches.length - 1];
+    if (last && from < last.to) {
+      last.from = Math.min(last.from, from);
+      last.to = Math.max(last.to, to);
+    } else stretches.push({ from, to });
+  }
+  for (const { from, to } of stretches) {
     const w = parse(text.slice(from, to)).cursor();
     const z = tree.cursor();
     let hz = z.childAfter(from);

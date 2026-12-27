@@ -441,12 +441,13 @@ export function createChanges(host: ChangesHost) {
     const t = currentText();
     const between = (n: BNode): boolean => n.from >= from && n.to <= to;
     const gone = [...goes].filter(between);
+    const strays = host
+      .strayComments(slot.owner)
+      .filter((c) => !gone.some((n) => n.from <= c.from && c.to <= n.to));
     const kept = [
-      ...slot.nodes.filter((n) => n.kind === "comment"),
-      ...host.strayComments(slot.owner),
-    ].filter(
-      (c) => between(c) && !gone.some((n) => n.from <= c.from && c.to <= n.to)
-    );
+      ...slot.nodes.filter((n) => n.kind === "comment" && !goes.has(n)),
+      ...strays,
+    ].filter(between);
     let out = "";
     let lineBreak = ""; // (what ends the line comment before)
     for (const c of kept.sort((a, b) => a.from - b.from)) {

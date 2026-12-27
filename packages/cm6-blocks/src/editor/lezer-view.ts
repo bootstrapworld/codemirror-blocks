@@ -253,7 +253,7 @@ export function createBlockEditor(
         // (what is done is let go of: a patch holds nodes of the state it was made for, and the chain would hold every state there was)
         list[i].ops = [];
         list[i].prev = null;
-        for (const f of ops) f();
+        renderer.batch(() => ops.forEach((f) => f()));
       }
     },
   }));

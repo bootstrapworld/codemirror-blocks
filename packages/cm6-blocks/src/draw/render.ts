@@ -529,7 +529,79 @@ export class Renderer {
     return s;
   }
 
+  /**
+   * What the changes of one edit leave to be done when all of them are made: the numbers of a list and the labels of the blocks around it are
+   * written once, not after each change (a list of 1,600 blocks that were deleted together was numbered 1,600 times).
+   */
+  private after: {
+    /** by the owner's id and the slot's name: the list after the last change, and the first index whose number may have changed */
+    lists: Map<string, { slot: Slot; from: number; gaps: boolean }>;
+    /** the blocks whose list changed, by id */
+    owners: Map<number, BNode>;
+  } | null = null;
+
+  /** make the changes of one edit (`make` calls `apply` for each) */
+  batch(make: () => void): void {
+    if (this.after) return make();
+    const after = (this.after = { lists: new Map(), owners: new Map() });
+    try {
+      make();
+    } finally {
+      this.after = null;
+      for (const list of after.lists.values()) this.finishList(list);
+      this.relabelOwners(after.owners.values());
+    }
+  }
+
+  /** the list of `slot` is to be numbered from `from` on, when the changes are made; `gaps`: its gaps too */
+  private changed(slot: Slot, from: number, gaps = false): void {
+    const { lists } = this.after!;
+    const key = `${slot.owner.id} ${slot.name}`;
+    const have = lists.get(key);
+    lists.set(key, {
+      slot,
+      from: Math.min(from, have?.from ?? from),
+      gaps: gaps || !!have?.gaps,
+    });
+  }
+
+  private finishList({
+    slot,
+    from,
+    gaps,
+  }: {
+    slot: Slot;
+    from: number;
+    gaps: boolean;
+  }): void {
+    this.renumber(slot, from);
+    const container = gaps ? this.containerOf(slot.owner, slot) : null;
+    if (!container) return;
+    this.renumberGaps(container, from);
+    this.paintBetween(slot.owner, slot, container);
+  }
+
+  /** labels of the blocks around a change may have changed (and the text pieces of those that have them) */
+  private relabelOwners(owners: Iterable<BNode>): void {
+    const done = new Set<number>();
+    for (const owner of owners)
+      for (
+        let n: BNode | null = owner;
+        n && n.kind !== "program" && !done.has(n.id);
+        n = n.parent
+      ) {
+        done.add(n.id);
+        const el = this.els.get(n.id);
+        if (!el) continue;
+        this.setAttr(el, "aria-label", this.labelOf(n));
+        this.paintComment(el, n);
+        this.repaintPieces(n);
+        this.paintCollapsed(el, n); // (there may be something to hide now, or nothing)
+      }
+  }
+
   apply(change: TreeChange): void {
+    if (!this.after) return this.batch(() => this.apply(change));
     const slot = change.slot;
     const owner = slot.owner;
     const isRoot = owner.kind === "program";
@@ -542,10 +614,10 @@ export class Renderer {
       }
       // (a comment is not counted: a block that became a comment, or the other way round, changes the numbers around it)
       if (change.old.kind === "comment" || change.node.kind === "comment")
-        this.renumber(slot, 0);
+        this.changed(slot, 0);
     } else if (change.type === "insert") {
       if (isRoot) {
-        this.renumber(slot, 0);
+        this.changed(slot, 0);
       } else if (this.els.has(owner.id)) {
         const container = this.containerOf(owner, slot);
         const el = this.element(change.node);
@@ -558,19 +630,19 @@ export class Renderer {
           const before =
             prev && nextEl.parentElement === container && isGap(prev)
               ? prev
-              : (this.gapsOf(container)[change.index] ?? null);
+              : next
+                ? (this.gapsOf(container)[change.index] ?? null)
+                : this.lastGap(container);
           container.insertBefore(gap, before);
           container.insertBefore(el, before);
-          this.renumber(slot, change.index);
-          this.renumberGaps(container, change.index + 1);
-          this.paintBetween(owner, slot, container);
+          this.changed(slot, change.index, true);
         }
       }
     } else {
       const el = this.els.get(change.node.id);
       this.forget(change.node);
       if (isRoot) {
-        this.renumber(slot, 0);
+        this.changed(slot, 0);
       } else if (this.els.has(owner.id)) {
         const container = this.containerOf(owner, slot);
         if (container && slot.kind === "list" && el) {
@@ -584,22 +656,11 @@ export class Renderer {
             this.stats.removed++;
           }
           el.remove();
-          this.renumber(slot, change.index);
-          this.renumberGaps(container, change.index);
-          this.paintBetween(owner, slot, container);
+          this.changed(slot, change.index, true);
         }
       }
     }
-    // labels of the ancestors may have changed (and the text pieces of those that have them)
-    for (let n: BNode | null = owner; n && n.kind !== "program"; n = n.parent) {
-      const el = this.els.get(n.id);
-      if (el) {
-        this.setAttr(el, "aria-label", this.labelOf(n));
-        this.paintComment(el, n);
-        this.repaintPieces(n);
-        this.paintCollapsed(el, n); // (there may be something to hide now, or nothing)
-      }
-    }
+    this.after.owners.set(owner.id, owner);
     this.relabelAround(slot, change.index);
   }
 
@@ -848,6 +909,12 @@ export class Renderer {
     const gaps = this.gapsOf(container);
     for (let j = from; j < gaps.length; j++)
       this.setAttr(gaps[j], "data-index", String(j));
+  }
+
+  private lastGap(container: Element): Element | null {
+    let c = container.lastElementChild;
+    while (c && !isGap(c)) c = c.previousElementSibling;
+    return c;
   }
 
   /** the gaps of a list, in order (an open edit box is among the children too, so a gap is not at an even position) */
