@@ -52,12 +52,23 @@ const SMALL: Record<string, string[]> = {
   ],
   sql: ["SELECT f(b), now() FROM t;"],
   css: ["h1 {}", "@media (a) {}", "@font-face {}", "h1 { color: var(--a) }"],
+  sass: [
+    "@include m;",
+    "@include m { b { } }",
+    "@mixin m { a: f() }",
+    "@function f() { @return g(); }",
+    "@if $a { }",
+    "@at-root { }",
+    "@mixin m { @content; }",
+  ],
   scheme: ["(f)", "(define (f) (g))", "(let () (g))"],
   pyret: ["fun f(): g() end", "[list: ]", "lam(): g() end"],
 };
 /** what is put in, by the list, where a name (`zq`) alone would be read as something else */
 const FITS: Record<string, Record<string, string>> = {
   rust: { params: "zq: i32" },
+  // (a name after a selector is a selector in it)
+  sass: { flag: "!optional" },
   java: { params: "int zq" },
   csharp: { params: "int zq" },
   cpp: { params: "int zq", inits: "zq(1)", type: "short" },

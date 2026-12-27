@@ -1,0 +1,136 @@
+/* ---- Sass: the cards of CSS (cmb6-css/src/css.css, put before this sheet under Sass's own class), and what CSS has not ----
+   A mixin, a function, a loop and a condition are cards with a sticker of their own colour; the branches of an `@if` hang below it. */
+
+.blocks-lang-sass .blocks-at-rule.blocks-node {
+  grid-template-columns: repeat(9, max-content) minmax(0, 1fr);
+}
+
+/* ---- `@else`: a card in the card of its `@if` ---- */
+.blocks-lang-sass
+  .blocks-at-rule
+  > .blocks-args[data-slot="rest"][data-slot="rest"].blocks-args {
+  grid-row: 3;
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  height: auto;
+  padding: 0;
+  color: inherit;
+  font-weight: inherit;
+}
+.blocks-lang-sass .blocks-branch.blocks-node {
+  --sticker: #8e6bbf;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: max-content max-content minmax(0, 1fr);
+  grid-template-rows: 30px auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0 0 10px 10px;
+  background: linear-gradient(var(--sticker), var(--sticker)) 0 0 / 100% 30px
+    no-repeat;
+}
+.blocks-lang-sass
+  .blocks-branch
+  > :not(.blocks-comment):not(.blocks-args[data-slot="body"]) {
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0 4px 0 10px;
+  color: #fff;
+  font-weight: 700;
+}
+.blocks-lang-sass .blocks-branch > .blocks-args[data-slot="body"] {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  padding-bottom: 8px;
+}
+
+/* ---- what is in a sticker: values on a white pill ---- */
+.blocks-lang-sass
+  :is(.blocks-at-rule, .blocks-branch)
+  > :not(.blocks-comment):not([data-slot="body"]):not([data-slot="rest"])
+  > .blocks-node {
+  margin: 0 3px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 11px;
+  background: #fff;
+  color: #3a2d4a;
+  font-weight: 600;
+}
+
+/* ---- a variable: its name is not a muted word ---- */
+.blocks-lang-sass
+  :is(.blocks-declaration, .blocks-comma-declaration)
+  > .blocks-slot[data-slot="property"]
+  > .blocks-node[aria-label^="$"] {
+  color: #7a3fb0;
+  font-weight: 700;
+}
+.blocks-lang-sass .blocks-nested-declaration.blocks-node {
+  display: grid;
+  grid-template-columns: minmax(9em, max-content) minmax(0, 1fr);
+  margin: 0;
+  padding: 3px 10px;
+  border: 0;
+  border-top: 1px solid #f3e6ed;
+  border-radius: 0;
+  background: none;
+}
+
+/* ---- maps, lists and arguments ---- */
+.blocks-lang-sass
+  :is(
+    .blocks-map,
+    .blocks-entry,
+    .blocks-comma-paren,
+    .blocks-argument,
+    .blocks-spread,
+    .blocks-unary
+  ).blocks-node {
+  margin: 1px 3px;
+  padding: 0 6px;
+  border: 1px solid #e4daee;
+  border-radius: 12px;
+  background: #fbf9fd;
+}
+.blocks-lang-sass .blocks-map > .blocks-args {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.blocks-lang-sass .blocks-entry.blocks-node {
+  background: #fff;
+}
+.blocks-lang-sass
+  :is(
+    .blocks-args[data-slot="args"],
+    .blocks-args[data-slot="params"],
+    .blocks-args[data-slot="with"],
+    .blocks-args[data-slot="names"],
+    .blocks-args[data-slot="vars"],
+    .blocks-args[data-slot="sources"],
+    .blocks-args[data-slot="entries"]
+  )
+  > .blocks-node:not(:nth-last-child(2))::after,
+.blocks-lang-sass
+  .blocks-comma-paren
+  > .blocks-args
+  > .blocks-node:not(:nth-last-child(2))::after,
+.blocks-lang-sass
+  .blocks-at-rule
+  > .blocks-args[data-slot="value"]
+  > .blocks-node:not(:nth-last-child(2))::after {
+  content: ",";
+}
+/* (`rgb(0 0 0)`: no commas) */
+.blocks-lang-sass
+  .blocks-call
+  > .blocks-args[data-slot="args"]
+  > .blocks-node:not(:nth-last-child(2))::after {
+  content: none;
+}

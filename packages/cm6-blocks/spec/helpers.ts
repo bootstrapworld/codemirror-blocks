@@ -26,6 +26,7 @@ import { sqlParser, sqlTable } from "@bootstrapworld/cmb6-sql";
 import { xmlParser, xmlTable } from "@bootstrapworld/cmb6-xml";
 import { javaParser, javaTable } from "@bootstrapworld/cmb6-java";
 import { goParser, goTable } from "@bootstrapworld/cmb6-go";
+import { sassParser, sassTable } from "@bootstrapworld/cmb6-sass";
 import { luaParser, luaTable } from "@bootstrapworld/cmb6-lua";
 import { cppParser, cppTable } from "@bootstrapworld/cmb6-cpp";
 import { csharpParser, csharpTable } from "@bootstrapworld/cmb6-csharp";
@@ -65,6 +66,7 @@ const MORE_OPTS: Record<string, InternalOptions> = {
   xml: { parser: xmlParser as never, table: xmlTable },
   java: { parser: javaParser as never, table: javaTable },
   go: { parser: goParser as never, table: goTable },
+  sass: { parser: sassParser as never, table: sassTable },
   lua: { parser: luaParser as never, table: luaTable },
   cpp: { parser: cppParser as never, table: cppTable },
   csharp: { parser: csharpParser as never, table: csharpTable },

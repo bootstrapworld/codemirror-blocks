@@ -45,6 +45,7 @@ const LEAVES_ERROR: Record<string, string[]> = {
   java: ["MethodInvocation.object"],
   javascript: ["ExportFrom.items", "ExportFrom.source", "ImportBare.source"],
   python: ["Branch.head", "WithStatement.items"],
+  sass: ["AtRule.name"],
   rust: ["FieldDeclarationList.fields", "GenericFunction.types"],
   sql: ["InExpression.parts"],
 };

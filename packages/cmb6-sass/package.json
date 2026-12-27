@@ -1,0 +1,23 @@
+{
+  "name": "@bootstrapworld/cmb6-sass",
+  "version": "0.0.0",
+  "private": true,
+  "sideEffects": false,
+  "description": "Sass (SCSS) for @bootstrapworld/cm6-blocks",
+  "main": "./src/index.ts",
+  "scripts": {
+    "grammar": "lezer-generator src/sass.grammar -o src/parser --typeScript",
+    "typecheck": "tsc -p . --noEmit"
+  },
+  "peerDependencies": {
+    "@bootstrapworld/cm6-blocks": "*",
+    "@bootstrapworld/cmb6-css": "*"
+  },
+  "dependencies": {
+    "@lezer/common": "^1.5.7",
+    "@lezer/lr": "^1.4.13"
+  },
+  "devDependencies": {
+    "@lezer/generator": "^1.8.1"
+  }
+}

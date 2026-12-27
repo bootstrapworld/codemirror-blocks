@@ -1,0 +1,407 @@
+// SCSS for blocks, built on the grammar of @lezer/sass 1.1.0 (MIT, Marijn Haverbeke and others; see LICENSE).
+// `npm run grammar` writes parser.ts and parser.terms.ts. What is different from it, and what is left out, is in ../README.md.
+
+@precedence {
+  attribute @left,
+  structure @left,
+  call,
+  valueCompareOp,
+  unary,
+  times @left,
+  plus @left,
+  compare @left,
+  equals @left,
+  and @left,
+  or @left,
+  layerName
+}
+
+@skip { whitespace | Comment | LineComment }
+
+@top StyleSheet { blockContent }
+
+item {
+  RuleSet |
+  ImportStatement |
+  IncludeStatement |
+  ContentStatement |
+  MixinStatement |
+  FunctionStatement |
+  UseStatement |
+  ExtendStatement |
+  RootStatement |
+  ForwardStatement |
+  MediaStatement |
+  CharsetStatement |
+  NamespaceStatement |
+  KeyframesStatement |
+  SupportsStatement |
+  ScopeStatement |
+  IfStatement |
+  ForStatement |
+  EachStatement |
+  WhileStatement |
+  OutputStatement |
+  AtRule
+}
+
+// (a declaration and an `@` statement hold their `;`, which the last one of a block can do without)
+blockContent { (~item item | declaration | EmptyStatement { ";" })* }
+
+declaration { Declaration | SetDeclaration }
+
+RuleSet {
+  selector ("," selector?)* Block
+}
+
+ImportStatement {
+  atKw<"import">
+  (address | CallLiteral)
+  Layer {
+    queryCalleeKw<"layer"> !layerName "(" LayerName ("." LayerName)* ")" |
+    queryKw<"layer">
+  }?
+  query? ("," (query | StringLiteral))* semi
+}
+
+LayerName { identifier }
+
+IncludeStatement {
+  atKw<"include"> mixinCall (ckw<"using"> ParamList)? (Block | semi)
+}
+
+mixinCall { MixinName { (identifier ".")? (identifier | callee) } ArgList<argument>? }
+
+ContentStatement {
+  atKw<"content"> ArgList<argument>? semi
+}
+
+UseStatement {
+  atKw<"use"> address (ckw<"as"> (ModuleName { identifier } | Star))? (ckw<"with"> ArgList<argument>)? semi
+}
+
+ExtendStatement {
+  atKw<"extend"> selector ("," selector)* Optional? semi
+}
+
+RootStatement {
+  atKw<"at-root"> (selector ("," selector)* | RootQuery { "(" ckw<"with" | "without"> ":" ValueName+ ")" })? Block
+}
+
+ForwardStatement {
+  atKw<"forward"> address
+  (ckw<"as"> Prefix { identifier "*" })?
+  (ckw<"hide" | "show"> commaSep1<ValueName | SassVariableName>)?
+  (ckw<"with"> ArgList<argument>)?
+  semi
+}
+
+MixinStatement {
+  atKw<"mixin"> MixinName { identifier | callee } ParamList? Block
+}
+
+FunctionStatement {
+  atKw<"function"> Callee { callee } ParamList Block
+}
+
+ParamList { "(" commaSep<Argument { variable ":" value+ } | SpreadArgument { variable "..." } | variable> ")" }
+
+// (the name is what a deletion leaves: `@use ___;`, `@each ___ in $list`)
+address { StringLiteral | ValueName }
+variable { SassVariableName | ValueName }
+
+MediaStatement {
+  atKw<"media"> commaSep<query> Block
+}
+
+CharsetStatement {
+  atKw<"charset"> address semi
+}
+
+NamespaceStatement {
+  atKw<"namespace">
+  NamespaceName { identifier }?
+  (StringLiteral | CallLiteral) semi
+}
+
+KeyframesStatement {
+  @specialize[@name=keyframes]<AtKeyword, "@keyframes" | "@-webkit-keyframes" | "@-moz-keyframes" | "@-o-keyframes">
+  KeyframeName { identifier | StringLiteral | Interpolation | SassVariableName }
+  KeyframeList
+}
+
+KeyframeSelector {
+  KeyframeRangeName { identifier } NumberLiteral? |
+  NumberLiteral |
+  Interpolation
+}
+
+KeyframeList {
+  "{" (Frame | keyframeItem)* "}"
+}
+
+keyframeItem {
+  IncludeStatement |
+  ContentStatement |
+  IfStatement |
+  ForStatement |
+  EachStatement |
+  WhileStatement |
+  OutputStatement |
+  SetDeclaration
+}
+
+Frame { KeyframeSelector ("," KeyframeSelector)* Block }
+
+SupportsStatement {
+  atKw<"supports"> query Block
+}
+
+ScopeStatement {
+  atKw<"scope">
+  ParenthesizedSelector?
+  (ckw<"to"> ParenthesizedSelector)?
+  Block
+}
+
+ParenthesizedSelector { "(" selector ("," selector)* ")" }
+
+IfStatement {
+  ctrlKw<"@if"> condition Block ElseIf* Else?
+}
+ElseIf { ctrlKw<"@else"> ckw<"if"> condition Block }
+Else { ctrlKw<"@else"> Block }
+
+condition { value }
+
+ForStatement {
+  ctrlKw<"@for"> variable ckw<"from"> value (ckw<"to"> | ckw<"through">) value Block
+}
+
+EachStatement {
+  ctrlKw<"@each"> commaSep1<variable> ckw<"in"> EachValues { listValue } Block
+}
+
+WhileStatement {
+  ctrlKw<"@while"> condition Block
+}
+
+OutputStatement {
+  ctrlKw<"@debug" | "@warn" | "@error" | "@return"> listValue semi
+}
+
+AtRule { AtKeyword (atQuery (","? atQuery)*)? (semi | Block) }
+
+atQuery { query | StringLiteral }
+
+Block { "{" blockContent "}" }
+
+selector {
+  UniversalSelector |
+  TagSelector { ~item TagName { identifier ~item } } |
+  NamespacedTagSelector { ~item (NamespaceName { identifier } | UniversalSelector)? "|" TagName { identifier ~item } } |
+  NestingSelector |
+  SuffixedSelector { NestingSelector Suffix { identifier | Interpolation } } |
+  Interpolation ~item |
+  ClassSelector { selector? !attribute "." ClassName { name } } |
+  PseudoClassSelector {
+    selector? !attribute (":" | "::") (
+      PseudoClassName { name } |
+      pseudoClassWithArg ArgList<value+> |
+      PseudoClassName { callee } ArgList<selector>)
+  } |
+  IdSelector { selector? !attribute "#" IdName { name } } |
+  AttributeSelector { selector? !attribute "[" AttributeName { name } (MatchOp value (@extend[@name=MatchFlag]<identifier, "i" | "s" | "I" | "S">)?)? "]" } |
+  PlaceholderSelector { selector? !attribute "%" ClassName { name } } |
+  KeyframeSelector { NumberLiteral } |
+  ChildSelector { selector? !structure ChildOp selector } |
+  DescendantSelector { selector !structure descendantOp selector } |
+  SiblingSelector { selector? !structure SiblingOp selector }
+}
+
+name { identifier | Interpolation }
+
+pseudoClassWithArg {
+  @specialize[@name=PseudoClassName]<callee, "lang" | "nth-child" | "nth-last-child" | "nth-of-type" | "nth-last-of-type" | "dir" | "host-context">
+}
+
+NumberLiteral {
+  numberLiteralInner Unit?
+}
+
+// (`$x: 1`, `f($x...)`, `$x` and any value)
+argument { Argument { variable ":" value+ Default? } | SpreadArgument { value+ "..." } | value+ }
+
+ArgList<content> { "(" commaSep<content> ")" }
+
+Declaration {
+  (PropertyName { identifier ~item } | Interpolation ~item | VariableName)
+  ":" (Block | (listValue flag*)? semi)
+}
+
+SetDeclaration {
+  (SassVariableName | NamespacedVariable { identifier ~item "." SassVariableName })
+  ":" listValue flag* semi
+}
+
+flag { Important | Global | Default }
+
+listValue { value+ ("," value*)* }
+
+query {
+  KeywordQuery { queryIdentifier } |
+  SassVariableName |
+  Interpolation |
+  FeatureQuery { "(" featureName ":" value+ ")" } |
+  BinaryQuery { query !and @specialize[@name=LogicOp]<queryIdentifier, "and" | "or"> query } |
+  ComparisonQuery {
+    "("
+    featureName !valueCompareOp QueryOp featureName
+    (!valueCompareOp QueryOp featureName)?
+    ")"
+  } |
+  UnaryQuery { @specialize[@name=LogicOp]<queryIdentifier, "not" | "only"> query } |
+  ParenthesizedQuery { "(" query ")" } |
+  SelectorQuery { queryCalleeKw<"selector"> "(" selector ")" } |
+  CallQuery { QueryCallee ArgList<FeatureName { queryIdentifier } ":" value+ | query> } |
+  PseudoQuery { (":" | "::") queryIdentifier }
+}
+
+featureName { FeatureName { queryIdentifier } | NumberLiteral }
+
+value {
+  VariableName |
+  SassVariableName |
+  NestingSelector |
+  Interpolation |
+  ValueName |
+  ParenthesizedValue { "(" (value* ("," value*)*) ")" } |
+  Map { "(" MapEntry ("," MapEntry)* ","? ")" } |
+  ColorLiteral |
+  NumberLiteral |
+  StringLiteral |
+  BinaryExpression {
+    value !times TimesOp value |
+    value !plus PlusOp value |
+    value !compare RelOp value |
+    value !equals EqOp value |
+    value !and @specialize[@name=LogicOp]<identifier, "and"> value |
+    value !or @specialize[@name=LogicOp]<identifier, "or"> value
+  } |
+  UnaryExpression {
+    @specialize[@name=LogicOp]<identifier, "not"> !unary value |
+    SignOp !unary value
+  } |
+  NamespacedVariable { identifier "." SassVariableName } |
+  CallExpression |
+  CallLiteral |
+  BracketedValue { "[" (value | ",")* "]" }
+}
+
+MapEntry { value ":" value+ }
+
+ValueName { identifier }
+
+CallLiteral {
+  @specialize[@name=CallTag]<callee, "url" | "url-prefix" | "domain" | "regexp">
+  "(" (ParenthesizedContent | StringLiteral)? ")"
+}
+
+CallExpression {
+  Callee { (identifier ".")? callee } !call ArgList<argument>
+}
+
+commaSep<term> { "" | term ("," term?)* }
+commaSep1<term> { term ("," term)* }
+
+ckw<term> { @extend[@name=Keyword]<identifier, term> }
+ctrlKw<term> { @specialize[@name=ControlKeyword]<AtKeyword, term> }
+atKw<name> { @specialize[@name={name}]<AtKeyword, "@" name> }
+queryKw<name> { @specialize[@name={name}]<queryIdentifier, name> }
+queryCalleeKw<name> { @specialize[@name={name}]<QueryCallee, name> }
+
+Interpolation { InterpolationStart listValue (InterpolationContinue listValue)* InterpolationEnd }
+
+semi { ";" | noSemi }
+
+@external tokens noSemicolon from "./tokens" { noSemi }
+
+@external tokens signs from "./tokens" { PlusOp[@name=BinOp], SignOp[@name=BinOp] }
+
+@external tokens descendant from "./tokens" { descendantOp }
+
+@external tokens interpolationEnd from "./tokens" {
+  InterpolationEnd[openedBy=InterpolationStart],
+  InterpolationContinue
+}
+
+@external tokens unitToken from "./tokens" { Unit }
+
+@external tokens interpolationStart from "./tokens" {
+  InterpolationStart[openedBy=InterpolationEnd]
+}
+
+@external tokens identifiers from "./tokens" { identifier, callee, VariableName }
+
+@external tokens queryIdentifiers from "./tokens" {
+  @conflict { identifier, VariableName, callee }
+  queryIdentifier,
+  QueryCallee
+}
+
+@external tokens comments from "./tokens" { LineComment[isolate], Comment[isolate] }
+
+Star { "*" }
+
+@tokens {
+  UniversalSelector { "*" }
+
+  NestingSelector { "&" }
+
+  SassVariableName { "$" (@asciiLetter | @digit | "-" | "_" | $[\u{a1}-\u{10ffff}])+ }
+
+  AtKeyword { "@" "-"? @asciiLetter (@asciiLetter | @digit | "-")* }
+
+  MatchOp { $[~^|*$]? "=" }
+
+  ChildOp { ">" ">"? }
+
+  QueryOp[@name=CompareOp] { $[<>] "="? | "=" }
+
+  SiblingOp { "~" | "+" }
+
+  TimesOp[@name=BinOp] { $[*/%] }
+  RelOp[@name=BinOp] { $[<>] "="? }
+  EqOp[@name=BinOp] { "==" | "!=" }
+
+  Important { "!" @whitespace* "important" }
+  Global { "!global" }
+  Default { "!default" }
+  Optional { "!optional" }
+
+  hexDigit { @digit | $[a-fA-F] }
+
+  ParenthesizedContent { !['")] ![)]+ }
+
+  ColorLiteral {
+    "#" hexDigit hexDigit hexDigit (hexDigit (hexDigit hexDigit (hexDigit hexDigit)?)?)?
+  }
+
+  numberLiteralInner { ("+" | "-")? (@digit+ ("." @digit+)? | "." @digit+) (("e" | "E") ("+" | "-")? @digit+)? }
+
+  whitespace { @whitespace+ }
+
+  @precedence { whitespace, ParenthesizedContent }
+
+  @precedence { numberLiteralInner, ".", SiblingOp }
+
+  StringLiteral[isolate] { "\"" (!["\n\\] | "\\" _)* "\"" | "'" (!['\n\\] | "\\" _)* "'" }
+
+  "#" "..." "|" "%"
+
+  ":" "::" ";" "," "."
+
+  "(" ")" "[" "]" "{" "}"
+}
+
+@detectDelim
