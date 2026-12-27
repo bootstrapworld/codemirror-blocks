@@ -760,8 +760,8 @@ class Reader {
         // `import a, b from source` or `import source as name`
         if (this.at("NAME") && this.peekT(1) !== "PARENNOSPACE") {
           let j = this.i + 1;
-          while (this.toks[j].t === ",") j += 2;
-          if (this.toks[j].t === "from") {
+          while (this.toks[j]?.t === ",") j += 2;
+          if (this.toks[j]?.t === "from") {
             kids.push(this.leaf(kids, "Name", "NAME"));
             while (this.at(",")) {
               this.eat(kids);

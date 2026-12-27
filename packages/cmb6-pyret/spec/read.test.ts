@@ -317,6 +317,14 @@ describe("the Pyret reader, lambdas, loops, tables and imports", () => {
     expect(show(text)).toMatch(/\(Let \(Binding Name:y\) Number:2\)$/);
   });
 
+  test.each(["import a,", "import a, b,\n"])(
+    "%j, where the names end the program, is an error and no exception",
+    (text) => {
+      expect(pyretErrors(text).length).toBeGreaterThan(0);
+      check(text);
+    }
+  );
+
   test("an error inside a form is found for a narrower range", () => {
     const text = "x = = 1";
     const [e] = pyretErrors(text);
