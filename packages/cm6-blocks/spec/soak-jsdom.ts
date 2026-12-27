@@ -16,7 +16,6 @@ import type { BNode, Slot } from "../src/model/types";
 import { removeOracle, LANGS, shape } from "./steps";
 import { a11yProblems, focusProblem } from "./soak-dom";
 import { chordMatches, commandOf } from "../src/input/keys";
-import { FIX_ERRORS } from "../src/input/edit-guard";
 import { keysNodes, keysProbe } from "./keys-probe";
 import { foldProblem, lockedOf, pageExtensions, lockSome } from "./soak-page";
 import { collapsedField } from "../src/editor/id-state";
@@ -430,25 +429,9 @@ export function runJsdom(
       }
       const editing = EDITING_KEYS.includes(cmd);
       const probeBefore = keysProbe(ed!, structured);
-      const damaged = probeBefore.damaged;
       target().dispatchEvent(ev);
       const after = snap();
       const textSame = after.text === before.text;
-      // a parse error is damage: a tree edit (a move) is refused, announced, and changes neither the text nor the selection
-      if (damaged && editing && (structured || before.focus !== null)) {
-        const said = ed!.said;
-        if (
-          !textSame ||
-          !sameSel(before.sel, after.sel) ||
-          said[said.length - 1] !== FIX_ERRORS
-        ) {
-          fail(
-            `${where}: a move in a damaged document was not refused (text ${textSame ? "same" : "changed"}, announced ${JSON.stringify(said[said.length - 1])})`
-          );
-          return;
-        }
-        continue;
-      }
       if (!editing && !textSame) {
         fail(`${where}: the text changed`);
         return;
@@ -546,8 +529,8 @@ export function runJsdom(
           }
           return;
         }
-        if (probeBefore.problem === null && ed!.modeProblem() !== null) {
-          fail(`${where}: the move broke a program that parsed`);
+        if (probeAfter.loose > probeBefore.loose) {
+          fail(`${where}: the move took words out of the blocks`);
           return;
         }
       }
@@ -749,11 +732,15 @@ export function runJsdom(
         const errsBefore = structureOf(ed!).errorCount(view.state);
         const dom = view.contentDOM;
         const what = String(s.what);
-        const selBefore = view.state.selection.main;
-        const saidBefore = ed!.said.length;
-        const refusable = ["delete", "cut", "moveUp", "moveDown"].includes(
-          what
-        );
+        const takesOut = [
+          "delete",
+          "cut",
+          "cutPaste",
+          "moveUp",
+          "moveDown",
+        ].includes(what);
+        const looseNow = (): number => keysProbe(ed!, true).loose;
+        const looseBefore = looseNow();
         const key = (k: string, alt = false): void => {
           runScopeHandlers(
             view,
@@ -790,24 +777,14 @@ export function runJsdom(
         }
         const textAfter = view.state.doc.toString();
         const errsAfter = structureOf(ed!).errorCount(view.state);
-        if (errsBefore > 0 && refusable) {
-          const m = view.state.selection.main;
-          const said = ed!.said;
-          if (
-            textAfter !== textBefore ||
-            m.anchor !== selBefore.anchor ||
-            m.head !== selBefore.head ||
-            said.length <= saidBefore ||
-            said[said.length - 1] !== FIX_ERRORS
-          )
-            throw new Error(
-              `structured ${what} in a damaged document was not refused (text ${textAfter === textBefore ? "same" : "changed"}, announced ${JSON.stringify(said[said.length - 1])})`
-            );
-          return;
-        }
-        if (what !== "wrap" && errsBefore === 0 && errsAfter > 0)
+        // (a delete, a cut and a move may leave parse errors, but no word out of the blocks; a paste may not leave errors)
+        if (
+          takesOut
+            ? looseNow() > looseBefore
+            : what !== "wrap" && errsBefore === 0 && errsAfter > 0
+        )
           throw new Error(
-            `structured ${what} broke a program that parsed (${errsAfter} errors)`
+            `structured ${what} ${takesOut ? "took words out of the blocks" : `broke a program that parsed (${errsAfter} errors)`}`
           );
         const steps = undoDepth(view.state) - depth;
         if (textAfter !== textBefore && steps > 0) {

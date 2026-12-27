@@ -200,3 +200,67 @@ test.describe("a drop on an empty list", () => {
     expect(await text(page)).toBe(program);
   });
 });
+
+test("a drag that leaves a parse error is made: the block is drawn there, and can be dragged back", async ({
+  page,
+}) => {
+  const PROGRAM = "INSERT INTO t VALUES (1, 2);";
+  await page.goto("/index.html?lang=sql");
+  await page.waitForSelector(".cm-content [role=treeitem]");
+  await page.evaluate((t) => {
+    const { view } = (window as any).demo.ed;
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: t },
+    });
+  }, PROGRAM);
+  const state = () =>
+    page.evaluate(() => {
+      const { ed, keysProbe } = (window as any).demo;
+      return {
+        text: ed.view.state.doc.toString(),
+        errors: ed.errorCount(ed.view.state) > 0,
+        loose: keysProbe(false).loose,
+        lastError: ed.lastError,
+      };
+    });
+  const block = page.locator(".cm-content .blocks-node", { hasText: /^2$/ });
+  /** drag the block `2` to the last gap of the list `slot` */
+  const drag = async (slot: string): Promise<void> => {
+    await expect(block).toHaveCount(1);
+    const centre = async (l: any): Promise<[number, number]> => {
+      const b = (await l.boundingBox())!;
+      return [b.x + b.width / 2, b.y + b.height / 2];
+    };
+    const [x, y] = await centre(block);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 12, y + 3, { steps: 3 });
+    await page.waitForSelector(".blocks-dragging");
+    const gaps = page.locator(`.cm-content .blocks-gap[data-slot="${slot}"]`);
+    await page.mouse.move(...(await centre(gaps.last())), { steps: 8 });
+    await expect(page.locator(".blocks-drop-target")).toHaveCount(1);
+    await page.mouse.up();
+  };
+  await drag("source");
+  expect(await state()).toEqual({
+    text: "INSERT INTO t VALUES (1) 2;",
+    errors: true,
+    loose: 0,
+    lastError: null,
+  });
+  // (what the parser cannot place there is drawn as such, and is a block all the same)
+  await expect(block).toHaveClass(/blocks-error/);
+  await drag("values");
+  expect(await state()).toEqual({
+    text: PROGRAM,
+    errors: false,
+    loose: 0,
+    lastError: null,
+  });
+  await expect(block).not.toHaveClass(/blocks-error/);
+  // (each drag is one step to undo)
+  await page.keyboard.press("ControlOrMeta+z");
+  expect((await state()).errors).toBe(true);
+  await page.keyboard.press("ControlOrMeta+z");
+  expect((await state()).text).toBe(PROGRAM);
+});

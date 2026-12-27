@@ -1,19 +1,21 @@
 /** @jest-environment jsdom */
 /*
- * A delete that the table's rules get wrong (what they leave does not parse) is done another way, or refused (model/checked-removal.ts). The
- * programs here are places that no rule covers: where one is added, the test needs another place. Every place: shown-programs.test.ts. A move is
- * asked about in the same way, but only made or refused.
+ * A delete that the table's rules get wrong (what they leave does not parse) is done another way (model/checked-removal.ts). Where none will do it
+ * is made all the same, parse errors and all, and so is a move; only one that would leave words in no block is refused (model/loose-words.ts).
+ * The programs here are places that no rule covers: where one is added, the test needs another place. Every place: shown-programs.test.ts.
  */
 import { redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
-import { javascriptEs } from "@bootstrapworld/cmb6-javascript";
+import { pyretEs } from "@bootstrapworld/cmb6-pyret";
 import { spanishEditor, withLocales } from "../src";
 import type { InternalOptions } from "../src/editor/lezer-view";
 import type { BNode } from "../src/model/types";
+import { checkBlockEditor } from "../src/editor/check";
+import { keysProbe } from "./keys-probe";
 import { drag } from "./compat/dnd";
 import { all, key, make, OPTS, text as textOf } from "./helpers";
 
 type Editor = ReturnType<typeof make>;
-const REFUSED = "That would leave text that does not parse";
+const REFUSED = "That would leave part of the program in no block";
 
 /** the blocks with these texts, in the order of the text */
 const find = (ed: Editor, texts: string[]): BNode[] =>
@@ -29,6 +31,16 @@ function select(ed: Editor, texts: string[]): HTMLElement {
   }
   return ed.renderer.element(find(ed, texts.slice(-1))[0]) as HTMLElement;
 }
+/** a cut with the focus on `el` */
+function cut(el: HTMLElement): { e: Event; setData: jest.Mock } {
+  const setData = jest.fn();
+  const e = new Event("cut", { bubbles: true, cancelable: true });
+  Object.defineProperty(e, "clipboardData", { value: { setData } });
+  el.dispatchEvent(e);
+  return { e, setData };
+}
+/** how many words are in no block */
+const looseIn = (ed: Editor): number => keysProbe(ed, false).loose;
 /** an editor that writes down its sounds */
 function listening(lang: string, program: string, more = {}) {
   const heard: string[] = [];
@@ -130,8 +142,34 @@ test("a hole that is left beeps, a sign that goes does not", () => {
   expect(heard).toEqual(["left-blank"]);
 });
 
-describe("refused", () => {
+describe("a delete that leaves a parse error", () => {
   const PROGRAM = 'export { a } from "b";\nf(c);\n';
+  const LEFT = 'export from "b";\nf(c);\n';
+
+  test.each<[string, (ed: Editor) => void]>([
+    ["Delete", (ed) => key(select(ed, ["{ a }"]), "Delete")],
+    ["cut", (ed) => void cut(select(ed, ["{ a }"]))],
+    ["removeNode", (ed) => ed.removeNode(find(ed, ["{ a }"])[0])],
+  ])("%s: it is made, and what is left is in blocks", (_, act) => {
+    const ed = make("javascript", PROGRAM);
+    act(ed);
+    expect(textOf(ed)).toBe(LEFT);
+    expect(ed.errorCount(ed.view.state)).toBeGreaterThan(0);
+    expect(ed.said).not.toContain(REFUSED);
+    expect(looseIn(ed)).toBe(0);
+    expect(checkBlockEditor(ed)).toEqual([]);
+    expect(undoDepth(ed.view.state)).toBe(1);
+    undo(ed.view);
+    expect(textOf(ed)).toBe(PROGRAM);
+    expect(ed.errorCount(ed.view.state)).toBe(0);
+    redo(ed.view);
+    expect(textOf(ed)).toBe(LEFT);
+  });
+});
+
+describe("refused", () => {
+  // (without its value the whole line would be in no block)
+  const PROGRAM = "type A = Number\nf(c)\n";
   /** nothing changed, nothing to undo or redo, and only the reason is said */
   function refused(ed: Editor, said: string[], before: number): void {
     expect(textOf(ed)).toBe(PROGRAM);
@@ -141,23 +179,19 @@ describe("refused", () => {
   }
 
   test("Delete: the block stays selected", () => {
-    const { ed, heard } = listening("javascript", PROGRAM);
-    const el = select(ed, ["{ a }"]);
+    const { ed, heard } = listening("pyret", PROGRAM);
+    const el = select(ed, ["Number"]);
     const said = ed.said.length;
     key(el, "Delete");
     refused(ed, [REFUSED], 0);
     expect(ed.said.length).toBe(said + 1);
     expect(heard).toEqual(["delete-nothing"]);
-    expect(ed.selectedBlocks()).toEqual(find(ed, ["{ a }"]));
+    expect(ed.selectedBlocks()).toEqual(find(ed, ["Number"]));
   });
 
   test("cut: the clipboard stays as it is", () => {
-    const { ed, heard } = listening("javascript", PROGRAM);
-    const el = select(ed, ["{ a }"]);
-    const setData = jest.fn();
-    const e = new Event("cut", { bubbles: true, cancelable: true });
-    Object.defineProperty(e, "clipboardData", { value: { setData } });
-    el.dispatchEvent(e);
+    const { ed, heard } = listening("pyret", PROGRAM);
+    const { e, setData } = cut(select(ed, ["Number"]));
     refused(ed, [REFUSED], 0);
     expect(setData).not.toHaveBeenCalled();
     expect(e.defaultPrevented).toBe(true);
@@ -165,11 +199,11 @@ describe("refused", () => {
   });
 
   test("a drop on the trash can", () => {
-    const { ed, heard } = listening("javascript", PROGRAM);
+    const { ed, heard } = listening("pyret", PROGRAM);
     const bin = document.createElement("div");
     bin.className = "TrashCan";
     document.body.appendChild(bin);
-    drag(ed.renderer.element(find(ed, ["{ a }"])[0]) as HTMLElement).dropOnto(
+    drag(ed.renderer.element(find(ed, ["Number"])[0]) as HTMLElement).dropOnto(
       bin
     );
     bin.remove();
@@ -178,52 +212,71 @@ describe("refused", () => {
   });
 
   test("removeNode, and one of several blocks; the edits before it can be undone", () => {
-    const { ed, heard } = listening("javascript", PROGRAM);
-    ed.removeNode(find(ed, ["{ a }"])[0]);
+    const { ed, heard } = listening("pyret", PROGRAM);
+    ed.removeNode(find(ed, ["Number"])[0]);
     refused(ed, [REFUSED], 0);
-    ed.removeNodes(find(ed, ["{ a }", "c"]));
+    ed.removeNodes(find(ed, ["Number", "c"]));
     refused(ed, [REFUSED, REFUSED], 0);
     expect(heard).toEqual(["delete-nothing", "delete-nothing"]);
     ed.removeNodes(find(ed, ["c"]));
     undo(ed.view);
     expect(textOf(ed)).toBe(PROGRAM);
     // (what was undone can still be done again: a refused delete is no edit)
-    ed.removeNode(find(ed, ["{ a }"])[0]);
+    ed.removeNode(find(ed, ["Number"])[0]);
     expect(redoDepth(ed.view.state)).toBe(1);
     redo(ed.view);
-    expect(textOf(ed)).toBe('export { a } from "b";\nf();\n');
+    expect(textOf(ed)).toBe("type A = Number\nf()\n");
   });
 
   test("in Spanish", () => {
-    const table = withLocales(OPTS.javascript.table, { es: javascriptEs });
+    const table = withLocales(OPTS.pyret.table, { es: pyretEs });
     const editorLocales = { es: spanishEditor };
-    const { ed } = listening("javascript", PROGRAM, {
+    const { ed } = listening("pyret", PROGRAM, {
       table,
       editorLocales,
       locale: "es",
     });
-    ed.removeNode(find(ed, ["{ a }"])[0]);
-    refused(ed, ["Eso dejaría texto que no se puede interpretar"], 0);
+    ed.removeNode(find(ed, ["Number"])[0]);
+    refused(ed, ["Eso dejaría parte del programa fuera de los bloques"], 0);
   });
 });
 
-describe("a program that has parse errors already is not asked about", () => {
-  // (the errors say nothing of the delete, and it can be the way to mend them)
-  test("a delete that would be refused is made as the rules say", () => {
-    const ed = make("javascript", 'export { a } from "b";\nf(;\n');
+describe("in a program that has parse errors already", () => {
+  test("a delete that adds one is made", () => {
+    const program = 'export { a } from "b";\nf(;\n';
+    const ed = make("javascript", program);
     expect(ed.errorCount(ed.view.state)).toBeGreaterThan(0);
     ed.removeNode(find(ed, ["{ a }"])[0]);
     expect(textOf(ed)).toBe('export from "b";\nf(;\n');
+    undo(ed.view);
+    expect(textOf(ed)).toBe(program);
   });
-  test("so is one that would be repaired", () => {
+  test("one that the rules get wrong is still repaired", () => {
     const ed = make("python", "raise A from b\nf(\n");
     ed.removeNode(find(ed, ["A"])[0]);
-    expect(textOf(ed)).toBe("raise from b\nf(\n");
+    expect(textOf(ed)).toBe("raise ___ from b\nf(\n");
+  });
+  test("one that takes more words out of the blocks is refused, one that takes none more is not", () => {
+    const program = "end x\ntype A = Number\nf(c)\n";
+    const ed = make("pyret", program);
+    const loose = looseIn(ed);
+    expect(loose).toBeGreaterThan(0);
+    ed.removeNode(find(ed, ["Number"])[0]);
+    expect(textOf(ed)).toBe(program);
+    expect(ed.said[ed.said.length - 1]).toBe(REFUSED);
+    ed.removeNode(find(ed, ["c"])[0]);
+    expect(textOf(ed)).toBe("end x\ntype A = Number\nf()\n");
+    expect(looseIn(ed)).toBe(loose);
   });
   test("the damage itself goes", () => {
     const ed = make("javascript", "a;\nf(;\n");
     ed.removeNode(ed.roots()[1]);
     expect(ed.errorCount(ed.view.state)).toBe(0);
+  });
+  test("a block that ends with a space, or in the middle of a word, leaves no two words as one", () => {
+    const ed = make("python", "x = lambda 1");
+    ed.removeNode(find(ed, ["lambda "])[0]);
+    expect(textOf(ed)).toBe("x 1");
   });
 });
 
@@ -247,44 +300,120 @@ test("a delete that was only worked out changes nothing, also not for another ed
   expect(ed.roots().map((r) => r.id)).toEqual([second.id]);
 });
 
-describe("a move that would leave text that does not parse", () => {
-  // (no comma goes with a clause)
+describe("a move", () => {
   const PROGRAM = "x = [a for b in c]\nf(d)\n";
-  function unmoved(ed: Editor): void {
-    expect(textOf(ed)).toBe(PROGRAM);
-    expect(undoDepth(ed.view.state)).toBe(0);
-    expect(ed.said[ed.said.length - 1]).toBe(REFUSED);
-  }
+  const el = (ed: Editor, t: string) =>
+    ed.renderer.element(find(ed, [t])[0]) as HTMLElement;
+  /** before the first root */
+  const top = (ed: Editor) => ({
+    slot: ed.slotOfNode(ed.roots()[0])!,
+    index: 0,
+  });
 
-  test("moveNode refuses it", () => {
+  test("moveNode: one that leaves a parse error is made, drawn, and undone", () => {
     const { ed, heard } = listening("python", PROGRAM);
     const [head] = find(ed, ["a"]);
     const slot = ed.slotOfNode(head)!;
     ed.moveNode(head, { slot, index: slot.nodes.length });
-    unmoved(ed);
-    expect(heard).toEqual(["drop-refused"]);
+    const after = textOf(ed);
+    expect(after).toBe("x = [for b in c a]\nf(d)\n");
+    expect(ed.errorCount(ed.view.state)).toBeGreaterThan(0);
+    expect(looseIn(ed)).toBe(0);
+    expect(checkBlockEditor(ed)).toEqual([]);
+    expect(heard).not.toContain("drop-refused");
+    // (the block that was moved is a block still, and can go back)
+    expect(el(ed, "a")).toBeTruthy();
+    undo(ed.view);
+    expect(textOf(ed)).toBe(PROGRAM);
+    redo(ed.view);
+    expect(textOf(ed)).toBe(after);
   });
 
-  test("a drop on a block refuses it", () => {
+  test("a drop on a block that leaves a parse error is made", () => {
     const program = "a = b + c;\nif (d) e;\n";
     const { ed, heard } = listening("javascript", program);
-    const el = (t: string) =>
-      ed.renderer.element(find(ed, [t])[0]) as HTMLElement;
-    drag(el("if (d) e;")).dropOnto(el("b"));
+    drag(el(ed, "if (d) e;")).dropOnto(el(ed, "b"));
+    expect(textOf(ed)).not.toBe(program);
+    expect(ed.errorCount(ed.view.state)).toBeGreaterThan(0);
+    expect(looseIn(ed)).toBe(0);
+    expect(heard).not.toContain("drop-refused");
+    undo(ed.view);
     expect(textOf(ed)).toBe(program);
+  });
+
+  test("moveNode: one that leaves words in no block is refused", () => {
+    const program = "a:b(1)\nf(c)\n";
+    const { ed, heard } = listening("lua", program);
+    ed.moveNode(find(ed, ["1"])[0], top(ed));
+    expect(textOf(ed)).toBe(program);
+    expect(undoDepth(ed.view.state)).toBe(0);
     expect(heard).toEqual(["drop-refused"]);
     expect(ed.said[ed.said.length - 1]).toBe(REFUSED);
   });
 
-  test("one that parses is made, and one in a program that has parse errors is not asked about", () => {
-    const ed = make("python", "f(a, b)\n");
-    const [a] = find(ed, ["a"]);
-    ed.moveNode(a, { slot: ed.slotOfNode(a)!, index: 2 });
-    expect(textOf(ed)).toBe("f(b, a)\n");
-    const bad = make("python", PROGRAM + "g(\n");
-    const [head] = find(bad, ["a"]);
-    const slot = bad.slotOfNode(head)!;
-    bad.moveNode(head, { slot, index: slot.nodes.length });
-    expect(textOf(bad)).not.toBe(PROGRAM + "g(\n");
+  test("the same in a program that has parse errors already: more words in no block are refused, more errors are not", () => {
+    const damaged = PROGRAM + "g(\n";
+    const ed = make("python", damaged);
+    const errors = ed.errorCount(ed.view.state);
+    const [head] = find(ed, ["a"]);
+    const slot = ed.slotOfNode(head)!;
+    ed.moveNode(head, { slot, index: slot.nodes.length });
+    expect(textOf(ed)).toBe("x = [for b in c a]\nf(d)\ng(\n");
+    expect(ed.errorCount(ed.view.state)).toBeGreaterThan(errors);
+    undo(ed.view);
+    expect(textOf(ed)).toBe(damaged);
+
+    const program = "a:b(1)\nf(c)\n)\n";
+    const lua = make("lua", program);
+    expect(lua.errorCount(lua.view.state)).toBeGreaterThan(0);
+    lua.moveNode(find(lua, ["1"])[0], top(lua));
+    expect(textOf(lua)).toBe(program);
+    expect(lua.said[lua.said.length - 1]).toBe(REFUSED);
+  });
+
+  test("one that would close up a word that the block is in the middle of is refused", () => {
+    const program = "x = a if b else c d if else e";
+    const ed = make("python", program);
+    const [block] = find(ed, ["a if b else c "]);
+    ed.moveNode(block, top(ed));
+    expect(textOf(ed)).toBe(program);
+    expect(ed.said[ed.said.length - 1]).toBe(
+      "Cannot move there: the code would read differently"
+    );
+  });
+
+  test("what goes right beside the hole it leaves stays a word of its own", () => {
+    const ed = make("javascript", "a  !<b;");
+    const [block] = find(ed, ["a  !"]);
+    const rest = block.parent!.slots.find((s) => s.name === "rest")!;
+    ed.moveNode(block, { slot: rest, index: 0 });
+    expect(textOf(ed)).toBe("___ a  ! <b;");
+  });
+
+  test("the move keys take a block past a place where it leaves an error, and out again", () => {
+    const program = "package main\n\nfunc f() { for a { continue }; g() }";
+    const ed = make("go", program);
+    ed.focusNode(find(ed, ["a"])[0]);
+    const errors = [0];
+    const texts = [program];
+    const press = (k: string): void => {
+      key(ed.renderer.element(ed.focusedNode()!)!, k, {
+        altKey: true,
+        code: k,
+      });
+      errors.push(ed.errorCount(ed.view.state));
+      texts.push(textOf(ed));
+      expect(looseIn(ed)).toBe(0);
+    };
+    press("PageDown");
+    press("PageDown");
+    expect(texts[2]).toBe(
+      "package main\n\nfunc f() { for { continue } ; g(); a }"
+    );
+    expect(errors.map((n) => n > 0)).toEqual([false, true, false]);
+    undo(ed.view);
+    expect(textOf(ed)).toBe(texts[1]);
+    undo(ed.view);
+    expect(textOf(ed)).toBe(program);
   });
 });

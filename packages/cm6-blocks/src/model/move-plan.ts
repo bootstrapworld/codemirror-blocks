@@ -3,6 +3,7 @@
  * were, and how they are written at the new place (indentation, separators, line breaks). Nothing here changes the document: the editor
  * dispatches the plan, and then finds the moved blocks again by it.
  */
+import { isWord } from "./loose-words";
 import type { BlockTable } from "../language/lezer";
 import {
   commaOf,
@@ -445,8 +446,12 @@ export function createMovePlanner(host: MoveHost) {
       insert += "\n";
     // (put right after a word, or right before one, with no space between: the two would read as one atom, `(def` + `40` = `(def40`, since the
     // position a comment abuts is where the block below it starts. Seed 14003230)
-    if (gone.some((g) => g.from <= put.from && g.to >= put.from))
+    if (gone.some((g) => g.from <= put.from && g.to >= put.from)) {
+      // (the blank that a moved name leaves, right beside its new place: `type A<T>` is `type ___ A<T>`, not `___A`)
+      const left = gone.find((g) => g.to === put.from)?.insert ?? "";
+      if (isWord(left.slice(-1)) && isWord(insert[0])) insert = " " + insert;
       return { ...put, insert };
+    }
     // (a list's own sign that needs no separator, a slice's `:`, is no part of a word)
     const sign = "slot" in target ? target.slot.tight : undefined;
     const inWord = (c: string | undefined): boolean =>

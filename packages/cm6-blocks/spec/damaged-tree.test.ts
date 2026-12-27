@@ -1,9 +1,10 @@
 /** @jest-environment jsdom */
 /*
- * Policy: a parse error is DAMAGE that invalidates the tree, so a tree-based edit is refused while any error remains (announced
- * "Fix the parse errors first", with a beep; nothing changes, nothing reaches the history). Text edits and read-only commands still work.
+ * A parse error somewhere does not lock the program: Delete, a cut and the move keys do there what they do in the program without the error, and
+ * undo gives the text back. (Only a paste and a drop from the toolbar still ask to fix the errors first, in block mode.) What such an edit may
+ * not do: checked-removal.test.ts.
  */
-import { undoDepth, redoDepth } from "@codemirror/commands";
+import { undo, undoDepth, redoDepth } from "@codemirror/commands";
 import { make, key } from "./helpers";
 import { structureOf, type EditorInternals } from "../src/editor/lezer-view";
 import { FIX_ERRORS } from "../src/input/edit-guard";
@@ -100,7 +101,7 @@ const fix = (ed: EditorInternals, l: Lang): void => {
   expect(structureOf(ed).errorCount(ed.view.state)).toBe(0);
 };
 
-describe.each(langs)("a damaged document refuses tree edits (%s)", (l) => {
+describe.each(langs)("the edits of a damaged document (%s)", (l) => {
   const cases: Record<
     string,
     (v: ReturnType<typeof setup>, d: { v: string }) => void
@@ -118,17 +119,17 @@ describe.each(langs)("a damaged document refuses tree edits (%s)", (l) => {
       s.ed.said.length = 0;
       const d = { v: "" };
       run(s, d);
-      expect(snap(s.ed)).toEqual(before);
-      expect(s.ed.said[s.ed.said.length - 1]).toBe(FIX_ERRORS);
-      fix(s.ed, l);
-      // the same edit works once the error is fixed
-      s.view.dispatch({ selection: { anchor: s.sel.from, head: s.sel.to } });
-      s.ed.said.length = 0;
-      run(s, d);
-      expect(s.view.state.doc.toString()).not.toBe(
-        before.doc.slice(0, -P[l].junk.length)
-      );
+      const after = s.view.state.doc.toString();
+      expect(after).not.toBe(before.doc);
+      expect(after.endsWith(P[l].junk)).toBe(true);
       expect(s.ed.said).not.toContain(FIX_ERRORS);
+      undo(s.view);
+      expect(s.view.state.doc.toString()).toBe(before.doc);
+      // the same edit without the error comes to the same
+      fix(s.ed, l);
+      s.view.dispatch({ selection: { anchor: s.sel.from, head: s.sel.to } });
+      run(s, d);
+      expect(s.view.state.doc.toString() + P[l].junk).toBe(after);
     });
   }
 
@@ -174,23 +175,40 @@ describe.each(langs)("a damaged document refuses tree edits (%s)", (l) => {
 
 describe("block mode", () => {
   test.each(langs)(
-    "move and delete of a selected block are refused while an edit left errors (%s)",
+    "a selected block is moved and deleted while an edit left errors (%s)",
     (l) => {
       const ed = make(l, P[l].prog);
-      const n = find(ed, P[l].g);
-      ed.focusNode(n);
+      ed.focusNode(find(ed, P[l].g));
       ed.view.dispatch({
         changes: { from: ed.view.state.doc.length, insert: P[l].junk },
       });
       expect(structureOf(ed).errorCount(ed.view.state)).toBeGreaterThan(0);
-      const g = find(ed, P[l].g);
-      ed.focusNode(g);
-      const el = ed.renderer.element(g);
-      const before = snap(ed);
-      ed.said.length = 0;
-      alt(el, "PageDown");
-      expect(snap(ed)).toEqual(before);
-      expect(ed.said[ed.said.length - 1]).toBe(FIX_ERRORS);
+      const { doc } = snap(ed);
+      for (const act of [
+        (el: HTMLElement) => alt(el, "PageDown"),
+        (el: HTMLElement) => {
+          key(el, " ");
+          key(ed.renderer.element(find(ed, P[l].g))!, "Delete");
+        },
+      ]) {
+        const g = find(ed, P[l].g);
+        ed.focusNode(g);
+        act(ed.renderer.element(g) as HTMLElement);
+        expect(snap(ed).doc).not.toBe(doc);
+        expect(ed.said).not.toContain(FIX_ERRORS);
+        undo(ed.view);
+        expect(snap(ed).doc).toBe(doc);
+      }
     }
   );
+
+  test("a paste still asks to fix the errors first", () => {
+    const ed = make("scheme", P.scheme.prog + P.scheme.junk);
+    const g = find(ed, P.scheme.g);
+    ed.focusNode(g);
+    const before = snap(ed);
+    ed.renderer.element(g)!.dispatchEvent(clip("paste", { v: "5" }));
+    expect(snap(ed)).toEqual(before);
+    expect(ed.said[ed.said.length - 1]).toBe(FIX_ERRORS);
+  });
 });

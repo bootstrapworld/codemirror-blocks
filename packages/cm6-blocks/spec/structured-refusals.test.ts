@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 // Structured mode: the edits it will not make, and the fold gutter (input/structured-edit.ts, input/structured.ts).
 import { runScopeHandlers } from "@codemirror/view";
-import { undoDepth } from "@codemirror/commands";
+import { undo, undoDepth } from "@codemirror/commands";
 import { make, text } from "./helpers";
 import { walk } from "../src/model/doc";
 import { structureOf, type EditorInternals } from "../src/editor/lezer-view";
@@ -39,8 +39,8 @@ function clipboard(ed: EditorInternals, type: string, data: string): Event {
   return e;
 }
 
-describe("an edit that would leave text that does not parse is refused", () => {
-  const PARSE = "That would leave text that does not parse";
+describe("an edit that would leave words in no block is refused", () => {
+  const NO_BLOCK = "That would leave part of the program in no block";
   const OPERATOR = "Cannot delete: an operator stays between its operands";
   const EDITS: [string, (ed: EditorInternals) => unknown][] = [
     ["Delete", (ed) => press(ed, "Delete")],
@@ -48,11 +48,11 @@ describe("an edit that would leave text that does not parse is refused", () => {
   ];
   test.each(
     EDITS.flatMap(([name, act]) => [
-      [name, "+", "a + b;", OPERATOR, act] as const,
-      [name, "{ a }", 'export { a } from "b";', PARSE, act] as const,
+      [name, "+", "javascript", "a + b;", OPERATOR, act] as const,
+      [name, "Number", "pyret", "type A = Number", NO_BLOCK, act] as const,
     ])
-  )("%s of %j from %j", (_name, node, program, why, act) => {
-    const ed = structured("javascript", program);
+  )("%s of %j from %s %j", (_name, node, lang, program, why, act) => {
+    const ed = structured(lang, program);
     select(ed, node);
     act(ed);
     expect(text(ed)).toBe(program);
@@ -76,12 +76,22 @@ test("a paste over part of a node is an ordinary paste of the text", () => {
   expect(text(ed)).toBe("(zz)");
 });
 
-test("in a program with a parse error, Delete says to fix that first", () => {
-  const ed = structured("scheme", "(f 1)\n(g");
-  select(ed, "1");
+test.each([
+  [
+    "that leaves a parse error",
+    "javascript",
+    'export { a } from "b";',
+    "{ a }",
+    'export from "b";',
+  ],
+  ["in a program with a parse error", "scheme", "(f 1)\n(g", "1", "(f)\n(g"],
+])("Delete %s is made, and undone", (_, lang, program, node, left) => {
+  const ed = structured(lang, program);
+  select(ed, node);
   press(ed, "Delete");
-  expect(text(ed)).toBe("(f 1)\n(g");
-  expect(ed.said).toContain("Fix the parse errors first");
+  expect(text(ed)).toBe(left);
+  undo(ed.view);
+  expect(text(ed)).toBe(program);
 });
 
 test("a click in the fold gutter folds the form on that line, and another unfolds it", () => {

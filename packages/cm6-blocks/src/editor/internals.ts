@@ -171,9 +171,11 @@ export interface EditorInternals extends BlockEditor {
   whyStays(nodes: BNode[]): "operator" | "name" | null;
   /**
    * The delete of `nodes` (with `withComments` also of the comments that go with them, as a cut), worked out but not made: the function that
-   * makes it, or "parse": what is left would not parse, whatever goes with them.
+   * makes it, or "words": words that stay would be in no block.
    */
-  planDelete(nodes: BNode[], withComments?: boolean): "parse" | (() => void);
+  planDelete(nodes: BNode[], withComments?: boolean): "words" | (() => void);
+  /** would these changes take words out of the blocks? A delete, a cut or a move that does is refused (model/loose-words.ts) */
+  loosens(changes: TextChange[]): boolean;
   /**
    * the message that refuses this paste (`over`: replacing the block; else after / before it), or null if it parses; throws when the paste
    * cannot go anywhere ("no place for it beside this block"). Writes nothing.
@@ -188,7 +190,7 @@ export interface EditorInternals extends BlockEditor {
   /** remove a node: out of a list with one separator, or (a "one" slot) put the table's blank there */
   removeNode(node: BNode): void;
 
-  /** remove several nodes in one text change; a beep and an announcement when what is left would not parse (`planDelete`) */
+  /** remove several nodes in one text change; a beep and an announcement when words that stay would be in no block (`planDelete`) */
   removeNodes(nodes: BNode[], withComments?: boolean): void;
 
   toggleSelect(node: BNode): "selected" | "unselected" | "refused";

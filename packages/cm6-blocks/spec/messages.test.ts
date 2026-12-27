@@ -199,20 +199,16 @@ describe("fixed sentences", () => {
       [undefined, "Fix the parse errors first"],
     ] as const) {
       const ed = mount(messages, "(f 1 (g 2) 3)\n(h 4)");
-      ed.setMode("structured");
-      ed.view.dispatch({ selection: { anchor: 5, head: 10 } });
       ed.view.dispatch({
         changes: { from: ed.view.state.doc.length, insert: "\n)" },
       });
-      ed.view.contentDOM.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "PageDown",
-          code: "PageDown",
-          altKey: true,
-          bubbles: true,
-          cancelable: true,
-        })
-      );
+      const paste = new Event("paste", { bubbles: true, cancelable: true });
+      Object.defineProperty(paste, "clipboardData", {
+        value: { getData: () => "5" },
+      });
+      const four = find(ed, "4");
+      ed.focusNode(four);
+      ed.renderer.element(four)!.dispatchEvent(paste);
       expect(last(ed)).toBe(said);
     }
   });

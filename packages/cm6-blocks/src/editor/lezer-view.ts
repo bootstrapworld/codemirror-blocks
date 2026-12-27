@@ -89,6 +89,7 @@ import { allowStale, supersede } from "../model/stale";
 export { allowStale, staleReads } from "../model/stale";
 import { createChanges } from "../model/changes";
 import { createCheckedRemoval, type Removal } from "../model/checked-removal";
+import { apart, looseWords } from "../model/loose-words";
 import { createMovePlanner } from "../model/move-plan";
 import { createFocusGuard, type FocusGuard } from "../input/focus-guard";
 import { createEditSnapshots } from "../input/edit-snapshot";
@@ -726,18 +727,29 @@ export function createBlockEditor(
   /** the state after `cs`, which are not made; the page's own filters are not asked, as nothing happens yet */
   const stateAfter = (cs: TextChange[]): LState =>
     tryOut(view.state.update({ changes: cs, filter: false }));
+  /** would `cs` take words out of the blocks? (see model/loose-words.ts: the one question for a delete, a cut and a move) */
+  const loosens = (cs: TextChange[]): boolean => {
+    const { state } = view;
+    const tr = state.update({ changes: cs, filter: false });
+    return (
+      looseWords(tryOut(tr), tr.newDoc) > looseWords(liveValue(), state.doc)
+    );
+  };
   /** would `cs` leave more parse errors than there are? */
   const addsErrors = (cs: TextChange[]): boolean =>
     stateAfter(cs).errs.length > liveValue().errs.length;
+  /** `cs`, which take blocks out, as they are made: near a parse error a block can end in the middle of a word */
+  const spaced = (cs: TextChange[]): TextChange[] =>
+    liveValue().errs.length ? apart(currentText(), cs) : cs;
   const checkedRemoval = createCheckedRemoval({
     table,
     text: currentText,
     roots: () => liveValue().roots,
-    damaged: () => liveValue().errs.length > 0,
     rootsAfter: (cs) => {
-      const { errs, roots } = stateAfter(adjusted(cs));
-      return errs.length ? null : roots;
+      const all = adjusted(spaced(cs));
+      return addsErrors(all) || loosens(all) ? null : stateAfter(all).roots;
     },
+    loosens: (cs) => loosens(adjusted(spaced(cs))),
     parentOf: parentOfN,
     slotOf: slotOfN,
     isBlank,
@@ -755,7 +767,7 @@ export function createBlockEditor(
     const firstPlace = placeSteps(nodes[0]);
     holdFocus = inside;
     try {
-      if (changes.length) dispatchAll(changes);
+      if (changes.length) dispatchAll(spaced(changes));
       // (the old editor beeps when a delete leaves a hole where a block has to be)
       if (leaves) ed.sound("beep", "left-blank");
     } finally {
@@ -1237,7 +1249,7 @@ export function createBlockEditor(
       }
       const sorted = sortedNodes([...nodes]);
       const removal = checkedRemoval(sorted);
-      return removal ? () => removeAs(sorted, removal) : "parse";
+      return removal ? () => removeAs(sorted, removal) : "words";
     },
     get search() {
       return interaction.search;
@@ -1656,8 +1668,12 @@ export function createBlockEditor(
       else if ("slot" in target) live(target.slot.owner);
       const plan = planMoveText(nodes, target, closeLine);
       if (!plan) return; // (where it is)
-      if (!liveValue().errs.length && addsErrors(plan.changes))
-        return refuseMove(ed as EditorInternals);
+      if (loosens(plan.changes)) return refuseMove(ed as EditorInternals);
+      // (a word that the block was in the middle of would close up)
+      if (
+        spaced(plan.changes).some((c, i) => c.insert !== plan.changes[i].insert)
+      )
+        return refuseMove(ed as EditorInternals, "read");
       // collapsed blocks inside the moved ones (each with its path down from the moved block) stay collapsed at the new place
       const pathDown = (top: BNode, n: BNode): number[] => {
         const p: number[] = [];
@@ -1702,6 +1718,7 @@ export function createBlockEditor(
       if (found) ed.focusDrawn(found);
     },
     change: dispatch,
+    loosens,
     errorCount: (state) =>
       lstate(structuredHost.whole as EditorInternals, state ?? view.state).errs
         .length,

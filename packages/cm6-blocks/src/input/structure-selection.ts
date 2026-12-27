@@ -1,6 +1,5 @@
 import type { EditorInternals } from "../editor/internals";
 import { isOpenBody, moveNodesBy, type MoveInfo } from "./node-edit";
-import { refuseWhenDamaged } from "./edit-guard";
 import { drawable, kids } from "../model/doc";
 import type { BNode } from "../model/types";
 import {
@@ -131,9 +130,8 @@ export function createStructureSelection(host: StructureSelectionHost) {
     }
     return null;
   }
-  /** Alt-PageUp / Alt-PageDown: the selected blocks (the outermost of them), or the focused one, one place up or down among the siblings the eye sees (the text swaps across slots); a move that leaves text that does not parse is refused; the focus stays on the moved block */
+  /** Alt-PageUp / Alt-PageDown: the selected blocks (the outermost of them), or the focused one, one place up or down among the siblings the eye sees (the text swaps across slots); a move that takes words out of the blocks is refused; the focus stays on the moved block */
   function moveSelected(n: BNode, dir: 1 | -1): void {
-    if (refuseWhenDamaged(view.state, ed, "drop-refused")) return;
     const all = currentSelection(n);
     const cur = all
       .filter((c) => !all.some((o) => o !== c && inside(c, o)))

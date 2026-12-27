@@ -170,7 +170,7 @@ export class Starts {
     visit(this.root);
     return out;
   }
-  /** every start (O(n)): for tests and for a check */
+  /** every start (O(n)) */
   toArray(): number[] {
     return this.range(0, this.length);
   }

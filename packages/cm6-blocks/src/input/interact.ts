@@ -28,7 +28,6 @@ import { Help, openHelp } from "../ui/help";
 import { createSearch, Search } from "../ui/search";
 import { uiWords } from "../feedback/messages";
 import { deleteNodes } from "./node-edit";
-import { refuseWhenDamaged } from "./edit-guard";
 import { createClipboard } from "./clipboard";
 import { createEditBoxes } from "./edit-boxes";
 import { createStructureSelection } from "./structure-selection";
@@ -464,7 +463,6 @@ export function attachInteraction(ed: EditorInternals): {
       handled();
       const sel = ed.selectedBlocks();
       if (sel.length) {
-        if (refuseWhenDamaged(view.state, ed, "delete-nothing")) return;
         deleteNodes(ed, sel, "delete-nothing");
       } else {
         // (the old editor: "Nothing selected", and nothing is deleted; Cut and Copy do take the focused block)

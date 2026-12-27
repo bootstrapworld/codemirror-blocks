@@ -17,7 +17,7 @@
  */
 import { Prec, type EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
-import { refuseWhenDamaged, runGuarded } from "./edit-guard";
+import { runGuarded } from "./edit-guard";
 import type { EditorInternals } from "../editor/internals";
 import { wholeNodes, type MotionHost } from "./structured-motion";
 import { DEFAULT_KEYS, chordMatches } from "./keys";
@@ -137,10 +137,6 @@ export function structuredEdit(h: EditHost): Extension {
     const nodes = selectedNodes(h, view.state);
     if (!nodes) return false;
     const ed = h.editor();
-    if (cut && refuseWhenDamaged(view.state, ed, "paste-refused")) {
-      e.preventDefault();
-      return true;
-    }
     e.preventDefault();
     const copy = (): void => {
       clipItems = copyNodes(ed, nodes, cut);
@@ -205,7 +201,6 @@ export function structuredEdit(h: EditHost): Extension {
     if (!h.ready()) return false;
     const nodes = selectedNodes(h, view.state);
     if (!nodes) return false;
-    if (refuseWhenDamaged(view.state, h.editor(), "paste-refused")) return true;
     try {
       deleteNodes(h.editor(), nodes, "paste-refused");
     } catch {
@@ -221,7 +216,6 @@ export function structuredEdit(h: EditHost): Extension {
       const s = view.state;
       const nodes = nodesFor(h, s, true);
       const ed = h.editor();
-      if (refuseWhenDamaged(s, ed, "drop-refused")) return true;
       if (!nodes) {
         // (a text selection that is not whole nodes, or a caret in no node: say so)
         ed.sound("beep", "select-refused");

@@ -1006,17 +1006,17 @@ export async function runChromium(
           const ed = (window as any).demo.ed;
           const sel = ed.selectedBlocks();
           const f = ed.focusedNode();
-          // (a cut is a tree edit: a document with a parse error refuses it, announced, and the clipboard is left as it was)
-          const nodes =
-            cut && ed.modeProblem()
-              ? []
-              : sel.length
-                ? sel
-                : f && ed.slotOfNode(f) && !cut
-                  ? [f]
-                  : [];
-          // (nor is an operator cut from between its operands, or the name of a `<script>`: seed 708 of 2026-12-24)
-          const refused = cut && !!ed.whyStays(nodes);
+          const nodes = sel.length
+            ? sel
+            : f && ed.slotOfNode(f) && !cut
+              ? [f]
+              : [];
+          // (an operator is not cut from between its operands, nor the name of a `<script>`: seed 708 of 2026-12-24; nor a block without which
+          // words would be in no block: `planDelete` says so, and the clipboard is left as it was)
+          const refused =
+            cut &&
+            nodes.length > 0 &&
+            (!!ed.whyStays(nodes) || typeof ed.planDelete(nodes) === "string");
           return {
             expected:
               nodes.length && !refused ? ed.copyTexts(nodes).join("\n") : null,
@@ -1161,19 +1161,16 @@ export async function runChromium(
         });
         if (!selected) return;
         const what = String(s.what);
-        // (a selection that covers an error node is text, not a tree edit: fixing the parse error is how the damage goes away, so it is not refused)
-        const onError = await evaluate(() => {
-          const d = (window as any).demo;
-          const r = d.ed.view.state.selection.main;
-          return d
-            .keysNodes(true)
-            .some((n: any) => n.error && n.to > r.from && n.from < r.to);
-        });
-        const damaged = bad !== null && !onError;
-        const selBefore = await evaluate(() => {
-          const r = (window as any).demo.ed.view.state.selection.main;
-          return `${r.anchor}-${r.head}`;
-        });
+        const loose = (): Promise<number> =>
+          evaluate(() => (window as any).demo.keysProbe(true).loose);
+        const looseBefore = await loose();
+        const takesOut = [
+          "delete",
+          "cut",
+          "cutPaste",
+          "moveUp",
+          "moveDown",
+        ].includes(what);
         if (what === "delete") await press("Delete");
         else if (what === "cut") await page.keyboard.press("ControlOrMeta+x");
         else if (what === "cutPaste" || what === "copyPaste") {
@@ -1207,26 +1204,11 @@ export async function runChromium(
         const now = await evaluate(
           () => (window as any).demo.ed.modeProblem?.() ?? null
         );
-        if (damaged && ["delete", "cut", "moveUp", "moveDown"].includes(what)) {
-          const st = await evaluate(() => {
-            const ed = (window as any).demo.ed;
-            const r = ed.view.state.selection.main;
-            return {
-              sel: `${r.anchor}-${r.head}`,
-              said: ed.said[ed.said.length - 1],
-            };
-          });
-          if (
-            after !== before ||
-            st.sel !== selBefore ||
-            st.said !== "Fix the parse errors first"
-          )
-            throw new Error(
-              `structured ${what} in a damaged document was not refused (text ${after === before ? "same" : "changed"}, selection ${selBefore} -> ${st.sel}, announced ${JSON.stringify(st.said)})`
-            );
-          return;
-        }
-        if (what !== "wrap" && bad === null && now !== null)
+        // (a delete, a cut and a move may leave parse errors, but no word out of the blocks; a paste may not leave errors)
+        if (takesOut) {
+          if ((await loose()) > looseBefore)
+            throw new Error(`structured ${what} took words out of the blocks`);
+        } else if (what !== "wrap" && bad === null && now !== null)
           throw new Error(
             `structured ${what} broke a program that parsed: ${now}`
           );
@@ -1378,21 +1360,6 @@ export async function runChromium(
             const find = (what: string) =>
               new Finding("keys", `${where(p)}: ${what}`);
             if (!editing && !textSame) throw find("the text changed");
-            // a parse error is damage: a move in a damaged document is refused and announced, nothing else changes
-            if (
-              editing &&
-              probeBefore.damaged &&
-              (wantStructured || before.focus !== "")
-            ) {
-              const said = JSON.parse(after.said) as string[];
-              if (
-                !textSame ||
-                before.sel !== after.sel ||
-                said[said.length - 1] !== "Fix the parse errors first"
-              )
-                throw find("a move in a damaged document was not refused");
-              continue;
-            }
             const selSame =
               before.sel === after.sel &&
               before.focus === after.focus &&
@@ -1484,8 +1451,8 @@ export async function runChromium(
                   )}), from character ${d}: ${JSON.stringify(before.text.slice(Math.max(0, d - 30), d + 70))} became ${JSON.stringify(after.text.slice(Math.max(0, d - 30), d + 70))}`
                 );
               }
-              if (probeBefore.problem === null && probeAfter.problem !== null)
-                throw find("the move broke a program that parsed");
+              if (probeAfter.loose > probeBefore.loose)
+                throw find("the move took words out of the blocks");
             }
           }
           const end = await snap();

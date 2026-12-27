@@ -20,8 +20,8 @@ export type KeysProbe = {
   leaves: string;
   /** the texts of the comments, sorted: a move never loses, copies or edits one */
   comments: string;
-  /** the text has a parse error: a tree edit is refused */
-  damaged: boolean;
+  /** how many words are in no top-level block: an edit of blocks never leaves more (src/model/loose-words.ts, counted here in another way) */
+  loose: number;
   problem: string | null;
 };
 
@@ -74,6 +74,19 @@ export function keysProbe(ed: EditorInternals, structured: boolean): KeysProbe {
   };
   if (structured) roots.forEach(visit);
   else roots.forEach((r) => walk(r, visit));
+  let outside = view.state.doc.toString();
+  for (const r of roots) {
+    const at = range(r);
+    if (at && r.kind !== "error")
+      outside =
+        outside.slice(0, at.from) +
+        " ".repeat(at.to - at.from) +
+        outside.slice(at.to);
+  }
+  const words = (t: string): number =>
+    st.errorCount(view.state)
+      ? t.split(/[^\p{L}\p{N}_$]+/u).filter(Boolean).length
+      : 0;
   const rs = roots
     .map(range)
     .filter((r): r is { from: number; to: number } => !!r && r.to > r.from);
@@ -94,7 +107,7 @@ export function keysProbe(ed: EditorInternals, structured: boolean): KeysProbe {
     statementsShareLine,
     leaves: leaves.sort().join("\u0001"),
     comments: comments.sort().join("\u0001"),
-    damaged: st.errorCount(view.state) > 0,
+    loose: words(outside),
     problem: ed.modeProblem(),
   };
 }

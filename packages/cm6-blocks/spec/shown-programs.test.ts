@@ -1,44 +1,31 @@
 /** @jest-environment jsdom */
 /*
  * Every block of the programs of e2e/shown (every form of every language) is deleted: what is left has to parse, and where a blank is left, the
- * block's text put into it gives the program back. The places where a delete is refused are listed, so that none is added.
+ * block's text put into it gives the program back. The places where a delete is refused, and where it leaves a parse error, are listed, so that
+ * none is added.
  */
 import * as fs from "fs";
 import * as path from "path";
+import { undo } from "@codemirror/commands";
 import { checkBlockEditor } from "../src/editor/check";
 import type { EditorInternals } from "../src/editor/lezer-view";
 import { lezerLanguage } from "../src/language/lezer";
 import { walk } from "../src/model/doc";
 import type { BNode } from "../src/model/types";
 import { all, make, text } from "./helpers";
+import { keysProbe } from "./keys-probe";
 import { LANGUAGES } from "./languages";
 
 const DIR = path.join(__dirname, "../e2e/shown");
 
 /**
- * the places (the row of the owner, and the slot) where a block cannot go: whatever goes with it or is left there, the language does not read it
- * (model/checked-removal.ts), so the editor says so and keeps the block
+ * the places (the row of the owner, and the slot) where a block cannot go: whatever goes with it or is left there, words around it would be in no
+ * block (model/loose-words.ts), so the editor says so and keeps the block
  */
 const REFUSED: Record<string, string[]> = {
-  cpp: [
-    "CompoundLiteralExpression.value",
-    "ConstrainedTemplate.params",
-    "FunctionDefinition.body",
-    "InitDeclarator.value",
-    "ReferenceFunction.body",
-    "TemplateDeclaration.params",
-    "TryStatement.body",
-    "TryStatement.catches",
-  ],
-  csharp: ["SwitchArm.pattern"],
-  css: ["AtRule.name", "NamespaceStatement.value"],
-  go: ["CallExpr.func", "ParameterizedExpr.types"],
-  java: ["MethodInvocation.object"],
-  javascript: ["ExportFrom.items", "ExportFrom.source", "ImportBare.source"],
   pyret: [
     "AnnArrow.types",
     "AnnPred.pred",
-    "Assign.target",
     "NewType.as",
     "NewType.name",
     "Provide.what",
@@ -47,6 +34,26 @@ const REFUSED: Record<string, string[]> = {
     "TypeBind.value",
     "TypeDef.value",
   ],
+};
+/**
+ * the places where a delete leaves a parse error: no rule of the table covers them and no repair will do (model/checked-removal.ts), but what is
+ * left is all in blocks
+ */
+const LEAVES_ERROR: Record<string, string[]> = {
+  cpp: [
+    "CompoundLiteralExpression.value",
+    "ConstrainedTemplate.params",
+    "FunctionDefinition.body",
+    "InitDeclarator.value",
+    "ReferenceFunction.body",
+    "TemplateDeclaration.params",
+  ],
+  csharp: ["SwitchArm.pattern"],
+  css: ["AtRule.name", "NamespaceStatement.value"],
+  go: ["ParameterizedExpr.types"],
+  java: ["MethodInvocation.object"],
+  javascript: ["ExportFrom.items", "ExportFrom.source", "ImportBare.source"],
+  pyret: ["Assign.target"],
   python: ["Branch.head", "WithStatement.items"],
   rust: ["FieldDeclarationList.fields", "GenericFunction.types"],
   sql: ["InExpression.parts"],
@@ -92,6 +99,7 @@ test.each(LANGUAGES.map((l) => [l.id, l] as const))("%s", (id, l) => {
   /** (one block of each row, with the same rows beside it in the same parts filled, is enough) */
   const done = new Set<string>();
   const refused = new Set<string>();
+  const broken = new Set<string>();
   const differs = new Set<string>();
   const programs = fs
     .readFileSync(path.join(DIR, `${id}.txt`), "utf8")
@@ -130,17 +138,23 @@ test.each(LANGUAGES.map((l) => [l.id, l] as const))("%s", (id, l) => {
       ]);
       const left = text(ed);
       if (left === program) {
-        if (ed.said[ed.said.length - 1]?.includes("does not parse"))
+        if (ed.said[ed.said.length - 1]?.includes("in no block"))
           refused.add(place);
         continue;
       }
       const parses = !!errors || !ed.errorCount(ed.view.state);
-      expect([place, program, left, parses && shape(left) !== null]).toEqual([
-        place,
-        program,
-        left,
-        true,
-      ]);
+      if (!parses || shape(left) === null) {
+        broken.add(place);
+        // (what is left has a block for each of its words, and the delete can be undone)
+        expect([place, left, keysProbe(ed, false).loose]).toEqual([
+          place,
+          left,
+          0,
+        ]);
+        undo(ed.view);
+        expect(text(ed)).toBe(program);
+        continue;
+      }
       const blank = blankAt(ed, at);
       // (the text of a Python body starts with the `:` that the blank keeps)
       if (!blank || own.startsWith(":")) continue;
@@ -150,5 +164,6 @@ test.each(LANGUAGES.map((l) => [l.id, l] as const))("%s", (id, l) => {
     ed.destroy();
   }
   expect([...refused].sort()).toEqual(REFUSED[id] ?? []);
+  expect([...broken].sort()).toEqual(LEAVES_ERROR[id] ?? []);
   expect([...differs].sort()).toEqual(DIFFERS[id] ?? []);
 });

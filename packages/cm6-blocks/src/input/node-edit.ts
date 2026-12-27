@@ -12,7 +12,8 @@ import { outermost, siblingsAcross, type EyeHost } from "./eye-siblings";
 
 const OPERATOR_NOT_MOVED =
   "Cannot move: an operator stays between its operands";
-const NOT_PARSED = "That would leave text that does not parse";
+const READ_DIFFERENTLY = "Cannot move there: the code would read differently";
+const NO_BLOCK = "That would leave part of the program in no block";
 /** what is said when blocks may not be deleted or cut, and when they may not be dragged away: by the reason (`whyStays`, `planDelete`) */
 export const STAYS = {
   operator: {
@@ -24,7 +25,7 @@ export const STAYS = {
       "Cannot delete: this name says how the rest of its element is read; edit it, or delete the whole element",
     move: "Cannot move: this name says how the rest of its element is read",
   },
-  parse: { delete: NOT_PARSED, move: NOT_PARSED },
+  words: { delete: NO_BLOCK, move: NO_BLOCK },
 };
 
 /** a beep for `event`, and why blocks may not be deleted */
@@ -37,10 +38,13 @@ export function refuseDelete(
   ed.say(STAYS[why].delete);
 }
 
-/** a beep, and that what a move leaves would not parse */
-export function refuseMove(ed: Pick<EditorInternals, "sound" | "say">): void {
+/** a beep, and why blocks may not be moved: it would take words out of the blocks, or make other words of them */
+export function refuseMove(
+  ed: Pick<EditorInternals, "sound" | "say">,
+  why: "words" | "read" = "words"
+): void {
   ed.sound("beep", "drop-refused");
-  ed.say(STAYS.parse.move);
+  ed.say(why === "words" ? NO_BLOCK : READ_DIFFERENTLY);
 }
 
 /**
@@ -465,9 +469,9 @@ export function swapAdjusted(
 
 /**
  * Move `nodes` one place up or down among their siblings (the ones the eye sees): the text change is the editor's `moveNodes` (drag uses it
- * too), or a swap of the two texts across slots. When it cannot, or when what it leaves would not parse, it beeps and says why. Returns null
- * when it did not move, else `shift`: how far a swap moved the nodes (null for a move within a slot); the "Moved up" / "Moved down" and what
- * is selected or focused afterwards are the caller's.
+ * too), or a swap of the two texts across slots. When it cannot, or when words would be in no block afterwards, it beeps and says why. Returns
+ * null when it did not move, else `shift`: how far a swap moved the nodes (null for a move within a slot); the "Moved up" / "Moved down" and
+ * what is selected or focused afterwards are the caller's.
  */
 export function moveNodesBy(
   ed: EditorInternals,
@@ -505,11 +509,10 @@ export function moveNodesBy(
         return !!r && !ed.isNodeIn(after, r.from + sh, r.to + sh);
       })
     ) {
-      ed.sound("beep", "drop-refused");
-      ed.say("Cannot move there: the code would read differently");
+      refuseMove(ed, "read");
       return null;
     }
-    if (ed.errorCount(after)) {
+    if (ed.loosens([change])) {
       refuseMove(ed);
       return null;
     }

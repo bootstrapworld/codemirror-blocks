@@ -80,11 +80,6 @@ export function createClipboard(host: ClipboardHost) {
     }
     const nodes = takes(node);
     if (!nodes.length) return;
-    if (cut && refuseWhenDamaged(view.state, ed, "paste-refused")) {
-      e.preventDefault();
-      e.stopPropagation();
-      return;
-    }
     e.preventDefault();
     e.stopPropagation();
     const copy = (): void => {

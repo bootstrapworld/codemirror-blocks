@@ -1,8 +1,8 @@
 /*
  * Deletes that the language still reads. The table's rules say what goes with a block and what is left in its place (writing.ts, changes.ts), but
- * they are written by hand, one place of one language at a time: where one was missing, a delete left a program that does not parse, and nobody
- * was told. So the parser is asked before a delete is made. Where it says no, a few plain ways to take a block out are tried, and if none of
- * them will do, the blocks stay.
+ * they are written by hand, one place of one language at a time: where one is missing, a delete leaves a program that does not parse. So the
+ * parser is asked before a delete is made. Where it says no, a few plain ways to take a block out are tried. If none of them will do, the delete is
+ * made as the rules say, parse errors and all: the blocks only stay where words around them would be in no block (loose-words.ts).
  */
 import type { BlockTable } from "../language/lezer";
 import type { BNode, Slot, TextChange } from "./types";
@@ -24,11 +24,12 @@ interface Stretch {
 export interface RemovalHost {
   table: BlockTable;
   text(): string;
-  /** the roots now, and whether the text has parse errors */
+  /** the roots now */
   roots(): readonly BNode[];
-  damaged(): boolean;
-  /** the roots after `changes`, which are not made; null: the text would have parse errors */
+  /** the roots after `changes`, which are not made; null: the text would have more parse errors than it has, or more words in no block */
   rootsAfter(changes: TextChange[]): readonly BNode[] | null;
+  /** would `changes` take words out of the blocks? (loose-words.ts) */
+  loosens(changes: TextChange[]): boolean;
   parentOf(n: BNode): BNode | null;
   slotOf(n: BNode): Slot | null;
   isBlank(n: BNode): boolean;
@@ -135,7 +136,7 @@ export function createCheckedRemoval(host: RemovalHost) {
     );
   }
 
-  /** the first way to take `nodes`, all of one list, out of a program that parses, after which all the other blocks are what they were */
+  /** the first way to take `nodes`, all of one list, out with no new parse error, after which all the other blocks are what they were */
   function repaired(nodes: BNode[]): Removal | null {
     const gone = new Set(nodes);
     const stretches = stretchesOf(nodes, gone);
@@ -158,26 +159,30 @@ export function createCheckedRemoval(host: RemovalHost) {
     return null;
   }
 
-  /**
-   * How `nodes` (in the order of the text) are taken out; null: whatever goes with them, what is left would not parse. A text that has parse
-   * errors already is not asked about: they say nothing of the delete, and it may be the way to mend them.
-   */
-  return function checkedRemoval(nodes: BNode[]): Removal | null {
-    const plan = host.byRules(nodes);
-    if (host.damaged() || host.rootsAfter(plan.changes)) return plan;
+  /** `nodes` taken out with no new parse error: `byRules` where that does it, else a repair, of each list on its own; null: there is none */
+  function clean(nodes: BNode[], byRules: Removal): Removal | null {
+    if (host.rootsAfter(byRules.changes)) return byRules;
     const slots = [...new Set(nodes.map(host.slotOf))];
     if (slots.length === 1) return repaired(nodes);
     // (blocks of several lists: only what the rules get wrong is done another way)
-    const parts = slots.map((s) => {
+    const each: Removal[] = [];
+    for (const s of slots) {
       const own = nodes.filter((n) => host.slotOf(n) === s);
-      const byRules = host.byRules(own);
-      return host.rootsAfter(byRules.changes) ? byRules : repaired(own);
-    });
-    if (parts.some((p) => !p)) return null;
-    const each = parts as Removal[];
+      const part = clean(own, host.byRules(own));
+      if (!part) return null;
+      each.push(part);
+    }
     const changes = host.mergeChanges(each.flatMap((p) => p.changes));
     return host.rootsAfter(changes)
       ? { changes, leaves: each.some((p) => p.leaves) }
       : null;
+  }
+
+  /** how `nodes` (in the order of the text) are taken out; null: they stay, or words around them would be in no block */
+  return function checkedRemoval(nodes: BNode[]): Removal | null {
+    const byRules = host.byRules(nodes);
+    return (
+      clean(nodes, byRules) ?? (host.loosens(byRules.changes) ? null : byRules)
+    );
   };
 }
