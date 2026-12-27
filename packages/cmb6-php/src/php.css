@@ -1,0 +1,192 @@
+/* ---- PHP: bodies in a column; the words and signs that the blocks do not hold are drawn ---- */
+.blocks-lang-php
+  :is(
+    .blocks-function,
+    .blocks-method,
+    .blocks-type-definition,
+    .blocks-interface-definition,
+    .blocks-anonymous-class,
+    .blocks-lambda,
+    .blocks-arrow,
+    .blocks-property,
+    .blocks-accessor
+  ) {
+  border-color: #6f74b5;
+  background: #f1f1fb;
+}
+.blocks-lang-php
+  :is(
+    .blocks-assign,
+    .blocks-declare,
+    .blocks-constant,
+    .blocks-variable,
+    .blocks-update,
+    .blocks-parameter
+  ) {
+  border-color: #b8860b;
+  background: #fdf6e3;
+}
+.blocks-lang-php
+  :is(
+    .blocks-if,
+    .blocks-branch,
+    .blocks-switch,
+    .blocks-case,
+    .blocks-match,
+    .blocks-rule,
+    .blocks-while,
+    .blocks-do,
+    .blocks-for,
+    .blocks-try,
+    .blocks-catch,
+    .blocks-finally
+  ) {
+  border-color: #4a9a5c;
+  background: #edf8f0;
+}
+.blocks-lang-php
+  :is(
+    .blocks-call,
+    .blocks-new,
+    .blocks-member,
+    .blocks-index,
+    .blocks-binary,
+    .blocks-unary,
+    .blocks-paren,
+    .blocks-cast,
+    .blocks-array,
+    .blocks-pair
+  ) {
+  border-color: #5b7fbf;
+  background: #eef3fb;
+}
+
+/* ---- the page around the PHP: its text as it is written ---- */
+.blocks-lang-php .blocks-html {
+  border: 1px dashed #c58a4a;
+  background: #fffaf3;
+}
+.blocks-lang-php .blocks-html > [data-slot="parts"] {
+  display: block;
+}
+.blocks-lang-php .blocks-html .blocks-text {
+  color: #7a4a14;
+  white-space: pre-wrap;
+}
+.blocks-lang-php .blocks-html > .blocks-args > .blocks-echo::before {
+  content: "<?=";
+  color: #8a6a3a;
+}
+.blocks-lang-php .blocks-html > .blocks-args > .blocks-echo::after {
+  content: "?>";
+  color: #8a6a3a;
+}
+.blocks-lang-php .blocks-html:not(:has(.blocks-node))::before {
+  content: "?>";
+  color: #8a6a3a;
+}
+
+/* ---- bodies ---- */
+.blocks-lang-php
+  :is(.blocks-block, .blocks-classbody, .blocks-switchbody, .blocks-case)
+  > .blocks-args[data-slot="body"],
+.blocks-lang-php .blocks-match > [data-slot="arms"],
+.blocks-lang-php .blocks-property > [data-slot="hooks"]:has(> .blocks-node),
+.blocks-lang-php .blocks-import > [data-slot="rules"]:has(> .blocks-node) {
+  display: block;
+  margin-left: 0.6em;
+}
+.blocks-lang-php
+  :is(.blocks-block, .blocks-classbody, .blocks-switchbody, .blocks-case)
+  > .blocks-args[data-slot="body"]
+  > .blocks-node,
+.blocks-lang-php
+  :is([data-slot="arms"], [data-slot="hooks"], [data-slot="rules"])
+  > .blocks-node {
+  display: block;
+  width: fit-content;
+  margin-block: 2px;
+}
+.blocks-lang-php
+  :is(.blocks-block, .blocks-classbody, .blocks-switchbody, .blocks-case)
+  > .blocks-args[data-slot="body"]
+  > .blocks-gap {
+  display: block;
+  width: auto;
+  height: 3px;
+}
+/* (a body starts a line of its own, under what declares it; a branch, under the `if`) */
+.blocks-lang-php
+  :is(
+    .blocks-type-definition,
+    .blocks-interface-definition,
+    .blocks-anonymous-class,
+    .blocks-function,
+    .blocks-method
+  )
+  > [data-slot="body"],
+.blocks-lang-php .blocks-if > [data-slot="else"]:has(> .blocks-node),
+.blocks-lang-php .blocks-try > [data-slot="handlers"] {
+  display: block;
+}
+
+.blocks-lang-php .blocks-if > [data-slot="else"] > .blocks-node,
+.blocks-lang-php .blocks-try > [data-slot="handlers"] > .blocks-node {
+  display: block;
+  width: fit-content;
+  margin-block: 2px;
+}
+
+/* ---- signs ---- */
+.blocks-lang-php
+  :is(.blocks-function, .blocks-method, .blocks-lambda, .blocks-arrow)
+  > [data-slot="params"]::before,
+.blocks-lang-php
+  .blocks-lambda
+  > [data-slot="uses"]:has(> .blocks-node)::before,
+.blocks-lang-php :is(.blocks-call, .blocks-new) > [data-slot="args"]::before,
+.blocks-lang-php .blocks-paren::before {
+  content: "(";
+}
+.blocks-lang-php
+  :is(.blocks-function, .blocks-method, .blocks-lambda, .blocks-arrow)
+  > [data-slot="params"]::after,
+.blocks-lang-php .blocks-lambda > [data-slot="uses"]:has(> .blocks-node)::after,
+.blocks-lang-php :is(.blocks-call, .blocks-new) > [data-slot="args"]::after,
+.blocks-lang-php .blocks-paren::after {
+  content: ")";
+}
+.blocks-lang-php .blocks-index > [data-slot="index"]::before,
+.blocks-lang-php .blocks-array > [data-slot="elements"]::before {
+  content: "[";
+}
+.blocks-lang-php .blocks-index > [data-slot="index"]::after,
+.blocks-lang-php .blocks-array > [data-slot="elements"]::after {
+  content: "]";
+}
+.blocks-lang-php .blocks-computed::before {
+  content: "{";
+}
+.blocks-lang-php .blocks-computed::after {
+  content: "}";
+}
+.blocks-lang-php .blocks-argument > [data-slot="name"]::after {
+  content: ":";
+}
+.blocks-lang-php
+  :is(
+    [data-slot="args"],
+    [data-slot="params"],
+    [data-slot="elements"],
+    [data-slot="names"],
+    [data-slot="values"],
+    [data-slot="vars"],
+    [data-slot="uses"],
+    [data-slot="items"],
+    [data-slot="settings"],
+    [data-slot="base"],
+    [data-slot="implements"]
+  )
+  > .blocks-node:not(:nth-last-child(2))::after {
+  content: ",";
+}

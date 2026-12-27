@@ -14,7 +14,7 @@ import { all, make, text } from "./helpers";
 import { LANGUAGES } from "./languages";
 
 /** the languages with no such list */
-const EMPTY = ["scheme", "wescheme", "json", "html", "xml"];
+const EMPTY = ["scheme", "wescheme", "json", "html", "xml", "wast", "yaml"];
 
 /** the lists that cannot be empty and have two blocks or more, by the row and the name */
 function lists(ed: EditorInternals): Map<string, Slot> {

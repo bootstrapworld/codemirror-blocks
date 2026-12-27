@@ -98,6 +98,8 @@ export interface BlockRow {
   brackets?: boolean; // read "()" or "[]" from its first character
   /** the parser's node ends with the line break after it (a C++ directive): the block ends before the blank space */
   trimEnd?: boolean;
+  /** the parser's node starts with the blank space before it (a YAML mapping): the block starts after that */
+  trimStart?: boolean;
   /** a sign that ends the block although the parser's node stops before it (the `;` after a C++ class): only blank space between */
   suffix?: string;
   /**
@@ -261,6 +263,8 @@ export interface BlockTable {
   noComments?: boolean;
   /** the sign that starts a line comment (`;`, `//`, `#`): used to write a comment above a block */
   lineComment?: string;
+  /** another sign that starts a line comment, where it does (PHP's `#`, but not `#[`: `/#(?!\[)/`) */
+  otherLineComment?: RegExp;
   /** the sign that starts a directive, where the table has directives as comments (C#'s `#region`) */
   directive?: string;
   /** a `\` at the end of a line goes on to the next line (Python, C++): between blocks it is blank space, and goes with it */
@@ -289,6 +293,7 @@ export interface BlockTable {
   /** EXPERIMENTAL (may change after 1.0).
    * Bare tokens that belong to the block after them, which the grammar gives no node of their own (the `*` of Python's `*args`): the token
    * and that block are ONE block of the row given for the token's name. A token with no block right after it (`def f(a, *, b)`) is none.
+   * Where the node after it (comments aside) is of that row already, the token is the start of that block (the `-` of an item in YAML).
    */
   signs?: Record<string, string>;
   /** EXPERIMENTAL (may change after 1.0).
@@ -299,6 +304,12 @@ export interface BlockTable {
   runs?: Record<string, { end: string; row: string }>;
   /** how elements of a list are separated, by list-slot name or node kind */
   separators?: Record<string, string>;
+  /**
+   * OPTIONAL: for a language in which the lines of every block, those of a string too, are indented with it (YAML). The blank space that the
+   * lines of `block` (after its first) have because of where it is when it stands at `pos` of `text`: it is taken off when the block leaves,
+   * and that of the new place is put on. Absent: the indentation of the line, and the lines inside a string stay as they are.
+   */
+  indentation?(text: string, pos: number, block: string): string;
   /** a list may end in a comma, and has to where a line ends (Go): the comma before a comment is kept when what came after the comment goes */
   trailingComma?: boolean;
   /** OPTIONAL: the row (a key of `nodes`) of a Lezer node whose name alone does not say it; undefined: the node's name */
@@ -440,6 +451,13 @@ interface Cand {
   members?: Cand[];
 }
 
+/** a sign and the node that it is the start of (see `BlockTable.signs`) */
+interface Begun {
+  sign: SyntaxNode;
+  node: SyntaxNode;
+  comments: SyntaxNode[];
+}
+
 /** does `text` end in the sign or word `sign` of a list, blanks aside (in any case, as SQL's words)? */
 function endsInSign(text: string, sign: string): boolean {
   const words = sign.split(/\s+/).map((w) => w.replace(/\W/g, "\\$&"));
@@ -546,6 +564,8 @@ function groupsOf(
   );
   if (!tokens) groups.push({ members: [] }); // (one more than there are separators)
   const isOwn = ({ node }: Cand): boolean =>
+    // (nothing is in a list that is not written: the `()` of Sass's `@include a`)
+    (!!g.within && !inner) ||
     (!!inner && (node.from < inner.from || node.to > inner.to)) ||
     (!!after && node.from < after.from) ||
     !!g.own?.includes((node as unknown as { prev?: string }).prev ?? "\0");
@@ -674,9 +694,10 @@ export function lezerLanguage(given: Parser, table: BlockTable): LezerLanguage {
   const keyOf = (n: SyntaxNode, text: string): string =>
     table.kindOf?.(n, text) || n.name;
 
-  /** `c` with the range of its block: without the blank space at its end (`BlockRow.trimEnd`), with the sign after it (`suffix`) */
+  /** `c` with the range of its block: without the blank space at its ends (`BlockRow.trimEnd`, `trimStart`), with the sign after it (`suffix`) */
   const ranged = (c: SyntaxNode, row: BlockRow, text: string): SyntaxNode => {
-    let to = c.to;
+    let { from, to } = c;
+    if (row.trimStart) while (/\s/.test(text[from] ?? "") && from < to) from++;
     if (row.trimEnd) to = c.from + text.slice(c.from, to).trimEnd().length;
     if (row.suffix) {
       let at = to;
@@ -686,9 +707,12 @@ export function lezerLanguage(given: Parser, table: BlockTable): LezerLanguage {
       if (text.startsWith(row.suffix, at) && end <= (c.parent?.to ?? end))
         to = end;
     }
-    return to === c.to
+    return to === c.to && from === c.from
       ? c
-      : (Object.create(c, { to: { value: to } }) as SyntaxNode);
+      : (Object.create(c, {
+          from: { value: from },
+          to: { value: to },
+        }) as SyntaxNode);
   };
 
   /** an old block for a top-level node at [from, to), if the editor hands one back (see `fromTree`'s `skip`) */
@@ -720,11 +744,16 @@ export function lezerLanguage(given: Parser, table: BlockTable): LezerLanguage {
       // (the range of a block may not be its node's: the row is looked up first)
       const key = keyOf(c, text);
       const row = table.nodes[key];
-      const node = row?.trimEnd || row?.suffix ? ranged(c, row, text) : c;
+      const node =
+        row?.trimEnd || row?.trimStart || row?.suffix
+          ? ranged(c, row, text)
+          : c;
       if (row?.suffix && node.to > c.to) claimed = node.to;
-      const pre = skipped(top, node.from, node.to);
       const signed = table.signs?.[c.name];
+      const begun = signed ? begunBy(c, signed, text) : null;
+      const pre = begun ? null : skipped(top, node.from, node.to);
       if (pre) out.push({ node: c, key: "@pre", path, pre });
+      else if (begun) c = begunCands(begun, signed!, path, out, text, top);
       else if (signed) c = signCands(c, signed, path, out, text);
       else if (row) c = rowCands(c, node, key, path, out, text, top);
       else innerCands(c, path, out, text);
@@ -795,6 +824,57 @@ export function lezerLanguage(given: Parser, table: BlockTable): LezerLanguage {
     else if (row.kind === "comment")
       out.push({ node: c, key, path: [...path, c.name, key] });
     return c;
+  }
+
+  /** the node of row `key` that `sign` is the start of, and the comments between the two; null: another node is after it */
+  function begunBy(sign: SyntaxNode, key: string, text: string): Begun | null {
+    const comments: SyntaxNode[] = [];
+    let node = sign.nextSibling;
+    while (node && table.nodes[keyOf(node, text)]?.kind === "comment") {
+      comments.push(node);
+      node = node.nextSibling;
+    }
+    return node && !node.type.isError && keyOf(node, text) === key
+      ? { sign, node, comments }
+      : null;
+  }
+
+  /** the block of `node` from its `sign` on; returns the last sibling that is part of it */
+  function begunCands(
+    { sign, node, comments }: Begun,
+    key: string,
+    path: string[],
+    out: Cand[],
+    text: string,
+    top: boolean
+  ): SyntaxNode {
+    // (nothing after the sign: the comments on the lines below it are not in it)
+    const isEmpty = node.from === node.to;
+    const { from } = sign;
+    const { to } = isEmpty ? sign : node;
+    const pre = skipped(top, from, to);
+    const members: Cand[] = [];
+    if (pre) out.push({ node: sign, key: "@pre", path, pre });
+    else
+      out.push({
+        node: { from, to, name: "Signed" } as unknown as SyntaxNode,
+        key,
+        path: [...path, key],
+        members,
+      });
+    if (isEmpty || !pre)
+      for (const k of comments)
+        rowCands(
+          k,
+          k,
+          keyOf(k, text),
+          path,
+          isEmpty ? out : members,
+          text,
+          top
+        );
+    if (!isEmpty && !pre) collect(node, [], members, text);
+    return node;
   }
 
   /** the block of a sign and what is right after it (`BlockTable.signs`), if there is one there; returns the last sibling that is part of it */
@@ -1475,6 +1555,11 @@ export function lezerLanguage(given: Parser, table: BlockTable): LezerLanguage {
         for (let k = 0; k < si; k++)
           for (const c of b.slots[k].nodes)
             if (c.kind !== "blank") at = Math.max(at, c.to);
+        // (after the sign of the slot, where that is written with nothing after it: YAML's `a:`)
+        const { from, src = "" } = b;
+        const rest = src.slice(at - from).trimStart();
+        if (s.glue && rest.startsWith(s.glue))
+          at = from + src.length - rest.length + s.glue.length;
         const blank = makeNode("blank", [], {
           value: table.blank ?? DEFAULT_BLANK,
           from: at,

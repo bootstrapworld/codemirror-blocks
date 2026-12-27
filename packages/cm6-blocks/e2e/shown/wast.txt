@@ -1,0 +1,158 @@
+(module)
+%%
+(module $m (func $f (param $a i32) (param i32 i64) (result i32) (local $x f64) (local i32 i32)
+  local.get $a
+  local.get 1
+  i32.add
+  i32.const 0x1F
+  i32.sub))
+%%
+(module
+  ;; adds two numbers
+  (func $add (export "add") (param $a i32) (param $b i32) (result i32)
+    (i32.add (local.get $a) (local.get $b)))
+  (; a block
+     comment (; in another ;) ;)
+  (export "add2" (func $add)))
+%%
+(module
+  (import "env" "log" (func $log (param i32)))
+  (import "env" "mem" (memory 1 2))
+  (func $g (import "a" "b") (param f32))
+  (memory $m (export "memory") 1 4 shared)
+  (memory i64 1)
+  (memory (data "abc"))
+  (table $t 10 20 funcref)
+  (table funcref (elem $log $g))
+  (global $x (mut i32) (i32.const 0))
+  (global $y (export "y") f64 (f64.const -1.5e3))
+  (global (import "g" "h") i32)
+  (global $z i32 i32.const 7)
+  (data (i32.const 0) "hello\00\n\"" "more")
+  (data $d "passive")
+  (data (memory $m) (offset i32.const 4) "x")
+  (elem (i32.const 0) $log $g)
+  (elem $e func $log)
+  (elem declare func $g)
+  (elem (table $t) (offset (i32.const 1)) funcref (ref.func $g) (item ref.null func))
+  (start $log))
+%%
+(func $loops (param $n i32) (result i32)
+  block $done
+    loop $again
+      local.get $n
+      i32.eqz
+      br_if $done
+      local.get $n
+      i32.const 1
+      i32.sub
+      local.set $n
+      br $again
+    end $again
+  end
+  local.get $n)
+%%
+(func (param i32) (result i32)
+  local.get 0
+  if $l (result i32)
+    i32.const 1
+  else $l
+    i32.const 2
+  end $l
+  if
+    nop
+  end)
+%%
+(func $f (result i32)
+  (block $b (result i32)
+    (loop $l (br_if $l (i32.const 0)))
+    (if (i32.const 1) (then (nop)))
+    (if $x (result i32) (i32.eqz (local.get 0)) (then (i32.const 1)) (else (i32.const 2) drop i32.const 3))))
+%%
+(func
+  i32.load offset=4 align=2
+  (i64.store8 offset=0x10 (i32.const 0) (i64.const 1_000))
+  call $f
+  call_indirect $t (type $sig)
+  call_indirect (param i32) (result i32)
+  (call_indirect $t (type $sig) (i32.const 1) (local.get 0))
+  return_call $f
+  br_table 0 1 $l
+  select (result i32)
+  select
+  memory.size
+  memory.grow
+  memory.copy
+  memory.init $d
+  table.get $t
+  unreachable
+  return)
+%%
+(func
+  v128.const i32x4 1 2 3 4
+  i8x16.shuffle 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15
+  i32x4.extract_lane 2
+  (f32x4.add (v128.const f32x4 0 1.5 nan:0x400000 -inf) (local.get 0))
+  f64.const 0x1.8p-3
+  f32.const nan
+  f32.const +inf
+  f64.const nan:canonical)
+%%
+(module
+  (type $sig (func (param i32) (result i32)))
+  (rec
+    (type $node (struct (field $value i32) (field $next (mut (ref null $node)))))
+    (type $list (array (mut i8))))
+  (type $a (sub final $base (struct (field i32 i64))))
+  (type $c (sub $a (func)))
+  (func (param (ref null func)) (param $r (ref $node))
+    ref.null func
+    drop
+    (struct.new $node (i32.const 1) (ref.null $node))
+    struct.get $node $value
+    ref.cast (ref null $node)
+    br_on_cast $l (ref any) (ref $node)
+    array.new_fixed $list 3
+    ref.test (ref i31)
+    call_ref $sig))
+%%
+(module
+  (tag $e (param i32))
+  (tag $i (import "a" "b"))
+  (func
+    try $t (result i32)
+      i32.const 1
+      throw $e
+    catch $e
+      drop
+    catch_all
+      rethrow 0
+    end
+    try
+      nop
+    delegate 0
+    (try (do (call 0)) (catch $e (drop)) (catch_all nop))
+    (block $h (result i32 exnref)
+      (try_table (catch $e $h) (catch_ref $e $h) (catch_all $h) (call 0)))
+    try_table (result i32) (catch_all_ref $l)
+      throw_ref
+    end))
+%%
+(module $lib (func (export "f") (result i32) (i32.const 1)))
+(register "lib" $lib)
+(assert_return (invoke "f") (i32.const 1))
+(assert_return (invoke $lib "f" (i32.const 1)) (f32.const nan:arithmetic))
+(assert_trap (invoke "g") "unreachable")
+(assert_invalid (module (func (result i32))) "type mismatch")
+(assert_malformed (module quote "(func" ")") "unexpected token")
+(module binary "\00asm" "\01\00\00\00")
+(get $lib "x")
+%%
+(func $"quoted name") (@custom "producers" "text") (func (@metadata.code.branch_hint "\01") nop)
+%%
+;; just a comment
+(func)
+%%
+i32.const 1
+i32.const 2
+i32.add

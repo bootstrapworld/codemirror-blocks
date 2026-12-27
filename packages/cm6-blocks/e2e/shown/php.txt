@@ -1,0 +1,216 @@
+<?php
+echo "hi";
+%%
+<?php
+$a = 1; $b = 2.5; $c = 0x1F; $d = 'x\'y'; $e = null; $f = true; $g = FALSE;
+%%
+<?php
+echo 1, $a, "b";
+print "x"; print("y");
+%%
+<!DOCTYPE html>
+<html>
+<body>
+<h1><?php echo $title; ?></h1>
+<p><?= $text ?></p>
+</body>
+</html>
+%%
+<ul>
+<?php foreach ($items as $item): ?>
+  <li><?= $item ?></li>
+<?php endforeach; ?>
+</ul>
+%%
+<?php if ($a): ?>
+  <b>yes</b>
+<?php elseif ($b): ?>
+  <i>maybe</i>
+<?php else: ?>
+  no
+<?php endif ?>
+%%
+<?php
+if ($a) { b(); } elseif ($c) { d(); } else if ($e) { f(); } else { g(); }
+%%
+<?php
+if ($a) b(); else c();
+%%
+<?php
+if ($a): b(); c(); elseif ($d): e(); else: f(); endif;
+%%
+<?php
+while ($a) { b(); } while ($a) b(); while ($a): b(); endwhile;
+do { c(); } while ($d); do c(); while ($d);
+%%
+<?php
+for ($i = 0; $i < 10; $i++) { a(); } for (;;) { } for ($i = 0, $j = 1; $i < 2; $i++, $j--): a(); endfor;
+%%
+<?php
+foreach ($a as $b) { } foreach ($a as $k => $v) { } foreach ($a as &$v) { } foreach ($a as [$x, $y]) { } foreach ($a as $k => list($x, $y)): b(); endforeach;
+%%
+<?php
+switch ($a) { case 1: b(); break; case 2: case 3: c(); default: d(); } switch ($a): case 1: b(); break; endswitch;
+%%
+<?php
+$x = match(true) { $a > 1, $b => "big", 3 => c(), default => throw new Exception() };
+%%
+<?php
+function f() { } function g($a, int $b, ?string $c = null, int|string $d = 1, &$e, ...$f): ?array { return $a; } function &h(): A&B { return; }
+%%
+<?php
+$f = function ($a) use ($b, &$c): int { return $a; }; $g = fn($x) => $x * 2; $h = static fn(int $x): int => $x; $i = static function () { };
+%%
+<?php
+f(); f(1, $b, ...$c); f(a: 1, b: 2); $f(); f()(); $a->b(); $a->b->c(1); A::b(); A::$b; A::C; $a?->b; $a?->b(); f(...); $a->$b; $a->{$b . "c"}(); A::class; $a::B; static::c(); self::D; parent::e();
+%%
+<?php
+$a[0]; $a["b"]["c"]; $a[] = 1; $a->b[0]->c; f()[0]; "abc"[0];
+%%
+<?php
+$a = []; $a = [1, 2, 3]; $a = [1 => 2, "b" => 3,]; $a = array(1, 2); $a = array("a" => 1); [$a, $b] = $c; list($a, , $b) = $c; ["x" => $a] = $c; $a = [...$b, 1]; [, $z] = $q;
+%%
+<?php
+$a + $b - $c * $d / $e % $f ** $g; $a . "x" . $b; $a == $b; $a === $b; $a != $b; $a <> $b; $a !== $b; $a <=> $b; $a && $b || $c; $a and $b or $c xor $d; !$a; -$a; +$a; ~$a; $a & $b | $c ^ $d; $a << 1; $a >> 1; $a ?? $b;
+%%
+<?php
+$a += 1; $a -= 1; $a *= 2; $a /= 2; $a .= "x"; $a %= 2; $a **= 2; $a ??= 3; $a <<= 1; $a >>= 1; $a &= 1; $a |= 1; $a ^= 1; $a =& $b; $i++; ++$i; $i--; --$i;
+%%
+<?php
+$a ? $b : $c; $a ?: $b; ($a ? 1 : 2) + 3; (int) $a; (string)$b; (array) $c; (bool) $d; @$a[1]; clone $a; $a instanceof B; $a instanceof $b; new A; new A(); new A(1, 2); new $a; new class { }; new class(1) extends B implements C { public $x; };
+%%
+<?php
+isset($a, $b["c"]); empty($a); unset($a, $b); exit; exit(1); die("x"); eval("x");
+%%
+<?php
+include "a.php"; include_once "a.php"; require "a.php"; require_once __DIR__ . "/a.php"; $x = include("b.php");
+%%
+<?php
+namespace A\B;
+use C\D; use C\E as F; use function G\h; use const I\J; use K\{L, M as N, function o}; use P, Q;
+%%
+<?php
+namespace A { class B { } } namespace { f(); }
+%%
+<?php
+class A { }
+abstract class B extends A implements C, D\E { }
+final class F { } readonly class G { } final readonly class H { }
+interface I extends J, K { const X = 1; public function f(int $a): void; }
+trait T { use U; private $x; }
+%%
+<?php
+class A {
+  const B = 1;
+  public const C = 2, D = 3;
+  final protected const string E = "x";
+  public $a;
+  private int $b = 1;
+  protected ?string $c, $d = "x";
+  public static $e = [];
+  var $f;
+  public readonly int $g;
+  static $h;
+  use T, U;
+  use V { a as b; V::c insteadof U; d as protected e; f as private; }
+}
+%%
+<?php
+class A {
+  public function __construct(private int $a, protected readonly ?B $b = null, public $c = []) { parent::__construct(); }
+  public static function f(): static { return new static; }
+  abstract protected function g(): void;
+  final public function h() { }
+  function i(): never { throw new E("x"); }
+  private function __toString(): string { return $this->a; }
+}
+%%
+<?php
+enum Suit { case Hearts; case Spades; const X = self::Hearts; public function label(): string { return "x"; } }
+enum Status: string implements I { case A = "a"; case B = "b"; }
+%%
+<?php
+#[Attribute]
+class A { #[B(1), C] public $x; #[D] function f(#[E] $a) { } }
+#[F(name: "x")] function g() { }
+%%
+<?php
+try { a(); } catch (A $e) { b(); } catch (B | C $e) { c(); } catch (D) { } finally { d(); }
+throw new Exception("x");
+%%
+<?php
+global $a, $b; static $c = 1, $d; const E = 1, F = 2; break; break 2; continue; continue 2; return; return 1; goto x; x: a(); ;
+%%
+<?php
+echo "a $b c {$d->e} {$f['g']} ${h} $i[0] $j->k \n"; echo 'a $b'; echo `ls $a`;
+%%
+<?php
+$a = <<<EOT
+  hello $b
+    {$c->d}
+EOT;
+$b = <<<'X'
+  raw $text
+  X;
+f(<<<HTML
+  <b>$x</b>
+  HTML, 2);
+%%
+<?php
+// one
+# two
+/* three */
+/**
+ * Four
+ * @param int $a
+ */
+function f($a) { return $a; } // five
+%%
+<?php
+declare(strict_types=1); declare(ticks=1) { a(); }
+%%
+<?php
+function gen() { yield; yield 1; yield $a => $b; $x = yield 2; yield from f(); }
+%%
+<?php
+$a = function () { return function () { return 1; }; }; array_map(fn($x) => $x + 1, $b); usort($a, function ($x, $y) { return $x <=> $y; });
+%%
+<?php
+$q = $db->select("a")->where("b", 1)->orderBy("c")->get();
+%%
+<?php
+\A\b(); \C\D::e(); new \F\G; namespace\h(); $x instanceof \I\J; A\B\C;
+%%
+<?php
+{ a(); b(); }
+%%
+<?php
+echo <<<E
+E;
+%%
+<?php
+$$a = 1; ${"x"} = 2; ${$b} = 3; $a->{"b"} = 1; $a::$b; (function() { })(); (fn() => 1)(); $a = $b = 3; [$a[0], $b->c] = [1, 2]; $x = &$y;
+%%
+<?php
+echo 1 ?>
+text
+<?php echo 2;
+%%
+<?php
+1_000; 0b11; 017; 1e3; .5; 6.; -1; PHP_EOL; __FILE__; __LINE__; M_PI;
+%%
+<?php
+if ($a) { ?>
+  <b><?= $b ?></b>
+<?php } else { ?>
+  none
+<?php } ?>
+%%
+<?php
+class P { public string $n { get => $this->x; set(string $v) { $this->x = $v; } } public private(set) int $k; }
+%%
+<?php
+$a |> f(...); print $a and $b; $x = $a !== null ? $a : "none"; $x = !isset($a) || !$b; if (!$a = f()) { }
+%%
+<?php
+static function() { }; function f(self $a, parent $b, callable $c, iterable $d, mixed $e, (A&B)|null $f) { } fn&($x) => $x;

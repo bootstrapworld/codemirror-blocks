@@ -31,6 +31,7 @@ const LEFT_OUT: Record<string, RegExp | undefined> = {
   pyret:
     /^((Ask|AskBranch|Cases|Check|Construct|Data|Doc|Else|ElseIf|Examples|For|Fun|If|IncludeFrom|Lambda|Letrec|LoadTable|Method|MethodField|MultiLet|Otherwise|ProvideBlock|Reactor|Sharing|TypeLet|UserBlock|When|Where|With) :|Cases(Branch|Else) =>|Lambda lam|(Test|Refine) %|\w+ end|AskBranch then)$/,
   python: /^(Body|MatchStatement) :$/,
+  sass: /^(Nested|(List)?(Set)?)Declaration :$/,
   // (a label is drawn after the word of its loop; `-> Result<T, E>` is two pins; `||` is two bars)
   rust: /^((For|Loop|While)Expression :|FunctionItem ->|ClosureExpression \|\|?|MatchArm →|TypeResult (a|Ok|Err))$/,
   scheme: /^(If(Form)? else|Lambda(Form|Greek)? λ|ParenList \?)$/,

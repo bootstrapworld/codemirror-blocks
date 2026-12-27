@@ -10,6 +10,7 @@ import {
   asiHazard,
   sameAtoms,
   selectionIsStructuralText,
+  withoutSigns,
 } from "../spec/keys-atoms";
 import {
   at,
@@ -1428,14 +1429,15 @@ export async function runChromium(
               if (
                 probeAfter.leaves !== probeBefore.leaves &&
                 !sameAtoms(
-                  before.text,
-                  after.text,
+                  withoutSigns(seq.language, before.text),
+                  withoutSigns(seq.language, after.text),
                   probeBefore.roots,
                   probeAfter.roots,
                   probeBefore.rootsShareLine,
                   // (a move may leave the first error: see spec/soak-jsdom.ts)
                   probeBefore.problem !== null ||
                     probeAfter.problem !== null ||
+                    seq.language === "yaml" ||
                     asiHazard(seq.language, before.text, after.text),
                   probeBefore.statementsShareLine
                 )

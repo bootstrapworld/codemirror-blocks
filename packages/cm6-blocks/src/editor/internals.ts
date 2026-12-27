@@ -273,8 +273,8 @@ export interface EditorInternals extends BlockEditor {
   replaceText(node: BNode, snippet: string): void;
 
   copyText(node: BNode, withComment?: boolean): string;
-  /** `text` with `indent` added to its lines after the first, except the lines inside a string that runs over lines (those are the string's text) */
-  reindentText(text: string, indent: string): string;
+  /** `text` with the indentation of a block at `pos` added to its lines after the first, except the lines inside a string that runs over lines (those are the string's text) */
+  reindentText(text: string, pos: number): string;
 
   pasteText(anchor: BNode | null, text: string, before?: boolean): BNode | null;
   /** Move a block to a gap (`slot`, `index`) or onto a blank: ONE text change (cut and paste), one undo step. Throws if the target is inside the block. */

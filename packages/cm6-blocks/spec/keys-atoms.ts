@@ -40,6 +40,15 @@ export function sameAtoms(
 }
 
 /**
+ * `text` as `sameAtoms` is to see it: in YAML a move writes the signs that the new place needs (a `- `, a key for an item that has nothing in it)
+ * and leaves out those it does not.
+ */
+export const withoutSigns = (language: string, text: string): string =>
+  language === "yaml"
+    ? text.replace(/(^|\s)(?:[-?]|___)(?=[\s:]|$)/g, "$1")
+    : text;
+
+/**
  * A selection that a swap across slots leaves on text that is no node: a word at the head of a list (it became a form keyword, a token) or a
  * bracketed group (it took the place of a function's header: `(define (total) fact)` has the name and the parameters, not a call).
  */
@@ -93,6 +102,9 @@ export function asiHazard(
       /(^|[\s()[\]])#[a-zA-Z]{2,}|'\s|\.\.|\(\s*;/m.test(before)) ||
     // (Python: a comment that starts right after code, `Tr#c`, gets a space before it when its line moves. Seed 157432)
     (language === "python" && /\S#/.test(before)) ||
+    // (WebAssembly text: what belongs to an instruction with no parentheses is what comes after its name, so `i32.const 1` with its parts
+    // swapped, `1 i32.const`, is two things. Seed 43100055)
+    (language === "wast" && /(^|\s)[a-z][\w.]*\s+[^\s();a-z]/m.test(before)) ||
     // (Python and JavaScript: a quote that is never closed on its line swallows what follows it, `x = 'aelse:` takes the next line's words; a
     // move that changes what the quote reaches changes the text's words. Seed 102427)
     ((language === "python" || language === "javascript") &&

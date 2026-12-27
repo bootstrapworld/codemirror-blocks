@@ -45,8 +45,11 @@ const LEAVES_ERROR: Record<string, string[]> = {
   java: ["MethodInvocation.object"],
   javascript: ["ExportFrom.items", "ExportFrom.source", "ImportBare.source"],
   python: ["Branch.head", "WithStatement.items"],
+  sass: ["AtRule.name"],
   rust: ["FieldDeclarationList.fields", "GenericFunction.types"],
   sql: ["InExpression.parts"],
+  // (the `---` after a `%YAML 1.2`)
+  yaml: ["program."],
 };
 /**
  * the places where the block is not the same one when it is put back into the blank it left (`friend int f();` leaves `friend ___;`, where the

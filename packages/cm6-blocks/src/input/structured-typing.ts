@@ -24,7 +24,10 @@ import type { BlockTable, Syntax } from "../language/lezer";
 import { blockSigns } from "../language/writing";
 
 /** the parts of a language's table that typing and pasting read */
-export type Written = Pick<BlockTable, "lineComment" | "syntax" | "noComments">;
+export type Written = Pick<
+  BlockTable,
+  "lineComment" | "otherLineComment" | "syntax" | "noComments"
+>;
 
 export type Lexical = "code" | "string" | "comment";
 
@@ -223,6 +226,9 @@ export function balanceOf(
   // (a language with block comments only, CSS or HTML, names no line comment: `//` is then ordinary text)
   const lineComment =
     table.lineComment ?? (syntax.blockComment || table.noComments ? "" : "//");
+  const startsLine = (at: number): boolean =>
+    (!!lineComment && text.startsWith(lineComment, at)) ||
+    text.slice(at, at + 2).search(table.otherLineComment ?? /$^/) === 0;
   const { brackets } = pairsOf(syntax);
   const {
     strings = "\"'`",
@@ -240,7 +246,7 @@ export function balanceOf(
     if (signs) {
       const e = text.indexOf(signs[1], i + signs[0].length);
       i = e < 0 ? n : e + signs[1].length;
-    } else if (lineComment && text.startsWith(lineComment, i)) {
+    } else if (startsLine(i)) {
       const e = text.indexOf("\n", i);
       i = e < 0 ? n : e + 1;
     } else if (charLiterals && text.startsWith("#\\", i)) {

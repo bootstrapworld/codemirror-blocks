@@ -123,7 +123,7 @@ export function createCheckedRemoval(host: RemovalHost) {
     },
   ];
 
-  const { lineComment, syntax } = host.table;
+  const { lineComment, otherLineComment, syntax } = host.table;
   /** does `c` take a comment along with those of `nodes` that are in it? (One that no list holds is in no outline) */
   function takesComment(c: TextChange, nodes: BNode[]): boolean {
     const inIt = nodes.filter((n) => n.from >= c.from && n.from < c.to);
@@ -131,8 +131,10 @@ export function createCheckedRemoval(host: RemovalHost) {
       (t, n) => t.slice(0, n.from - c.from) + t.slice(n.to - c.from),
       text(c.from, c.to)
     );
-    return [lineComment, syntax?.blockComment?.[0]].some(
-      (sign) => !!sign && signs.includes(sign)
+    return (
+      [lineComment, syntax?.blockComment?.[0]].some(
+        (sign) => !!sign && signs.includes(sign)
+      ) || !!otherLineComment?.test(signs)
     );
   }
 

@@ -1,0 +1,280 @@
+$map: (small: 10px, medium: 20px);
+%%
+$map: ("small": 10px, "medium": (a: b));
+%%
+$map: (1: 2px, $k: 3);
+%%
+$breakpoints: (
+  small: 576px,
+  large: 992px,
+);
+%%
+$list: (1px, 2px 3px);
+%%
+$list: 1px, 2px;
+%%
+a { > b { c: d } + c { } ~ d { } }
+%%
+a { &-suffix { } &:hover { } .x & { } &.y { } }
+%%
+@mixin foo($a, $b: 10px, $c...) { width: $a; @content; }
+%%
+@include foo(1px, $b: 2px);
+%%
+@include foo;
+%%
+.a { @include foo { color: red; } }
+%%
+.a { @include foo using ($x) { color: $x; } }
+%%
+@function double($n) { @return $n * 2; }
+%%
+.a { width: math.div($a, 2); height: map.get($m, "k"); color: colors.$red; }
+%%
+.a { width: calc(100% - #{$gap}); margin-#{$side}: 1px; #{$p}: 2px; #{$p}-x: 3px; }
+%%
+.a-#{$n} { b: c }
+%%
+#{$sel} .b { c: d }
+%%
+@if $a == 1 { a { b: c } } @else if $a != 2 { } @else { }
+%%
+@if not $a and $b or ($c > 1) { }
+%%
+@for $i from 1 through 3 { .m-#{$i} { margin: $i * 4px; } }
+%%
+@each $n, $g in $glyphs { .i-#{$n} { content: $g; } }
+%%
+@each $a in 1, 2, 3 { }
+%%
+@while $i > 0 { .x { y: z } $i: $i - 2; }
+%%
+@use "sass:math";
+%%
+@use "library" as lib with ($black: #222, $r: 0.1rem);
+%%
+@use "library" as *;
+%%
+@forward "src/list" hide list-reset, $x;
+%%
+@forward "src/list" as list-*;
+%%
+%btn { a: b } .c { @extend %btn; @extend .d; }
+%%
+.c { @extend .d !optional; }
+%%
+@media screen and (min-width: $w) { a { b: c } }
+%%
+@media #{$q} and (min-width: 100px) { }
+%%
+a { font: { family: x; size: 1px; } }
+%%
+a { color: if($c, red, blue); w: -$x; h: +$y; z: $a+$b; q: $a/2; r: ($a + 1)*2; }
+%%
+a { width: 10px !important; $x: 1 !default; $y: 2 !global; }
+%%
+@debug "x: #{$x}"; @warn "a"; @error "b";
+%%
+a { b: "a #{$x} c"; url: url("a#{$b}.png"); u: url(#{$x}); }
+%%
+@at-root .x { a: b }
+%%
+@at-root { .x { a: b } }
+%%
+.a { @at-root (without: media) { .b { c: d } } }
+%%
+// line
+a { /* b */ c: d; // e
+}
+%%
+@import "a", "b";
+%%
+@font-face { font-family: "A"; src: url(a.woff) format("woff"); }
+%%
+@supports not (display: grid) { a { b: c } }
+%%
+@supports (display: grid) and (not (display: inline-grid)) { a { } }
+%%
+@container card (min-width: 400px) { a { b: c } }
+%%
+@layer base, components;
+%%
+@layer base { a { b: c } }
+%%
+a { &__elem { b: c; &--mod { d: e } } }
+%%
+a:not(.b):nth-child(2n + 1)::before { c: d }
+%%
+a, b > c, d + e, f ~ g, h i { }
+%%
+a[href="x"] { }
+%%
+@keyframes x { from { a: b; } 50%, 60% { a: c; } to { a: d; } }
+%%
+@keyframes #{$name} { from { a: b } }
+%%
+a { --x: 1px; --y: #{$z}; color: var(--x, red); }
+%%
+a { b: c }
+d { e: f }
+%%
+@include breakpoint($md) { .a { b: c } }
+%%
+@include lib.foo(1);
+%%
+.a { b: null; c: true; d: $a == $b; e: $a or $b; }
+%%
+.grid { display: grid; grid-template: [full-start] 1fr [full-end] / auto; }
+%%
+a { b: c d, e f; g: h !important }
+%%
+@mixin a { b: c }
+%%
+@function f() { @return 1; }
+%%
+@return $x;
+%%
+a { width: percentage(math.div(1, 3)); c: rgba(#000, .5); d: rgba($c, 0.5) 0 1px 2px; }
+%%
+a { transition: opacity .3s ease, transform .3s; }
+%%
+.a { .b & { c: d } }
+%%
+.a { @media (min-width: 1px) { b: c } }
+%%
+@include foo($args...);
+%%
+@charset "utf-8";
+%%
+a { margin: { left: 1px } }
+%%
+a { b: (1 + 2) * 3; c: 1+2; d: 1 - 2; e: 1 % 2; f: "a" + "b" }
+%%
+a { b: &; }
+%%
+$a: 1 !default;
+$b: 2;
+%%
+$z-layers: ("goku": 9001, "modal": ("base": 500, "close": 100));
+%%
+@import "x.css" layer(a) supports(display: grid);
+%%
+@page :first { margin: 1in; }
+%%
+@container x (min-width: 100px) and (max-width: 3px) { a { } }
+%%
+@property --x { syntax: "<color>"; inherits: false; }
+%%
+@scope (.a) to (.b) { c { } }
+%%
+a { width: -1px; width: +2px; width: .5em; margin: 0 -#{$x} -1px; m: -math.div($a, 2) - 1; c: 1-2; d: $a -1; e: 2-$x; }
+%%
+a { color: RED; unicode-range: U+0025-00FF; }
+%%
+svg|a { }
+%%
+a { --x: ; ; }
+%%
+a { .b { c: d }; e: f }
+%%
+a { b: 1 + 2 * 3 == 7 and $x or not $y; }
+%%
+@media (100px <= width <= 200px) { a { } }
+%%
+@-webkit-keyframes x { 50% { a: b } }
+%%
+@keyframes x { @for $i from 0 through 10 { #{$i * 10%} { a: b } 5% { c: d } } }
+%%
+@mixin a($b: 1px 2px, $c: (a: b),) { }
+%%
+@media only screen and (max-width: $a - 1px), print and (orientation: landscape) { }
+%%
+@include mq($from: mobile, $until: tablet) { .nav { display: none; } }
+%%
+@function luminance($color) {
+  $rgb: (
+    "r": color.red($color),
+    "g": green($color),
+  );
+  @each $name, $value in $rgb {
+    $value: if($value / 255 < .03928, $value / 255 / 12.92, nth($value, 1));
+    $rgb: map-merge($rgb, ($name: $value));
+  }
+  @return .2126 * map-get($rgb, "r") + .7152 * map-get($rgb, "g");
+}
+%%
+.btn-#{$name} { &:not(:disabled):not(.disabled) { @extend .a, .b; } &.#{$x}-y:hover::before { a: b } }
+%%
+@supports (--a: b) { }
+%%
+$font: "A", sans-serif !default;
+%%
+a { &:nth-child(2n+1), &:nth-child(#{$n}) { } }
+%%
+a:hover b { } a :first-child { }
+%%
+@forward "a" with ($b: 1 !default);
+%%
+a { @apply px-4 py-2; @include x; }
+%%
+@tailwind base;
+%%
+a { b: \201C; .w-1\/2 { c: d } }
+%%
+.a { &-b, & > c, + d { } }
+%%
+a { width: calc(100% - (2 * #{$a}) + var(--b)); }
+%%
+a { b: url(data:image/png;base64,iVBOR==); }
+%%
+@if ($a) and ($b) { } @else if type-of($x) == "map" { }
+%%
+@include a.b { } @include a.b(1) { }
+%%
+a { c: f($args...); d: f($a, $rest...) }
+%%
+@import url("a"), url(b);
+%%
+a {
+  &:hover { b: c }
+  &::after { b: c }
+  b:hover { c: d }
+  color:red;
+  color:rgba(0,0,0,.5);
+  b: c;
+}
+%%
+a { b:hover c, d > e:not(.f) { g: h } }
+%%
+@if $a { } // c
+@else { }
+%%
+.a { width: -$a; .b { } color: $a * -1; margin: (-$x) auto; margin: -$x (-$y); padding: 0 (-($z)); }
+%%
+$x: $y !global !default;
+%%
+a { b: "x" + $y + 'z'; c: $a+1; d: (1/2); e: 10px*2; f: (a, b, c); g: (); h: 1 / 2 / 3; }
+%%
+a { b: some.$var; c: x.y(1); some-#{$x}: 1; }
+%%
+@include foo($a, (b: c), $d...) using ($e, $f) { }
+%%
+a { b: c }
+/* x */ // y
+d { }
+%%
+@mixin m { &:not(.a) { @content($x, 1); } @content; }
+%%
+@container style(--x: 1) { }
+%%
+@function -private($a) { @return if($a, null, true); }
+%%
+%placeholder-#{$x} { a: b } a%b { c: d }
+%%
+:root { --a: #{$b}; --c: { d: e }; }
+%%
+@each $name, $values in (a: 1 2, b: 3 4) { }
+%%
+@each $i in (1 2 3) { }
+%%
+.a { grid-area: 1 / 2 / 3 / 4; grid-template-columns: repeat(2, minmax(0, 1fr)) [end]; aspect-ratio: 16 / 9; }

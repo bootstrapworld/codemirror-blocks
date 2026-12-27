@@ -1,0 +1,73 @@
+/* ---- WebAssembly text: bodies in a column; the parentheses are drawn by the shape of the block ---- */
+.blocks-lang-wast :is(.blocks-module, .blocks-definition, .blocks-link) {
+  border-color: #5b7fbf;
+  background: #eef3fb;
+}
+.blocks-lang-wast :is(.blocks-function, .blocks-type-definition) {
+  border-color: #6f74b5;
+  background: #f1f1fb;
+}
+.blocks-lang-wast
+  :is(.blocks-param, .blocks-local, .blocks-type.blocks-compound) {
+  border-color: #b8860b;
+  background: #fdf6e3;
+}
+.blocks-lang-wast
+  :is(
+    .blocks-sequence,
+    .blocks-loop,
+    .blocks-if,
+    .blocks-branch,
+    .blocks-try,
+    .blocks-catch
+  ) {
+  border-color: #4a9a5c;
+  background: #edf8f0;
+}
+.blocks-lang-wast
+  :is(
+    .blocks-module > [data-slot="body"],
+    .blocks-function > [data-slot="body"]:has(> .blocks-node),
+    .blocks-sequence > [data-slot="body"],
+    .blocks-loop > [data-slot="body"],
+    .blocks-if > [data-slot="body"],
+    .blocks-if > [data-slot="then"],
+    .blocks-if > [data-slot="else"]:has(> .blocks-node),
+    .blocks-branch > [data-slot="body"],
+    .blocks-try > [data-slot="body"],
+    .blocks-try > [data-slot="handlers"]:has(> .blocks-node),
+    .blocks-catch > [data-slot="body"]
+  ) {
+  display: block;
+  margin-left: 0.6em;
+}
+.blocks-lang-wast .blocks-if > :is([data-slot="then"], [data-slot="else"]),
+.blocks-lang-wast .blocks-try > [data-slot="handlers"] {
+  margin-left: 0;
+}
+.blocks-lang-wast
+  :is(
+    [data-slot="body"],
+    [data-slot="handlers"],
+    [data-slot="then"],
+    [data-slot="else"]
+  )
+  > .blocks-node {
+  display: block;
+  width: fit-content;
+  margin-block: 2px;
+}
+.blocks-lang-wast [data-slot="body"] > .blocks-gap {
+  display: block;
+  width: auto;
+  height: 3px;
+}
+/* (the target of a `(catch ...)` is short: it stays on the line) */
+.blocks-lang-wast .blocks-catch.blocks-compound {
+  width: fit-content;
+}
+/* (the name after an `end`; the word itself is the foot of the block) */
+.blocks-lang-wast [data-slot="closing"]:has(> .blocks-node)::before {
+  content: "end";
+  font-weight: bold;
+}

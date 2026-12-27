@@ -173,9 +173,16 @@ describe("soak generator: long documents and wider steps (forty-sixth round)", (
           "commentNear",
         ])
           expect(of(op).length).toBeGreaterThan(0);
+        // (2 to 4 of the snippets, which are of one line in most languages)
+        const longest = Math.max(
+          ...LANGUAGES.find((l) => l.id === lang)!.soak.snippets.map(
+            (x) => x.split("\n").length
+          )
+        );
         for (const s of of("pasteMulti")) {
-          expect(String(s.text).split("\n").length).toBeGreaterThanOrEqual(2);
-          expect(String(s.text).split("\n").length).toBeLessThanOrEqual(4);
+          const lines = String(s.text).split("\n").length;
+          expect(lines).toBeGreaterThanOrEqual(2);
+          expect(lines).toBeLessThanOrEqual(4 * longest);
         }
         for (const s of of("brokenText")) {
           expect(BROKEN[lang]).toContain(s.w);
@@ -590,7 +597,7 @@ describe("WeScheme in the soak", () => {
     };
     const drawing = LANGUAGES.filter((l) => l.draw).map((l) => l.id);
     const count: Record<string, number> = {};
-    for (let seed = 1; seed <= 1200; seed++) {
+    for (let seed = 1; seed <= 2400; seed++) {
       const language = makeSequence("jsdom", seed, 1).language;
       count[language] = (count[language] ?? 0) + 1;
       if (!drawing.includes(language)) expect(language).toBe(first(seed));

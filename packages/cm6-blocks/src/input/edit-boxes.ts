@@ -351,12 +351,6 @@ export function createEditBoxes(host: EditBoxHost) {
     if (!el.isConnected) return;
     const initial = ed.copyText(node);
     const h = ed.hold(node);
-    const line = view.state.doc.lineAt(node.from);
-    const indent = (
-      line.text
-        .slice(0, node.from - line.from)
-        .match(/^[ \t]*/) as RegExpMatchArray
-    )[0];
     ed.say(ed.msg.editing(ed.language.describe(node)));
     // the text to write for what was typed (null: nothing to change)
     const allText = (t: string) => {
@@ -369,7 +363,7 @@ export function createEditBoxes(host: EditBoxHost) {
           .sliceString(n.from, n.to)
           .match(/\s*$/) as RegExpMatchArray
       )[0];
-      return { v, snippet: ed.reindentText(v, indent) + tail, node: n };
+      return { v, snippet: ed.reindentText(v, n.from) + tail, node: n };
     };
     box(
       { action: "editAll", target: h },

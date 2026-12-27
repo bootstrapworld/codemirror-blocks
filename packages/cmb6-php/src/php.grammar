@@ -1,0 +1,557 @@
+// PHP for blocks, built on the grammar of @lezer/php 1.0.6 (MIT, Marijn Haverbeke and others; see LICENSE).
+// `npm run grammar` writes parser.ts and parser.terms.ts. What is different from it, and why, is in ../README.md.
+
+@precedence {
+  modifier,
+  chain,
+  pair,
+  namespace,
+  member,
+  scope,
+  new,
+  call,
+  cast,
+
+  else @right,
+
+  optionalType,
+  unionType @left,
+  intersectionType @left,
+
+  incdec @left,
+  instanceof @left,
+  unary @left,
+  exponent @right,
+  mult @left,
+  plus @left,
+  shift @left,
+  concat @left,
+  pipe @left,
+  compare @left,
+  equal @left,
+  binAnd @left,
+  binXor @left,
+  binOr @left,
+  logAnd @left,
+  logOr @left,
+  qq @right,
+
+  conditional @left,
+  update @right,
+
+  and @left,
+  xor @left,
+  or @left,
+
+  yield @right
+}
+
+@top Template { head statement* }
+
+// The text outside `<?php ... ?>` is a statement: `?>`, its pieces, and `<?php`. So it can be put wherever a statement can. The first one of a
+// file has no `?>`, and the last one can be without `<?php`. A file that starts with `<?php` has no piece there, and no block for it. A text
+// with no `<?` is PHP (`phpStart`): so a piece of a program can be read alone.
+@skip {} {
+  head { phpStart | htmlSpace? (PhpOpen | htmlEnd | HeadHtml[@name=Html] { (HtmlText | HtmlEcho) htmlPart* (PhpOpen | htmlEnd) }) }
+
+  Html { PhpClose htmlPart* (PhpOpen | htmlEnd) }
+
+  htmlPart { HtmlText | HtmlEcho | htmlSpace }
+
+  InterpolatedString[@name=String] {
+    startInterpolatedString (
+      interpolatedStringContent |
+      EscapeSequence |
+      interpolatedExpression |
+      Interpolation
+    )* endInterpolatedString
+  }
+
+  // The afterInterpolation token isn't actually real, but used as a
+  // signal (via canShift) to the tokenizer to indicate it shouldn't
+  // consume '[' or '->' tokens.
+  interpolatedExpression {
+    VariableName |
+    MemberExpression {
+      interpolatedExpression afterInterpolation? ("?->" | "->") Name
+    } |
+    SubscriptExpression {
+      interpolatedExpression afterInterpolation?
+      "[" (Integer | UnaryExpression { ArithOp<"-"> Integer } | Name | VariableName) "]"
+    }
+  }
+}
+
+// (`<?= $a, $b ?>`)
+HtmlEcho { EchoOpen commaSep1<expression> ";"? PhpClose }
+
+statement[@isGroup=Statement] {
+  Html |
+  EmptyStatement { ";" } |
+  Block |
+  LabelStatement { Name ":" } |
+  ExpressionStatement { expression semicolon } |
+  IfStatement {
+    if Condition (
+      statement (!else ElseIf { elseif Condition statement | else if Condition statement !chain })* (!else Else { else statement })? |
+      ColonBlock (ElseIf { elseif Condition ColonBlock })* (Else { else ColonBlock })? endif semicolon
+    )
+  } |
+  SwitchStatement {
+    switch Condition (
+      SwitchBlock { "{" Html? (CaseStatement | DefaultStatement)* "}" } |
+      SwitchBlock { ":" Html? (CaseStatement | DefaultStatement)* } endswitch semicolon
+    )
+  } |
+  WhileStatement {
+    while Condition (trailingStatement | ColonBlock endwhile semicolon)
+  } |
+  DoStatement {
+    do statement while Condition semicolon
+  } |
+  ForStatement {
+    for ForSpec { "(" expressions? ";" expressions? ";" expressions? ")" }
+    (trailingStatement | ColonBlock endfor semicolon)
+  } |
+  ForeachStatement {
+    foreach "(" expression as (Pair { expression "=>" (expression | Reference) } | expression | Reference) ")"
+    (trailingStatement | ColonBlock endforeach semicolon)
+  } |
+  GotoStatement {
+    goto Name semicolon
+  } |
+  ContinueStatement {
+    continue expression? semicolon
+  } |
+  BreakStatement {
+    break expression? semicolon
+  } |
+  ReturnStatement {
+    return expression? semicolon
+  } |
+  TryStatement {
+    try Block (
+      CatchClause { catch "(" type VariableName? ")" Block } |
+      FinallyClause { finally Block }
+    )*
+  } |
+  DeclareStatement {
+    declare "(" commaSep1<Directive { Name "=" (literal | Name) }> ")" (trailingStatement | ColonBlock enddeclare semicolon)
+  } |
+  EchoStatement {
+    echo commaSep1<expression> semicolon
+  } |
+  UnsetStatement {
+    unset "(" commaSep1<expression> ")" semicolon
+  } |
+  ConstDeclaration {
+    modifiers? const commaSep1<ConstDeclarator> semicolon
+  } |
+  FunctionDefinition {
+    modifiers? function byReference? Name ParamList returnType? Block
+  } |
+  ClassDeclaration {
+    modifiers? class Name BaseClause? ClassInterfaceClause? DeclarationList
+  } |
+  InterfaceDeclaration {
+    modifiers? interface Name BaseClause? DeclarationList
+  } |
+  TraitDeclaration {
+    modifiers? trait Name DeclarationList
+  } |
+  EnumDeclaration {
+    modifiers? enum Name (":" type)? ClassInterfaceClause? DeclarationList[@name=EnumBody] {
+      "{" (EnumCase | memberDeclaration)* "}"
+    }
+  } |
+  NamespaceDefinition {
+    namespace (spaceName semicolon | spaceName? Block)
+  } |
+  NamespaceUseDeclaration {
+    use useKind?
+    (commaSep1<UseClause { qualifiedName (as Alias { name })? }> |
+     UsePrefix { ("\\" NamespaceNameInner | NamespaceName) !namespace "\\" (NamespaceNameInner "\\")* } UseGroup)
+    semicolon
+  } |
+  GlobalDeclaration {
+    global commaSep1<expression> semicolon
+  } |
+  FunctionStaticDeclaration {
+    static commaSep1<VariableDeclarator> semicolon
+  }
+}
+
+modifiers { Modifiers { (Attributes | Visibility | final | abstract | readonly)+ } }
+returnType { ":" type }
+byReference { "&" }
+spaceName { Name | SpaceName[@name=QualifiedName] { NamespaceName !namespace "\\" (NamespaceNameInner "\\")* Name { rawName } } }
+useKind { UseKind { function | const } }
+
+Condition { "(" expression ")" }
+
+qualifiedName {
+  Name |
+  QualifiedName {
+    "\\" (NamespaceNameInner !namespace "\\")* Name { rawName } |
+    NamespaceName !namespace "\\" (NamespaceNameInner "\\")* Name { rawName }
+  }
+}
+
+NamespaceName { name | namespace }
+
+NamespaceNameInner[@name=NamespaceName] { rawName }
+
+UseGroup {
+  "{" commaSep1<UseClause { useKind? qualifiedName (as Alias { name })? }> "}"
+}
+
+BaseClause {
+  extends commaSep1<qualifiedName>
+}
+
+EnumCase {
+  memberModifiers? case Name { rawName } ("=" expression)? semicolon
+}
+
+DeclarationList {
+  "{" memberDeclaration* "}"
+}
+
+ClassInterfaceClause {
+  implements commaSep1<qualifiedName>
+}
+
+memberDeclaration {
+  ConstDeclaration { memberModifiers? const type? commaSep1<ConstDeclarator> semicolon } |
+  PropertyDeclaration { memberModifiers type? commaSep1<VariableDeclarator> (semicolon | PropertyHooks) } |
+  MethodDeclaration {
+    memberModifiers? function byReference? Name { rawName } ParamList returnType? (Block | semicolon)
+  } |
+  UseDeclaration {
+    use commaSep1<qualifiedName> (UseList { "{" ((UseInsteadOfClause | UseAsClause) semicolon)* "}" } | semicolon)
+  }
+}
+
+memberModifiers {
+  Modifiers { (Attributes | var | Visibility | SetVisibility | !modifier static | final | abstract | readonly)+ }
+}
+
+PropertyHooks { "{" PropertyHook* "}" }
+PropertyHook {
+  Modifiers { (Attributes | final)+ }? byReference? Name ParamList? (Block | "=>" expression semicolon | semicolon)
+}
+
+VariableDeclarator { VariableName ("=" expression)? }
+
+ConstDeclarator { Name { name } "=" expression }
+
+UseInsteadOfClause {
+  traitMethod insteadof commaSep1<qualifiedName>
+}
+
+UseAsClause {
+  traitMethod as (Visibility? Name | Visibility)
+}
+
+traitMethod { TraitMethod[@name=ScopedExpression] { qualifiedName "::" Name { rawName } } | Name }
+
+ParamList {
+  "(" commaSep<parameter> ")"
+}
+
+parameter {
+  Parameter {
+    Modifiers { (Attributes | Visibility | SetVisibility | readonly)+ }? type? byReference? Rest { "..." }? VariableName ("=" expression)? PropertyHooks?
+  }
+}
+
+type[@isGroup=Type] {
+  UnionType { type (!unionType LogicOp<"|"> type)+ } |
+  IntersectionType { type (!intersectionType "&" type)+ } |
+  OptionalType { !optionalType LogicOp<"?"> type } |
+  ParenthesizedType { "(" type ")" } |
+  NamedType { qualifiedName | null | array | static }
+}
+
+literal {
+  Integer |
+  Float |
+  string |
+  Boolean |
+  null
+}
+
+expressions {
+  expression |
+  SequenceExpression { expression ("," expression)+ }
+}
+
+ColonBlock { ":" statement* }
+
+trailingStatement {
+  statement |
+  EmptyStatement { automaticSemicolon }
+}
+
+MatchArm { (MatchDefault { default } | commaSep1<expression>) "=>" expression }
+
+CaseStatement { case expression (":" | ";") statement* }
+
+DefaultStatement { default (":" | ";") statement* }
+
+Block { "{" statement* "}" }
+
+expression[@isGroup=Expression] {
+  ConditionalExpression { expression !conditional LogicOp<"?"> expression ":" expression } |
+  ElvisExpression { expression !conditional LogicOp<"?"> ":" expression } |
+  MatchExpression { match Condition MatchBlock { "{" commaSep<MatchArm> "}" } } |
+  AssignmentExpression { variable !update "=" (Reference | expression) } |
+  UpdateAssignment { variable !update UpdateOp expression } |
+  YieldExpression { yield (!yield arrayElement)? } |
+  YieldFrom { yield from expression } |
+  BinaryExpression |
+  IncludeExpression { (include | include_once | require | require_once) expression } |
+  CloneExpression { clone expression } |
+  UnaryExpression {
+    ControlOp<"@"> expression |
+    (ArithOp<"+" | "-"> | LogicOp<"~" | "!">) !unary expression
+  } |
+  qualifiedName |
+  PrintIntrinsic { print expression } |
+  FunctionExpression {
+    staticWord? function byReference? ParamList
+    (use UseVariables { "(" commaSep<VariableName | Reference { "&" VariableName }> ")" })? returnType? Block
+  } |
+  ArrowFunction { staticWord? fn byReference? ParamList returnType? "=>" expression } |
+  NewExpression {
+    new expression (!new ArgList)?
+  } |
+  AnonymousClass {
+    new Modifiers { (Attributes | readonly)+ }? class ArgList? BaseClause? ClassInterfaceClause? DeclarationList
+  } |
+  PostfixUpdate { expression !incdec ArithOp<"++" | "--"> } |
+  PrefixUpdate { ArithOp<"++" | "--"> !incdec expression } |
+  ShellExpression |
+  ParenthesizedExpression { "(" expression ")" } |
+  ThrowExpression { throw expression } |
+  variable |
+  literal
+}
+
+staticWord { static }
+
+variable {
+  ArrayExpression {
+    array ValueList { "(" ","? commaSep<arrayElement> ")" } |
+    "[" ","? commaSep<arrayElement> "]"
+  } |
+  ListExpression {
+    list ValueList { "(" ","? commaSep<arrayElement> ")" }
+  } |
+  SubscriptExpression { expression !member "[" expression? "]" } |
+  MemberExpression { expression !member ("->" | "?->") memberName } |
+  DynamicVariable |
+  VariableName |
+  CallExpression { expression !call ArgList } |
+  CastExpression { CastType !cast expression } |
+  ScopedExpression { expression !scope "::" (Name { rawName } | VariableName | DynamicVariable | DynamicMemberName) }
+}
+
+DynamicVariable { "$" (VariableName | DynamicVariable) | "${" expression "}" }
+
+DynamicMemberName { "{" expression "}" }
+
+ArgList {
+  "(" commaSep<argument> ")"
+}
+
+argument {
+  NamedArgument { Name ":" expression } |
+  SpreadArgument { "..." expression? } |
+  expression
+}
+
+memberName {
+  MemberName | VariableName | DynamicVariable | DynamicMemberName
+}
+
+arrayElement {
+  Reference |
+  expression |
+  SpreadArgument { "..." expression } |
+  Pair { expression !pair "=>" (Reference | expression) }
+}
+
+Reference { "&" expression }
+
+Attributes {
+  "#[" commaSep1<Attribute> "]"
+}
+
+Attribute {
+  qualifiedName ArgList?
+}
+
+Interpolation { ("{" | "${") expression "}" }
+
+string {
+  InterpolatedString |
+  HeredocString |
+  String
+}
+
+BinaryExpression {
+  expression !instanceof instanceof expression |
+  expression !qq LogicOp<"??"> expression |
+  expression !and and expression |
+  expression !or or expression |
+  expression !xor xor expression |
+  expression !logOr LogicOp<"||"> expression |
+  expression !logAnd LogicOp<"&&"> expression |
+  expression !binOr BitOp<"|"> expression |
+  expression !binXor BitOp<"^"> expression |
+  expression !binAnd BitOp { "&" } expression |
+  expression !equal CompareOp<"==" | "===" | "!=" | "!==" | "<>" | "<=>"> expression |
+  expression !compare CompareOp<"<" | ">" | "<=" | ">="> expression |
+  expression !pipe ArithOp<"|>"> expression |
+  expression !shift BitOp<"<<" | ">>"> expression |
+  expression !plus ArithOp<"+" | "-"> expression |
+  expression !concat ConcatOp<"."> expression |
+  expression !mult ArithOp<"*" | "/" | "%"> expression |
+  expression !exponent ArithOp<"**"> expression
+}
+
+Name { name }
+
+MemberName[@name=Name] { rawName }
+
+semicolon {
+  automaticSemicolon |
+  ";"
+}
+
+@skip { LineComment | BlockComment | whitespace }
+
+@external specialize {name} keywords from "./tokens" {
+  abstract[@name=abstract], and[@name=LogicOp], array[@name=array], as[@name=as], Boolean,
+  break[@name=break], case[@name=case], catch[@name=catch],
+  clone[@name=clone], const[@name=const], continue[@name=continue], default[@name=default],
+  declare[@name=declare], do[@name=do], echo[@name=echo], else[@name=else], elseif[@name=elseif],
+  enddeclare[@name=enddeclare], endfor[@name=endfor], endforeach[@name=endforeach],
+  endif[@name=endif], endswitch[@name=endswitch], endwhile[@name=endwhile],
+  extends[@name=extends], final[@name=final], finally[@name=finally], fn[@name=fn], for[@name=for],
+  foreach[@name=foreach], function[@name=function], global[@name=global],
+  goto[@name=goto], if[@name=if], implements[@name=implements], include[@name=include],
+  include_once[@name=include_once], instanceof[@name=LogicOp], insteadof[@name=insteadof],
+  interface[@name=interface], list[@name=list], match[@name=match], namespace[@name=namespace],
+  new[@name=new], null[@name=null], or[@name=LogicOp], print[@name=print], readonly[@name=readonly],
+  require[@name=require], require_once[@name=require_once],
+  return[@name=return], switch[@name=switch], throw[@name=throw],
+  trait[@name=trait], try[@name=try], unset[@name=unset], use[@name=use], var[@name=var], Visibility,
+  while[@name=while], xor[@name=LogicOp], yield[@name=yield]
+}
+
+commaSep<content> { "" | content ("," content?)* }
+commaSep1<content> { content ("," content?)* }
+
+static[@dynamicPrecedence=1] { @extend[@name=static]<name, "static" | "STATIC"> }
+class { @extend[@name=class]<name, "class" | "CLASS"> }
+// (names of functions and constants as well: `Suit::from(1)` is no `yield from`)
+from { @extend[@name=from]<name, "from"> }
+enum { @extend[@name=enum]<name, "enum"> }
+
+@external tokens html from "./tokens" { phpStart, HtmlText, htmlSpace, htmlEnd }
+
+@external tokens expression from "./tokens" {
+  CastType,
+  HeredocString
+}
+
+@external tokens interpolated from "./tokens" {
+  interpolatedStringContent,
+  EscapeSequence,
+  afterInterpolation
+}
+
+@external tokens semicolon from "./tokens" { automaticSemicolon }
+
+@tokens {
+  whitespace { $[ \t\n\r\u{feff}\u{2060}\u{200b}\u{a0}]+ }
+
+  PhpOpen[closedBy=PhpClose] { "<?" ($[pP] $[hH] $[pP])? }
+
+  EchoOpen[closedBy=PhpClose] { "<?=" }
+
+  PhpClose[openedBy=PhpOpen] { "?>" }
+
+  digit { $[0-9] }
+  hex { $[0-9A-Fa-f] }
+  oct { $[0-7] }
+
+  separatedDigits { ("_" digit+)* }
+
+  exponent { $[eE] $[+-]? digit+ separatedDigits }
+
+  Float {
+    digit+ separatedDigits ("." digit* separatedDigits exponent? | exponent) |
+    "." digit+ separatedDigits exponent?
+  }
+
+  Integer {
+    digit+ separatedDigits |
+    "0" $[oO] oct+ ("_" oct+)* |
+    "0" $[xX] hex+ ("_" hex+)* |
+    "0" $[bB] $[01]+ ("_" $[01]+)*
+  }
+
+  @precedence { Float, ConcatOp<".">, Integer }
+
+  ShellExpression { "`" ("\\" _ | ![`\\])* "`" }
+
+  UpdateOp { ("**" | "*" | "/" | "%" | "+" | "-" | "." | "<<" | ">>" | "&" | "^" | "|" | "??") "=" }
+
+  CompareOp<term> { term }
+  ArithOp<term> { term }
+  LogicOp<term> { term }
+  BitOp<term> { term }
+  ControlOp<term> { term }
+  ConcatOp<term> { term }
+
+  startInterpolatedString { $[bB]? '"' }
+  endInterpolatedString { '"' }
+
+  String[isolate] { $[bB]? "'" (![\\'] | "\\" _)* "'"? }
+
+  // (`private(set)`)
+  SetVisibility[@name=Visibility] { ("public" | "protected" | "private") "(set)" }
+
+  letter { $[_a-zA-Z\u{a1}-\u{200a}\u{200c}-\u{205f}\u{2061}-\u{fefe}\u{ff00}-\u{10ffff}] }
+
+  name { letter (letter | @digit)* }
+
+  rawName { name }
+
+  @precedence { SetVisibility, name }
+  @precedence { startInterpolatedString, name }
+  @precedence { String, name }
+
+  VariableName { "$" name }
+
+  @precedence { VariableName, "${", "$" }
+
+  LineComment[isolate] { ("//" | "#") lineCommentRest? }
+  lineCommentRest { ![\r\n?] lineCommentRest? | "?" lineCommentQuestion }
+  lineCommentQuestion { $[\r\n] | ![>\r\n] lineCommentRest? }
+
+  @precedence { "#[", LineComment, ArithOp<"*" | "/" | "%"> }
+
+  BlockComment[isolate] { "/*" blockCommentRest }
+  blockCommentRest { ![*] blockCommentRest | "*" blockCommentAfterStar }
+  blockCommentAfterStar { "/" | "*" blockCommentAfterStar | ![/*] blockCommentRest }
+
+  "${" "{" "}" "#[" "[" "]" "(" ")"
+  ";" ":" "::" "," "\\" "?->" "->" "=>" "&" "$" "..."
+  "="[@name=AssignOp]
+}
+
+@detectDelim

@@ -61,6 +61,10 @@ export {
   type BracedRules,
 } from "./language/braced-empty-change";
 export {
+  punctuationChanges,
+  type PunctuationRules,
+} from "./language/punctuation-changes";
+export {
   englishMessages,
   type EditorLocale,
   type Messages,

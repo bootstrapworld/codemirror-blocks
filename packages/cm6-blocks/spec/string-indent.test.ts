@@ -126,7 +126,7 @@ void runScopeHandlers;
 
 test("the edit box's text is indented again except inside a string", () => {
   const ed: any = make("javascript", "f(\n  `b\nc`\n);\n");
-  expect(ed.reindentText("g(\n1,\n`x\ny`\n)", "  ")).toBe(
+  expect(ed.reindentText("g(\n1,\n`x\ny`\n)", 5)).toBe(
     "g(\n  1,\n  `x\ny`\n  )"
   );
 });
