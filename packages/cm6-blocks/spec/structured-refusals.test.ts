@@ -49,7 +49,7 @@ describe("an edit that would leave words in no block is refused", () => {
   test.each(
     EDITS.flatMap(([name, act]) => [
       [name, "+", "javascript", "a + b;", OPERATOR, act] as const,
-      [name, "Number", "pyret", "type A = Number", NO_BLOCK, act] as const,
+      [name, "0", "pyret", "t.{0}", NO_BLOCK, act] as const,
     ])
   )("%s of %j from %s %j", (_name, node, lang, program, why, act) => {
     const ed = structured(lang, program);

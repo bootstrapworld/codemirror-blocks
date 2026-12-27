@@ -168,8 +168,8 @@ describe("a delete that leaves a parse error", () => {
 });
 
 describe("refused", () => {
-  // (without its value the whole line would be in no block)
-  const PROGRAM = "type A = Number\nf(c)\n";
+  // (without its index the rest of `t.{}` would be in no block)
+  const PROGRAM = "t.{0}\nf(c)\n";
   /** nothing changed, nothing to undo or redo, and only the reason is said */
   function refused(ed: Editor, said: string[], before: number): void {
     expect(textOf(ed)).toBe(PROGRAM);
@@ -180,18 +180,18 @@ describe("refused", () => {
 
   test("Delete: the block stays selected", () => {
     const { ed, heard } = listening("pyret", PROGRAM);
-    const el = select(ed, ["Number"]);
+    const el = select(ed, ["0"]);
     const said = ed.said.length;
     key(el, "Delete");
     refused(ed, [REFUSED], 0);
     expect(ed.said.length).toBe(said + 1);
     expect(heard).toEqual(["delete-nothing"]);
-    expect(ed.selectedBlocks()).toEqual(find(ed, ["Number"]));
+    expect(ed.selectedBlocks()).toEqual(find(ed, ["0"]));
   });
 
   test("cut: the clipboard stays as it is", () => {
     const { ed, heard } = listening("pyret", PROGRAM);
-    const { e, setData } = cut(select(ed, ["Number"]));
+    const { e, setData } = cut(select(ed, ["0"]));
     refused(ed, [REFUSED], 0);
     expect(setData).not.toHaveBeenCalled();
     expect(e.defaultPrevented).toBe(true);
@@ -203,9 +203,7 @@ describe("refused", () => {
     const bin = document.createElement("div");
     bin.className = "TrashCan";
     document.body.appendChild(bin);
-    drag(ed.renderer.element(find(ed, ["Number"])[0]) as HTMLElement).dropOnto(
-      bin
-    );
+    drag(ed.renderer.element(find(ed, ["0"])[0]) as HTMLElement).dropOnto(bin);
     bin.remove();
     refused(ed, [REFUSED], 0);
     expect(heard).toEqual(["drop-refused"]);
@@ -213,19 +211,19 @@ describe("refused", () => {
 
   test("removeNode, and one of several blocks; the edits before it can be undone", () => {
     const { ed, heard } = listening("pyret", PROGRAM);
-    ed.removeNode(find(ed, ["Number"])[0]);
+    ed.removeNode(find(ed, ["0"])[0]);
     refused(ed, [REFUSED], 0);
-    ed.removeNodes(find(ed, ["Number", "c"]));
+    ed.removeNodes(find(ed, ["0", "c"]));
     refused(ed, [REFUSED, REFUSED], 0);
     expect(heard).toEqual(["delete-nothing", "delete-nothing"]);
     ed.removeNodes(find(ed, ["c"]));
     undo(ed.view);
     expect(textOf(ed)).toBe(PROGRAM);
     // (what was undone can still be done again: a refused delete is no edit)
-    ed.removeNode(find(ed, ["Number"])[0]);
+    ed.removeNode(find(ed, ["0"])[0]);
     expect(redoDepth(ed.view.state)).toBe(1);
     redo(ed.view);
-    expect(textOf(ed)).toBe("type A = Number\nf()\n");
+    expect(textOf(ed)).toBe("t.{0}\nf()\n");
   });
 
   test("in Spanish", () => {
@@ -236,7 +234,7 @@ describe("refused", () => {
       editorLocales,
       locale: "es",
     });
-    ed.removeNode(find(ed, ["Number"])[0]);
+    ed.removeNode(find(ed, ["0"])[0]);
     refused(ed, ["Eso dejaría parte del programa fuera de los bloques"], 0);
   });
 });
@@ -257,15 +255,15 @@ describe("in a program that has parse errors already", () => {
     expect(textOf(ed)).toBe("raise ___ from b\nf(\n");
   });
   test("one that takes more words out of the blocks is refused, one that takes none more is not", () => {
-    const program = "end x\ntype A = Number\nf(c)\n";
+    const program = "end x\nt.{0}\nf(c)\n";
     const ed = make("pyret", program);
     const loose = looseIn(ed);
     expect(loose).toBeGreaterThan(0);
-    ed.removeNode(find(ed, ["Number"])[0]);
+    ed.removeNode(find(ed, ["0"])[0]);
     expect(textOf(ed)).toBe(program);
     expect(ed.said[ed.said.length - 1]).toBe(REFUSED);
     ed.removeNode(find(ed, ["c"])[0]);
-    expect(textOf(ed)).toBe("end x\ntype A = Number\nf()\n");
+    expect(textOf(ed)).toBe("end x\nt.{0}\nf()\n");
     expect(looseIn(ed)).toBe(loose);
   });
   test("the damage itself goes", () => {

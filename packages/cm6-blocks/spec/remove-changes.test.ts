@@ -360,6 +360,15 @@ describe("a list that is emptied leaves a program that parses", () => {
     ["pyret", "let a = 1, b = 2: a end", "binds", "let ___ = ...: a end"],
     ["pyret", "letrec a = 1: a end", "binds", "letrec ___ = ...: a end"],
     ["pyret", "type-let A = B: 1 end", "binds", "type-let ___ = ___: 1 end"],
+    ["pyret", "type-let A = B: 1 end", "value", "type-let A = ___: 1 end"],
+    ["pyret", "type A = B", "value", "type A = ___"],
+    ["pyret", "newtype A as B", "name", "newtype ___ as B"],
+    ["pyret", "newtype A as B", "as", "newtype A as ___"],
+    ["pyret", "x :: A%(p) = 1", "pred", "x :: A%(___) = 1"],
+    ["pyret", "x := 1", "target", "___ := 1"],
+    ["pyret", "x :: (A, B -> C)", "types", "x :: (-> ___)"],
+    ["pyret", "x :: ( -> C)", "types", "x :: ( -> ___)"],
+    ["pyret", "f :: A -> C", "types", "f :: -> ___"],
     ["pyret", "{1; 2}", "items", "{...}"],
     ["pyret", "{a; b} = {1; 2}", "parts", "{___} = {1; 2}"],
     ["pyret", "x :: {A; B} = 1", "types", "x :: {___} = 1"],
@@ -749,6 +758,32 @@ describe("a list that is emptied leaves a program that parses", () => {
     undo(ed.view);
     expect(textOf(ed)).toBe(program);
   });
+});
+
+test.each<[string, string[], string]>([
+  ["(A, B -> C)", ["A"], "(B -> C)"],
+  ["(A, B -> C)", ["B"], "(A -> C)"],
+  ["(A, B -> C)", ["C"], "(A, B -> ___)"],
+  ["(A, B -> C)", ["A", "B"], "(-> C)"],
+  ["(A, B -> C)", ["A", "C"], "(B -> ___)"],
+  ["(A, B -> C)", ["B", "C"], "(A, ___ -> ___)"],
+  ["(A -> (B -> C))", ["(B -> C)"], "(A -> ___)"],
+  // (a comment stays, and the comma before it with it)
+  ["(A, #| c |# B -> C)", ["B"], "(A, #| c |# ___ -> C)"],
+  ["(A -> #| c |# C)", ["C"], "(A -> #| c |# ___)"],
+])("Pyret's %s without %j is %s", (type, what, want) => {
+  const program = `x :: ${type}`;
+  const ed = make("pyret", program);
+  ed.removeNodes(
+    what.map((w) =>
+      all(ed).find((n) => program.slice(n.from, n.to) === w && !!n.parent)!
+    )
+  );
+  expect(textOf(ed)).toBe(`x :: ${want}`);
+  expect(ed.errorCount()).toBe(0);
+  expect(checkBlockEditor(ed)).toEqual([]);
+  undo(ed.view);
+  expect(textOf(ed)).toBe(program);
 });
 
 test("nothing to remove is no change", () => {

@@ -23,17 +23,8 @@ const DIR = path.join(__dirname, "../e2e/shown");
  * block (model/loose-words.ts), so the editor says so and keeps the block
  */
 const REFUSED: Record<string, string[]> = {
-  pyret: [
-    "AnnArrow.types",
-    "AnnPred.pred",
-    "NewType.as",
-    "NewType.name",
-    "Provide.what",
-    "Test.op",
-    "TupleGet.index",
-    "TypeBind.value",
-    "TypeDef.value",
-  ],
+  // (only a real value can stand there: with `*`, `is` or `0` as the blank, every one of them would be a hole)
+  pyret: ["Provide.what", "Test.op", "TupleGet.index"],
 };
 /**
  * the places where a delete leaves a parse error: no rule of the table covers them and no repair will do (model/checked-removal.ts), but what is
@@ -53,7 +44,6 @@ const LEAVES_ERROR: Record<string, string[]> = {
   go: ["ParameterizedExpr.types"],
   java: ["MethodInvocation.object"],
   javascript: ["ExportFrom.items", "ExportFrom.source", "ImportBare.source"],
-  pyret: ["Assign.target"],
   python: ["Branch.head", "WithStatement.items"],
   rust: ["FieldDeclarationList.fields", "GenericFunction.types"],
   sql: ["InExpression.parts"],

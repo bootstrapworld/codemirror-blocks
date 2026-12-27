@@ -115,6 +115,20 @@ const funSlots = (hasName: boolean) => [
   list("where", ["Where"]),
 ];
 
+/**
+ * what a type that goes from `(A, B -> C)` leaves: the last one a blank (`( -> C)` is a type, `(A -> )` is none), and the one before the arrow takes
+ * the comma before it
+ */
+const arrowWithout: NonNullable<
+  NonNullable<BlockRow["slots"]>[number]["needed"]
+> = ({ text, node, prev, next }) => {
+  if (!next) return "___";
+  const last = text.slice(node.to, next.from).trim().startsWith("->");
+  return last && prev && text.slice(prev.to, node.from).trim() === ","
+    ? { from: prev.to, to: node.to, insert: "" }
+    : undefined;
+};
+
 export const pyretTable: BlockTable = {
   lang: "pyret",
   // (the shape of a block says where it ends, and where a branch starts)
@@ -336,7 +350,7 @@ export const pyretTable: BlockTable = {
       label: "assignment",
       describe: "set ${target} to ${value}",
       slots: [
-        one("target", ["#0"]),
+        named("target", ["#0"]),
         { ...one("value", ["#1"]), before: " := " },
       ],
     },
@@ -358,12 +372,12 @@ export const pyretTable: BlockTable = {
       [
         named("name", ["Name"]),
         list("typeParams", ["TyParams"]),
-        { ...one("value", ANN), before: " = " },
+        { ...named("value", ANN), before: " = " },
       ]
     ),
     NewType: keyed("type", "new type", "newtype", "new type ${name} as ${as}", [
-      one("name", ["#0"]),
-      { ...one("as", ["#1"]), before: " as " },
+      named("name", ["#0"]),
+      { ...named("as", ["#1"]), before: " as " },
     ]),
     TyParams: {
       kind: "typeparams",
@@ -617,7 +631,7 @@ export const pyretTable: BlockTable = {
       slots: [
         named("name", ["Name"]),
         list("typeParams", ["TyParams"]),
-        { ...one("value", ANN), before: " = " },
+        { ...named("value", ANN), before: " = " },
       ],
     },
     Spy: keyed("spy", "spy", "spy", "spy on ${fields.length|value|values}", [
@@ -740,7 +754,15 @@ export const pyretTable: BlockTable = {
       label: "function type",
       describe: "function type of ${types}",
       shows: ["->"],
-      slots: [list("types", "*")],
+      slots: [
+        {
+          ...list("types", "*"),
+          blank: "___",
+          required: (text, from) =>
+            text.slice(0, from).trimEnd().endsWith("->") ? "___" : "-> ___",
+          needed: arrowWithout,
+        },
+      ],
     },
     AnnRecord: {
       kind: "annotation",
@@ -764,7 +786,10 @@ export const pyretTable: BlockTable = {
       kind: "annotation",
       label: "refinement type",
       describe: "${base} refined by ${pred}",
-      slots: [named("base", ["#0"]), { ...one("pred", ["Name"]), before: "%" }],
+      slots: [
+        named("base", ["#0"]),
+        { ...named("pred", ["Name"]), before: "%" },
+      ],
     },
   },
   blank: "...",
