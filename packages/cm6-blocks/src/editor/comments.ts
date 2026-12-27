@@ -52,7 +52,10 @@ export function createComments(host: CommentHost) {
     let at = owner.from;
     const signBefore = (to: number): boolean => {
       const own = to > at ? curText().slice(at, to) : "";
-      return SIGNS.some((g) => own.includes(g));
+      return (
+        SIGNS.some((g) => own.includes(g)) ||
+        !!table.otherLineComment?.test(own)
+      );
     };
     for (const k of kids) {
       if (signBefore(k.from)) return true;

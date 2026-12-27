@@ -287,9 +287,10 @@ export function blockCommentOf(
 
 /** is `source` a comment (or a directive) that goes on to the end of its line? */
 export function isLineComment(table: BlockTable, source: string): boolean {
-  const { lineComment, directive, syntax } = table;
+  const { lineComment, directive, otherLineComment, syntax } = table;
   return (
-    [lineComment, directive].some((sign) => sign && source.startsWith(sign)) &&
+    ([lineComment, directive].some((sign) => sign && source.startsWith(sign)) ||
+      source.search(otherLineComment ?? /$^/) === 0) &&
     !blockSigns(syntax, source)
   );
 }

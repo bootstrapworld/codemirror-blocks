@@ -261,6 +261,8 @@ export interface BlockTable {
   noComments?: boolean;
   /** the sign that starts a line comment (`;`, `//`, `#`): used to write a comment above a block */
   lineComment?: string;
+  /** another sign that starts a line comment, where it does (PHP's `#`, but not `#[`: `/#(?!\[)/`) */
+  otherLineComment?: RegExp;
   /** the sign that starts a directive, where the table has directives as comments (C#'s `#region`) */
   directive?: string;
   /** a `\` at the end of a line goes on to the next line (Python, C++): between blocks it is blank space, and goes with it */
