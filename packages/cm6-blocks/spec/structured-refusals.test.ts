@@ -62,6 +62,19 @@ describe("an edit that would leave words in no block is refused", () => {
   });
 });
 
+test("so is a paste of blocks, in a program that has errors already", () => {
+  const program = "x := 2=";
+  const ed = structured("pyret", program);
+  select(ed, "x := 2");
+  clipboard(ed, "paste", "2");
+  // (`2=` would be no block)
+  expect(text(ed)).toBe(program);
+  expect(ed.said[ed.said.length - 1]).toBe(
+    "That would leave part of the program in no block"
+  );
+  expect(undoDepth(ed.view.state)).toBe(0);
+});
+
 test("Delete of an operand leaves the blank, which parses", () => {
   const ed = structured("javascript", "a + b;");
   select(ed, "b");

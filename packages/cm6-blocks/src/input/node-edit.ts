@@ -467,6 +467,12 @@ export function swapAdjusted(
   return { change: { from, to, insert: out }, shift };
 }
 
+/** a beep, and why blocks may not be pasted: words would be in no block */
+export function refusePaste(ed: Pick<EditorInternals, "sound" | "say">): void {
+  ed.sound("beep", "paste-refused");
+  ed.say(NO_BLOCK);
+}
+
 /**
  * Move `nodes` one place up or down among their siblings (the ones the eye sees): the text change is the editor's `moveNodes` (drag uses it
  * too), or a swap of the two texts across slots. When it cannot, or when words would be in no block afterwards, it beeps and says why. Returns

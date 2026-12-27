@@ -2,8 +2,7 @@ import type { EditorInternals } from "../editor/internals";
 import { focusedElement, treesOf } from "../draw/focus";
 import type { SoundEvent } from "../feedback/sound";
 import type { BNode } from "../model/types";
-import { refuseWhenDamaged } from "./edit-guard";
-import { copyNodes, placeTexts, takeOut } from "./node-edit";
+import { copyNodes, placeTexts, refusePaste, takeOut } from "./node-edit";
 
 /** what the clipboard needs from the interaction layer */
 export interface ClipboardHost {
@@ -33,6 +32,8 @@ export function createClipboard(host: ClipboardHost) {
   let pasteBefore = false;
   let clip = "";
   let clipItems: string[] = [];
+  /** the parse errors of the program that `clip` was cut from (-1: it was copied): pasted back, a block may bring its own again */
+  let cutErrors = -1;
   const active = (e: Event): BNode | null => {
     const t = e.target as Element | null;
     if (!t || !t.closest || t.closest(".blocks-edit")) return null;
@@ -85,6 +86,7 @@ export function createClipboard(host: ClipboardHost) {
     const copy = (): void => {
       clipItems = copyNodes(ed, nodes, cut);
       clip = clipItems.join("\n");
+      cutErrors = cut ? ed.errorCount() : -1;
       d.text = clip; // (the old editor's log keeps what was copied: "CLIP")
       e.clipboardData?.setData("text/plain", clip);
     };
@@ -100,29 +102,32 @@ export function createClipboard(host: ClipboardHost) {
     if (!text.trim()) return;
     const before = pasteBefore;
     pasteBefore = false;
-    if (refuseWhenDamaged(view.state, ed, "paste-refused")) return;
     d.text = text;
     d.before = before;
     // text that does not parse opens a box at the place the paste would have gone (the box is the feedback: no beep)
     const items = clipItems.length > 1 && text === clip ? clipItems : [text];
     const over = renderer.isSelected(node);
+    let words = false;
     try {
-      const message = ed.refusePaste(node, items, before, over);
-      if (message) {
-        const pasted = { text: items.join("\n"), message };
+      const against = ed.askPaste(node, items, before, over);
+      words = against.words;
+      const back = text === clip && against.errors <= cutErrors;
+      if (against.message && !back) {
+        const pasted = { text: items.join("\n"), message: against.message };
         ed.clearSelection();
         if (over || ed.isBlank(node)) host.editAll(node, pasted);
         else host.siblingBox(node, !before, pasted);
         if (host.boxOpen()) return;
-        throw new Error("no box");
       }
     } catch {
       // (nowhere for it to go: the paste below says so)
     }
+    // (a box cannot open everywhere: without one the text goes in with its errors, as any edit of blocks does)
+    if (words) return refusePaste(ed);
     try {
       // the focused block is selected (or inside a selected one): the paste REPLACES that block (the old editor's Case 1, `ReplaceNodeTarget`:
       // only the focused block, not the other selected ones; the whole selection is cleared afterwards; one undo step; nothing is announced)
-      if (renderer.isSelected(node)) {
+      if (over) {
         d.over = true;
         placeTexts(ed, node, items, before, true);
         ed.clearSelection();

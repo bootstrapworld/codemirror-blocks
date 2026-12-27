@@ -4,7 +4,6 @@
  * order. Moving some lines of a block and leaving the rest is refused; moving the whole block (or the node it sits above) is not.
  */
 import { make } from "./helpers";
-import { FIX_ERRORS } from "../src/input/edit-guard";
 
 const alt = (view: { contentDOM: HTMLElement }, k: string, code = k): void => {
   view.contentDOM.dispatchEvent(
@@ -29,7 +28,6 @@ describe("a comment block is not split by a move", () => {
     alt(ed.view, "PageDown");
     expect(ed.view.state.doc.toString()).toBe(PROG);
     expect(ed.said[ed.said.length - 1]).toMatch(/comment line belongs/);
-    expect(ed.said[ed.said.length - 1]).not.toBe(FIX_ERRORS);
   });
 
   test("a node moves with its block and the lines stay in order", () => {

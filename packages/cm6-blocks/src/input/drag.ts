@@ -3,7 +3,6 @@ import type { EditorInternals } from "../editor/internals";
 import { dropLineAt } from "../draw/drop-line";
 import { elementAt, focusedElement, treesOf } from "../draw/focus";
 import { injectDropTarget } from "../draw/sheets";
-import { refuseWhenDamaged } from "./edit-guard";
 import { STAYS, takeOut } from "./node-edit";
 import { rootOf } from "../model/node";
 import type { BNode, Slot } from "../model/types";
@@ -422,7 +421,6 @@ export function createDrag(host: DragHost) {
         },
         () => {
           const to = hit?.target;
-          if (to && refuseWhenDamaged(view.state, ed, "drop-refused")) return;
           if (to && "trash" in to) {
             // nothing made yet, nothing to throw away
           } else if (to) {

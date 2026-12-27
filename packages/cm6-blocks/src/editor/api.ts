@@ -93,7 +93,8 @@ export interface BlockEditor extends ViewSurface {
   /**
    * Write template `name` after `anchor` (or the nearest ancestor that sits in a list that takes it),
    * else at the end of the program. Holes are the language's blank. Returns the first hole (or the
-   * new block), also focused with its edit box open.
+   * new block), also focused with its edit box open. Null where words would be in no block afterwards: nothing changes, the editor
+   * beeps and says so.
    */
   insertTemplate(name: string, anchor?: NodeRef | null): BNode | null;
   /** start dragging template `name` from the toolbar: call from a `pointerdown` on a toolbar button; the block goes where the pointer is let go over a gap or a blank (a press that does not move is left to the button's own click) */
@@ -201,7 +202,7 @@ export interface BlockEditor extends ViewSurface {
   ): BNode | null;
   /** is this block a hole (a blank): what a drop or a paste replaces */
   isBlank(node: NodeRef): boolean;
-  /** how many parse errors the text has now (what a guarded edit compares before and after) */
+  /** how many parse errors the text has now */
   errorCount(state?: EditorState): number;
   focusNode(node: NodeRef): void;
   focusedNode(): BNode | null;

@@ -264,3 +264,47 @@ test("a drag that leaves a parse error is made: the block is drawn there, and ca
   await page.keyboard.press("ControlOrMeta+z");
   expect((await state()).text).toBe(PROGRAM);
 });
+
+test("with a parse error somewhere, a template is dropped from the toolbar, and a block is cut and pasted back", async ({
+  page,
+}) => {
+  const PROGRAM = "(f 1 2 3)\n)";
+  await page.goto("/index.html?lang=scheme");
+  await page.waitForSelector(".cm-content [role=treeitem]");
+  await page.evaluate((t) => {
+    const { view } = (window as any).demo.ed;
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: t },
+    });
+  }, PROGRAM);
+  const text = () =>
+    page.evaluate(() => (window as any).demo.ed.view.state.doc.toString());
+  const centre = async (l: any): Promise<[number, number]> => {
+    const b = (await l.boundingBox())!;
+    return [b.x + b.width / 2, b.y + b.height / 2];
+  };
+  const button = page.locator('#templates button[data-template="number"]');
+  const [x, y] = await centre(button);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 12, y + 8, { steps: 3 });
+  await page.waitForSelector(".blocks-dragging");
+  const gaps = page.locator('.cm-content .blocks-gap[data-slot="args"]');
+  await page.mouse.move(...(await centre(gaps.last())), { steps: 8 });
+  await expect(page.locator(".blocks-drop-target")).toHaveCount(1);
+  await page.mouse.up();
+  await page.keyboard.press("Escape"); // (the number's box)
+  expect(await text()).toBe("(f 1 2 3 0)\n)");
+  await page.keyboard.press("ControlOrMeta+z");
+  expect(await text()).toBe(PROGRAM);
+
+  const literal = (t: RegExp) =>
+    page.locator(".cm-content .blocks-literal", { hasText: t }).first();
+  await literal(/^3$/).click({ modifiers: ["Shift"] });
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ControlOrMeta+x");
+  expect(await text()).toBe("(f 1 2)\n)");
+  await literal(/^2$/).click({ modifiers: ["Shift"] });
+  await page.keyboard.press("ControlOrMeta+v");
+  expect(await text()).toBe(PROGRAM);
+});

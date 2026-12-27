@@ -129,7 +129,7 @@ export interface EditorInternals extends BlockEditor {
   insertTemplate(name: string, anchor?: BNode | null): BNode | null;
   /**
    * Write template `name` at a gap (`slot`, `index`) or in place of a blank, as a drop from the toolbar does. Throws where it cannot go
-   * (a statement into an expression slot, text pieces). Returns the first hole (or the new block), as `insertTemplate` does.
+   * (a statement into an expression slot, text pieces). Returns the first hole (or the new block), and is refused, as `insertTemplate`.
    */
   insertTemplateAt(
     name: string,
@@ -174,19 +174,20 @@ export interface EditorInternals extends BlockEditor {
    * makes it, or "words": words that stay would be in no block.
    */
   planDelete(nodes: BNode[], withComments?: boolean): "words" | (() => void);
-  /** would these changes take words out of the blocks? A delete, a cut or a move that does is refused (model/loose-words.ts) */
+  /** would these changes take words out of the blocks? An edit of blocks that does is refused (model/loose-words.ts) */
   loosens(changes: TextChange[]): boolean;
   /**
-   * the message that refuses this paste (`over`: replacing the block; else after / before it), or null if it parses; throws when the paste
-   * cannot go anywhere ("no place for it beside this block"). Writes nothing.
+   * What speaks against this paste (`over`: replacing the block; else after / before it): the message on its text, if that does not parse there,
+   * how many parse errors the program would have, and whether the paste would take words out of the blocks. Throws when the paste cannot go
+   * anywhere ("no place for it beside this block"). Writes nothing.
    */
-  refusePaste(
+  askPaste(
     anchor: BNode,
     texts: string[],
     before: boolean,
     over: boolean,
     through?: BNode
-  ): string | null;
+  ): { message: string | null; errors: number; words: boolean };
   /** remove a node: out of a list with one separator, or (a "one" slot) put the table's blank there */
   removeNode(node: BNode): void;
 

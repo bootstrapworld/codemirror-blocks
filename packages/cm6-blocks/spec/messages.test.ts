@@ -36,7 +36,6 @@ const shout: Partial<Messages> = {
   list: (p) => p.join(" + "),
   phrases: {
     "Nothing selected": "NADA",
-    "Fix the parse errors first": "ARREGLE",
     "Use enter to edit": "ENTER",
   },
 };
@@ -192,25 +191,6 @@ describe("fixed sentences", () => {
     const plain = mount();
     plain.say("Nothing selected");
     expect(last(plain)).toBe("Nothing selected");
-  });
-  test("a refusal on a damaged program is said in the table's words", () => {
-    for (const [messages, said] of [
-      [shout, "ARREGLE"],
-      [undefined, "Fix the parse errors first"],
-    ] as const) {
-      const ed = mount(messages, "(f 1 (g 2) 3)\n(h 4)");
-      ed.view.dispatch({
-        changes: { from: ed.view.state.doc.length, insert: "\n)" },
-      });
-      const paste = new Event("paste", { bubbles: true, cancelable: true });
-      Object.defineProperty(paste, "clipboardData", {
-        value: { getData: () => "5" },
-      });
-      const four = find(ed, "4");
-      ed.focusNode(four);
-      ed.renderer.element(four)!.dispatchEvent(paste);
-      expect(last(ed)).toBe(said);
-    }
   });
   test("the hint after a literal gets the focus", () => {
     const ed = mount(shout);

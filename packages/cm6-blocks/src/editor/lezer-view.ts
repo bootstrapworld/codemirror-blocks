@@ -120,7 +120,6 @@ import type { Kind } from "../feedback/summary";
 import { structuredView, type Host } from "../input/structured";
 import { structuredTyping, type Lexical } from "../input/structured-typing";
 import { structuredEdit } from "../input/structured-edit";
-import { editGuardFilter } from "../input/edit-guard";
 import { refuseDelete, refuseMove } from "../input/node-edit";
 import * as structured from "../input/structured";
 import {
@@ -383,8 +382,6 @@ export function createBlockEditor(
     ...structureHost(() => structuredHost.whole),
     ready: () => !!structuredHost.whole && internals.has(structuredHost.whole),
     editor: () => structuredHost.whole as EditorInternals,
-    errorCount: (s) =>
-      lstate(structuredHost.whole as EditorInternals, s).errs.length,
   });
   const blockExtension: Extension = [
     structuredExtension,
@@ -531,7 +528,7 @@ export function createBlockEditor(
 
   /* ---- edits: all plain text changes */
 
-  /** set while `refusePaste` asks what a paste would write: the change is caught, not dispatched */
+  /** set while `askPaste` asks what a paste would write: the change is caught, not dispatched */
   let dry: ((c: TextChange) => void) | null = null;
   const DRY = new Error("dry run");
   /**
@@ -619,6 +616,24 @@ export function createBlockEditor(
     notStale(n, now);
   };
 
+  /** write `c`, a paste or a template: it can go right beside a word, which it is not to become one with */
+  function put(c: TextChange): void {
+    c.insert = spaced([c])[0].insert;
+    dispatch(c);
+  }
+  /** write a template, unless that takes words out of the blocks: then nothing changes, and it is refused as a move is */
+  function putTemplate(
+    c: TextChange,
+    snippet: string,
+    hole: number
+  ): BNode | null {
+    if (loosens(adjusted(spaced([c])))) {
+      refuseMove(ed as EditorInternals);
+      return null;
+    }
+    put(c);
+    return openHole(c, snippet, hole);
+  }
   /** after a template was written by `change`: the leaf at its first hole gets its edit box (and is returned) */
   function openHole(
     change: TextChange,
@@ -738,9 +753,8 @@ export function createBlockEditor(
   /** would `cs` leave more parse errors than there are? */
   const addsErrors = (cs: TextChange[]): boolean =>
     stateAfter(cs).errs.length > liveValue().errs.length;
-  /** `cs`, which take blocks out, as they are made: near a parse error a block can end in the middle of a word */
-  const spaced = (cs: TextChange[]): TextChange[] =>
-    liveValue().errs.length ? apart(currentText(), cs) : cs;
+  /** `cs`, which take blocks out or put some in, as they are made: with a space where they would make one word of two */
+  const spaced = (cs: TextChange[]): TextChange[] => apart(currentText(), cs);
   const checkedRemoval = createCheckedRemoval({
     table,
     text: currentText,
@@ -1074,7 +1088,7 @@ export function createBlockEditor(
         return null; // (the edit itself reports what is wrong)
       }
     },
-    refusePaste(anchor, texts, before, over, through) {
+    askPaste(anchor, texts, before, over, through) {
       let got = null as TextChange | null;
       dry = (c) => (got = c);
       try {
@@ -1085,7 +1099,13 @@ export function createBlockEditor(
       } finally {
         dry = null;
       }
-      return got ? refusal(language, currentText(), got) : null;
+      if (!got) return { message: null, errors: 0, words: false };
+      const all = adjusted([got]);
+      return {
+        message: refusal(language, currentText(), got),
+        errors: stateAfter(all).errs.length,
+        words: loosens(all),
+      };
     },
     refuseReplace(node, snippet) {
       try {
@@ -1147,9 +1167,7 @@ export function createBlockEditor(
         !t.stmt && !!table.statementSlots?.includes(slot.name);
       const snippet =
         f.text + (asStatement ? (table.statementSuffix ?? "") : "");
-      const change = changeFor(slot, index, snippet);
-      dispatch(change);
-      return openHole(change, snippet, f.hole);
+      return putTemplate(changeFor(slot, index, snippet), snippet, f.hole);
     },
     insertTemplateAt(name, target) {
       const t = table.templates?.[name];
@@ -1207,8 +1225,7 @@ export function createBlockEditor(
         hole = f.hole;
         change = changeFor(slot, index, snippet);
       }
-      dispatch(change);
-      return openHole(change, snippet, hole);
+      return putTemplate(change, snippet, hole);
     },
     isWhitespaceAt,
     beginTemplateDrag: (e, name) => interaction.beginTemplateDrag(e, name),
@@ -1534,7 +1551,7 @@ export function createBlockEditor(
         anchor && isTop(anchor)
           ? rootPasteChange(anchor, !!before, joined)
           : changeFor(where.slot, where.index, joined);
-      dispatch(change);
+      put(change);
       const found =
         lastBlockIn(change.from, change.from + change.insert.length) ??
         blockAt(
@@ -1576,7 +1593,7 @@ export function createBlockEditor(
         )[0];
         change = { from, to, insert: snippet.replace(/\s+$/, "") + tail };
       }
-      dispatch(change);
+      put(change);
       let found = blockAt(
         change.from + change.insert.indexOf(texts[0].split("\n")[0]),
         texts[0].length
@@ -1625,7 +1642,7 @@ export function createBlockEditor(
       if (anchor) live(anchor);
       if (anchor && isBlank(anchor)) {
         const c = replaceChange(anchor, reindent(text, indentAt(anchor.from)));
-        dispatch(c);
+        put(c);
         const at = c.from + c.insert.indexOf(text.split("\n")[0]);
         const found =
           lastBlockIn(c.from, c.from + c.insert.length) ??
@@ -1639,7 +1656,7 @@ export function createBlockEditor(
         anchor && isTop(anchor)
           ? rootPasteChange(anchor, !!before, snippet)
           : changeFor(where.slot, where.index, snippet);
-      dispatch(change);
+      put(change);
       let found =
         lastBlockIn(change.from, change.from + change.insert.length) ??
         blockAt(change.from + change.insert.indexOf(snippet), snippet.length);
@@ -1843,9 +1860,6 @@ export function createBlockEditor(
   const ownExtensions = (): Extension[] => [
     historyComp.of(history()),
     focusHistory.extension,
-    editGuardFilter(
-      (s) => lstate(structuredHost.whole as EditorInternals, s).errs.length
-    ),
     redoKey,
     keymap.of([...defaultKeymap, ...historyKeymap]),
     field,

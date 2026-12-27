@@ -52,7 +52,6 @@ export const spanishMessages: Partial<Messages> = {
     "Moved up": "Movido hacia arriba",
     "Moved down": "Movido hacia abajo",
     "Cannot move there": "No se puede mover allí",
-    "Fix the parse errors first": "Primero corrija los errores de sintaxis",
     "That would leave part of the program in no block":
       "Eso dejaría parte del programa fuera de los bloques",
     "Select a node first: Alt-= selects the node at the caret":

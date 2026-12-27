@@ -417,3 +417,83 @@ describe("a move", () => {
     expect(textOf(ed)).toBe(program);
   });
 });
+
+describe("a paste, and a template from the toolbar", () => {
+  const paste = (ed: Editor, at: string, data: string, over = false): void => {
+    const el = over ? select(ed, [at]) : null;
+    const [n] = find(ed, [at]);
+    if (!over) ed.focusNode(n);
+    const e = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(e, "clipboardData", {
+      value: { getData: () => data },
+    });
+    (el ?? (ed.renderer.element(n) as HTMLElement)).dispatchEvent(e);
+  };
+  const box = (ed: Editor): HTMLInputElement | null =>
+    ed.view.dom.querySelector("input.blocks-edit");
+
+  test("a template that leaves a parse error goes in, with its edit box", () => {
+    const ed = make("sql", "SELECT a FROM t;");
+    const { slots } = find(ed, ["SELECT a"])[0];
+    const slot = slots.find((x) => x.name === "columns")!;
+    expect(ed.insertTemplateAt("order-by", { slot, index: 1 })).not.toBeNull();
+    expect(textOf(ed)).toBe("SELECT a, ORDER BY name FROM t;");
+    expect(ed.errorCount()).toBeGreaterThan(0);
+    expect(looseIn(ed)).toBe(0);
+    expect(box(ed)).not.toBeNull();
+    undo(ed.view);
+    expect(textOf(ed)).toBe("SELECT a FROM t;");
+  });
+
+  test.each(["", "\n]"])(
+    "a template whose words would be in no block is refused (%j after the program)",
+    (more) => {
+      const program = `{1; 2}${more}`;
+      const { ed, heard } = listening("pyret", program);
+      const [slot] = ed.roots()[0].slots;
+      for (const put of [
+        () => ed.insertTemplate("call", find(ed, ["1"])[0]),
+        () => ed.insertTemplateAt("call", { slot, index: 1 }),
+      ]) {
+        heard.length = 0;
+        expect(put()).toBeNull();
+        expect(textOf(ed)).toBe(program);
+        expect(undoDepth(ed.view.state)).toBe(0);
+        expect(heard).toEqual(["drop-refused"]);
+        expect(ed.said[ed.said.length - 1]).toBe(REFUSED);
+        expect(box(ed)).toBeNull();
+      }
+    }
+  );
+
+  test("a paste whose words would be in no block is refused", () => {
+    const program = 'package main\n\nimport "fmt"';
+    const { ed, heard } = listening("go", program);
+    paste(ed, "package main", '"fmt"');
+    expect(textOf(ed)).toBe(program);
+    expect(undoDepth(ed.view.state)).toBe(0);
+    expect(heard).toEqual(["paste-refused"]);
+    expect(ed.said[ed.said.length - 1]).toBe(REFUSED);
+    expect(box(ed)).toBeNull();
+  });
+
+  test("a paste whose text does not parse opens the red box, also where there are errors already", () => {
+    for (const more of ["", "\n)"]) {
+      const ed = make("scheme", `(f 1 2)${more}`);
+      paste(ed, "1", "g ]");
+      expect(box(ed)!.value).toBe("g ]");
+      expect(textOf(ed)).toBe(`(f 1 2)${more}`);
+    }
+  });
+
+  test("what is pasted right beside a word does not become one with it", () => {
+    const ed = make("python", "x = (a*b)");
+    paste(ed, "a", "a*b");
+    // (`aa*b` would parse)
+    expect(textOf(ed)).toBe("x = (a*b)");
+    expect(box(ed)!.value).toBe("a*b");
+    const js = make("javascript", "a = ~d;");
+    paste(js, "~", "zz", true);
+    expect(textOf(js)).not.toContain("zzd");
+  });
+});

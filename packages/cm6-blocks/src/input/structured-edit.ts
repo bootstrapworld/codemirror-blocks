@@ -11,13 +11,12 @@
  *   stage D's empty-pair delete still applies.
  * - PASTE at a caret: the paste is structural when the caret is BETWEEN nodes (it is not inside or at the end of a token, a string or a
  *   comment: the character before it is not part of a leaf node), there is a sibling next to it (the nearest one before it, else the one
- *   after it, in the innermost node that contains the caret), and block mode's `refusePaste` accepts the text there (it parses as nodes
- *   and has a place to go). Then the text goes in as a sibling after (or before) that node, with block mode's spacing. In every other case
+ *   after it, in the innermost node that contains the caret; not text that does not parse), and block mode's `askPaste` accepts the text
+ *   there (it parses as nodes and has a place to go). Then the text goes in as a sibling after (or before) that node, with block mode's spacing. In every other case
  *   the paste is ordinary text, and stage D's filter repairs or refuses it when it would leave unbalanced brackets.
  */
 import { Prec, type EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
-import { runGuarded } from "./edit-guard";
 import type { EditorInternals } from "../editor/internals";
 import { wholeNodes, type MotionHost } from "./structured-motion";
 import { DEFAULT_KEYS, chordMatches } from "./keys";
@@ -28,6 +27,7 @@ import {
   planEyeMove,
   isOpenBody,
   placeTexts,
+  refusePaste,
   takeOut,
   type MoveInfo,
 } from "./node-edit";
@@ -36,8 +36,6 @@ import type { BNode } from "../model/types";
 export interface EditHost extends MotionHost {
   ready(): boolean;
   editor(): EditorInternals;
-  /** how many parse errors the state has (O(1)) */
-  errorCount(state: EditorState): number;
 }
 
 const isLeaf = (n: BNode): boolean =>
@@ -69,19 +67,23 @@ export function caretPlace(
     c = h.parentOf(s, c);
     if (c && c.kind === "program") c = null;
   }
-  const kids: BNode[] = (c ? c.slots.flatMap((sl) => sl.nodes) : h.roots(s))
-    .filter((k) => k.kind !== "error")
-    .sort((a, b) => (range(h, s, a)?.from ?? 0) - (range(h, s, b)?.from ?? 0));
+  const kids: BNode[] = [
+    ...(c ? c.slots.flatMap((sl) => sl.nodes) : h.roots(s)),
+  ].sort((a, b) => (range(h, s, a)?.from ?? 0) - (range(h, s, b)?.from ?? 0));
   let left: BNode | undefined;
   let right: BNode | undefined;
   for (const k of kids) {
     const r = range(h, s, k);
-    if (!r) continue;
+    // (a sign that is missing is an error with no text)
+    if (!r || (k.kind === "error" && r.to === r.from)) continue;
     if (r.to <= caret) left = k;
     else if (r.from >= caret && !right) right = k;
   }
-  if (left && !h.attached(left)) return { anchor: left, before: false };
-  if (right && !h.attached(right)) return { anchor: right, before: true };
+  // (text that does not parse is no block: beside it, the paste is ordinary text)
+  const takes = (k?: BNode): k is BNode =>
+    !!k && k.kind !== "error" && !h.attached(k);
+  if (takes(left)) return { anchor: left, before: false };
+  if (takes(right)) return { anchor: right, before: true };
   return null;
 }
 
@@ -120,13 +122,8 @@ export function structuredEdit(h: EditHost): Extension {
   /** what the last copy put on the clipboard (as block mode's `clipItems`): several nodes paste as separate elements while it still holds */
   let clip = "";
   let clipItems: string[] = [];
-
-  /**
-   * Run a paste; one that leaves more parse errors than it found is refused before it reaches the document (no undo step, nothing to redo).
-   * Returns whether it stayed. (A delete and a move are asked about before they are made: `takeOut`, `moveNodesBy`.)
-   */
-  const guarded = (view: EditorView, edit: () => void): boolean =>
-    runGuarded(view, (st) => h.errorCount(st), edit);
+  /** as block mode's: the parse errors of the program that `clip` was cut from, -1 when it was copied */
+  let cutErrors = -1;
 
   const onCopy = (
     e: ClipboardEvent,
@@ -141,6 +138,7 @@ export function structuredEdit(h: EditHost): Extension {
     const copy = (): void => {
       clipItems = copyNodes(ed, nodes, cut);
       clip = clipItems.join("\n");
+      cutErrors = cut ? ed.errorCount() : -1;
       e.clipboardData?.setData("text/plain", clip);
     };
     if (cut) takeOut(ed, nodes, true, "paste-refused", copy);
@@ -176,20 +174,15 @@ export function structuredEdit(h: EditHost): Extension {
       plan = { ...at, over: false };
     }
     const ed = h.editor();
-    if (ed.errorCount(s) > 0) return false; // (a damaged tree: the plain-text paste, with stage D's filter)
     try {
       // (text that does not parse, or has nowhere to go, is ordinary text: stage D's filter repairs or refuses it)
-      if (
-        ed.refusePaste(plan.anchor, items, plan.before, plan.over, plan.through)
-      )
-        return false;
-      const p = plan;
-      if (
-        !guarded(view, () =>
-          placeTexts(ed, p.anchor, items, p.before, p.over, p.through)
-        )
-      )
-        return false;
+      const { anchor, before, over, through } = plan;
+      const against = ed.askPaste(anchor, items, before, over, through);
+      const back = text === clip && against.errors <= cutErrors;
+      const errors = against.errors > ed.errorCount();
+      if ((against.message || errors) && !back) return false;
+      if (against.words) refusePaste(ed);
+      else placeTexts(ed, anchor, items, before, over, through);
     } catch {
       return false;
     }

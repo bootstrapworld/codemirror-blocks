@@ -1,13 +1,11 @@
 /** @jest-environment jsdom */
 /*
- * A parse error somewhere does not lock the program: Delete, a cut and the move keys do there what they do in the program without the error, and
- * undo gives the text back. (Only a paste and a drop from the toolbar still ask to fix the errors first, in block mode.) What such an edit may
- * not do: checked-removal.test.ts.
+ * A parse error somewhere does not lock the program: Delete, a cut, the move keys, a paste and a template from the toolbar do there what they do
+ * in the program without the error, and undo gives the text back. What such an edit may not do: checked-removal.test.ts.
  */
 import { undo, undoDepth, redoDepth } from "@codemirror/commands";
 import { make, key } from "./helpers";
 import { structureOf, type EditorInternals } from "../src/editor/lezer-view";
-import { FIX_ERRORS } from "../src/input/edit-guard";
 import { walk } from "../src/model/doc";
 import type { BNode } from "../src/model/types";
 
@@ -122,7 +120,6 @@ describe.each(langs)("the edits of a damaged document (%s)", (l) => {
       const after = s.view.state.doc.toString();
       expect(after).not.toBe(before.doc);
       expect(after.endsWith(P[l].junk)).toBe(true);
-      expect(s.ed.said).not.toContain(FIX_ERRORS);
       undo(s.view);
       expect(s.view.state.doc.toString()).toBe(before.doc);
       // the same edit without the error comes to the same
@@ -133,14 +130,35 @@ describe.each(langs)("the edits of a damaged document (%s)", (l) => {
     });
   }
 
-  test("a node paste falls back to the plain-text paste, which is not refused", () => {
+  test("a paste goes in as a block, and a cut pasted back gives the same program", () => {
     const s = setup(l, P[l].g);
+    const { doc } = snap(s.ed);
     const d = { v: "" };
     s.view.contentDOM.dispatchEvent(clip("copy", d));
-    s.ed.said.length = 0;
-    const ev = clip("paste", d);
-    s.view.contentDOM.dispatchEvent(ev);
-    expect(s.ed.said).not.toContain(FIX_ERRORS);
+    s.view.contentDOM.dispatchEvent(clip("paste", { v: "7" }));
+    expect(snap(s.ed).doc).toBe(doc.replace(P[l].g, "7"));
+    undo(s.view);
+    expect(snap(s.ed).doc).toBe(doc);
+    s.view.dispatch({ selection: { anchor: s.sel.from, head: s.sel.to } });
+    s.view.contentDOM.dispatchEvent(clip("cut", d));
+    expect(snap(s.ed).doc).not.toBe(doc);
+    // (between the blocks, where the caret is in no word)
+    const one = find(s.ed, "1");
+    s.view.dispatch({ selection: { anchor: one.to + 1 } });
+    s.view.contentDOM.dispatchEvent(clip("paste", d));
+    expect(snap(s.ed).doc).toBe(doc);
+  });
+
+  test("beside text that is in no block a paste is ordinary text: it goes where the caret is", () => {
+    const s = setup(l, P[l].g);
+    const end = s.view.state.doc.length;
+    s.view.dispatch({
+      changes: { from: end, insert: " " },
+      selection: { anchor: end + 1 },
+    });
+    const { doc } = snap(s.ed);
+    s.view.contentDOM.dispatchEvent(clip("paste", { v: "7" }));
+    expect(snap(s.ed).doc).toBe(doc + "7");
   });
 
   test("text edits, undo and read-only commands still work", () => {
@@ -169,7 +187,6 @@ describe.each(langs)("the edits of a damaged document (%s)", (l) => {
     ch("PageUp", "PageUp", true);
     ch("s", "KeyS", false);
     expect(s.view.state.doc.toString()).toBe(doc);
-    expect(s.ed.said).not.toContain(FIX_ERRORS);
   });
 });
 
@@ -195,20 +212,52 @@ describe("block mode", () => {
         ed.focusNode(g);
         act(ed.renderer.element(g) as HTMLElement);
         expect(snap(ed).doc).not.toBe(doc);
-        expect(ed.said).not.toContain(FIX_ERRORS);
         undo(ed.view);
         expect(snap(ed).doc).toBe(doc);
       }
     }
   );
 
-  test("a paste still asks to fix the errors first", () => {
-    const ed = make("scheme", P.scheme.prog + P.scheme.junk);
-    const g = find(ed, P.scheme.g);
-    ed.focusNode(g);
-    const before = snap(ed);
-    ed.renderer.element(g)!.dispatchEvent(clip("paste", { v: "5" }));
-    expect(snap(ed)).toEqual(before);
-    expect(ed.said[ed.said.length - 1]).toBe(FIX_ERRORS);
+  test.each(langs)(
+    "a cut is pasted back, and a template goes in, while an edit left errors (%s)",
+    (l) => {
+      const ed = make(l, P[l].prog + P[l].junk);
+      const { doc } = snap(ed);
+      const d = { v: "" };
+      const g = find(ed, P[l].g);
+      ed.focusNode(g);
+      key(ed.renderer.element(g)!, " ");
+      ed.renderer.element(find(ed, P[l].g))!.dispatchEvent(clip("cut", d));
+      expect(d.v).toBe(P[l].g);
+      expect(snap(ed).doc).not.toBe(doc);
+      const one = find(ed, "1");
+      ed.focusNode(one);
+      ed.renderer.element(one)!.dispatchEvent(clip("paste", d));
+      expect(snap(ed).doc).toBe(doc);
+      ed.insertTemplate("number", find(ed, "1"));
+      expect(snap(ed).doc).not.toBe(doc);
+      undo(ed.view);
+      expect(snap(ed).doc).toBe(doc);
+    }
+  );
+
+  test("a block that has an error itself is cut and pasted back; a copy of it opens the red box", () => {
+    for (const how of ["cut", "copy"] as const) {
+      const doc = "(f 1 (g ]) 3)";
+      const ed = make("scheme", doc);
+      const d = { v: "" };
+      const g = find(ed, "(g ])");
+      ed.focusNode(g);
+      key(ed.renderer.element(g)!, " ");
+      ed.renderer.element(find(ed, "(g ])"))!.dispatchEvent(clip(how, d));
+      expect(d.v).toBe("(g ])");
+      const { doc: left } = snap(ed);
+      ed.clearSelection();
+      const one = find(ed, "1");
+      ed.focusNode(one);
+      ed.renderer.element(one)!.dispatchEvent(clip("paste", d));
+      expect(!!ed.view.dom.querySelector(".blocks-edit")).toBe(how === "copy");
+      expect(snap(ed).doc).toBe(how === "cut" ? doc : left);
+    }
   });
 });
