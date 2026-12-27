@@ -546,6 +546,8 @@ function groupsOf(
   );
   if (!tokens) groups.push({ members: [] }); // (one more than there are separators)
   const isOwn = ({ node }: Cand): boolean =>
+    // (nothing is in a list that is not written: the `()` of Sass's `@include a`)
+    (!!g.within && !inner) ||
     (!!inner && (node.from < inner.from || node.to > inner.to)) ||
     (!!after && node.from < after.from) ||
     !!g.own?.includes((node as unknown as { prev?: string }).prev ?? "\0");
