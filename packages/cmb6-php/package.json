@@ -1,0 +1,22 @@
+{
+  "name": "@bootstrapworld/cmb6-php",
+  "version": "0.0.0",
+  "private": true,
+  "sideEffects": false,
+  "description": "PHP for @bootstrapworld/cm6-blocks",
+  "main": "./src/index.ts",
+  "scripts": {
+    "grammar": "lezer-generator src/php.grammar -o src/parser --typeScript",
+    "typecheck": "tsc -p . --noEmit"
+  },
+  "peerDependencies": {
+    "@bootstrapworld/cm6-blocks": "*"
+  },
+  "dependencies": {
+    "@lezer/common": "^1.5.7",
+    "@lezer/lr": "^1.4.13"
+  },
+  "devDependencies": {
+    "@lezer/generator": "^1.8.1"
+  }
+}

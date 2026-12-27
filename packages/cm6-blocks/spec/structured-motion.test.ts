@@ -249,6 +249,7 @@ const FOLDY: Record<string, string> = {
   csharp:
     "class A {\n    void F(int a) {\n        if (a > 0) {\n            G(a);\n        }\n        H(a);\n    }\n}\nclass B {}",
   go: "func f(a int) int {\n\tif a > 0 {\n\t\tg(a)\n\t}\n\treturn h(a)\n}\nfunc k() {}",
+  php: "<?php\nfunction f($a) {\n    if ($a > 0) {\n        g($a);\n    }\n    return h($a);\n}\nk(1);",
   sass: "@mixin m($a) {\n  b {\n    c: d;\n    e: f($a);\n  }\n}\n$k: 1;\n@if $k {\n  m {\n    n: 2 3;\n  }\n}",
   lua: "local function f(a)\n  if a then\n    g(a)\n  end\n  return h(a)\nend\nk(1)",
 };
