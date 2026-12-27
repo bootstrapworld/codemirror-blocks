@@ -126,3 +126,45 @@ for (const lang of Object.keys(DOCS)) {
     await check(page, "back in block mode");
   });
 }
+
+for (const [lang, sign] of [
+  ["scheme", ";"],
+  ["javascript", "//"],
+  ["lua", "--"],
+])
+  test(`the number of a comment that is shown in its block's popup is not drawn over the block's: ${lang}`, async ({
+    page,
+  }) => {
+    await page.goto(`/index.html?lang=${lang}`);
+    const call = lang === "scheme" ? "(f 1)" : "f(1)";
+    await page.evaluate(
+      (t) => (window as any).demo.show(t),
+      `${sign} one\n${call}\n\n${sign} two\n${call}\n${call}\n`
+    );
+    await expect(page.locator(".cm-content .blocks-attached")).toHaveCount(2);
+    /** the numbers that can be seen, and those that are cut off though their line is there */
+    const numbers = () =>
+      page.evaluate(() => {
+        const els = [
+          ...document.querySelectorAll<HTMLElement>(
+            ".cm-lineNumbers .cm-gutterElement"
+          ),
+        ].filter((e) => getComputedStyle(e).visibility !== "hidden");
+        const isCut = (e: HTMLElement): boolean =>
+          getComputedStyle(e).overflowY !== "visible" &&
+          e.scrollHeight > e.offsetHeight + 1;
+        return {
+          seen: els.filter((e) => !isCut(e)).map((e) => e.textContent),
+          cut: els
+            .filter((e) => isCut(e) && e.offsetHeight > 0)
+            .map((e) => e.textContent),
+        };
+      });
+    await expect
+      .poll(numbers)
+      .toEqual({ seen: ["2", "3", "5", "6", "7"], cut: [] });
+    await page.evaluate(() => (window as any).demo.ed.setMode("text"));
+    await expect
+      .poll(numbers)
+      .toEqual({ seen: ["1", "2", "3", "4", "5", "6", "7"], cut: [] });
+  });

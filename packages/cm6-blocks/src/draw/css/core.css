@@ -731,6 +731,10 @@
   ) {
   display: none;
 }
+/* its number neither: the gutter has an element with no height for it, whose text would lie on the number of the line below */
+.cm-lineNumbers .cm-gutterElement {
+  overflow: hidden;
+}
 
 /* where a block let go over bare whitespace would land (see showDropLine in interact.ts): a line out of the flow, same blue as the drop target;
    no transition, so nothing moves under the pointer (and nothing for prefers-reduced-motion to turn off) */
