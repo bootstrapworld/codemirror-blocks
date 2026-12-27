@@ -28,6 +28,7 @@ import {
   planEyeMove,
   isOpenBody,
   placeTexts,
+  takeOut,
   type MoveInfo,
 } from "./node-edit";
 import type { BNode } from "../model/types";
@@ -121,9 +122,8 @@ export function structuredEdit(h: EditHost): Extension {
   let clipItems: string[] = [];
 
   /**
-   * Run an edit; one that leaves more parse errors than it found (block mode allows some: deleting the name of a definition leaves a
-   * hole that is not a name, moving an operand past its operator) is refused before it reaches the document (no undo step, nothing to redo). Returns whether
-   * it stayed.
+   * Run a paste or a move; one that leaves more parse errors than it found (moving an operand past its operator) is refused before it reaches
+   * the document (no undo step, nothing to redo). Returns whether it stayed. (A delete is asked about before it is made: `takeOut`.)
    */
   const guarded = (view: EditorView, edit: () => void): boolean =>
     runGuarded(view, (st) => h.errorCount(st), edit);
@@ -146,11 +146,14 @@ export function structuredEdit(h: EditHost): Extension {
       e.preventDefault();
       return true;
     }
-    clipItems = copyNodes(ed, nodes, cut);
-    clip = clipItems.join("\n");
-    e.clipboardData?.setData("text/plain", clip);
     e.preventDefault();
-    if (cut && !guarded(view, () => ed.removeNodes(nodes, true))) refused();
+    const copy = (): void => {
+      clipItems = copyNodes(ed, nodes, cut);
+      clip = clipItems.join("\n");
+      e.clipboardData?.setData("text/plain", clip);
+    };
+    if (cut) takeOut(ed, nodes, true, "paste-refused", copy);
+    else copy();
     return true;
   };
 
@@ -209,7 +212,7 @@ export function structuredEdit(h: EditHost): Extension {
     if (!nodes) return false;
     if (refuseWhenDamaged(view.state, h.editor(), "paste-refused")) return true;
     try {
-      if (!guarded(view, () => deleteNodes(h.editor(), nodes))) refused();
+      deleteNodes(h.editor(), nodes, "paste-refused");
     } catch {
       return false;
     }

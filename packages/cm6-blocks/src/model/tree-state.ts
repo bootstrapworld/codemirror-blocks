@@ -2,7 +2,7 @@
  * The editor's tree state: the CodeMirror state field that holds the blocks of each state (`LState`; advance.ts makes the next one after an
  * edit), and the lookups of nodes, parents, slots and comments in the state the view holds.
  */
-import { StateField, Transaction } from "@codemirror/state";
+import { StateField, Text, Transaction } from "@codemirror/state";
 import { Decoration, EditorView } from "@codemirror/view";
 import { TreeFragment } from "@lezer/common";
 import type { Parser } from "@lezer/common";
@@ -337,6 +337,9 @@ export function createTreeState(host: TreeHost) {
     const frozen = freezeRoots(roots);
     return { roots: frozen, prog: mkProg(frozen, length), stamp: ++stamps };
   };
+  /** the last edit that was tried and not made yet: where it started, which parts of the text change, the text it leaves, and its state */
+  let tried: { from: LState; parts: string; doc: Text; to: LState } | null =
+    null;
   const field = StateField.define<LState>({
     create(state) {
       const s = state.doc.toString();
@@ -371,9 +374,28 @@ export function createTreeState(host: TreeHost) {
     },
     update(v, tr) {
       if (!tr.docChanged) return v;
-      return advance(v, tr, tr.newDoc.toString());
+      const next = stateAfter(v, tr);
+      tried = null;
+      return next;
     },
   });
+  const stateAfter = (v: LState, tr: Transaction): LState =>
+    tried?.from === v &&
+    tried.parts === tr.changes.desc.toString() &&
+    tried.doc.eq(tr.newDoc)
+      ? tried.to
+      : advance(v, tr, tr.newDoc.toString());
+  /**
+   * The state after `tr`, an edit of the state the view holds that is only tried: nothing of the editor changes. When the edit is made right
+   * after it, this is its state, so that a check before an edit costs no second parse.
+   */
+  function tryOut(tr: Transaction): LState {
+    const from = liveValue();
+    if (!tr.docChanged) return from;
+    const to = stateAfter(from, tr);
+    tried = { from, parts: tr.changes.desc.toString(), doc: tr.newDoc, to };
+    return to;
+  }
   const nextState = createAdvance({
     options,
     parser,
@@ -394,6 +416,7 @@ export function createTreeState(host: TreeHost) {
   }
   return {
     field,
+    tryOut,
     stats,
     programId,
     doc,

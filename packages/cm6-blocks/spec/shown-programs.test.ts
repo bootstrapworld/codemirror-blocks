@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 /*
  * Every block of the programs of e2e/shown (every form of every language) is deleted: what is left has to parse, and where a blank is left, the
- * block's text put into it gives the program back. The places that do not manage yet are listed, so that none is added.
+ * block's text put into it gives the program back. The places where a delete is refused are listed, so that none is added.
  */
 import * as fs from "fs";
 import * as path from "path";
@@ -15,64 +15,47 @@ import { LANGUAGES } from "./languages";
 
 const DIR = path.join(__dirname, "../e2e/shown");
 
-/** the places (the row of the owner, and the slot) where a block that goes leaves text that does not parse */
-const BREAKS: Record<string, string[]> = {
+/**
+ * the places (the row of the owner, and the slot) where a block cannot go: whatever goes with it or is left there, the language does not read it
+ * (model/checked-removal.ts), so the editor says so and keeps the block
+ */
+const REFUSED: Record<string, string[]> = {
   cpp: [
-    "Declaration.value",
-    "Declarations.items",
+    "CompoundLiteralExpression.value",
+    "ConstrainedTemplate.params",
     "FunctionDefinition.body",
     "InitDeclarator.value",
-    "TypeDefinition.names",
+    "ReferenceFunction.body",
+    "TemplateDeclaration.params",
+    "TryStatement.body",
+    "TryStatement.catches",
   ],
   csharp: ["SwitchArm.pattern"],
   css: ["AtRule.name", "NamespaceStatement.value"],
-  go: [
-    "ConstGroup.specs",
-    "FieldDecl.names",
-    "ImportGroup.specs",
-    "InterfaceBody.members",
-    "RangeAssign.targets",
-    "StructBody.fields",
-    "TypeGroup.specs",
-    "VarGroup.specs",
-    "program.",
-  ],
-  java: ["MethodInvocation.object", "TryWithResourcesStatement.resources"],
-  javascript: [
-    "ExportFrom.items",
-    "ExportFrom.source",
-    "PatternProperty.value",
-  ],
+  go: ["CallExpr.func", "ParameterizedExpr.types"],
+  java: ["MethodInvocation.object"],
+  javascript: ["ExportFrom.items", "ExportFrom.source", "ImportBare.source"],
   pyret: [
     "AnnArrow.types",
     "AnnPred.pred",
-    "AnnTuple.types",
     "Assign.target",
     "NewType.as",
     "NewType.name",
     "Provide.what",
     "Test.op",
-    "Test.rest",
-    "Tuple.items",
-    "TupleBinding.parts",
     "TupleGet.index",
     "TypeBind.value",
     "TypeDef.value",
   ],
-  python: [
-    "Branch.head",
-    "CallExpression.args",
-    "DecoratorCall.value",
-    "LambdaExpression.params",
-    "RaiseStatement.value",
-    "WithStatement.items",
-    "program.",
-  ],
+  python: ["Branch.head", "WithStatement.items"],
   rust: ["FieldDeclarationList.fields", "GenericFunction.types"],
   sql: ["InExpression.parts"],
 };
-/** the places where the block is not the same one when it is put back into the blank it left */
-const DIFFERS: Record<string, string[]> = { cpp: ["FunctionDefinition.body"] };
+/**
+ * the places where the block is not the same one when it is put back into the blank it left (`friend int f();` leaves `friend ___;`, where the
+ * blank is a type and the `;` is not its own)
+ */
+const DIFFERS: Record<string, string[]> = { cpp: ["FriendDeclaration.item"] };
 
 /** where a block is: the index of its root, then a slot and an index in it for each block on the way down */
 function pathOf(ed: EditorInternals, b: BNode): number[] {
@@ -108,7 +91,7 @@ test.each(LANGUAGES.map((l) => [l.id, l] as const))("%s", (id, l) => {
   };
   /** (one block of each row, with the same rows beside it in the same parts filled, is enough) */
   const done = new Set<string>();
-  const breaks = new Set<string>();
+  const refused = new Set<string>();
   const differs = new Set<string>();
   const programs = fs
     .readFileSync(path.join(DIR, `${id}.txt`), "utf8")
@@ -119,6 +102,8 @@ test.each(LANGUAGES.map((l) => [l.id, l] as const))("%s", (id, l) => {
     expect([program, want]).not.toEqual([program, null]);
     const ed = make(id, program);
     const count = all(ed).length;
+    // (0, but for a few that the language's own grammar has no rule for)
+    const errors = ed.errorCount(ed.view.state);
     for (let i = 0; i < count; i++) {
       if (text(ed) !== program)
         ed.view.dispatch({
@@ -144,11 +129,18 @@ test.each(LANGUAGES.map((l) => [l.id, l] as const))("%s", (id, l) => {
         [],
       ]);
       const left = text(ed);
-      if (left === program) continue;
-      if (shape(left) === null) {
-        breaks.add(place);
+      if (left === program) {
+        if (ed.said[ed.said.length - 1]?.includes("does not parse"))
+          refused.add(place);
         continue;
       }
+      const parses = !!errors || !ed.errorCount(ed.view.state);
+      expect([place, program, left, parses && shape(left) !== null]).toEqual([
+        place,
+        program,
+        left,
+        true,
+      ]);
       const blank = blankAt(ed, at);
       // (the text of a Python body starts with the `:` that the blank keeps)
       if (!blank || own.startsWith(":")) continue;
@@ -157,6 +149,6 @@ test.each(LANGUAGES.map((l) => [l.id, l] as const))("%s", (id, l) => {
     }
     ed.destroy();
   }
-  expect([...breaks].sort()).toEqual(BREAKS[id] ?? []);
+  expect([...refused].sort()).toEqual(REFUSED[id] ?? []);
   expect([...differs].sort()).toEqual(DIFFERS[id] ?? []);
 });

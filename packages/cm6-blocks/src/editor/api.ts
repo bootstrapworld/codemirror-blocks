@@ -111,7 +111,10 @@ export interface BlockEditor extends ViewSurface {
   latest<T>(x: T): T;
   /** insert source text `snippet` as element `index` of a list slot (a text change, one undo step) */
   insertText(slot: Slot, index: number, snippet: string): void;
-  /** remove several nodes (none inside another) in ONE text change, one undo step */
+  /**
+   * remove several nodes (none inside another) in ONE text change, one undo step. Where what is left would not parse, a sign beside a node goes
+   * with it or the blank is left in its place; when that does not help either, nothing changes: the editor beeps and says so
+   */
   removeNodes(nodes: NodeRef[], withComments?: boolean): void;
   /** the selected blocks (Space), in document order, each with the blocks inside it (like the old editor's selection set) */
   selection(): BNode[];

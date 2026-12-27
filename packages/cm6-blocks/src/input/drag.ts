@@ -4,7 +4,7 @@ import { dropLineAt } from "../draw/drop-line";
 import { elementAt, focusedElement, treesOf } from "../draw/focus";
 import { injectDropTarget } from "../draw/sheets";
 import { refuseWhenDamaged } from "./edit-guard";
-import { STAYS } from "./node-edit";
+import { STAYS, takeOut } from "./node-edit";
 import { rootOf } from "../model/node";
 import type { BNode, Slot } from "../model/types";
 import type { SoundEvent } from "../feedback/sound";
@@ -658,20 +658,17 @@ export function createDrag(host: DragHost) {
         },
         () => {
           const to = hit?.target;
-          const why = to && ed.whyStays(nodesOf(d.group));
-          if (to && why) {
+          const why = to && !("trash" in to) && ed.whyStays(nodesOf(d.group));
+          if (why) {
             beep("drop-refused");
-            ed.say(STAYS[why]["trash" in to ? "delete" : "move"]);
+            ed.say(STAYS[why].move);
           } else if (to && "trash" in to) {
             // the blocks go (with their comments) in one step, as a cut does
             const typing = focusedElement(dom);
             if (typing instanceof HTMLElement && typing.matches(".blocks-edit"))
               typing.blur();
-            ed.clearSelection();
-            ed.removeNodes(
-              nodesOf(d.group.filter((g) => renderer.elementOf(g))),
-              true
-            );
+            const nodes = nodesOf(d.group.filter((g) => renderer.elementOf(g)));
+            takeOut(ed, nodes, true, "drop-refused");
             // (a finger's long press focuses no block: with nothing focused afterwards, focus goes to the block that had it last, or the first)
             const now = focusedElement(dom);
             if (!now || now === doc.body) ed.focusEditor();

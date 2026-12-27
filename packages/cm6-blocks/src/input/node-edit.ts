@@ -5,13 +5,15 @@
  * stays mode-specific is what happens afterwards (block mode focuses a block, structured mode selects a node or puts the caret there).
  */
 import type { EditorInternals } from "../editor/internals";
+import type { SoundEvent } from "../feedback/sound";
 import type { BNode, Slot, TextChange } from "../model/types";
 import type { BlockTable } from "../language/lezer";
 import { outermost, siblingsAcross, type EyeHost } from "./eye-siblings";
 
 const OPERATOR_NOT_MOVED =
   "Cannot move: an operator stays between its operands";
-/** what is said when blocks may not be deleted or cut, and when they may not be dragged away: by the reason (`whyStays`) */
+const NOT_PARSED = "That would leave text that does not parse";
+/** what is said when blocks may not be deleted or cut, and when they may not be dragged away: by the reason (`whyStays`, `planDelete`) */
 export const STAYS = {
   operator: {
     delete: "Cannot delete: an operator stays between its operands",
@@ -22,15 +24,45 @@ export const STAYS = {
       "Cannot delete: this name says how the rest of its element is read; edit it, or delete the whole element",
     move: "Cannot move: this name says how the rest of its element is read",
   },
+  parse: { delete: NOT_PARSED, move: NOT_PARSED },
 };
 
-/** Delete: say what goes, clear the block selection, remove the nodes (comments that go with them stay, as in the old editor) */
-export function deleteNodes(ed: EditorInternals, nodes: BNode[]): void {
-  ed.say(
-    ed.msg.deleted(nodes.map((x) => ed.language.describe(x)).join(ed.msg.and))
-  );
+/** a beep for `event`, and why blocks may not be deleted */
+export function refuseDelete(
+  ed: Pick<EditorInternals, "sound" | "say">,
+  why: keyof typeof STAYS,
+  event: SoundEvent
+): void {
+  ed.sound("beep", event);
+  ed.say(STAYS[why].delete);
+}
+
+/**
+ * Take `nodes` out for the user (with their comments: a cut, or a drop on the trash can). It is worked out first: where they have to stay, that is
+ * said and nothing changes, neither the text nor the selection, and `first` (what is said, what goes on the clipboard) is not run.
+ */
+export function takeOut(
+  ed: EditorInternals,
+  nodes: BNode[],
+  withComments: boolean,
+  event: SoundEvent,
+  first?: () => void
+): void {
+  const go = ed.whyStays(nodes) ?? ed.planDelete(nodes, withComments);
+  if (typeof go === "string") return refuseDelete(ed, go, event);
+  first?.();
   ed.clearSelection();
-  ed.removeNodes(nodes);
+  go();
+}
+
+/** Delete: say what goes, clear the block selection, remove the nodes (comments that go with them stay, as in the old editor) */
+export function deleteNodes(
+  ed: EditorInternals,
+  nodes: BNode[],
+  event: SoundEvent
+): void {
+  const what = nodes.map((x) => ed.language.describe(x)).join(ed.msg.and);
+  takeOut(ed, nodes, false, event, () => ed.say(ed.msg.deleted(what)));
 }
 
 /** Copy (or the copy half of a cut): the clipboard items, one per node (with its comment), and what is said */

@@ -3,7 +3,7 @@ import { focusedElement, treesOf } from "../draw/focus";
 import type { SoundEvent } from "../feedback/sound";
 import type { BNode } from "../model/types";
 import { refuseWhenDamaged } from "./edit-guard";
-import { copyNodes, placeTexts, STAYS } from "./node-edit";
+import { copyNodes, placeTexts, takeOut } from "./node-edit";
 
 /** what the clipboard needs from the interaction layer */
 export interface ClipboardHost {
@@ -85,24 +85,16 @@ export function createClipboard(host: ClipboardHost) {
       e.stopPropagation();
       return;
     }
-    const why = cut && ed.whyStays(nodes);
-    if (why) {
-      e.preventDefault();
-      e.stopPropagation();
-      ed.say(STAYS[why].delete);
-      beep("cut-nothing");
-      return;
-    }
-    clipItems = copyNodes(ed, nodes, cut);
-    clip = clipItems.join("\n");
-    d.text = clip; // (the old editor's log keeps what was copied: "CLIP")
-    e.clipboardData?.setData("text/plain", clip);
     e.preventDefault();
     e.stopPropagation();
-    if (cut) {
-      ed.clearSelection();
-      ed.removeNodes(nodes, true);
-    }
+    const copy = (): void => {
+      clipItems = copyNodes(ed, nodes, cut);
+      clip = clipItems.join("\n");
+      d.text = clip; // (the old editor's log keeps what was copied: "CLIP")
+      e.clipboardData?.setData("text/plain", clip);
+    };
+    if (cut) takeOut(ed, nodes, true, "cut-nothing", copy);
+    else copy();
   }
   function onPaste(e: ClipboardEvent, d: Record<string, unknown>): void {
     const node = pasteActive(e);

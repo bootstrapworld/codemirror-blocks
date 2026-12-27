@@ -87,6 +87,7 @@ import { firstIndex } from "../model/first-index";
 import { allowStale, supersede } from "../model/stale";
 export { allowStale, staleReads } from "../model/stale";
 import { createChanges } from "../model/changes";
+import { createCheckedRemoval, type Removal } from "../model/checked-removal";
 import { createMovePlanner } from "../model/move-plan";
 import { createFocusGuard, type FocusGuard } from "../input/focus-guard";
 import { createEditSnapshots } from "../input/edit-snapshot";
@@ -118,6 +119,7 @@ import { structuredView, type Host } from "../input/structured";
 import { structuredTyping, type Lexical } from "../input/structured-typing";
 import { structuredEdit } from "../input/structured-edit";
 import { editGuardFilter } from "../input/edit-guard";
+import { refuseDelete } from "../input/node-edit";
 import * as structured from "../input/structured";
 import {
   END_MESSAGE,
@@ -210,6 +212,7 @@ export function createBlockEditor(
   });
   const {
     field,
+    tryOut,
     stats,
     programId,
     doc,
@@ -695,11 +698,8 @@ export function createBlockEditor(
   }
   const sortedNodes = (ns: BNode[]): BNode[] =>
     ns.sort((a, b) => a.from - b.from || a.to - b.to);
-  /** the changes that take out `nodes` (in the order of the text), and those of them that leave something in their place in a list */
-  function planRemoval(nodes: BNode[]): {
-    changes: TextChange[];
-    blanked: Set<BNode>;
-  } {
+  /** the changes that take out `nodes` (in the order of the text) as the table's rules say */
+  function planRemoval(nodes: BNode[]): Removal {
     const inList = (n: BNode): boolean =>
       !!slotOfN(n) && slotOfN(n)!.kind !== "one" && !slotOfN(n)!.pieces;
     const { changes, blanked } = emptiedLists(nodes);
@@ -717,7 +717,63 @@ export function createBlockEditor(
         table
       ),
     ];
-    return { changes: mergeChanges(cs), blanked };
+    return {
+      changes: mergeChanges(cs),
+      leaves: blanked.size > 0 || nodes.some((n) => !!slotOfN(n) && !inList(n)),
+    };
+  }
+  /** the state after `cs`, which are not made; the page's own filters are not asked, as nothing happens yet */
+  const stateAfter = (cs: TextChange[]): LState =>
+    tryOut(view.state.update({ changes: cs, filter: false }));
+  /** would `cs` leave more parse errors than there are? */
+  const addsErrors = (cs: TextChange[]): boolean =>
+    stateAfter(cs).errs.length > liveValue().errs.length;
+  const checkedRemoval = createCheckedRemoval({
+    table,
+    text: currentText,
+    roots: () => liveValue().roots,
+    damaged: () => liveValue().errs.length > 0,
+    rootsAfter: (cs) => {
+      const { errs, roots } = stateAfter(adjusted(cs));
+      return errs.length ? null : roots;
+    },
+    parentOf: parentOfN,
+    slotOf: slotOfN,
+    isBlank,
+    byRules: planRemoval,
+    leaveBlank,
+    mergeChanges,
+  });
+  /** take `nodes` (in the order of the text) out as `removal` says; the focus, if it was in one of them, goes to the block now at their place */
+  function removeAs(nodes: BNode[], { changes, leaves }: Removal): void {
+    // where focus should go afterwards, if it is on a node (or inside one): the node now at the place of the first
+    const f = isBlockMode() ? ed.focusedNode() : null; // (in text mode no block has the focus; the reader throws)
+    let inside = currentMode() === "structured"; // (structured mode: the selection is the nodes, the caret goes to their neighbour)
+    for (let c: BNode | null = f; c; c = parentOfN(c))
+      if (nodes.includes(c)) inside = true;
+    const firstPlace = placeSteps(nodes[0]);
+    holdFocus = inside;
+    try {
+      if (changes.length) dispatchAll(changes);
+      // (the old editor beeps when a delete leaves a hole where a block has to be)
+      if (leaves) ed.sound("beep", "left-blank");
+    } finally {
+      holdFocus = false;
+    }
+    if (!inside) return;
+    if (currentMode() === "structured") {
+      // (the neighbour at the place of the first removed node, as a caret at its start; an ancestor of the place is not a neighbour)
+      const at = view.state.selection.main.head;
+      const near = resolvePlace(firstPlace).node;
+      if (near && near.kind !== "program" && !(near.from < at && at < near.to))
+        view.dispatch({
+          selection: { anchor: near.from },
+          scrollIntoView: true,
+        });
+      return;
+    }
+    const target = nearestDrawn(resolvePlace(firstPlace).node);
+    if (target && target.kind !== "program") ed.focusDrawn(target);
   }
   /** is `n` in a place whose block says how the rest of its owner is read (`rules`)? */
   const rulesItsOwner = (n: BNode): boolean => {
@@ -1030,23 +1086,12 @@ export function createBlockEditor(
       const t = currentText();
       const operator = loneOperators(nodes).some(
         ({ run, words }) =>
-          !words ||
-          removeChanges(run, t, table).some(
-            (c) => refusal(language, t, c) !== null
-          )
+          !words || removeChanges(run, t, table).some((c) => addsErrors([c]))
       );
       if (operator) return "operator";
       if (!nodes.some(rulesItsOwner)) return null;
-      const { state } = view;
-      const rest = state
-        .changes(adjusted(planRemoval(sortedNodes([...nodes])).changes))
-        .apply(state.doc)
-        .toString();
-      const errors = (roots: BNode[]): number =>
-        errorsIn(roots, 0, Infinity).length;
-      return errors(language.parse(rest)) > errors(liveValue().roots)
-        ? "name"
-        : null;
+      const { changes } = planRemoval(sortedNodes([...nodes]));
+      return addsErrors(adjusted(changes)) ? "name" : null;
     },
     templates: () =>
       Object.entries(table.templates ?? {}).map(([name, t]) => ({
@@ -1172,6 +1217,12 @@ export function createBlockEditor(
     },
     removeNodes(nodes, withComments = false) {
       if (!nodes.length) return;
+      const go = ed.planDelete(nodes, withComments);
+      if (typeof go === "string")
+        refuseDelete(ed as EditorInternals, go, "delete-nothing");
+      else go();
+    },
+    planDelete(nodes, withComments = false) {
       for (const n of nodes) {
         live(n);
         if (!slotOfN(n)) throw new Error("not removable");
@@ -1183,47 +1234,9 @@ export function createBlockEditor(
           .filter((c) => !nodes.includes(c));
         nodes = [...nodes, ...new Set(more)];
       }
-      const sorted = [...nodes].sort((x, y) => x.from - y.from || x.to - y.to);
-      const node = sorted.find((n) => slotOfN(n)) as BNode;
-      // where focus should go afterwards, if it is on a node (or inside one): the node now at the place of the first
-      const f = isBlockMode() ? ed.focusedNode() : null; // (in text mode no block has the focus; the reader throws)
-      let inside = currentMode() === "structured"; // (structured mode: the selection is the nodes, the caret goes to their neighbour)
-      for (let c: BNode | null = f; c; c = parentOfN(c))
-        if (sorted.includes(c)) inside = true;
-      const firstPlace = placeSteps(node);
-      const { changes, blanked } = planRemoval(sorted);
-      holdFocus = inside;
-      // (the old editor beeps when a delete leaves a hole where a block has to be)
-      const leaves =
-        blanked.size > 0 ||
-        sorted.some(
-          (n) =>
-            slotOfN(n) && (slotOfN(n)!.kind === "one" || slotOfN(n)!.pieces)
-        );
-      try {
-        if (changes.length) dispatchAll(changes);
-        if (leaves) ed.sound("beep", "left-blank");
-      } finally {
-        holdFocus = false;
-      }
-      if (!inside) return;
-      if (currentMode() === "structured") {
-        // (the neighbour at the place of the first removed node, as a caret at its start; an ancestor of the place is not a neighbour)
-        const at = view.state.selection.main.head;
-        const near = resolvePlace(firstPlace).node;
-        if (
-          near &&
-          near.kind !== "program" &&
-          !(near.from < at && at < near.to)
-        )
-          view.dispatch({
-            selection: { anchor: near.from },
-            scrollIntoView: true,
-          });
-        return;
-      }
-      const target = nearestDrawn(resolvePlace(firstPlace).node);
-      if (target && target.kind !== "program") ed.focusDrawn(target);
+      const sorted = sortedNodes([...nodes]);
+      const removal = checkedRemoval(sorted);
+      return removal ? () => removeAs(sorted, removal) : "parse";
     },
     get search() {
       return interaction.search;

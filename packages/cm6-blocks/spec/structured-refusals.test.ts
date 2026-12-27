@@ -38,19 +38,26 @@ function clipboard(ed: EditorInternals, type: string, data: string): Event {
   ed.view.contentDOM.dispatchEvent(e);
   return e;
 }
-const REFUSAL = "That would leave text that does not parse";
 
 describe("an edit that would leave text that does not parse is refused", () => {
-  const PROGRAM = "a + b;";
-  test.each([
-    ["Delete", (ed: EditorInternals) => press(ed, "Delete")],
-    ["cut", (ed: EditorInternals) => clipboard(ed, "cut", "")],
-  ])("%s of the operator between two operands", (_name, act) => {
-    const ed = structured("javascript", PROGRAM);
-    select(ed, "+");
+  const PARSE = "That would leave text that does not parse";
+  const OPERATOR = "Cannot delete: an operator stays between its operands";
+  const EDITS: [string, (ed: EditorInternals) => unknown][] = [
+    ["Delete", (ed) => press(ed, "Delete")],
+    ["cut", (ed) => clipboard(ed, "cut", "")],
+  ];
+  test.each(
+    EDITS.flatMap(([name, act]) => [
+      [name, "+", "a + b;", OPERATOR, act] as const,
+      [name, "{ a }", 'export { a } from "b";', PARSE, act] as const,
+    ])
+  )("%s of %j from %j", (_name, node, program, why, act) => {
+    const ed = structured("javascript", program);
+    select(ed, node);
     act(ed);
-    expect(text(ed)).toBe(PROGRAM);
-    expect(ed.said).toContain(REFUSAL);
+    expect(text(ed)).toBe(program);
+    // (that alone is said, not that it was deleted or cut)
+    expect(ed.said.slice(1)).toEqual([why]);
     expect(undoDepth(ed.view.state)).toBe(0);
   });
 });
