@@ -21,7 +21,12 @@ import { foldProblem, lockedOf, pageExtensions, lockSome } from "./soak-page";
 import { collapsedField } from "../src/editor/id-state";
 import { foldEffect, unfoldEffect } from "@codemirror/language";
 import { settleFolds } from "../src/editor/fold-sync";
-import { asiHazard, selectionIsStructuralText, sameAtoms } from "./keys-atoms";
+import {
+  asiHazard,
+  selectionIsStructuralText,
+  sameAtoms,
+  withoutSigns,
+} from "./keys-atoms";
 import {
   at,
   chordInit,
@@ -508,8 +513,8 @@ export function runJsdom(
         if (
           probeAfter.leaves !== probeBefore.leaves &&
           !sameAtoms(
-            before.text,
-            after.text,
+            withoutSigns(seq.language, before.text),
+            withoutSigns(seq.language, after.text),
             probeBefore.roots,
             probeAfter.roots,
             probeBefore.rootsShareLine,
@@ -517,6 +522,7 @@ export function runJsdom(
             // leave the first error: `trait Area {}` -> `trait {} Area`. Seeds 37000526, 37001021)
             probeBefore.problem !== null ||
               probeAfter.problem !== null ||
+              seq.language === "yaml" ||
               asiHazard(seq.language, before.text, after.text),
             probeBefore.statementsShareLine
           )

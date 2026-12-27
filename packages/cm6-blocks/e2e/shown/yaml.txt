@@ -1,0 +1,113 @@
+# a shop
+name: fruit stand
+open: true
+owner: null
+nothing:
+size: 3
+price: 2.5e3
+hex: 0x1F
+tilde: ~
+%%
+fruit:
+  - apple
+  - "a pear"
+  - 'it''s'
+hours:
+  from: 9
+  to: 17
+  days: { sat: closed, sun: }
+tags: [a, b, 3]
+%%
+steps:
+  - name: Check out
+    uses: actions/checkout@v4
+    with:
+      depth: 0
+  - name: Test   # all of them
+    run: |
+      npm ci
+        npm test
+
+      echo done
+    env: {CI: true, N: 2}
+  -
+    name: late
+  - - a
+    - b
+%%
+folded: >-
+  one line
+  that goes on
+
+  another
+keep: |+
+  x
+indent: |2
+    y
+plain: this text
+  goes on here
+quoted: "a \"b\"
+  more"
+%%
+base: &base
+  image: node
+  retries: 3
+job:
+  <<: *base
+  script: !include run.sh
+  when: !!str 5
+  set: !!set
+    a:
+    b:
+  list: &l [1, 2]
+  empty: !!null
+%%
+%YAML 1.2
+%TAG ! tag:example.com,2000:
+---
+a: 1
+...
+---
+- b
+- c
+---
+only text
+%%
+? key
+: value
+? [a, b]
+: - 1
+  - 2
+? |
+  long
+: x
+"quoted key": 1
+'single': 2
+[x, y]: 3
+? alone
+%%
+[one, {two: 2, three}, four: 4, "five", [6, 7], ? eight : 8]
+%%
+{
+  "name": "x",
+  "list": [
+    1,
+    { "deep": null }
+  ],
+  "e": {},
+  "f": []
+}
+%%
+a:
+- x
+- y: 1
+  z: 2
+# about b
+b: 3 # after b
+
+# alone
+
+c:
+  # in c
+  d: 4
+  # end of c

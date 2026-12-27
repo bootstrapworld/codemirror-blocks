@@ -40,6 +40,15 @@ export function sameAtoms(
 }
 
 /**
+ * `text` as `sameAtoms` is to see it: in YAML a move writes the signs that the new place needs (a `- `, a key for an item that has nothing in it)
+ * and leaves out those it does not.
+ */
+export const withoutSigns = (language: string, text: string): string =>
+  language === "yaml"
+    ? text.replace(/(^|\s)(?:[-?]|___)(?=[\s:]|$)/g, "$1")
+    : text;
+
+/**
  * A selection that a swap across slots leaves on text that is no node: a word at the head of a list (it became a form keyword, a token) or a
  * bracketed group (it took the place of a function's header: `(define (total) fact)` has the name and the parameters, not a call).
  */

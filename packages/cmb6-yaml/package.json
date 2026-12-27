@@ -1,0 +1,18 @@
+{
+  "name": "@bootstrapworld/cmb6-yaml",
+  "version": "0.0.0",
+  "private": true,
+  "sideEffects": false,
+  "description": "YAML for @bootstrapworld/cm6-blocks",
+  "main": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p . --noEmit"
+  },
+  "peerDependencies": {
+    "@bootstrapworld/cm6-blocks": "*"
+  },
+  "dependencies": {
+    "@lezer/common": "^1.5.7",
+    "@lezer/yaml": "^1.1.0"
+  }
+}

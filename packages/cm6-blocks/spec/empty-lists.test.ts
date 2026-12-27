@@ -14,6 +14,7 @@ type Editor = ReturnType<typeof make>;
 
 /** small programs with lists that are empty: on one line, so that what follows the list ends with a bracket too */
 const SMALL: Record<string, string[]> = {
+  yaml: ["a: []", "a: {}", "- []\n- b: {}", "[[], {}]"],
   javascript: [
     "function f() { g(); }",
     "const f = () => g();",

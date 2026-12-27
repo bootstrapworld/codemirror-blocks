@@ -1,0 +1,74 @@
+/* ---- YAML: the entries of a mapping and the items of a list are a column, further in than what they belong to ---- */
+.blocks-lang-yaml .blocks-pair {
+  border-color: #6b8fb8;
+  background: #f3f8fd;
+}
+.blocks-lang-yaml .blocks-item {
+  border-color: #6aa27a;
+  background: #f1f9f3;
+}
+.blocks-lang-yaml :is(.blocks-flow-mapping, .blocks-flow-sequence) {
+  border-color: #b8860b;
+  background: #fdf6e3;
+}
+.blocks-lang-yaml :is(.blocks-anchored, .blocks-tagged) {
+  border-color: #9a7bb8;
+  background: #f8f3fc;
+}
+/* (the entries say what it is: no frame of its own) */
+.blocks-lang-yaml :is(.blocks-mapping, .blocks-sequence) {
+  border-color: transparent;
+  background: transparent;
+}
+.blocks-lang-yaml .blocks-pair > [data-slot="key"] > .blocks-node {
+  font-weight: bold;
+}
+/* a value that has lines goes below its key */
+.blocks-lang-yaml
+  :is(.blocks-pair, .blocks-anchored, .blocks-tagged)
+  > [data-slot="value"]:has(
+    > :is(.blocks-mapping, .blocks-sequence),
+    > :is(.blocks-anchored, .blocks-tagged)
+      > [data-slot="value"]
+      > :is(.blocks-mapping, .blocks-sequence)
+  ) {
+  display: block;
+  margin-left: 1em;
+}
+.blocks-lang-yaml [data-slot="entries"],
+.blocks-lang-yaml
+  .blocks-flow-mapping
+  > [data-slot="items"]:has(> .blocks-node ~ .blocks-node ~ .blocks-node) {
+  display: block;
+}
+.blocks-lang-yaml [data-slot="entries"] > .blocks-node,
+.blocks-lang-yaml
+  .blocks-flow-mapping
+  > [data-slot="items"]:has(> .blocks-node ~ .blocks-node ~ .blocks-node)
+  > .blocks-node {
+  display: block;
+  width: fit-content;
+  margin-block: 2px;
+}
+.blocks-lang-yaml [data-slot="entries"] > .blocks-gap,
+.blocks-lang-yaml
+  .blocks-flow-mapping
+  > [data-slot="items"]:has(> .blocks-node ~ .blocks-node ~ .blocks-node)
+  > .blocks-gap {
+  display: block;
+  width: auto;
+  height: 3px;
+}
+/* the brackets of `[a, b]` and `{a: b}`: what tells them from the lists with a line for each item */
+.blocks-lang-yaml .blocks-flow-sequence::before {
+  content: "[";
+}
+.blocks-lang-yaml .blocks-flow-sequence::after {
+  content: "]";
+}
+.blocks-lang-yaml .blocks-flow-mapping::before {
+  content: "{";
+}
+.blocks-lang-yaml .blocks-flow-mapping::after {
+  content: "}";
+}

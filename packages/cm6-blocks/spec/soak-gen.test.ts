@@ -173,9 +173,16 @@ describe("soak generator: long documents and wider steps (forty-sixth round)", (
           "commentNear",
         ])
           expect(of(op).length).toBeGreaterThan(0);
+        // (2 to 4 of the snippets, which are of one line in most languages)
+        const longest = Math.max(
+          ...LANGUAGES.find((l) => l.id === lang)!.soak.snippets.map(
+            (x) => x.split("\n").length
+          )
+        );
         for (const s of of("pasteMulti")) {
-          expect(String(s.text).split("\n").length).toBeGreaterThanOrEqual(2);
-          expect(String(s.text).split("\n").length).toBeLessThanOrEqual(4);
+          const lines = String(s.text).split("\n").length;
+          expect(lines).toBeGreaterThanOrEqual(2);
+          expect(lines).toBeLessThanOrEqual(4 * longest);
         }
         for (const s of of("brokenText")) {
           expect(BROKEN[lang]).toContain(s.w);
