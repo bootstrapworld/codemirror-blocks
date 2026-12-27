@@ -208,8 +208,11 @@ export function createChanges(host: ChangesHost) {
     const trail = /^\w/.test(t.slice(to)) && /\w$/.test(left) ? " " : "";
     return { from: n.from, to, insert: lead + left + trail };
   }
-  const indentAt = (pos: number): string => {
+  /** the indentation at `pos`, for the lines of `block` if that is going to stand there and not what does now */
+  const indentAt = (pos: number, block?: string): string => {
     const t = currentText();
+    if (table.indentation)
+      return table.indentation(t, pos, block ?? t.slice(pos));
     return (
       t
         .slice(t.lastIndexOf("\n", pos - 1) + 1, pos)
@@ -222,7 +225,7 @@ export function createChanges(host: ChangesHost) {
    */
   const literalLines = (text: string): Set<number> => {
     const skip = new Set<number>();
-    if (!text.includes("\n")) return skip;
+    if (table.indentation || !text.includes("\n")) return skip;
     const lineOf = (pos: number): number => {
       let n = 0;
       for (
@@ -280,9 +283,11 @@ export function createChanges(host: ChangesHost) {
     const t = currentText();
     const row =
       parentOfN(node) && table.nodes[keyOfNode(parentOfN(node)!) ?? ""];
-    const before = row?.slots?.find(
-      (q) => q.name === slotOfN(node)?.name
-    )?.before;
+    const slot = slotOfN(node);
+    const isSigned = !!slot?.glue && t.slice(0, node.from).endsWith(slot.glue);
+    const before = isSigned
+      ? undefined
+      : row?.slots?.find((q) => q.name === slot?.name)?.before;
     const prev = t[node.from - 1] ?? "";
     const next = t[node.to] ?? "";
     const left = before ?? (prev === "" || /[\s([{]/.test(prev) ? "" : " ");

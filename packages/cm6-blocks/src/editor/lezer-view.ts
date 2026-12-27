@@ -546,8 +546,11 @@ export function createBlockEditor(
     c.insert ??= ""; // (a change that only deletes may have no `insert`)
     const all = table.adjustChanges?.(currentText(), [c]) ?? [c];
     // (which of the changes is `c`, perhaps with a `;` at its end; a `;` written before it moves it along)
-    const own = all.findIndex(
-      (x) => x.from === c.from && x.to === c.to && x.insert.startsWith(c.insert)
+    const same = all.filter((x) => x.from === c.from && x.to === c.to);
+    const own = all.indexOf(
+      same.find((x) => x.insert.startsWith(c.insert)) ??
+        // (YAML: with a `- ` or a line break before it)
+        (same.find((x) => table.indentation && x.insert.trim()) as TextChange)
     );
     const shift = all
       .slice(0, Math.max(own, 0))
@@ -650,8 +653,11 @@ export function createBlockEditor(
     snippet: string,
     hole: number
   ): BNode | null {
-    const pos =
-      change.from + change.insert.indexOf(snippet) + Math.max(hole, 0);
+    // (its other lines may be further in than they were written: YAML)
+    const start = change.insert.includes(snippet)
+      ? snippet
+      : snippet.split("\n")[0];
+    const pos = change.from + change.insert.indexOf(start) + Math.max(hole, 0);
     let found: BNode | null = null;
     for (const r of liveValue().roots) {
       walk(r, (n) => {
@@ -1032,7 +1038,14 @@ export function createBlockEditor(
     isClear: glue.isClear,
     insertText(slot, index, snippet) {
       live(slot.owner);
-      dispatch(ownLineChange(slot, index, snippet));
+      const ref = slot.nodes[Math.min(index, slot.nodes.length - 1)] as
+        BNode | undefined;
+      // (where the indentation says what a line belongs to, the other lines of the snippet cannot stay as they are: YAML)
+      const own =
+        table.indentation && ref
+          ? reindent(snippet, indentAt(ref.from))
+          : snippet;
+      dispatch(ownLineChange(slot, index, own));
     },
     insertAt(at, snippet) {
       const c = topLevelChange(at, snippet);
@@ -1211,7 +1224,11 @@ export function createBlockEditor(
           )
         )
           throw new Error("a statement does not go there");
-        const f = fillTemplate(table, name, indentAt(target.blank.from));
+        const f = fillTemplate(
+          table,
+          name,
+          indentAt(target.blank.from, table.templates?.[name]?.text)
+        );
         snippet = f.text;
         hole = f.hole;
         change = replaceChange(target.blank, snippet);
@@ -1590,7 +1607,7 @@ export function createBlockEditor(
         c ? c.to : node.to,
         ...(through ? [through, ...commentsOf(through)].map((x) => x.to) : [0])
       );
-      const ind = indentAt(node.from);
+      const ind = indentAt(node.from, texts[0]);
       const snippet = joinItems(
         table,
         currentText(),
@@ -1631,7 +1648,7 @@ export function createBlockEditor(
       dispatch(replaceChange(node, snippet));
     },
     isBlank,
-    reindentText: (text, indent) => reindent(text, indent),
+    reindentText: (text, pos) => reindent(text, indentAt(pos, text)),
     copyText(node, withComment = false) {
       live(node);
       const raw = view.state.doc.sliceString(node.from, node.to);
@@ -1655,7 +1672,10 @@ export function createBlockEditor(
     pasteText(anchor, text, before) {
       if (anchor) live(anchor);
       if (anchor && isBlank(anchor)) {
-        const c = replaceChange(anchor, reindent(text, indentAt(anchor.from)));
+        const c = replaceChange(
+          anchor,
+          reindent(text, indentAt(anchor.from, text))
+        );
         put(c);
         const at = c.from + c.insert.indexOf(text.split("\n")[0]);
         const found =

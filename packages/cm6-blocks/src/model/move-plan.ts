@@ -264,7 +264,7 @@ export function createMovePlanner(host: MoveHost) {
     let text = "";
     const starts = pieces.map((p) => {
       const at = text.length;
-      text += edits.reindent(p.text, indentAt(blank.from), p.literal);
+      text += edits.reindent(p.text, indentAt(blank.from, p.text), p.literal);
       return at;
     });
     return { change: edits.replaceChange(blank, text), text, starts };
