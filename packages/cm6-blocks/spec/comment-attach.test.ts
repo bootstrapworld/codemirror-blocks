@@ -44,6 +44,16 @@ describe("table.attach", () => {
     const ed = mk(SRC, { ...schemeTable, attach: () => null });
     expect(calls(ed).every((n) => !ed.commentOf(n))).toBe(true);
   });
+  test("the rule is not asked for a comment that is in no list: it goes with a block, or nothing would show it", () => {
+    const ed = make("csharp", "x = a\n#if A\n  + b\n#endif\n  ;");
+    const assignment = ed.roots()[0].slots[0].nodes[0];
+    // (`#if A` is a block in the list of the operation; `#endif` is beside the only place of the statement)
+    expect(ed.commentsOf(assignment).map((c) => c.value)).toEqual(["#endif"]);
+    const el = ed.renderer.element(assignment);
+    expect(el.getAttribute("data-comment")).toBe("endif");
+    ed.setComment(assignment, "endif // A");
+    expect(text(ed)).toBe("x = a\n#if A\n  + b\n#endif // A\n  ;");
+  });
   test("drawn: marker, title and label", () => {
     const ed = mk(SRC);
     const [a, b] = calls(ed).map((n) => ed.renderer.element(n));

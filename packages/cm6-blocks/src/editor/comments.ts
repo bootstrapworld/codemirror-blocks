@@ -30,6 +30,7 @@ export function createComments(host: CommentHost) {
   );
   const SIGNS = [
     table.lineComment ?? "",
+    table.directive ?? "",
     "#|",
     "/*",
     table.syntax?.blockComment?.[0] ?? "",
@@ -159,7 +160,8 @@ export function createComments(host: CommentHost) {
       !!x && x.kind !== "comment" && x.kind !== "error" && !!slotOfN(x);
     const prev = sibs[j - 1];
     const next = sibs[j + 1];
-    if (table.attach) {
+    // (not for a made-up one: it has to go with a block, or nothing shows it)
+    if (table.attach && slotOfN(c)) {
       const r = table.attach({
         comment: c,
         before: ok(prev) ? prev : null,

@@ -770,6 +770,7 @@ export const csharpTable: BlockTable = {
     },
   },
   lineComment: "//",
+  directive: "#",
   separators: {
     params: ", ",
     args: ", ",

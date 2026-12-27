@@ -261,6 +261,8 @@ export interface BlockTable {
   noComments?: boolean;
   /** the sign that starts a line comment (`;`, `//`, `#`): used to write a comment above a block */
   lineComment?: string;
+  /** the sign that starts a directive, where the table has directives as comments (C#'s `#region`) */
+  directive?: string;
   /** a `\` at the end of a line goes on to the next line (Python, C++): between blocks it is blank space, and goes with it */
   lineContinues?: boolean;
   /**
@@ -1180,9 +1182,9 @@ export function lezerLanguage(given: Parser, table: BlockTable): LezerLanguage {
     inside: readonly { from: number; to: number }[],
     parts: readonly Cand[],
     offset: number
-  ): { from: number; to: number; left: boolean }[] {
+  ): { from: number; to: number; left: boolean; error: boolean }[] {
     const kids = inside.slice().sort((x, y) => x.from - y.from);
-    const out: { from: number; to: number; left: boolean }[] = [];
+    const out: ReturnType<typeof unfiled> = [];
     let k = 0;
     for (const cd of parts) {
       const from = cd.node.from + offset;
@@ -1193,7 +1195,8 @@ export function lezerLanguage(given: Parser, table: BlockTable): LezerLanguage {
       const holds = (kid: { from: number; to: number }): boolean =>
         kid.from <= from && kid.to >= to;
       if ((kids[k] && holds(kids[k])) || kids.some(holds)) continue;
-      out.push({ from, to, left: !isComment(cd) });
+      const error = cd.key === "@error";
+      out.push({ from, to, left: !isComment(cd), error });
     }
     return out;
   }
@@ -1220,6 +1223,7 @@ export function lezerLanguage(given: Parser, table: BlockTable): LezerLanguage {
       to: number;
       slot?: Slot | null;
       left?: boolean;
+      error?: boolean;
     }[] = b.slots.flatMap((s) => s.nodes);
     let head: { from: number; to: number } | null = null;
     if (b.keyword && b.keywordTo) {
@@ -1290,7 +1294,9 @@ export function lezerLanguage(given: Parser, table: BlockTable): LezerLanguage {
       const to = next.to - start;
       if (next.left && to > at) {
         const text = src.slice(next.from - start, to).trim();
-        if (text && !quiet.has(text.toUpperCase()) && !seen(text))
+        // (an `end` that does not parse is not the one that the shape says)
+        const hush = !next.error && quiet.has(text.toUpperCase());
+        if (text && !hush && !seen(text))
           // (a word of its own can be in another: `a` in `catch`)
           if (/^[\p{L}\p{N}_]+$/u.test(text) || !drawn.includes(text))
             show(text, to, i + 1);

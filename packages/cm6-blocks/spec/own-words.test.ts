@@ -100,3 +100,10 @@ test("a word that is typed into or out of the program is drawn or gone", () => {
   expect(checkBlockEditor(ed)).toEqual([]);
   ed.destroy();
 });
+
+test("an `end` that does not parse is drawn, though the one of a block's shape is not", () => {
+  const ed = make("sql", "CREATE TABLE t (a INTEGER, end PRIMARY KEY (a));");
+  expect(ed.errorCount()).toBeGreaterThan(0);
+  expect(drawn(ed)).toMatch(/end/);
+  ed.destroy();
+});
