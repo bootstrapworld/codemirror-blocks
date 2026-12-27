@@ -1,0 +1,67 @@
+// The WebAssembly text format for blocks. The words and signs are those of @codemirror/lang-wast 6.0.2 (MIT, Marijn Haverbeke and others;
+// see LICENSE), which reads a program as lists of words. Here an instruction is a node with what belongs to it, and so is all from `block`
+// to `end`. `npm run grammar` writes parser.ts and parser.terms.ts.
+
+@precedence { own @right, item @left }
+
+@top Module { item* }
+
+item { Identifier | Number | String | Type | Setting | Keyword { keyword } | Form | flat }
+
+// `( ... )`. A word at its start says what it is (table.ts: `kindOf`)
+Form {
+  (open | typeOpen) (Op item* | FormWord { word } item* | (value | Form) item*)? ")"
+}
+value { Identifier | Number | String | Type | Setting }
+word { keyword | block | loop | if | else | end | try | try_table | catch | catch_all | delegate }
+
+// ---- instructions as a stack machine reads them, not in parentheses ----
+flat {
+  Instruction { Op (!own immediate)* } |
+  Block { (block | loop | try_table) opening !item item* end label? } |
+  If { if opening !item item* Else { else label? !item item* }? end label? } |
+  Try { try opening !item item* Catch { (catch label? | catch_all) !item item* }* (end label? | delegate (Identifier | Number)) }
+}
+opening { label? (!own TypeForm)* }
+label { !own Identifier }
+immediate { Identifier | Number | Type | Setting | Keyword { keyword } | TypeForm }
+// (`(result i32)` and its like go with the word before them; any other `(` starts an instruction of its own)
+TypeForm[@name=Form] { typeOpen (FormWord { word } | value | Form) item* ")" }
+
+@skip { whitespace | LineComment | BlockComment }
+
+@external tokens signs from "./tokens" { typeOpen[@name="("], open[@name="("], BlockComment }
+
+@external specialize {keyword} words from "./tokens" {
+  Op, Type,
+  block[@name=block], loop[@name=loop], if[@name=if], else[@name=else], end[@name=end], try[@name=try], try_table[@name=try_table],
+  catch[@name=catch], catch_all[@name=catch_all], delegate[@name=delegate]
+}
+
+@tokens {
+  whitespace { $[ \t\n\r\u{feff}\u{a0}]+ }
+  LineComment[isolate] { ";;" ![\n]* }
+  String[isolate] { '"' (![\\\n"] | "\\" ![\n])* '"' }
+
+  idchar { $[a-zA-Z0-9!#$%&'*+\-./:<=>?@\\^_`|~] }
+  Identifier { "$" (idchar+ | '"' (![\\\n"] | "\\" ![\n])* '"') }
+
+  digits { $[0-9] ("_"? $[0-9])* }
+  hex { $[0-9a-fA-F] ("_"? $[0-9a-fA-F])* }
+  Number {
+    $[+\-]? (
+      digits ("." digits?)? ($[eE] $[+\-]? digits)? |
+      "0x" hex ("." hex?)? ($[pP] $[+\-]? digits)? |
+      "inf" | "nan" (":" idchar+)?
+    )
+  }
+  // (`offset=8`)
+  Setting { $[a-z]+ "=" idchar+ }
+  // (and `(@custom ...)`, an annotation)
+  keyword { $[a-zA-Z_@!#%&'*./:<=>?\\^`|~] idchar* }
+  @precedence { Number, Setting, Identifier, keyword }
+
+  ")"
+}
+
+@detectDelim

@@ -18,6 +18,7 @@ import { csharp } from "../../cmb6-csharp/spec/language";
 import { sass } from "../../cmb6-sass/spec/language";
 import { lua } from "../../cmb6-lua/spec/language";
 import { php } from "../../cmb6-php/spec/language";
+import { wast } from "../../cmb6-wast/spec/language";
 import type { LanguageEntry } from "./language-entry";
 
 export const LANGUAGES: LanguageEntry[] = [
@@ -39,6 +40,7 @@ export const LANGUAGES: LanguageEntry[] = [
   lua,
   sass,
   php,
+  wast,
 ];
 /** one record per language, keyed by its id */
 export const perLanguage = <T>(

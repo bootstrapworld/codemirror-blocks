@@ -149,7 +149,7 @@ built on it and its translations:
 [`cmb6-scheme`](../cmb6-scheme/), [`cmb6-javascript`](../cmb6-javascript/),
 [`cmb6-python`](../cmb6-python/), [`cmb6-html`](../cmb6-html/), [`cmb6-json`](../cmb6-json/), [`cmb6-xml`](../cmb6-xml/), [`cmb6-java`](../cmb6-java/),
 [`cmb6-csharp`](../cmb6-csharp/),
-[`cmb6-lua`](../cmb6-lua/) (Roblox's Luau), [`cmb6-sass`](../cmb6-sass/) (SCSS), [`cmb6-php`](../cmb6-php/), [`cmb6-wescheme`](../cmb6-wescheme/) (a second
+[`cmb6-lua`](../cmb6-lua/) (Roblox's Luau), [`cmb6-sass`](../cmb6-sass/) (SCSS), [`cmb6-wast`](../cmb6-wast/) (WebAssembly text), [`cmb6-php`](../cmb6-php/), [`cmb6-wescheme`](../cmb6-wescheme/) (a second
 Scheme mode) and [`cmb6-pyret`](../cmb6-pyret/).
 
 What a language package may import is `src/index.ts` (the package root):

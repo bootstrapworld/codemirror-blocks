@@ -27,6 +27,7 @@ import { xmlParser, xmlTable } from "@bootstrapworld/cmb6-xml";
 import { javaParser, javaTable } from "@bootstrapworld/cmb6-java";
 import { goParser, goTable } from "@bootstrapworld/cmb6-go";
 import { phpParser, phpTable } from "@bootstrapworld/cmb6-php";
+import { wastParser, wastTable } from "@bootstrapworld/cmb6-wast";
 import { sassParser, sassTable } from "@bootstrapworld/cmb6-sass";
 import { luaParser, luaTable } from "@bootstrapworld/cmb6-lua";
 import { cppParser, cppTable } from "@bootstrapworld/cmb6-cpp";
@@ -68,6 +69,7 @@ const MORE_OPTS: Record<string, InternalOptions> = {
   java: { parser: javaParser as never, table: javaTable },
   go: { parser: goParser as never, table: goTable },
   php: { parser: phpParser as never, table: phpTable },
+  wast: { parser: wastParser as never, table: wastTable },
   sass: { parser: sassParser as never, table: sassTable },
   lua: { parser: luaParser as never, table: luaTable },
   cpp: { parser: cppParser as never, table: cppTable },

@@ -28,6 +28,8 @@ export default tseslint.config(
       "packages/cmb6-csharp/src/parser.terms.ts",
       "packages/cmb6-php/src/parser.ts",
       "packages/cmb6-php/src/parser.terms.ts",
+      "packages/cmb6-wast/src/parser.ts",
+      "packages/cmb6-wast/src/parser.terms.ts",
       "packages/cmb6-sass/src/parser.ts",
       "packages/cmb6-sass/src/parser.terms.ts",
       "packages/cmb6-lua/src/parser.ts",
