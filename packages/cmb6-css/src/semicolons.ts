@@ -1,5 +1,31 @@
-import { parser } from "@lezer/css";
 import type { TextChange } from "@bootstrapworld/cm6-blocks";
+
+/** what differs between the languages of style sheets (CSS, and Sass in `cmb6-sass`) */
+export interface SemicolonRules {
+  /** its comments, its strings and `url(...)`, as a regular expression that has all of them: no sign in them counts */
+  skip: RegExp;
+  /** is a match of `skip` a comment? */
+  isComment(match: string): boolean;
+  /** the start of an `@` statement that can be without a block, and then ends in `;` */
+  bare: RegExp;
+  /** the start of a declaration */
+  declaration: RegExp;
+  /** can this declaration be outside a rule (Sass's `$a: 1`)? */
+  outside(declaration: string): boolean;
+  /** the declarations of a text whose value has braces in it, as [from, to] */
+  bracedValues(text: string): [number, number][];
+}
+
+/** the `adjustChanges` and the `terminator` of a style sheet language */
+export function semicolons(rules: SemicolonRules): {
+  changes(text: string, changes: readonly TextChange[]): TextChange[];
+  terminator(block: string): string;
+} {
+  return {
+    changes: (text, changes) => semicolonChanges(rules, text, changes),
+    terminator: (block) => terminator(rules, block),
+  };
+}
 
 /**
  * CSS keeps `;` BETWEEN the declarations of a rule, outside their blocks. `changes` (non-overlapping, any order) are about to be made
@@ -8,7 +34,8 @@ import type { TextChange } from "@bootstrapworld/cm6-blocks";
  *  - a `;` is added between a declaration (or `@import ...`) and what follows it (without it, `a: b` and `c: d` are one broken rule).
  *    Not where the change is inside a value with braces (`--a: 1px { }`): there a `;` would cut the value in two.
  */
-export function semicolonChanges(
+function semicolonChanges(
+  rules: SemicolonRules,
   text: string,
   changes: readonly TextChange[]
 ): TextChange[] {
@@ -23,7 +50,7 @@ export function semicolonChanges(
     at = c.to;
   }
   out += text.slice(at);
-  const masked = mask(out);
+  const masked = mask(rules, out);
   const added = new Map<number, number>(); // where in the result a `;` goes -> the change that asks for it
   const cut: [number, number][] = []; // what of the result goes
   const isCut = (i: number): boolean => cut.some(([a, b]) => i >= a && i < b);
@@ -51,7 +78,7 @@ export function semicolonChanges(
     if (p < 0 || q >= masked.length) return;
     if ("{};,:(".includes(masked[p]) || ";},{)".includes(masked[q])) return;
     if (!/\s/.test(out.slice(p + 1, q)) && q !== p + 1) return;
-    if (endsStatement(masked, p) && startsStatement(masked, q))
+    if (endsStatement(rules, masked, p) && startsStatement(rules, masked, q))
       added.set(p + 1, change);
   };
   spans.forEach((s, i) => {
@@ -96,7 +123,7 @@ export function semicolonChanges(
         delta += cs[i].insert.length - (cs[i].to - cs[i].from);
     extra.push({ from: from - delta, to: to - delta, insert });
   };
-  const braced = added.size ? bracedValues(text) : [];
+  const braced = added.size ? rules.bracedValues(text) : [];
   for (const [f, i] of added)
     if (!braced.some(([a, b]) => cs[i].from > a && cs[i].to <= b))
       fix(f, f, ";");
@@ -113,34 +140,22 @@ export function semicolonChanges(
   ].sort((a, b) => a.from - b.from || a.to - b.to);
 }
 
-/** the declarations of `text` whose value has braces in it, as [from, to] */
-function bracedValues(text: string): [number, number][] {
-  const out: [number, number][] = [];
-  parser.parse(text).iterate({
-    enter: (n) => {
-      const d = n.name === "BracedValue" ? n.node.parent : null;
-      if (d) out.push([d.from, d.to]);
-    },
-  });
-  return out;
-}
-
 /** what a block of a rule's body (or of the top level) ends with when another follows it: a declaration and a bare `@import` need `;` */
-export function terminator(block: string): string {
-  const said = mask(block).trim();
+function terminator(rules: SemicolonRules, block: string): string {
+  const said = mask(rules, block).trim();
   if (said.endsWith(";")) return "";
   if (/^--[\w-]*\s*:/.test(said)) return ";";
-  return !said.endsWith("}") && /^(@|-?[\w-]+\s*:)/.test(said) ? ";" : "";
+  return !said.endsWith("}") &&
+    (said.startsWith("@") || rules.declaration.test(said))
+    ? ";"
+    : "";
 }
 
 /** `text` with comments blanked and the insides of strings and `url(...)` made letters, so that no sign in them counts */
-function mask(text: string): string {
-  return text.replace(
-    /\/\*[\s\S]*?(?:\*\/|$)|"(?:[^"\\\n]|\\[\s\S])*"?|'(?:[^'\\\n]|\\[\s\S])*'?|(?<=url\()[^)"']*/gi,
-    (m) =>
-      m.startsWith("/*") ? m.replace(/[^\n]/g, " ") : "_".repeat(m.length)
+const mask = ({ skip, isComment }: SemicolonRules, text: string): string =>
+  text.replace(skip, (m) =>
+    isComment(m) ? m.replace(/[^\n]/g, " ") : "_".repeat(m.length)
   );
-}
 
 /** what to cut with the `;` at `i`: its whole line when it is alone on it, else itself */
 function lineOf(masked: string, i: number): [number, number] {
@@ -163,7 +178,11 @@ function merged(spans: [number, number][]): [number, number][] {
 }
 
 /** does a declaration, or an `@` statement without a block, end at `p`? */
-function endsStatement(masked: string, p: number): boolean {
+function endsStatement(
+  rules: SemicolonRules,
+  masked: string,
+  p: number
+): boolean {
   let i = p;
   let parens = 0;
   for (; i >= 0; i--) {
@@ -173,14 +192,21 @@ function endsStatement(masked: string, p: number): boolean {
     else if (parens <= 0 && "{};".includes(c)) break;
   }
   const said = masked.slice(i + 1, p + 1).trim();
-  if (/^@(import|charset|namespace|layer)\b/i.test(said)) return true;
-  return /^(--|-)?[\w-]+\s*:/.test(said) && depth(masked, p) > 0;
+  if (rules.bare.test(said)) return true;
+  return (
+    rules.declaration.test(said) &&
+    (rules.outside(said) || depth(masked, p) > 0)
+  );
 }
 
 /** does a declaration, a rule or an `@` rule start at `q`? */
-function startsStatement(masked: string, q: number): boolean {
+function startsStatement(
+  rules: SemicolonRules,
+  masked: string,
+  q: number
+): boolean {
   const rest = masked.slice(q);
-  return /^(@|(--|-)?[\w-]+\s*:|[^{};]*\{)/.test(rest);
+  return /^(@|[^{};]*\{)/.test(rest) || rules.declaration.test(rest);
 }
 
 function depth(masked: string, at: number): number {
