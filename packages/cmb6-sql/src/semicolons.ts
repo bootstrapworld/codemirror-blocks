@@ -40,7 +40,9 @@ export function semicolonChanges(
   out += text.slice(at);
   const added: number[] = []; // where in the result a `;` goes
   for (let n = parser.parse(out).topNode.firstChild; n; n = n.nextSibling)
-    if (STATEMENTS.has(n.name) && unterminated(n)) added.push(n.to);
+    // (not inside a word that an error cuts, `(.SELECT b)` read as two statements: a statement that is put after another does not touch it)
+    if (STATEMENTS.has(n.name) && unterminated(n) && !/\w/.test(out[n.to]))
+      added.push(n.to);
   const result = cs.map((c) => ({ ...c }));
   const extra: TextChange[] = [];
   // (from the end, so that an earlier place in an inserted text is not moved by a later one)
