@@ -37,6 +37,12 @@ export function refuseDelete(
   ed.say(STAYS[why].delete);
 }
 
+/** a beep, and that what a move leaves would not parse */
+export function refuseMove(ed: Pick<EditorInternals, "sound" | "say">): void {
+  ed.sound("beep", "drop-refused");
+  ed.say(STAYS.parse.move);
+}
+
 /**
  * Take `nodes` out for the user (with their comments: a cut, or a drop on the trash can). It is worked out first: where they have to stay, that is
  * said and nothing changes, neither the text nor the selection, and `first` (what is said, what goes on the clipboard) is not run.
@@ -459,9 +465,9 @@ export function swapAdjusted(
 
 /**
  * Move `nodes` one place up or down among their siblings (the ones the eye sees): the text change is the editor's `moveNodes` (drag uses it
- * too), or a swap of the two texts across slots. When it cannot, it beeps and says why. Returns null when it did not move, else `shift`: how
- * far a swap moved the nodes (null for a move within a slot); the "Moved up" / "Moved down" and what is selected or focused afterwards are
- * the caller's.
+ * too), or a swap of the two texts across slots. When it cannot, or when what it leaves would not parse, it beeps and says why. Returns null
+ * when it did not move, else `shift`: how far a swap moved the nodes (null for a move within a slot); the "Moved up" / "Moved down" and what
+ * is selected or focused afterwards are the caller's.
  */
 export function moveNodesBy(
   ed: EditorInternals,
@@ -503,9 +509,14 @@ export function moveNodesBy(
       ed.say("Cannot move there: the code would read differently");
       return null;
     }
+    if (ed.errorCount(after)) {
+      refuseMove(ed);
+      return null;
+    }
     ed.change(change);
     return { shift };
   }
+  const { doc } = ed.view.state;
   ed.moveNodes(nodes, target, true);
-  return { shift: null };
+  return ed.view.state.doc === doc ? null : { shift: null };
 }

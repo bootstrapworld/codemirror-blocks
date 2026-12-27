@@ -178,7 +178,8 @@ export interface BlockEditor extends ViewSurface {
   summarizeBlock(node: NodeRef): string;
   /**
    * Move several blocks (none inside another) to a gap, in document order: ONE text change, one undo step. A drag leaves the line a top-level
-   * block was on, blank, as the old editor does; the keys (`closeLine`) take the line with the block.
+   * block was on, blank, as the old editor does; the keys (`closeLine`) take the line with the block. Where what is left would not parse, nothing
+   * changes: the editor beeps and says so.
    */
   moveNodes(
     nodes: NodeRef[],

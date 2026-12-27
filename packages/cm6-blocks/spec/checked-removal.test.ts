@@ -1,7 +1,8 @@
 /** @jest-environment jsdom */
 /*
  * A delete that the table's rules get wrong (what they leave does not parse) is done another way, or refused (model/checked-removal.ts). The
- * programs here are places that no rule covers: where one is added, the test needs another place. Every place: shown-programs.test.ts.
+ * programs here are places that no rule covers: where one is added, the test needs another place. Every place: shown-programs.test.ts. A move is
+ * asked about in the same way, but only made or refused.
  */
 import { redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
 import { javascriptEs } from "@bootstrapworld/cmb6-javascript";
@@ -244,4 +245,46 @@ test("a delete that was only worked out changes nothing, also not for another ed
   ed.removeNodes([first]);
   expect(textOf(ed)).toBe("a;\n");
   expect(ed.roots().map((r) => r.id)).toEqual([second.id]);
+});
+
+describe("a move that would leave text that does not parse", () => {
+  // (no comma goes with a clause)
+  const PROGRAM = "x = [a for b in c]\nf(d)\n";
+  function unmoved(ed: Editor): void {
+    expect(textOf(ed)).toBe(PROGRAM);
+    expect(undoDepth(ed.view.state)).toBe(0);
+    expect(ed.said[ed.said.length - 1]).toBe(REFUSED);
+  }
+
+  test("moveNode refuses it", () => {
+    const { ed, heard } = listening("python", PROGRAM);
+    const [head] = find(ed, ["a"]);
+    const slot = ed.slotOfNode(head)!;
+    ed.moveNode(head, { slot, index: slot.nodes.length });
+    unmoved(ed);
+    expect(heard).toEqual(["drop-refused"]);
+  });
+
+  test("a drop on a block refuses it", () => {
+    const program = "a = b + c;\nif (d) e;\n";
+    const { ed, heard } = listening("javascript", program);
+    const el = (t: string) =>
+      ed.renderer.element(find(ed, [t])[0]) as HTMLElement;
+    drag(el("if (d) e;")).dropOnto(el("b"));
+    expect(textOf(ed)).toBe(program);
+    expect(heard).toEqual(["drop-refused"]);
+    expect(ed.said[ed.said.length - 1]).toBe(REFUSED);
+  });
+
+  test("one that parses is made, and one in a program that has parse errors is not asked about", () => {
+    const ed = make("python", "f(a, b)\n");
+    const [a] = find(ed, ["a"]);
+    ed.moveNode(a, { slot: ed.slotOfNode(a)!, index: 2 });
+    expect(textOf(ed)).toBe("f(b, a)\n");
+    const bad = make("python", PROGRAM + "g(\n");
+    const [head] = find(bad, ["a"]);
+    const slot = bad.slotOfNode(head)!;
+    bad.moveNode(head, { slot, index: slot.nodes.length });
+    expect(textOf(bad)).not.toBe(PROGRAM + "g(\n");
+  });
 });

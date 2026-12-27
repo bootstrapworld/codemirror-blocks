@@ -1,6 +1,6 @@
 import type { EditorInternals } from "../editor/internals";
 import { isOpenBody, moveNodesBy, type MoveInfo } from "./node-edit";
-import { refuseWhenDamaged, runGuarded } from "./edit-guard";
+import { refuseWhenDamaged } from "./edit-guard";
 import { drawable, kids } from "../model/doc";
 import type { BNode } from "../model/types";
 import {
@@ -131,7 +131,7 @@ export function createStructureSelection(host: StructureSelectionHost) {
     }
     return null;
   }
-  /** Alt-PageUp / Alt-PageDown: the selected blocks (the outermost of them), or the focused one, one place up or down among the siblings the eye sees (the text swaps across slots); a move that leaves more parse errors is taken back; the focus stays on the moved block */
+  /** Alt-PageUp / Alt-PageDown: the selected blocks (the outermost of them), or the focused one, one place up or down among the siblings the eye sees (the text swaps across slots); a move that leaves text that does not parse is refused; the focus stays on the moved block */
   function moveSelected(n: BNode, dir: 1 | -1): void {
     if (refuseWhenDamaged(view.state, ed, "drop-refused")) return;
     const all = currentSelection(n);
@@ -152,31 +152,14 @@ export function createStructureSelection(host: StructureSelectionHost) {
     const ranges = cur.map((c) => ({ from: c.from, to: c.to }));
     const focusFrom = n.from - cur[0].from;
     const focusLen = n.to - n.from;
-    let moved = null as { shift: number | null } | null;
-    let threw: unknown = null;
-    const stayed = runGuarded(
-      view,
-      (st) => ed.errorCount(st),
-      () => {
-        try {
-          moved = moveNodesBy(ed, info, cur, dir);
-        } catch (e) {
-          threw = e;
-        }
-      }
-    );
-    if (threw) {
-      refuse(
-        "drop-refused",
-        threw instanceof Error ? threw.message : "Cannot move"
-      );
+    let moved: { shift: number | null } | null;
+    try {
+      moved = moveNodesBy(ed, info, cur, dir);
+    } catch (e) {
+      refuse("drop-refused", e instanceof Error ? e.message : "Cannot move");
       return;
     }
     if (!moved) return;
-    if (!stayed) {
-      refuse("paste-refused", "That would leave text that does not parse");
-      return;
-    }
     ed.say(dir < 0 ? "Moved up" : "Moved down");
     if (moved.shift !== null) {
       const sh = moved.shift;

@@ -119,7 +119,7 @@ import { structuredView, type Host } from "../input/structured";
 import { structuredTyping, type Lexical } from "../input/structured-typing";
 import { structuredEdit } from "../input/structured-edit";
 import { editGuardFilter } from "../input/edit-guard";
-import { refuseDelete } from "../input/node-edit";
+import { refuseDelete, refuseMove } from "../input/node-edit";
 import * as structured from "../input/structured";
 import {
   END_MESSAGE,
@@ -1655,6 +1655,8 @@ export function createBlockEditor(
       else if ("slot" in target) live(target.slot.owner);
       const plan = planMoveText(nodes, target, closeLine);
       if (!plan) return; // (where it is)
+      if (!liveValue().errs.length && addsErrors(plan.changes))
+        return refuseMove(ed as EditorInternals);
       // collapsed blocks inside the moved ones (each with its path down from the moved block) stay collapsed at the new place
       const pathDown = (top: BNode, n: BNode): number[] => {
         const p: number[] = [];

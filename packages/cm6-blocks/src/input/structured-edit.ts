@@ -122,16 +122,11 @@ export function structuredEdit(h: EditHost): Extension {
   let clipItems: string[] = [];
 
   /**
-   * Run a paste or a move; one that leaves more parse errors than it found (moving an operand past its operator) is refused before it reaches
-   * the document (no undo step, nothing to redo). Returns whether it stayed. (A delete is asked about before it is made: `takeOut`.)
+   * Run a paste; one that leaves more parse errors than it found is refused before it reaches the document (no undo step, nothing to redo).
+   * Returns whether it stayed. (A delete and a move are asked about before they are made: `takeOut`, `moveNodesBy`.)
    */
   const guarded = (view: EditorView, edit: () => void): boolean =>
     runGuarded(view, (st) => h.errorCount(st), edit);
-  const refused = (): void => {
-    const ed = h.editor();
-    ed.sound("beep", "paste-refused");
-    ed.say("That would leave text that does not parse");
-  };
 
   const onCopy = (
     e: ClipboardEvent,
@@ -239,16 +234,9 @@ export function structuredEdit(h: EditHost): Extension {
         ed.say(plan);
         return true;
       }
-      let moved: { shift: number | null } | null = null;
+      let moved: { shift: number | null } | null;
       try {
-        if (
-          !guarded(view, () => {
-            moved = moveNodesBy(ed, moveInfo(h, s), nodes, dir);
-          })
-        ) {
-          refused();
-          return true;
-        }
+        moved = moveNodesBy(ed, moveInfo(h, s), nodes, dir);
       } catch {
         ed.sound("beep", "drop-refused");
         ed.say("Cannot move there");
@@ -257,7 +245,7 @@ export function structuredEdit(h: EditHost): Extension {
       // (a move that moveNodesBy refused, and said why: nothing moved)
       if (!moved) return true;
       ed.say(dir < 0 ? "Moved up" : "Moved down");
-      const swapped = (moved as { shift: number | null } | null)?.shift;
+      const swapped = moved.shift;
       if (typeof swapped === "number") {
         // (a swap across slots: the same nodes, `shift` further on, stay selected)
         const rs = nodes.map(
