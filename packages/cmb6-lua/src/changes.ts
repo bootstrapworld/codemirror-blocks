@@ -50,7 +50,13 @@ function parenthesized(
           if (!text.slice(a.func, c.from).trim()) c.from = a.func;
         } else if (c.from >= a.func && !standsAlone(value))
           c.insert = `(${c.insert})`;
-      } else if (c.from === c.to && (c.from === a.from || c.from === a.to)) {
+      } else if (
+        c.from === c.to &&
+        (c.from === a.from || c.from === a.to) &&
+        // (what is written there can also be the statement after the call, or belong to the list that the call ends: `return f"x", 2`)
+        c.list?.name === "args" &&
+        c.list.owner.to === a.to
+      ) {
         // another argument is put beside it
         if (c.from === a.from) {
           c.insert = "(" + c.insert;

@@ -120,6 +120,8 @@ export interface TextChange {
   from: number;
   to: number;
   insert: string;
+  /** the list that `insert` is a new block of, where it is one: two lists can end at the same place, as in Lua's `return f "x"` */
+  list?: ReadonlySlot;
 }
 
 /** One change of the tree, as `reconcile` finds it: all that the renderer needs in order to patch the page for it. */

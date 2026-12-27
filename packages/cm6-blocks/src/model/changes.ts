@@ -69,7 +69,8 @@ export function createChanges(host: ChangesHost) {
         table
       );
     }
-    return insertChange(table, currentText(), slot, index, snippet);
+    const change = insertChange(table, currentText(), slot, index, snippet);
+    return { ...change, list: slot };
   }
   /** can a block be put into `slot`? Not into every empty list: a function with no `()` has no place for a parameter */
   function hasPlace(slot: Slot): boolean {

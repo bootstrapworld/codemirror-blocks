@@ -470,7 +470,11 @@ export function createMovePlanner(host: MoveHost) {
     }
     if (written.startsLine)
       change = edits.onOwnLine(change, written.text, indent);
-    return { change, text: written.text, starts: written.starts };
+    return {
+      change: { ...change, list: slot },
+      text: written.text,
+      starts: written.starts,
+    };
   }
 
   /** `put` with what it needs to stay apart from the text on either side of it */
