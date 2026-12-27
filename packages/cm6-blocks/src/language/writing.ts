@@ -285,12 +285,11 @@ export function blockCommentOf(
   return write(signs, w);
 }
 
-/** is `source` a comment that goes on to the end of its line? */
+/** is `source` a comment (or a directive) that goes on to the end of its line? */
 export function isLineComment(table: BlockTable, source: string): boolean {
-  const { lineComment, syntax } = table;
+  const { lineComment, directive, syntax } = table;
   return (
-    !!lineComment &&
-    source.startsWith(lineComment) &&
+    [lineComment, directive].some((sign) => sign && source.startsWith(sign)) &&
     !blockSigns(syntax, source)
   );
 }

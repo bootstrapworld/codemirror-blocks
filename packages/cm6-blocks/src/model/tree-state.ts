@@ -89,6 +89,7 @@ export function createTreeState(host: TreeHost) {
     return docStr.str;
   };
   const {
+    strayComments,
     strayRemoval,
     ownerOf,
     commentsOf,
@@ -436,6 +437,7 @@ export function createTreeState(host: TreeHost) {
     groupOf,
     isAttached,
     ownerOf,
+    strayComments,
     strayRemoval,
     tailOf,
     notStale,

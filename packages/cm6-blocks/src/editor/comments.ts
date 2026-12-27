@@ -236,6 +236,7 @@ export function createComments(host: CommentHost) {
   const isAttached = (n: BNode): boolean =>
     n.kind === "comment" && !!slotOfN(n) && ownerOf(n) !== null;
   return {
+    strayComments,
     strayRemoval,
     hasStrays,
     ownerOf,

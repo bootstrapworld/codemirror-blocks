@@ -29,6 +29,8 @@ export interface ChangesHost {
   /** a block with the comments that go with it (comments.ts), and the last of them not after it on its line */
   groupOf(n: BNode): { from: number; to: number; nodes: BNode[] };
   tailOf(n: BNode): BNode;
+  /** the comments in a block that no list of it holds (comments.ts) */
+  strayComments(owner: BNode): BNode[];
 }
 
 /**
@@ -427,6 +429,46 @@ export function createChanges(host: ChangesHost) {
   }
 
   /**
+   * The comments between the blocks of `slot`, all of which go, that do not go themselves (`from`-`to`: the first block to the last), as they
+   * are written after the blank: with the space that was before each, and a line comment with the line break after it
+   */
+  function commentsKept(
+    slot: Slot,
+    goes: Set<BNode>,
+    from: number,
+    to: number
+  ): string {
+    const t = currentText();
+    const between = (n: BNode): boolean => n.from >= from && n.to <= to;
+    const gone = [...goes].filter(between);
+    const kept = [
+      ...slot.nodes.filter((n) => n.kind === "comment"),
+      ...host.strayComments(slot.owner),
+    ].filter(
+      (c) => between(c) && !gone.some((n) => n.from <= c.from && c.to <= n.to)
+    );
+    let out = "";
+    let lineBreak = ""; // (what ends the line comment before)
+    for (const c of kept.sort((a, b) => a.from - b.from)) {
+      const own = t.slice(c.from, c.to);
+      const before = t.slice(from, c.from);
+      const space = before.slice(before.trimEnd().length);
+      out += space.includes("\n") ? space : lineBreak || space || " ";
+      out += own.trimEnd();
+      // (its line break and the indentation of what comes next, with no blank lines between)
+      const next = /^[ \t]*(\r?\n)(?:\s*\n)?([ \t]*)/.exec(
+        t.slice(c.from + own.trimEnd().length)
+      );
+      lineBreak = isLineComment(own) && next ? next[1] + next[2] : "";
+    }
+    const rest = t.slice(to);
+    if (/^[ \t]*(\r?\n|$)/.test(rest)) return out;
+    return (
+      out + (/^[ \t]/.test(rest) ? lineBreak.replace(/[ \t]+$/, "") : lineBreak)
+    );
+  }
+
+  /**
    * The blocks of `going` that leave something else than their list closed up, and what is written for them; they (`blanked`) need no other
    * removal. The lists that cannot be empty (`required`) and that all go: the blank is written where each was. Operands: see `operandsGone`.
    */
@@ -491,7 +533,8 @@ export function createChanges(host: ChangesHost) {
         required === true ? blankOf(slot) : required(currentText(), from, to);
       if (left === false) continue;
       for (const n of items) blanked.add(n);
-      changes.push({ from, to, insert: left });
+      const insert = left + commentsKept(slot, goes, from, to);
+      changes.push({ from, to, insert });
     }
     return { changes, blanked };
   }

@@ -231,6 +231,7 @@ export function createBlockEditor(
     commentsOf,
     commentsBeside,
     groupOf,
+    strayComments,
     isAttached,
     ownerOf,
     strayRemoval,
@@ -577,6 +578,7 @@ export function createBlockEditor(
     slotOf: (n) => slotOfN(n),
     groupOf: (n) => groupOf(n),
     tailOf: (n) => tailOf(n),
+    strayComments: (owner) => strayComments(owner),
   });
   const {
     changeFor,
