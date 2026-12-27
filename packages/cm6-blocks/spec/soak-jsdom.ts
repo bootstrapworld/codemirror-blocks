@@ -513,8 +513,10 @@ export function runJsdom(
             probeBefore.roots,
             probeAfter.roots,
             probeBefore.rootsShareLine,
-            // (a program that does not parse is read in pieces, and a move puts other pieces together: words glue or part)
+            // (a program that does not parse is read in pieces, and a move puts other pieces together: words glue or part. A move may also
+            // leave the first error: `trait Area {}` -> `trait {} Area`. Seeds 37000526, 37001021)
             probeBefore.problem !== null ||
+              probeAfter.problem !== null ||
               asiHazard(seq.language, before.text, after.text),
             probeBefore.statementsShareLine
           )
@@ -741,6 +743,9 @@ export function runJsdom(
         ].includes(what);
         const looseNow = (): number => keysProbe(ed!, true).loose;
         const looseBefore = looseNow();
+        // (a paste that structured mode takes as ordinary text, letter for letter at the caret, is held to what typing is held to, not to the
+        // rule for blocks: `x` after an `end` of a program that does not parse makes `endx`. Seed 37002428)
+        let typed: string | null = null;
         const key = (k: string, alt = false): void => {
           runScopeHandlers(
             view,
@@ -752,6 +757,8 @@ export function runJsdom(
         else if (what === "cut") clipEvent(dom, "cut");
         else if (what === "cutPaste" || what === "copyPaste") {
           const clip = clipEvent(dom, what === "cutPaste" ? "cut" : "copy");
+          if (takesOut && looseNow() > looseBefore)
+            throw new Error("structured cut took words out of the blocks");
           // (the caret goes after a node chosen by `b`, in the text as it is now)
           const at = host.nodeAt(
             view.state,
@@ -761,6 +768,11 @@ export function runJsdom(
           view.dispatch({
             selection: { anchor: r ? r.to : view.state.doc.length },
           });
+          const { doc, selection } = view.state;
+          typed =
+            doc.sliceString(0, selection.main.head) +
+            clip +
+            doc.sliceString(selection.main.head);
           clipEvent(dom, "paste", clip);
         } else if (what === "pasteOver") {
           const clip = clipEvent(dom, "copy");
@@ -780,7 +792,7 @@ export function runJsdom(
         // (a delete, a cut and a move may leave parse errors, but no word out of the blocks; a paste may not leave errors)
         if (
           takesOut
-            ? looseNow() > looseBefore
+            ? textAfter !== typed && looseNow() > looseBefore
             : what !== "wrap" && errsBefore === 0 && errsAfter > 0
         )
           throw new Error(

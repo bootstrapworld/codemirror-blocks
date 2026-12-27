@@ -3792,3 +3792,71 @@ it(
     },
   })
 );
+it(
+  "seed 37000526: a move may leave the first parse error: the return type of a function after its body keeps every word",
+  replay({
+    engine: "jsdom",
+    seed: 37000526,
+    language: "rust",
+    code: "trait Named {\n    fn name(&self) -> String;\n}\n\nmod util {\n    pub fn clamp<T: Ord>(v: T, lo: T, hi: T) -> T {\n        if v < lo {\n            lo\n        } else if v > hi {\n            hi\n        } else {\n            v\n        }\n    }\n}\n",
+    steps: [
+      {
+        op: "keys",
+        a: 0.6096152800600976,
+        mode: "blocks",
+        presses: [
+          { c: "previous", o: true, p: false },
+          { c: "moveUp", o: false, p: true },
+        ],
+      },
+    ],
+    motion: "reduced",
+    editor: {
+      lineNumbers: false,
+      lineWrapping: false,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+    },
+  })
+);
+it(
+  "seed 37002428: a cut node pasted at a caret after text that does not parse is ordinary text, as if typed (no rule for blocks)",
+  replay({
+    engine: "jsdom",
+    seed: 37002428,
+    language: "pyret",
+    code: 'if total():\n  y(n.y())\nelse:\n  import acc as acc\n  t = table: a, b :: Number\n    row: f, false\n    row: false, true\n  end\n  x = lam(h): lam(x): total end end\nend\n# note\n"s2"\n',
+    steps: [
+      {
+        op: "insertText",
+        a: 0.3278973668348044,
+        b: 0.09574301657266915,
+        text: "x",
+      },
+      {
+        op: "structuredEdit",
+        a: 0.8229784304276109,
+        b: 0.4131373199634254,
+        n: 1,
+        what: "cutPaste",
+      },
+    ],
+    motion: "full",
+    editor: {
+      lineNumbers: true,
+      lineWrapping: false,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+      freshParseBelow: 0,
+      folding: true,
+    },
+  })
+);

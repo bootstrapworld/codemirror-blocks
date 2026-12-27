@@ -1164,6 +1164,8 @@ export async function runChromium(
         const loose = (): Promise<number> =>
           evaluate(() => (window as any).demo.keysProbe(true).loose);
         const looseBefore = await loose();
+        // (a paste taken as ordinary text is held to what typing is held to: see spec/soak-jsdom.ts)
+        let typed: string | null = null;
         const takesOut = [
           "delete",
           "cut",
@@ -1177,13 +1179,17 @@ export async function runChromium(
           await page.keyboard.press(
             what === "cutPaste" ? "ControlOrMeta+x" : "ControlOrMeta+c"
           );
-          await evaluate((a: any) => {
-            const v = (window as any).demo.ed.view;
-            const len = v.state.doc.length;
-            v.dispatch({
-              selection: { anchor: Math.floor(a.b * (len + 1)) },
-            });
-          }, s as any);
+          if (takesOut && (await loose()) > looseBefore)
+            throw new Error("structured cut took words out of the blocks");
+          const cut = await text();
+          const at = Math.floor(Number(s.b) * (cut.length + 1));
+          await evaluate(
+            (anchor: number) =>
+              (window as any).demo.ed.view.dispatch({ selection: { anchor } }),
+            at
+          );
+          const clip = await readClip();
+          if (clip !== null) typed = cut.slice(0, at) + clip + cut.slice(at);
           await page.keyboard.press("ControlOrMeta+v");
         } else if (what === "pasteOver") {
           await page.keyboard.press("ControlOrMeta+c");
@@ -1206,7 +1212,7 @@ export async function runChromium(
         );
         // (a delete, a cut and a move may leave parse errors, but no word out of the blocks; a paste may not leave errors)
         if (takesOut) {
-          if ((await loose()) > looseBefore)
+          if (after !== typed && (await loose()) > looseBefore)
             throw new Error(`structured ${what} took words out of the blocks`);
         } else if (what !== "wrap" && bad === null && now !== null)
           throw new Error(
@@ -1427,7 +1433,9 @@ export async function runChromium(
                   probeBefore.roots,
                   probeAfter.roots,
                   probeBefore.rootsShareLine,
+                  // (a move may leave the first error: see spec/soak-jsdom.ts)
                   probeBefore.problem !== null ||
+                    probeAfter.problem !== null ||
                     asiHazard(seq.language, before.text, after.text),
                   probeBefore.statementsShareLine
                 )
