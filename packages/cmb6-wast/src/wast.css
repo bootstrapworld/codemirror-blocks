@@ -57,7 +57,7 @@
   width: fit-content;
   margin-block: 2px;
 }
-.blocks-lang-wast :is([data-slot="fields"], [data-slot="body"]) > .blocks-gap {
+.blocks-lang-wast [data-slot="body"] > .blocks-gap {
   display: block;
   width: auto;
   height: 3px;
