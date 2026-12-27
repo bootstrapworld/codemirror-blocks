@@ -55,6 +55,19 @@ export function createCheckedRemoval(host: RemovalHost) {
       .filter(Boolean)
       .join();
 
+  /** the outline of the roots that are not among `others` too: one that the edit did not touch is the same in the state before and after it */
+  function outlineOfNew(
+    roots: readonly BNode[],
+    others: readonly BNode[],
+    gone?: Set<BNode>
+  ): string {
+    const same = new Set(others);
+    return outline(
+      roots.filter((r) => !same.has(r)),
+      gone
+    );
+  }
+
   /** `nodes`, all of one list and in the order of the text, in stretches with no block that stays between their blocks */
   function stretchesOf(nodes: BNode[], gone: Set<BNode>): Stretch[] {
     const owner = host.parentOf(nodes[0])!;
@@ -126,15 +139,20 @@ export function createCheckedRemoval(host: RemovalHost) {
   function repaired(nodes: BNode[]): Removal | null {
     const gone = new Set(nodes);
     const stretches = stretchesOf(nodes, gone);
-    const rest = outline(host.roots(), gone);
+    const roots = host.roots();
+    // (the plan of the rules is known not to parse, and two ways can come to the same)
+    const tried = new Set([JSON.stringify(host.byRules(nodes).changes)]);
     for (const way of WAYS) {
       const changes = stretches.map(way);
+      const key = JSON.stringify(changes);
       if (
+        tried.has(key) ||
         !changes.every((c): c is TextChange => !!c && !takesComment(c, nodes))
       )
         continue;
+      tried.add(key);
       const left = host.rootsAfter(changes);
-      if (left && outline(left) === rest)
+      if (left && outlineOfNew(left, roots) === outlineOfNew(roots, left, gone))
         return { changes, leaves: changes.some((c) => c.insert !== "") };
     }
     return null;
