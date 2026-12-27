@@ -188,6 +188,7 @@ export const cppEs: Locale = {
     ExpressionStatement: L("instrucción", "${expr.describe}"),
     EmptyStatement: L("instrucción vacía"),
     IfStatement: L("si", "si ${test}[?else:, con alternativa]"),
+    IfInit: L("si", "si ${test}[?else:, con alternativa]"),
     WhileStatement: L("mientras", "mientras ${test}"),
     DoStatement: L(
       "hacer mientras",
@@ -201,7 +202,12 @@ export const cppEs: Locale = {
       "bucle for por elementos",
       "para cada ${var} en ${iterable}: ${body.describe}"
     ),
+    ForRangeInit: L(
+      "bucle for por elementos",
+      "para cada ${var} en ${iterable}: ${body.describe}"
+    ),
     SwitchStatement: L("switch", "según ${value}: ${body.describe}"),
+    SwitchInit: L("switch", "según ${value}: ${body.describe}"),
     CaseStatement: L(
       "caso",
       "caso ${value}: ${body.length|instrucción|instrucciones}"
@@ -220,7 +226,7 @@ export const cppEs: Locale = {
     ),
     CatchClause: L(
       "capturar",
-      "capturar[?params: ${params}]: ${body.describe}"
+      "capturar[?params: ${params}][?words: cualquier cosa]: ${body.describe}"
     ),
 
     StreamOutput: L(
@@ -276,6 +282,24 @@ export const cppEs: Locale = {
     NewDeclarator: L("tamaño del arreglo"),
     DeleteExpression: unary("borrar"),
     DeleteArray: unary("borrar el arreglo"),
+    NamespaceAlias: L(
+      "alias de espacio de nombres",
+      "el espacio de nombres ${name} representa ${target}"
+    ),
+    BitField: L(
+      "variable miembro",
+      "variable miembro[?name: ${name.and},] de tipo ${type}, de ${size} bits"
+    ),
+    RequiresClause: L("restricción"),
+    AbstractDeclarator: L("declarador"),
+    ParamPack: L("paquete de parámetros"),
+    Attribute: L("atributo"),
+    ConstrainedTemplate: L(
+      "plantilla",
+      "plantilla ${params} ${constraint}: ${item.describe}"
+    ),
+    NewAt: L("nuevo", "nuevo ${type} en ${place}"),
+    Placement: L("lugar"),
   },
   words: spanishTableWords,
 };

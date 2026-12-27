@@ -1,0 +1,203 @@
+local a = 1
+%%
+local a, b = 1, 2
+%%
+local a
+%%
+a = 1
+%%
+a, b = b, a
+%%
+a.b.c = 1
+%%
+a[1] = 2
+%%
+a["x"] = 3
+%%
+a += 1
+%%
+a ..= "x"
+%%
+f()
+%%
+f(1, 2)
+%%
+f "x"
+%%
+f { 1 }
+%%
+a.b(1)
+%%
+a:b(1)
+%%
+a:b "x"
+%%
+do f() end
+%%
+while a do b() end
+%%
+repeat a() until b
+%%
+if a then b() end
+%%
+if a then b() elseif c then d() else e() end
+%%
+for i = 1, 3 do f(i) end
+%%
+for i = 1, 10, 2 do f(i) end
+%%
+for k, v in pairs(t) do f(k) end
+%%
+for _, v in t do f(v) end
+%%
+for i: number = 1, 3 do end
+%%
+while a do break end
+%%
+while a do continue end
+%%
+return
+%%
+return 1, 2
+%%
+function f() end
+%%
+function f(a, b, ...) return ... end
+%%
+function a.b.c() end
+%%
+function a.b:c(x) end
+%%
+local function f(a) end
+%%
+local f = function(a, b) return a end
+%%
+function f(a: number, b: string?): boolean end
+%%
+function f<T>(a: T): T end
+%%
+function f(...: number) end
+%%
+function f(): (number, string) end
+%%
+type A = number
+%%
+type A = { x: number, y: string }
+%%
+type A = { [string]: number }
+%%
+type A = { number }
+%%
+type A<T> = { x: T }
+%%
+type A = (number, string) -> boolean
+%%
+type A = number | string
+%%
+type A = "a" | "b"
+%%
+type A = B & C
+%%
+type A = a.B
+%%
+type A = B<C>
+%%
+export type A = number
+%%
+local a: number = 1
+%%
+local a: number?, b: string = 1, "x"
+%%
+local a = b :: number
+%%
+local a = if b then c else d
+%%
+local a = if b then c elseif d then e else f
+%%
+local a = { 1, 2 }
+%%
+local a = { x = 1, ["y"] = 2, 3; 4 }
+%%
+local a = {}
+%%
+local a = not b
+%%
+local a = -b
+%%
+local a = #b
+%%
+local a = b and c or d
+%%
+local a = b .. c
+%%
+local a = b ^ c
+%%
+local a = b ~= c
+%%
+local a = b == c
+%%
+local a = b // c
+%%
+local a = b % c
+%%
+local a = (b)
+%%
+local a = [[long]]
+%%
+local a = [==[long]==]
+%%
+local a = 'x'
+%%
+local a = `x {y} z`
+%%
+local a = 0xFF
+%%
+local a = 1e3
+%%
+local a = nil
+%%
+local a = true
+%%
+local a = ...
+%%
+local a = b.c[d]:e(f).g
+%%
+local a = f(function() end)
+%%
+f(); g()
+%%
+;
+%%
+local a, b = 1, f(2)
+%%
+for i = 1, 10, 2 do print(i) end
+%%
+for k, v in pairs(t) do local x = k .. v end
+%%
+function a.b:c(x, ...) return x, ... end
+%%
+local function f() end
+%%
+if a then b() elseif c then d() else e() end
+%%
+repeat x = x + 1 until x > 3
+%%
+t = { 1, a = 2, ['b'] = 3; f(4) }
+%%
+a.b['c'].d:e(1):f{ x = 1 }
+%%
+print "a"
+%%
+x = not a and #b or -c ^ 2 // 3 % 4
+%%
+x = function(a, b) return a end
+%%
+return
+%%
+while true do break end
+%%
+a, b = b, a
+%%
+x = a ~= b == c <= d
+%%
+x = [[long]] .. 'a'

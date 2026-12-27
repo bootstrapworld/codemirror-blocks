@@ -1,0 +1,259 @@
+include image
+%%
+import lists as L
+%%
+import file("x.arr") as F
+%%
+import map, filter from lists
+%%
+include from L: map, filter end
+%%
+provide *
+%%
+provide: a, b end
+%%
+provide-types *
+%%
+use context essentials2024
+%%
+x = 1
+%%
+var x = 1
+%%
+rec x = lam(): x end
+%%
+x :: Number = 1
+%%
+x := 2
+%%
+shadow x = 3
+%%
+fun f(): 1 end
+%%
+fun f(x, y): x end
+%%
+fun f(x :: Number) -> Number: x end
+%%
+fun f<T>(x :: T) -> T: x end
+%%
+fun f(x) block: print(x) x end
+%%
+fun f(x): doc: "d" x where: f(1) is 1 end
+%%
+lam(x): x end
+%%
+lam(x :: Number) -> Number: x end
+%%
+{(x): x}
+%%
+if a: b else: c end
+%%
+if a: b else if c: d else: e end
+%%
+if a: b end
+%%
+if a block: b else: c end
+%%
+ask: | a then: b | otherwise: c end
+%%
+ask block: | a then: b end
+%%
+when a: b end
+%%
+when a block: b end
+%%
+cases (List) x: | empty => 1 | link(f, r) => 2 end
+%%
+cases (List) x: | empty => 1 | else => 2 end
+%%
+cases (List) x block: | empty => 1 end
+%%
+for map(x from xs): x end
+%%
+for each(x from xs, y from ys) block: x end
+%%
+for fold(acc from 0, x from xs) -> Number: acc end
+%%
+data D: | a | b(x, y) | c(ref z) end
+%%
+data D<T>: | a(x :: T) with: method f(self): 1 end sharing: method g(self): 2 end where: 1 is 1 end
+%%
+check: 1 is 1 end
+%%
+check "name": 1 is 1 end
+%%
+examples: 1 is 1 end
+%%
+check: a is b a is-not b a raises "x" a satisfies b a violates b a is== b a is=~ b a does-not-raise a raises-other-than "x" a is%(f) b a is-roughly b end
+%%
+block: 1 2 end
+%%
+{a: 1, b: 2}
+%%
+{1; 2}
+%%
+{method f(self): 1 end}
+%%
+x.y
+%%
+x.y.z(1)
+%%
+x!y
+%%
+x.{a: 1}
+%%
+x!{a: 1}
+%%
+x[1]
+%%
+x.{0}
+%%
+[list: 1, 2, 3]
+%%
+[set:]
+%%
+table: a, b row: 1, 2 row: 3, 4 end
+%%
+table: a :: Number row: 1 end
+%%
+load-table: a, b source: f("x") end
+%%
+extend t using a: b: a + 1 end
+%%
+select a, b from t end
+%%
+sieve t using a: a > 1 end
+%%
+order t: a ascending, b descending end
+%%
+extract a from t end
+%%
+transform t using a: a: a + 1 end
+%%
+not(a)
+%%
+a and b or c
+%%
+a + b - c
+%%
+a * b / c
+%%
+a < b
+%%
+a <= b
+%%
+a == b
+%%
+a <> b
+%%
+a =~ b
+%%
+a ^ f
+%%
+(a + b)
+%%
+1/2
+%%
+~1.5
+%%
+"s"
+%%
+'c'
+%%
+```multi```
+%%
+true
+%%
+nothing
+%%
+f(_, 1)
+%%
+f(1)(2)
+%%
+spy: x end
+%%
+spy "a": x, y: 1 end
+%%
+type A = Number
+%%
+type-let A = B: 1 end
+%%
+newtype A as B
+%%
+let x = 1, y = 2: x end
+%%
+letrec x = 1: x end
+%%
+x :: {a :: Number} = f
+%%
+x :: {Number; String} = f
+%%
+x :: List<Number> = f
+%%
+x :: Number%(is-even) = f
+%%
+x :: L.List = f
+%%
+reactor: init: 0, on-tick: f end
+%%
+{a; b} = c
+%%
+fun f(x) -> Number block: x end
+%%
+a is-not%(f) b
+%%
+method(self): 1 end
+%%
+data D: | a(ref x, y) with: m: 1 end
+%%
+include from L: map as m, type T end
+%%
+provide: a, b as c, type T end
+%%
+load-table: a, b source: f("x") sanitize a using g end
+%%
+cases (List) x: | empty => 1 | link(f, _) => 2 | else => 3 end
+%%
+lam(x) block: x end
+%%
+fun f(shadow x): x end
+%%
+let x = 1, y = 2 block: x end
+%%
+check: f(1) is 2 because 3 f(1) does-not-raise end
+%%
+provide from lists: * end
+%%
+provide from L: map, type T hiding (a) end
+%%
+{a: 1, b: 2, method m(self): 1 end}
+%%
+lam<T>(x): x end
+%%
+x :: (Number -> String)
+%%
+x :: List<L.Set<Number>, String> = f
+%%
+data D<A, B>: | a(x :: A) | b end
+%%
+type T<A> = List<A>
+%%
+fun f<A, B>(x :: A, y :: B) -> {A; B}: {x; y} end
+%%
+if a: b else if c: d end
+%%
+when a block: b c end
+%%
+f<Number>(1)
+%%
+x.{a: 1, b: 2}.c
+%%
+x!{a: 1, b: 2}
+%%
+import a, b from file("x.arr")
+%%
+include js-file("x")
+%%
+(lam(x): x end)(1)
+%%
+table: a :: Number, b :: String row: 1, "a" end

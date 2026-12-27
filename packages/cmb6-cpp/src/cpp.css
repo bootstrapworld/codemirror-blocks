@@ -80,16 +80,6 @@
   width: auto;
   height: 3px;
 }
-.blocks-lang-cpp
-  :is(.blocks-reference-function, .blocks-reference-prototype)
-  > [data-slot="ret"]::after {
-  content: "&";
-}
-.blocks-lang-cpp
-  :is(.blocks-pointer-function, .blocks-pointer-prototype)
-  > [data-slot="ret"]::after {
-  content: "*";
-}
 .blocks-lang-cpp .blocks-call > [data-slot="args"]::before,
 .blocks-lang-cpp
   :is(

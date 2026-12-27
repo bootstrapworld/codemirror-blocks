@@ -100,7 +100,14 @@ export const javascriptEs: Locale = {
     ),
     ObjectPattern: L("patrón de objeto", "patrón de objeto: ${items.and}"),
     ArrayPattern: L("patrón de arreglo", "patrón de arreglo: ${items.and}"),
-    PatternProperty: L("propiedad del patrón", "${key}[?value:: ${value}]"),
+    PatternProperty: L(
+      "propiedad del patrón",
+      "${key}[?value:: ${value}][?default:, ${default} por defecto]"
+    ),
+    PatternName: L(
+      "propiedad del patrón",
+      "${key}[?default:, ${default} por defecto]"
+    ),
     TryStatement: L(
       "try",
       "intentar: ${body.describe}[?handlers:, ${handlers.length|manejador|manejadores}]"
@@ -131,7 +138,10 @@ export const javascriptEs: Locale = {
       "exportación por defecto",
       "exportar por defecto ${items.describe}"
     ),
-    ExportFrom: L("reexportación", "reexportar ${items} desde ${source}"),
+    ExportFrom: L(
+      "reexportación",
+      "reexportar ${items}[?alias: como ${alias}] desde ${source}"
+    ),
     ImportDeclaration: L("importación", "importar desde ${source}"),
     ImportBare: L("importación", "importar ${source}"),
     ImportGroup: L("nombres importados"),
@@ -159,6 +169,45 @@ export const javascriptEs: Locale = {
     ),
     Property: L("propiedad", "${key}: ${value}"),
     SpreadElement: L("valor propagado", "propagar ${value}"),
+    super: L("super"),
+    ImportMeta: L("información del módulo"),
+    NewTarget: L("constructor"),
+    BitOp: L("operador"),
+    DefaultValue: L(
+      "nombre con valor por defecto",
+      "${name}, ${value} por defecto"
+    ),
+    StaticBlock: L("bloque estático", "bloque estático: ${body.describe}"),
+    DebuggerStatement: L("depurador"),
+    WithStatement: L("with", "con ${object}: ${body.describe}"),
+    PrivatePropertyDefinition: L("propiedad privada"),
+    Decorator: L("decorador", "decorador ${value}"),
+    DynamicImport: L("llamada import", "importación de ${source}"),
+    TaggedTemplateExpression: L(
+      "plantilla etiquetada",
+      "${template.describe}, con la etiqueta ${tag}"
+    ),
+    PropertyShorthand: L("propiedad", "${key}"),
+    DecoratedClassDeclaration: L(
+      "clase",
+      "clase ${name}, con ${decorators.length|decorador|decoradores}"
+    ),
+    DecoratedClassExpression: L(
+      "expresión de clase",
+      "expresión de clase[?name: ${name}][?base:, que extiende ${base}], con ${decorators.length|decorador|decoradores}"
+    ),
+    DecoratedMethodDeclaration: L(
+      "método",
+      "método ${name} con ${params.length|parámetro|parámetros}, con ${decorators.length|decorador|decoradores}"
+    ),
+    DecoratedGeneratorMethod: L(
+      "método generador",
+      "método generador ${name} con ${params.length|parámetro|parámetros}, con ${decorators.length|decorador|decoradores}"
+    ),
+    DecoratedPropertyDeclaration: L(
+      "campo",
+      "campo ${name}[?value:, con valor ${value}], con ${decorators.length|decorador|decoradores}"
+    ),
   },
   words: spanishTableWords,
 };

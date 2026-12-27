@@ -14,6 +14,7 @@ import {
   statementsCss,
   afterElse,
   afterSign,
+  between,
 } from "@bootstrapworld/cm6-blocks";
 import { cppChanges } from "./changes";
 
@@ -88,6 +89,61 @@ const declarators = [
   "VariadicDeclarator",
 ];
 
+const ifRow: BlockRow = {
+  kind: "if",
+  label: "if",
+  keyword: "if",
+  modifiers: [],
+  describe: "if ${test}[?else:, with an else]",
+  slots: [
+    one("test", ["#0"]),
+    { ...one("then", ["#1"]), blank: "{ }" },
+    {
+      ...list("else", ["@after:else"]),
+      before: " else ",
+      first: afterElse(";"),
+    },
+  ],
+};
+const forEachRow: BlockRow = {
+  kind: "for",
+  label: "range-based for loop",
+  keyword: "for",
+  describe: "for each ${var} in ${iterable}: ${body.describe}",
+  slots: [
+    one("type", ["#0"]),
+    one("var", ["#1"]),
+    { ...one("iterable", ["#2"]), before: " : " },
+    { ...one("body", ["@after:)"]), blank: "{ }" },
+  ],
+};
+const switchRow: BlockRow = {
+  kind: "switch",
+  label: "switch",
+  keyword: "switch",
+  describe: "switch on ${value}: ${body.describe}",
+  slots: [one("value", ["#0"]), one("body", ["CompoundStatement"])],
+};
+/** a statement with one of its own before its test, for the row that has it (`if (int x = f(); x > 0)`: see `hasInit`) */
+const withInit = (row: BlockRow): BlockRow => ({
+  ...row,
+  slots: [
+    { ...list("init", ["#0"]), first: false },
+    ...row.slots!.map((s) => ({
+      ...s,
+      take: (s.take as string[]).map((t) =>
+        t.replace(/^#(\d)$/, (_, i) => `#${+i + 1}`)
+      ),
+    })),
+  ],
+});
+/** has the `if`, `switch` or loop over a range `n` a statement before its test? */
+const hasInit = (n: SyntaxNode, text: string): boolean => {
+  let first = (n.getChild("ConditionClause") ?? n).getChild("(")?.nextSibling;
+  while (first && /Comment$/.test(first.name)) first = first.nextSibling;
+  return !!first && text[first.to - 1] === ";";
+};
+
 /** a function: with its body (`body`) or a declaration of it; `sign`: the `&` or `*` of what it returns */
 const fn = (body: boolean, sign: "" | "&" | "*"): BlockRow => {
   const kind =
@@ -111,16 +167,25 @@ const fn = (body: boolean, sign: "" | "&" | "*"): BlockRow => {
       "constexpr",
       "ExplicitFunctionSpecifier",
     ],
+    // (what it returns is behind a sign; `f() &`; the last parameter of `f(int a, ...)`)
+    shows: ["&", "&&", "*", "..."],
     slots: [
       // (a function with a body and no type is a constructor; the others have to have one)
       { ...list("ret", typeTakes), required: !body || !!sign },
-      one("name", nameNodes),
+      // (`(*f)`: the name of a pointer to a function)
+      one("name", [...nameNodes, "ParenthesizedDeclarator"]),
       list("params", [
         "ParameterDeclaration",
         "OptionalParameterDeclaration",
         "VariadicParameterDeclaration",
       ]),
-      list("qualifiers", ["Qualifier", "VirtualSpecifier", "Noexcept"]),
+      list("qualifiers", [
+        "Qualifier",
+        "VirtualSpecifier",
+        "Noexcept",
+        "TrailingReturnType",
+        "RequiresClause",
+      ]),
       ...(body
         ? [
             {
@@ -360,6 +425,7 @@ export const cppTable: BlockTable = {
       label: "define",
       keyword: "#define",
       describe: "define ${name}[?value: as ${value}]",
+      shows: ["..."],
       slots: [
         one("name", ["#0"]),
         {
@@ -405,10 +471,19 @@ export const cppTable: BlockTable = {
       label: "namespace",
       keyword: "namespace",
       describe: "namespace[?name: ${name}]: ${body.describe}",
+      shows: ["::"],
       slots: [
-        list("name", ["Identifier", "NamespaceIdentifier"]),
+        { ...list("name", ["Identifier", "NamespaceIdentifier"]), sep: "::" },
         one("body", ["CompoundStatement", "DeclarationList"]),
       ],
+    },
+    // (`namespace a = b::c;`)
+    NamespaceAlias: {
+      kind: "type-alias",
+      label: "namespace alias",
+      keyword: "namespace",
+      describe: "namespace ${name} stands for ${target}",
+      slots: [one("name", ["#0"]), { ...one("target", ["#1"]), before: " = " }],
     },
 
     Declaration: {
@@ -419,7 +494,8 @@ export const cppTable: BlockTable = {
       slots: [
         one("type", ["#0"]),
         one("name", ["#1"]),
-        { ...list("value", "*"), before: " = " },
+        // (`int x(1);` has no sign)
+        { ...list("value", "*"), before: " = ", or: ["="] },
       ],
     },
     Declarations: {
@@ -427,13 +503,18 @@ export const cppTable: BlockTable = {
       label: "variables",
       modifiers: ["const", "static", "constexpr", "extern"],
       describe: "${items.length|variable|variables} of type ${type}",
+      // (a member's value: `int a, b = 1;` in a class)
+      shows: ["=", ":"],
       slots: [one("type", ["#0"]), list("items", "*")],
     },
     InitDeclarator: {
       kind: "declarator",
       label: "initialized name",
       describe: "${name} set to ${value}",
-      slots: [one("name", ["#0"]), { ...one("value", ["#1"]), before: " = " }],
+      slots: [
+        one("name", ["#0"]),
+        { ...one("value", ["#1"]), before: " = ", or: ["="] },
+      ],
     },
     // (a member of a class: `int x = 0;`)
     FieldDeclaration: {
@@ -445,7 +526,21 @@ export const cppTable: BlockTable = {
       slots: [
         one("type", ["#0"]),
         one("name", ["#1"]),
-        { ...list("value", "*"), before: " = " },
+        { ...list("value", "*"), before: " = ", or: ["="] },
+      ],
+    },
+    // (`int x : 3;`)
+    BitField: {
+      kind: "field",
+      label: "member variable",
+      modifiers: ["const", "static", "constexpr", "mutable"],
+      // (`int : 3;` has no name)
+      describe:
+        "member variable[?name: ${name.and},] a ${type} of ${size} bits",
+      slots: [
+        one("type", ["#0"]),
+        { ...list("name", ["FieldIdentifier"]), sep: ", " },
+        { ...one("size", ["BitfieldClause"]), before: " : " },
       ],
     },
     CtorArgs: {
@@ -505,10 +600,8 @@ export const cppTable: BlockTable = {
         "lambda with ${params.length|parameter|parameters}: ${body.describe}",
       slots: [
         one("capture", ["LambdaCaptureSpecifier"]),
-        list("params", [
-          "ParameterDeclaration",
-          "OptionalParameterDeclaration",
-        ]),
+        // (`[] { }` has no parentheses)
+        { ...list("params", ["ParameterList"]), first: between("(", ")") },
         {
           ...list("ret", ["TrailingReturnType"]),
           before: " ",
@@ -519,6 +612,11 @@ export const cppTable: BlockTable = {
     },
     LambdaCaptureSpecifier: { ...leaf("capture", "captures"), blank: "[]" },
     TrailingReturnType: leaf("type", "return type"),
+    RequiresClause: leaf("type", "constraint"),
+    // (what is left of a declarator with no name: the `&` of `f(const A &)`, the `[]` of `f(int[])`)
+    AbstractDeclarator: leaf("declarator", "declarator"),
+    ParamPack: leaf("literal", "parameter pack"),
+    Attribute: leaf("keyword", "attribute"),
 
     ClassSpecifier: classRow("class", "class"),
     StructSpecifier: classRow("struct", "struct"),
@@ -561,6 +659,19 @@ export const cppTable: BlockTable = {
       describe: "template ${params}: ${item.describe}",
       slots: [one("params", ["TemplateParameterList"]), one("item", "*")],
     },
+    // (`template <class T> requires C<T> …`)
+    ConstrainedTemplate: {
+      suffix: ";",
+      kind: "template",
+      label: "template",
+      keyword: "template",
+      describe: "template ${params} ${constraint}: ${item.describe}",
+      slots: [
+        one("params", ["TemplateParameterList"]),
+        list("constraint", ["RequiresClause"]),
+        one("item", "*"),
+      ],
+    },
     TemplateParameterList: leaf("type", "template parameters"),
 
     CompoundStatement: {
@@ -577,22 +688,8 @@ export const cppTable: BlockTable = {
       slots: [one("expr", ["#0"])],
     },
     EmptyStatement: leaf("empty", "empty statement"),
-    IfStatement: {
-      kind: "if",
-      label: "if",
-      keyword: "if",
-      modifiers: [],
-      describe: "if ${test}[?else:, with an else]",
-      slots: [
-        one("test", ["#0"]),
-        { ...one("then", ["#1"]), blank: "{ }" },
-        {
-          ...list("else", ["@after:else"]),
-          before: " else ",
-          first: afterElse(";"),
-        },
-      ],
-    },
+    IfStatement: ifRow,
+    IfInit: withInit(ifRow),
     WhileStatement: {
       kind: "while",
       label: "while",
@@ -621,26 +718,10 @@ export const cppTable: BlockTable = {
         { ...one("body", ["@after:)"]), blank: "{ }" },
       ],
     },
-    ForRangeLoop: {
-      kind: "for",
-      label: "range-based for loop",
-      keyword: "for",
-      modifiers: ["const"],
-      describe: "for each ${var} in ${iterable}: ${body.describe}",
-      slots: [
-        one("type", ["#0"]),
-        one("var", ["#1"]),
-        { ...one("iterable", ["#2"]), before: " : " },
-        { ...one("body", ["@after:)"]), blank: "{ }" },
-      ],
-    },
-    SwitchStatement: {
-      kind: "switch",
-      label: "switch",
-      keyword: "switch",
-      describe: "switch on ${value}: ${body.describe}",
-      slots: [one("value", ["#0"]), one("body", ["CompoundStatement"])],
-    },
+    ForRangeLoop: forEachRow,
+    ForRangeInit: withInit(forEachRow),
+    SwitchStatement: switchRow,
+    SwitchInit: withInit(switchRow),
     CaseStatement: {
       kind: "case",
       label: "case",
@@ -689,7 +770,8 @@ export const cppTable: BlockTable = {
       kind: "catch",
       label: "catch",
       keyword: "catch",
-      describe: "catch[?params: ${params}]: ${body.describe}",
+      describe: "catch[?params: ${params}][?words: anything]: ${body.describe}",
+      shows: ["..."],
       slots: [
         list("params", ["ParameterDeclaration"]),
         one("body", ["CompoundStatement"]),
@@ -799,7 +881,10 @@ export const cppTable: BlockTable = {
       describe: "${value} as ${type}",
       slots: [one("type", ["#0"]), one("value", ["#1"])],
     },
-    SizeofExpression: unary("sizeof", "sizeof", "size of"),
+    SizeofExpression: {
+      ...unary("sizeof", "sizeof", "size of"),
+      shows: ["..."],
+    },
     CompoundLiteralExpression: {
       kind: "construct",
       label: "braced value",
@@ -817,9 +902,26 @@ export const cppTable: BlockTable = {
         list("args", ["ArgumentList", "InitializerList"]),
       ],
     },
+    // (`new (p) A()`: where it is made)
+    NewAt: {
+      kind: "new",
+      label: "new",
+      keyword: "new",
+      describe: "new ${type} at ${place}",
+      slots: [
+        list("place", ["Placement"]),
+        one("type", typeTakes),
+        list("size", ["NewDeclarator"]),
+        list("args", ["ArgumentList", "InitializerList"]),
+      ],
+    },
+    Placement: leaf("type", "place"),
     NewDeclarator: leaf("type", "array size"),
-    DeleteExpression: unary("delete", "delete", "delete"),
-    DeleteArray: unary("delete", "delete[]", "delete the array"),
+    DeleteExpression: { ...unary("delete", "delete", "delete"), shows: ["::"] },
+    DeleteArray: {
+      ...unary("delete", "delete[]", "delete the array"),
+      shows: ["::"],
+    },
   },
   // (read as their text)
   opaque: [
@@ -839,7 +941,6 @@ export const cppTable: BlockTable = {
     "RequiresExpression",
     "ParameterPackExpansion",
     "InitializerPair",
-    "Attribute",
     "AttributeSpecifier",
   ],
   // (the grammar wants a line break after a directive, and the last line of a text has none)
@@ -873,6 +974,12 @@ export const cppTable: BlockTable = {
         return n.getChild("#define") && n.getChild("Identifier")
           ? "Define"
           : undefined;
+      case "IfStatement":
+        return hasInit(n, text) ? "IfInit" : undefined;
+      case "SwitchStatement":
+        return hasInit(n, text) ? "SwitchInit" : undefined;
+      case "ForRangeLoop":
+        return hasInit(n, text) ? "ForRangeInit" : undefined;
       case "FunctionDefinition": {
         const f = functionOf(n);
         // (what error recovery calls a function and gives no `(…)`: its text. Its key must not be a function's, as the same text
@@ -890,10 +997,13 @@ export const cppTable: BlockTable = {
           if (/List$/.test(n.lastChild!.lastChild.name)) return "OwnType";
         const f = functionOf(n);
         if (f && !madeWith(n)) return `${signName[f.sign]}Prototype`;
+        if (n.getChild("BitfieldClause")) return "BitField";
         return n.getChild(",") ? "Declarations" : undefined;
       }
       // (looked through: the function's parts are the function block's)
       case "FunctionDeclarator":
+        // (`int (*f)(int) = g;`: a variable)
+        if (n.parent?.name === "InitDeclarator") return "AbstractDeclarator";
         return n.parent && functionOf(n.parent) ? "OwnDeclarator" : undefined;
       case "PointerDeclarator":
       case "ReferenceDeclarator":
@@ -907,7 +1017,27 @@ export const cppTable: BlockTable = {
           : undefined;
       case "InitDeclarator":
         return n.parent?.getChild(",") ? undefined : SOLE;
+      case "NamespaceDefinition":
+        return n.lastChild?.name === "ScopedIdentifier" ||
+          (!n.getChild("CompoundStatement") && !n.getChild("DeclarationList"))
+          ? "NamespaceAlias"
+          : undefined;
+      case "TemplateDeclaration":
+        return n.getChild("RequiresClause") ? "ConstrainedTemplate" : undefined;
+      case "NewExpression":
+        return /^\s*\(/.test(text.slice(n.from + 3, n.to)) &&
+          n.getChild("ArgumentList")
+          ? "NewAt"
+          : undefined;
+      case "AbstractPointerDeclarator":
+      case "AbstractReferenceDeclarator":
+      case "AbstractArrayDeclarator":
+        return /ParameterDeclaration$/.test(n.parent?.name ?? "")
+          ? "AbstractDeclarator"
+          : undefined;
       case "ArgumentList":
+        if (n.parent?.name === "NewExpression" && n.prevSibling?.name === "new")
+          return "Placement";
         return /^(InitDeclarator|FieldInitializer)$/.test(n.parent?.name ?? "")
           ? "CtorArgs"
           : undefined;

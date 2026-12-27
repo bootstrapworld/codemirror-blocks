@@ -15,6 +15,24 @@ const atom = (dataType: string): BlockRow => ({
   leaf: true,
   dataType,
 });
+/** a sign and what it is about: `'a`, `,@b`, the `. rest` of `(a . rest)` */
+const signed = (keyword: string, label: string, kind = "quote"): BlockRow => ({
+  kind,
+  label,
+  describe: `${label} of \${datum}`,
+  keyword,
+  slots: [{ name: "datum", kind: "one", take: ["#0"] }],
+});
+const listRow: BlockRow = {
+  kind: "call",
+  label: "call",
+  describe: "a ${func} expression with ${args.length|input|inputs}",
+  brackets: true,
+  slots: [
+    { name: "func", kind: "one", take: ["#0"] },
+    { name: "args", kind: "list", take: "*" },
+  ],
+};
 const HEADS: Record<string, [number, string]> = {
   define: [3, "DefineForm"],
   lambda: [3, "LambdaForm"],
@@ -53,26 +71,25 @@ export const schemeTable: BlockTable = {
     String: atom("string"),
     Boolean: atom("boolean"),
     Char: atom("char"),
-    QuoteForm: {
-      kind: "quote",
-      label: "quote",
-      describe: "quote of ${datum}",
-      keyword: "'",
-      slots: [{ name: "datum", kind: "one", take: ["#0"] }],
-    },
-    QuasiquoteForm: {
-      kind: "quote",
-      label: "quasiquote",
-      describe: "quasiquote of ${datum}",
-      keyword: "`",
-      slots: [{ name: "datum", kind: "one", take: ["#0"] }],
-    },
-    UnquoteForm: {
-      kind: "quote",
-      label: "unquote",
-      describe: "unquote of ${datum}",
-      keyword: ",",
-      slots: [{ name: "datum", kind: "one", take: ["#0"] }],
+    BarSymbol: atom("symbol"),
+    Keyword: { ...atom("symbol"), label: "keyword" },
+    LangLine: { ...atom("other"), label: "language" },
+    QuoteForm: signed("'", "quote"),
+    QuasiquoteForm: signed("`", "quasiquote"),
+    UnquoteForm: signed(",", "unquote"),
+    UnquoteSplicingForm: signed(",@", "splicing unquote"),
+    SyntaxQuoteForm: signed("#'", "syntax quote"),
+    QuasiSyntaxForm: signed("#`", "syntax quasiquote"),
+    UnsyntaxForm: signed("#,", "syntax unquote"),
+    UnsyntaxSplicingForm: signed("#,@", "splicing syntax unquote"),
+    // (`(a . b)`, `(define (f x . rest) ...)`: the dot goes with what follows it)
+    Dotted: { ...signed(".", "rest", "dotted"), describe: "rest ${datum}" },
+    ByteVector: {
+      kind: "vector",
+      label: "byte vector",
+      describe: "byte vector with ${elements.length|element|elements}",
+      keyword: "#u8",
+      slots: [{ name: "elements", kind: "list", take: "*" }],
     },
     Vector: {
       kind: "vector",
@@ -93,36 +110,17 @@ export const schemeTable: BlockTable = {
       leaf: true,
       topLevelOnly: true,
     },
-    ParenList: {
-      kind: "call",
-      label: "call",
-      describe: "a ${func} expression with ${args.length|input|inputs}",
-      brackets: true,
-      slots: [
-        { name: "func", kind: "one", take: ["#0"] },
-        { name: "args", kind: "list", take: "*" },
-      ],
+    // (`#;(x)`: what the sign is before does not count)
+    CommentedDatum: {
+      kind: "comment",
+      label: "comment",
+      leaf: true,
+      topLevelOnly: true,
     },
-    TaggedParenList: {
-      kind: "call",
-      label: "call",
-      describe: "a ${func} expression with ${args.length|input|inputs}",
-      brackets: true,
-      slots: [
-        { name: "func", kind: "one", take: ["#0"] },
-        { name: "args", kind: "list", take: "*" },
-      ],
-    },
-    BracketList: {
-      kind: "call",
-      label: "call",
-      describe: "a ${func} expression with ${args.length|input|inputs}",
-      brackets: true,
-      slots: [
-        { name: "func", kind: "one", take: ["#0"] },
-        { name: "args", kind: "list", take: "*" },
-      ],
-    },
+    ParenList: listRow,
+    TaggedParenList: listRow,
+    BracketList: listRow,
+    BraceList: listRow,
     // `(define x 5)`: the old editor's VariableDefinition (name, value)
     DefineForm: {
       kind: "define",
@@ -203,6 +201,7 @@ export const schemeTable: BlockTable = {
       ],
     },
   },
+  signs: { Dot: "Dotted" },
   lineComment: ";",
   separators: { roots: "\n" },
   templates: {

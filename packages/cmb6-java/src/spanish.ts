@@ -211,6 +211,12 @@ export const javaEs: Locale = {
       "arreglo",
       "arreglo de ${elements.length|elemento|elementos}"
     ),
+    Permits: clause("tipos permitidos", "permite"),
+    ConstructorName: L("constructor"),
+    InnerCreationExpression: L(
+      "objeto nuevo",
+      `nuevo \${type} de \${outer} con ${args}`
+    ),
   },
   words: spanishTableWords,
 };

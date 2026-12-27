@@ -1,0 +1,89 @@
+(define x 1)
+%%
+(define (f x) x)
+%%
+(define-struct p (x y))
+%%
+(define-values (a b) (values 1 2))
+%%
+(lambda (x) x)
+%%
+(λ (x) x)
+%%
+(let ((x 1)) x)
+%%
+(let* ((x 1)) x)
+%%
+(letrec ((x 1)) x)
+%%
+(let loop ((i 0)) (loop i))
+%%
+(local ((define x 1)) x)
+%%
+(cond [a b] [else c])
+%%
+(case a [(1 2) b] [else c])
+%%
+(if a b c)
+%%
+(when a b)
+%%
+(unless a b)
+%%
+(begin a b)
+%%
+(and a b)
+%%
+(or a b)
+%%
+(require "x")
+%%
+(provide a b)
+%%
+(provide (all-defined-out))
+%%
+(check-expect a b)
+%%
+(EXAMPLE (f 1) 2)
+%%
+(example (f 1) 2)
+%%
+(set! x 1)
+%%
+(shared ((a 1)) a)
+%%
+'(a b)
+%%
+`(a ,b ,@c)
+%%
+#(1 2)
+%%
+#t
+%%
+#\a
+%%
+"s"
+%%
+1/2
+%%
+1.5
+%%
+#;(x) y
+%%
+(f)
+%%
+()
+%%
+(define-struct (a b) (c))
+%%
+(for ((x xs)) x)
+%%
+(quote a)
+%%
+(f . x)
+%%
+(let () x)
+%%
+(let-values (((a b) c)) d)
+%%
+(do ((i 0 (+ i 1))) ((= i 3)) x)

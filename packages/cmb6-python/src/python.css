@@ -1,5 +1,13 @@
 /* Python's own rules, beside the look it shares (snap.css) */
 
+/* `def f[T](x)`: the brackets say which are the type parameters */
+.blocks-lang-python .blocks-args[data-slot="types"]::before {
+  content: "[";
+}
+.blocks-lang-python .blocks-args[data-slot="types"]::after {
+  content: "]";
+}
+
 /* `x = y = 5`: the gap between two of the targets has their `=` in it */
 .blocks-lang-python
   .blocks-assign

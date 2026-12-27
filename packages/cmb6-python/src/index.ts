@@ -7,6 +7,7 @@ import {
   leaf,
   list,
   one,
+  rows,
   lezerLanguage,
   BlockRow,
   BlockTable,
@@ -26,24 +27,190 @@ const starred = (sign: string, word: string): BlockRow => ({
   slots: [one("value", "*")],
 });
 
-/** a `def`; `returns`: with what it returns (`-> int`) */
-const definition = (returns = false): BlockRow => ({
+/** the `[T: int]` after the name of a definition */
+const typeParams = { ...list("types", ["TypeParamList"]), required: true };
+
+/** a `def`; `returns`: with what it returns (`-> int`); `generic`: with type parameters (`[T]`) */
+const definition = (returns = false, generic = false): BlockRow => ({
   kind: "function",
   label: "function",
   describe: `function \${name} with \${params.length|parameter|parameters}${returns ? ", returns ${returns}" : ""}`,
   keyword: "def",
   modifiers: ["async"],
+  shows: ["/", "*"],
   slots: [
     one("name", ["#0"]),
+    ...(generic ? [typeParams] : []),
     list("params", ["ParamList"]),
     ...(returns ? [{ ...list("returns", ["TypeDef"]), before: " -> " }] : []),
     one("body", ["Body"]),
   ],
 });
 
+const classRow = (generic = false): BlockRow => ({
+  kind: "class",
+  label: "class",
+  describe: "class ${name}",
+  keyword: "class",
+  slots: [
+    one("name", ["#0"]),
+    ...(generic ? [typeParams] : []),
+    { ...list("bases", ["ArgList"]), first: between("(", ")") },
+    one("body", ["Body"]),
+  ],
+});
+
+/** `type A = int` */
+const typeRow = (generic = false): BlockRow => ({
+  kind: "assign",
+  label: "type definition",
+  describe: "type ${name} is ${value}",
+  keyword: "type",
+  slots: [
+    one("name", ["#0"]),
+    ...(generic ? [typeParams] : []),
+    { name: "value", kind: "one", take: "*", before: " = " },
+  ],
+});
+
+/** the `else` of a loop, for the row of one that has it (`Else`: see `kindOf`) */
+const loopElse: Pick<BlockRow, "groups"> = {
+  groups: { slot: "rest", row: "Branch", tokens: ["else"] },
+};
+const withElse = (row: BlockRow): BlockRow => ({
+  ...row,
+  ...loopElse,
+  describe: `${row.describe}, \${rest.describe}`,
+  slots: [...row.slots!, list("rest", [])],
+});
+/** a row whose one value is several with commas between them (`return a, b`), for the statement that has them (`Many`: see `kindOf`) */
+const withMany = (row: BlockRow, name: string): BlockRow => ({
+  ...row,
+  slots: row.slots!.map((s) =>
+    s.name === name ? { ...s, kind: "list", required: true } : s
+  ),
+});
+
+const forRow: BlockRow = {
+  kind: "for",
+  label: "for-in loop",
+  describe: "for each ${var} in ${iterable}: ${body.describe}",
+  keyword: "for",
+  modifiers: ["async"],
+  slots: [
+    { ...list("var", ["@before:in"]), required: true },
+    { ...one("iterable", ["@after:in"]), before: " in " },
+    one("body", ["Body"]),
+  ],
+};
+const whileRow: BlockRow = {
+  kind: "while",
+  label: "while",
+  describe: "while ${test}",
+  keyword: "while",
+  slots: [one("test", ["#0"]), one("body", ["Body"])],
+};
+const returnRow: BlockRow = {
+  kind: "return",
+  label: "return",
+  describe: "return ${value}",
+  keyword: "return",
+  slots: [{ name: "value", kind: "one", take: "*" }],
+};
+const updateRow: BlockRow = {
+  kind: "assign",
+  label: "update",
+  describe: "${target} ${op} ${value}",
+  slots: [
+    one("target", ["#0"]),
+    one("op", ["UpdateOp"]),
+    { name: "value", kind: "one", take: "*" },
+  ],
+};
+
+/** a pattern of a `case`: edited as text */
+const pattern = leaf("literal", "pattern", "symbol");
+/** a clause of a `match`; `guarded`: with a condition (`case x if y`) */
+const clause = (guarded = false): BlockRow => ({
+  kind: "branch",
+  label: "case",
+  describe: `case \${pattern.and}${guarded ? " if ${guard}" : ""}: \${body.describe}`,
+  keyword: "case",
+  slots: [
+    { ...list("pattern", "*"), required: true },
+    ...(guarded ? [{ ...one("guard", ["Guard"]), before: " if " }] : []),
+    one("body", ["Body"]),
+  ],
+});
+
+/** the row of a node whose name does not say it */
+// eslint-disable-next-line complexity -- flat: one case per node type
+function kindOf(n: SyntaxNode): string | undefined {
+  const parent = n.parent?.name ?? "";
+  const has = (child: string): boolean => !!n.getChild(child);
+  switch (n.name) {
+    case "and":
+    case "or":
+    case "in":
+    case "is":
+    case "not":
+      return /^(Binary|Unary)Expression$/.test(parent) ? "KwOp" : undefined;
+    case "else":
+    case "elif":
+    case "except":
+    case "finally":
+    case "as":
+      return "Kw";
+    case "if":
+      return parent === "ConditionalExpression" ? "Kw" : undefined;
+    case ":":
+      return parent === "MemberExpression" ? "SliceColon" : undefined;
+    case "ImportStatement":
+      return n.firstChild?.name === "from" ? "FromImport" : undefined;
+    case "MemberExpression":
+      if (!has("[")) return undefined;
+      return has(":") || has(",") ? "Slice" : "Index";
+    case "YieldStatement":
+    case "YieldExpression":
+      return has("from") ? "YieldFrom" : "YieldStatement";
+    case "AssignStatement":
+      if (has("TypeDef"))
+        return has("AssignOp") ? "TypedAssignment" : "Declaration";
+      return n.getChildren("AssignOp").length > 1
+        ? "ChainedAssignment"
+        : undefined;
+    case "FunctionDefinition":
+      return (
+        (has("TypeParamList") ? "Generic" : "") +
+        (has("TypeDef") ? "TypedFunction" : "FunctionDefinition")
+      );
+    case "ClassDefinition":
+    case "TypeDefinition":
+      return has("TypeParamList") ? `Generic${n.name}` : undefined;
+    case "TypeParam":
+      return has("TypeDef") ? undefined : "no row"; // (`T` alone, `*T`: the name is the block)
+    case "ReturnStatement":
+    case "UpdateStatement":
+      return has(",") ? `${n.name}Many` : undefined;
+    case "ForStatement": {
+      const many = n.getChildren("in", null, ",").length > 0;
+      return `ForStatement${many ? "Many" : ""}${has("else") ? "Else" : ""}`;
+    }
+    case "WhileStatement":
+      return has("else") ? "WhileStatementElse" : undefined;
+    case "MatchClause":
+      return has("Guard") ? "GuardedClause" : undefined;
+    case "Decorator":
+      return has("ArgList") ? "DecoratorCall" : undefined;
+    default:
+      return undefined;
+  }
+}
+
 const comprehension = (label: string): BlockRow => ({
   kind: "comprehension",
   label,
+  shows: [":"],
   describe: `${label} with \${parts.length|part|parts}`,
   slots: [
     {
@@ -77,6 +244,7 @@ export const pythonTable: BlockTable = {
     Boolean: { ...leaf("literal", "boolean"), dataType: "boolean" },
     None: { ...leaf("literal", "none"), dataType: "other" },
     ArithOp: leaf("operator", "operator"),
+    BitOp: leaf("operator", "operator"),
     CompareOp: leaf("operator", "operator"),
     UpdateOp: { ...leaf("operator", "operator"), blank: "=" },
     KwOp: leaf("operator", "operator"),
@@ -91,7 +259,7 @@ export const pythonTable: BlockTable = {
       label: "unary operation",
       describe: "${op} ${value}",
       slots: [
-        { ...one("op", ["KwOp", "ArithOp"]), blank: "" },
+        { ...one("op", ["KwOp", "ArithOp", "BitOp"]), blank: "" },
         one("value", ["#1"]),
       ],
     },
@@ -148,16 +316,8 @@ export const pythonTable: BlockTable = {
         { ...list("annotation", ["TypeDef"]), before: ": " },
       ],
     },
-    UpdateStatement: {
-      kind: "assign",
-      label: "update",
-      describe: "${target} ${op} ${value}",
-      slots: [
-        one("target", ["#0"]),
-        one("op", ["UpdateOp"]),
-        one("value", ["#2"]),
-      ],
-    },
+    UpdateStatement: updateRow,
+    UpdateStatementMany: withMany(updateRow, "value"),
     DefaultParam: {
       kind: "assign",
       label: "default parameter",
@@ -168,6 +328,27 @@ export const pythonTable: BlockTable = {
         { ...list("value", ["PairValue"]), before: "=" },
       ],
     },
+    // (the `c=1` of `f(a, c=1)`)
+    KeywordArgument: {
+      kind: "assign",
+      label: "keyword argument",
+      describe: "${name} equals ${value}",
+      slots: [
+        one("name", ["PairName"]),
+        { ...list("value", ["PairValue"]), before: "=" },
+      ],
+    },
+    TypeParam: {
+      kind: "parameter",
+      label: "type parameter",
+      describe: "type parameter ${name}, a ${annotation}",
+      slots: [
+        { name: "name", kind: "one", take: "*" },
+        { ...list("annotation", ["TypeDef"]), before: ": " },
+      ],
+    },
+    TypeDefinition: typeRow(),
+    GenericTypeDefinition: typeRow(true),
     TypedParam: {
       kind: "parameter",
       label: "parameter",
@@ -183,24 +364,19 @@ export const pythonTable: BlockTable = {
     BreakStatement: leaf("statement", "break"),
     ContinueStatement: leaf("statement", "continue"),
     Comment: { ...leaf("comment", "comment"), topLevelOnly: true },
-    ClassDefinition: {
-      kind: "class",
-      label: "class",
-      describe: "class ${name}",
-      keyword: "class",
-      slots: [
-        one("name", ["#0"]),
-        { ...list("bases", ["ArgList"]), first: between("(", ")") },
-        one("body", ["Body"]),
-      ],
-    },
+    ClassDefinition: classRow(),
+    GenericClassDefinition: classRow(true),
     LambdaExpression: {
       kind: "lambda",
       label: "lambda",
       describe:
         "lambda with ${params.length|parameter|parameters}: ${body.describe}",
       keyword: "lambda",
-      slots: [list("params", ["ParamList"]), one("body", "*" as never)],
+      shows: ["/", "*"],
+      slots: [
+        list("params", ["ParamList"]),
+        { ...one("body", "*"), before: ": " },
+      ],
     },
     MemberExpression: {
       kind: "member",
@@ -228,16 +404,13 @@ export const pythonTable: BlockTable = {
       ],
     },
     SliceColon: leaf("operator", "colon"),
-    ReturnStatement: {
-      kind: "return",
-      label: "return",
-      describe: "return ${value}",
-      keyword: "return",
-      slots: [one("value", ["#0"])],
-    },
+    ReturnStatement: returnRow,
+    ReturnStatementMany: withMany(returnRow, "value"),
     // (as with an assignment: a `def` with no return type has no empty place for one in it)
     FunctionDefinition: definition(),
     TypedFunction: definition(true),
+    GenericFunctionDefinition: definition(false, true),
+    GenericTypedFunction: definition(true, true),
     IfStatement: {
       kind: "if",
       label: "if",
@@ -258,25 +431,42 @@ export const pythonTable: BlockTable = {
       describe: "${key} to ${value}",
       slots: [one("key", ["#0"]), { ...one("value", ["#1"]), before: ": " }],
     },
-    WhileStatement: {
-      kind: "while",
-      label: "while",
-      describe: "while ${test}",
-      keyword: "while",
-      slots: [one("test", ["#0"]), one("body", ["Body"])],
-    },
-    ForStatement: {
-      kind: "for",
-      label: "for-in loop",
-      describe: "for each ${var} in ${iterable}: ${body.describe}",
-      keyword: "for",
-      modifiers: ["async"],
+    WhileStatement: whileRow,
+    WhileStatementElse: withElse(whileRow),
+    ForStatement: forRow,
+    ForStatementElse: withElse(forRow),
+    ForStatementMany: withMany(forRow, "iterable"),
+    ForStatementManyElse: withElse(withMany(forRow, "iterable")),
+    MatchStatement: {
+      kind: "match",
+      label: "match",
+      describe: "match ${subject}: ${rest.length|case|cases}",
+      keyword: "match",
       slots: [
-        { ...list("var", ["@before:in"]), required: true },
-        { ...one("iterable", ["@after:in"]), before: " in " },
-        one("body", ["Body"]),
+        one("subject", ["#0"]),
+        {
+          ...list("rest", ["MatchClause"]),
+          required: true,
+          blank: "case ___: ___",
+        },
       ],
     },
+    MatchClause: clause(),
+    GuardedClause: clause(true),
+    ...rows(
+      [
+        "LiteralPattern",
+        "CapturePattern",
+        "OrPattern",
+        "AsPattern",
+        "SequencePattern",
+        "MappingPattern",
+        "ClassPattern",
+        "AttributePattern",
+        "StarPattern",
+      ],
+      pattern
+    ),
     TryStatement: {
       kind: "try",
       label: "try",
@@ -327,7 +517,20 @@ export const pythonTable: BlockTable = {
       label: "decorator",
       describe: "decorator ${value}",
       keyword: "@",
+      shows: ["."],
       slots: [{ ...list("value", "*"), required: true }],
+    },
+    // (`@a.b(1)`: with what it is called with)
+    DecoratorCall: {
+      kind: "decorator",
+      label: "decorator",
+      describe: "decorator ${value} with ${args.length|argument|arguments}",
+      keyword: "@",
+      shows: ["."],
+      slots: [
+        { ...list("value", "*"), required: true },
+        list("args", ["ArgList"]),
+      ],
     },
     Kw: leaf("keyword", "keyword"),
     AssertStatement: {
@@ -487,6 +690,7 @@ export const pythonTable: BlockTable = {
   signs: { "*": "Starred", "**": "DoubleStarred" },
   pairs: {
     ParamList: { op: "AssignOp", row: "DefaultParam", typed: "TypedParam" },
+    ArgList: { op: "AssignOp", row: "KeywordArgument" },
   },
   lineComment: "#",
   lineContinues: true,
@@ -499,33 +703,7 @@ export const pythonTable: BlockTable = {
     params: ", ",
     roots: "\n",
   },
-  kindOf: (n: SyntaxNode) =>
-    /^(and|or|in|is|not)$/.test(n.name) &&
-    /^(Binary|Unary)Expression$/.test(n.parent?.name ?? "")
-      ? "KwOp"
-      : /^(else|elif|except|finally|as)$/.test(n.name) ||
-          (n.name === "if" && n.parent?.name === "ConditionalExpression")
-        ? "Kw"
-        : n.name === "ImportStatement" && n.firstChild?.name === "from"
-          ? "FromImport"
-          : n.name === ":" && n.parent?.name === "MemberExpression"
-            ? "SliceColon"
-            : n.name === "MemberExpression" && n.getChild("[")
-              ? n.getChild(":") || n.getChild(",")
-                ? "Slice"
-                : "Index"
-              : n.name === "YieldStatement" && n.getChild("from")
-                ? "YieldFrom"
-                : n.name === "AssignStatement" && n.getChild("TypeDef")
-                  ? n.getChild("AssignOp")
-                    ? "TypedAssignment"
-                    : "Declaration"
-                  : n.name === "AssignStatement" &&
-                      n.getChildren("AssignOp").length > 1
-                    ? "ChainedAssignment"
-                    : n.name === "FunctionDefinition" && n.getChild("TypeDef")
-                      ? "TypedFunction"
-                      : undefined,
+  kindOf,
   separatorFor: (slot, text) => {
     const line = lineSeparator()(slot, text);
     if (line !== undefined) return line;

@@ -110,6 +110,11 @@
   font-size: 12px;
   letter-spacing: 0.04em;
 }
+/* (`LEFT OUTER JOIN` takes two lines of the tile) */
+.blocks-lang-sql .blocks-join > .blocks-operator {
+  line-height: 1.15;
+  white-space: normal;
+}
 
 /* ---- the other statements: a title row and the rows of their clauses under it ---- */
 .blocks-lang-sql

@@ -50,6 +50,7 @@ function explain(text: string, from: number, to: number): string | undefined {
 
 export const xmlTable: BlockTable = {
   lang: "xml",
+  quiet: true,
   syntax: {
     // (brackets and quotes are plain text between tags: nothing is typed in pairs)
     pairs: { brackets: "", quotes: "" },

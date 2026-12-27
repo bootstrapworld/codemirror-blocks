@@ -1,0 +1,235 @@
+var a = 1, b = 2;
+%%
+let c;
+%%
+const d = 3;
+%%
+using r = open();
+%%
+async function f(a, b = 1, ...rest) { await g(); }
+%%
+function* gen() { yield 1; yield* other(); yield; }
+%%
+async function* ag() { for await (const x of y) { z(x); } }
+%%
+for (let x of xs) f(x);
+%%
+for (var k in o) { g(k); }
+%%
+for (x of xs) { f(x); }
+%%
+for (let i = 0, n = 3; i < n; i++) {}
+%%
+for (;;) { break; }
+%%
+while (a) b();
+%%
+do { a(); } while (b);
+%%
+outer: for (;;) { continue outer; }
+%%
+x: { break x; }
+%%
+if (a) b(); else if (c) d(); else e();
+%%
+switch (a) { case 1: case 2: b(); break; default: c(); }
+%%
+try { a(); } catch { b(); } finally { c(); }
+%%
+try { a(); } catch (e) { b(e); }
+%%
+throw new Error("x");
+%%
+debugger;
+%%
+;
+%%
+a = b ? c : d;
+%%
+a ??= b;
+%%
+a **= 2;
+%%
+a = b ** c;
+%%
+a = b ?? c;
+%%
+a = !b;
+%%
+a = -b + +c - ~d;
+%%
+a++; --b;
+%%
+typeof a; void 0; delete a.b;
+%%
+a instanceof B; "x" in o;
+%%
+a?.b?.[c]?.(d);
+%%
+a.b[c].d(e);
+%%
+new A; new A(1); new a.B(2);
+%%
+new.target;
+%%
+import.meta.url;
+%%
+import("x");
+%%
+import a from "a";
+%%
+import { b as c, default as d } from "a";
+%%
+import * as ns from "a";
+%%
+import "a";
+%%
+import a, { b } from "a";
+%%
+export { a, b as c };
+%%
+export { a } from "b";
+%%
+export * from "b";
+%%
+export * as ns from "b";
+%%
+export default 1;
+%%
+export const z = 1;
+%%
+export async function q() {}
+%%
+class A extends B { #p = 1; static s = 2; x; constructor() { super(); } get g() { return this.#p; } set g(v) {} static m() {} async n() {} *o() {} async *p() {} [q]() {} static { r(); } }
+%%
+let C = class extends D {};
+%%
+let C2 = class E {};
+%%
+class F { static async *g() {} static get h() { return 1; } "quoted"() {} 12() {} }
+%%
+@dec class G { @dec2() m() {} @dec3 x = 1; }
+%%
+let o = { a, b: 1, "c": 2, 3: 4, [d]: 5, e() {}, get f() { return 1; }, set f(v) {}, async g() {}, *h() {}, async *i() {}, ...j };
+%%
+let [p, , q = 1, ...s] = t;
+%%
+let { a1, b1: c1, d1 = 1, e1: f1 = 2, ...g1 } = h1;
+%%
+[a, b] = [b, a];
+%%
+({ a, b } = c);
+%%
+let u = (a, b) => a + b;
+%%
+let v = async a => { await a; };
+%%
+let w = async (a) => a;
+%%
+let w2 = ({ a }, [b]) => a;
+%%
+let g3 = function* () {};
+%%
+let g4 = async function () {};
+%%
+let g5 = function named() {};
+%%
+let e2 = (a, b);
+%%
+`a ${b} c ${d}`;
+%%
+tag`x ${y}`;
+%%
+/ab+c/gi.test(s);
+%%
+1n; 0xff; 1e3; .5; null; undefined; true; this; super.x;
+%%
+#p in o;
+%%
+a = b, c = d;
+%%
+(function () {})();
+%%
+if (a) { } else { }
+%%
+label2: while (1) { if (a) continue label2; }
+%%
+let big = 1_000;
+%%
+[1, , 2, ...x];
+%%
+f(...args, a);
+%%
+x = a | b & c ^ d << 1 >> 2 >>> 3;
+%%
+x = a ?? b || c && d;
+%%
+x ??= 1; x ||= 2; x **= 3; x >>>= 4;
+%%
+({ a, b: c = 1, [k]: v } = o);
+%%
+let { [k]: { z } = 1 } = o;
+%%
+let { a = 1, ...r } = o, [b, [c = 2]] = d;
+%%
+for (x of y) z;
+%%
+for (const { a } of y) z;
+%%
+for (var i = 0, j = 1; i < j; i++, j--) {}
+%%
+for (;;) {}
+%%
+(a, b = 1, { c } = {}, [d] = [], ...e) => a;
+%%
+class A { static async *g() {} @d [q] = 1; get [z]() {} static #r; #m() {} ; }
+%%
+a?.#b;
+%%
+new A;
+%%
+new a.B(1);
+%%
+class A extends f(B) {}
+%%
+export { a as b, c }; export { d as e } from "f";
+%%
+label: for (;;) { break label; continue label; }
+%%
+if (a) b; else if (c) d; else e;
+%%
+do x(); while (y);
+%%
+return_: { }
+%%
+async () => { await a; for await (x of y) z; }
+%%
+x = async function () {}, y = function* () { yield; yield* z; };
+%%
+x = { async a() {}, *b() {}, get c() { return 1; }, set c(v) {}, async *d() {}, "e"() {}, 1: 2 };
+%%
+x = `a`;
+%%
+String.raw`a ${b} c`;
+%%
+throw new Error(`a ${b}`);
+%%
+void 0, typeof a, delete a.b, !a, +a, -a, a++, --a;
+%%
+a = b = c;
+%%
+with (a) b;
+%%
+a.b.c[d](e)(f);
+%%
+let [, a] = b;
+%%
+/a[/]b/g.test(c);
+%%
+@a.b(1) @c class D {}
+%%
+export default function () {}
+%%
+export default 1 + 2;
+%%
+import a, { b as c, default as d } from "e";

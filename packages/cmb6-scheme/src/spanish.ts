@@ -63,6 +63,39 @@ export const schemeEs: Locale = {
       describe: "cond con ${clauses.length|cláusula|cláusulas}",
     },
     ClauseForm: { label: "cláusula", describe: "cláusula cuando ${test}" },
+    BarSymbol: { label: "símbolo" },
+    Keyword: { label: "palabra clave" },
+    LangLine: { label: "lenguaje" },
+    UnquoteSplicingForm: {
+      label: "descita con empalme",
+      describe: "descita con empalme de ${datum}",
+    },
+    SyntaxQuoteForm: {
+      label: "cita de sintaxis",
+      describe: "cita de sintaxis de ${datum}",
+    },
+    QuasiSyntaxForm: {
+      label: "cuasicita de sintaxis",
+      describe: "cuasicita de sintaxis de ${datum}",
+    },
+    UnsyntaxForm: {
+      label: "descita de sintaxis",
+      describe: "descita de sintaxis de ${datum}",
+    },
+    UnsyntaxSplicingForm: {
+      label: "descita de sintaxis con empalme",
+      describe: "descita de sintaxis con empalme de ${datum}",
+    },
+    Dotted: { label: "resto", describe: "resto ${datum}" },
+    ByteVector: {
+      label: "vector de bytes",
+      describe: "vector de bytes con ${elements.length|elemento|elementos}",
+    },
+    CommentedDatum: { label: "comentario" },
+    BraceList: {
+      label: "llamada",
+      describe: "una expresión ${func} con ${args.length|entrada|entradas}",
+    },
   },
   words: {
     and: " y ",

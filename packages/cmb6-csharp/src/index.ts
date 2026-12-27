@@ -223,7 +223,6 @@ export const csharpTable: BlockTable = {
       kind: "import",
       label: "using",
       keyword: "using",
-      modifiers: ["static"],
       describe: "using [?alias:${alias} as ]${name}",
       slots: [
         { ...list("alias", ["Definition"]), after: "=" },
@@ -368,20 +367,26 @@ export const csharpTable: BlockTable = {
         one("body", ["Block", "ArrowBody"]),
       ],
     },
-    BaseInitializer: worded(
-      "call",
-      "base constructor call",
-      "base",
-      "call to the base constructor with ${args.length|argument|arguments}",
-      [list("args", ["ArgumentList"])]
-    ),
-    ThisInitializer: worded(
-      "call",
-      "constructor call",
-      "this",
-      "call to this constructor with ${args.length|argument|arguments}",
-      [list("args", ["ArgumentList"])]
-    ),
+    BaseInitializer: {
+      ...worded(
+        "call",
+        "base constructor call",
+        "base",
+        "call to the base constructor with ${args.length|argument|arguments}",
+        [list("args", ["ArgumentList"])]
+      ),
+      shows: [":"],
+    },
+    ThisInitializer: {
+      ...worded(
+        "call",
+        "constructor call",
+        "this",
+        "call to this constructor with ${args.length|argument|arguments}",
+        [list("args", ["ArgumentList"])]
+      ),
+      shows: [":"],
+    },
     FormalParameter: {
       kind: "parameter",
       label: "parameter",
@@ -500,7 +505,7 @@ export const csharpTable: BlockTable = {
       describe: "label ${label}: ${body.describe}",
       slots: [
         one("label", ["Label"]),
-        { ...one("body", []), take: "*", blank: "{ }" },
+        { ...one("body", []), take: "*", before: ": ", blank: "{ }" },
       ],
     },
     SwitchStatement: worded(
@@ -691,6 +696,7 @@ export const csharpTable: BlockTable = {
       label: "method call",
       describe:
         "call to ${method}[?object: on ${object}] with ${args.length|argument|arguments}",
+      shows: [".", "?."],
       slots: [
         { ...list("object", ["@before:MethodName"]), after: [".", "?."] },
         one("method", ["MethodName"]),

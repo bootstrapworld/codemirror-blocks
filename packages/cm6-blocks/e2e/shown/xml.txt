@@ -1,0 +1,27 @@
+<a/>
+%%
+<a></a>
+%%
+<a b="c" d='e'/>
+%%
+<a>x &amp; y &#38; z</a>
+%%
+<?xml version="1.0" encoding="UTF-8"?><a/>
+%%
+<!DOCTYPE a><a/>
+%%
+<!DOCTYPE a [<!ELEMENT a (b)>]><a/>
+%%
+<a><![CDATA[x < y]]></a>
+%%
+<a><?pi x?></a>
+%%
+<a:b xmlns:a="c" a:d="e"><a:f/></a:b>
+%%
+<a>x<b>y</b>z</a>
+%%
+<?xml version="1.0"?><a xmlns:b="c"><b:d e="f">g &lt; h</b:d></a>
+%%
+<a><![CDATA[ b ]]></a>
+%%
+<a b="c"><!-- d --><e/>f</a>

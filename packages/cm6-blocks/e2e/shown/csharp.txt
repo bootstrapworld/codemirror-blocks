@@ -1,0 +1,233 @@
+using System;
+%%
+using static System.Math;
+%%
+using A = B.C;
+%%
+extern alias X;
+%%
+namespace A.B { }
+%%
+namespace A.B;
+%%
+public abstract partial class A<T, U> : B<T>, C where T : class, new() where U : struct { }
+%%
+internal sealed class A { }
+%%
+public static class A { }
+%%
+class A { private readonly int x = 1, y; public const int Z = 2; protected internal static volatile int w; }
+%%
+class A { public int X { get; set; } public int Y { get; private set; } = 1; public int Z => 1; int W { get { return w; } set { w = value; } } }
+%%
+class A { public event EventHandler E; event F G { add { } remove { } } }
+%%
+class A { public delegate int D(int x); }
+%%
+class A { void F(ref int a, out int b, in int c, params int[] d) { } void G(int x = 1, string y = "a") { } static void H(this A a) { } }
+%%
+class A { T F<T>(T x) where T : B { return x; } }
+%%
+struct S { public int x; }
+%%
+readonly struct S { }
+%%
+enum E : byte { A = 1, B, [X] C = A | B }
+%%
+[Flags] enum E { A }
+%%
+delegate T F<T>(T x);
+%%
+class A { void F() { int x; int y = 1, z; var w = 2; const int V = 3; } }
+%%
+class A { void F() { if (a) b(); else if (c) d(); else { e(); } } }
+%%
+class A { void F() { while (a) b(); do { c(); } while (d); } }
+%%
+class A { void F() { try { a(); } catch (E e) when (e.x) { b(); } catch (E) { } catch { throw; } finally { c(); } } }
+%%
+class A { void F() { goto end; end: a(); } }
+%%
+class A { IEnumerable<int> F() { yield return 1; yield break; } }
+%%
+class A { void F() { x = a ? b : c; x += 1; x ??= y; x = a ?? b; x = !a && b || c; x = ~a ^ b & c | d; x = a >> 1; } }
+%%
+class A { void F() { G(ref a, out b, out var c, in d, e: 1); G<int>(1); a.b(); a?.b(); } }
+%%
+class A { void F() { int L(int x) { return x; } static int M() => 1; } }
+%%
+class A { void F() { throw new E("x"); x = a ?? throw new E(); return; } }
+%%
+class A { void F() { ; { a(); } } }
+%%
+int x = 1; Console.WriteLine(x);
+%%
+#region A
+class B { }
+#endregion
+%%
+#if DEBUG
+class B { }
+#endif
+%%
+class A { public A() : base(1) { } }
+%%
+class A { public A(int x) : this() { } }
+%%
+class A { static A() { } }
+%%
+class A { public int X { get; init; } }
+%%
+class A { int V { get => v; set => v = value; } }
+%%
+class A { public virtual void F() { } }
+%%
+class A { public override int G() => 1; }
+%%
+class A { abstract void H(); }
+%%
+class A { async Task I() { await J(); } }
+%%
+class A { extern static void K(); }
+%%
+class A { unsafe void M() { } }
+%%
+class A { [Obsolete("x", true)] [A, B] void F() { } }
+%%
+class A { void F() { for (int i = 0, j = 1; i < 2; i++, j--) { } } }
+%%
+class A { void F() { for (;;) break; } }
+%%
+class A { void F() { foreach (var x in xs) { } } }
+%%
+class A { void F() { foreach (int y in ys) z(); } }
+%%
+class A { void F() { using (var x = y) { } } }
+%%
+class A { void F() { lock (a) { } } }
+%%
+class A { void F() { x++; } }
+%%
+class A { void F() { --y; } }
+%%
+class A { void F() { x = -y + +z; } }
+%%
+class A { void F() { x = (int)y; } }
+%%
+class A { void F() { x = y as A; } }
+%%
+class A { void F() { x = y is A; } }
+%%
+class A { void F() { x = y is A b; } }
+%%
+class A { void F() { x = y is not null; } }
+%%
+class A { void F() { x = new A(); } }
+%%
+class A { void F() { x = new A { X = 1 }; } }
+%%
+class A { void F() { x = new(); } }
+%%
+class A { void F() { x = new[] { 1, 2 }; } }
+%%
+class A { void F() { x = new int[3]; } }
+%%
+class A { void F() { x = new int[,] { { 1 } }; } }
+%%
+class A { void F() { x = new List<int> { 1, 2 }; } }
+%%
+class A { void F() { x = () => 1; } }
+%%
+class A { void F() { x = a => a; } }
+%%
+class A { void F() { x = (a, b) => { return a; }; } }
+%%
+class A { void F() { x = async () => await b; } }
+%%
+class A { void F() { x = (int a) => a; } }
+%%
+class A { void F() { x = a.b.c; } }
+%%
+class A { void F() { x = a?.b; } }
+%%
+class A { void F() { x = a[1, 2]; } }
+%%
+class A { void F() { x = this.a; } }
+%%
+class A { void F() { x = base.b; } }
+%%
+class A { void F() { x = $"a {b} c {d:F2} {e,5}"; } }
+%%
+class A { void F() { x = @"a\b"; } }
+%%
+class A { void F() { x = $@"a{b}"; } }
+%%
+class A { void F() { x = 'c'; } }
+%%
+class A { void F() { x = 1.5f; } }
+%%
+class A { void F() { x = 1m; } }
+%%
+class A { void F() { x = null; } }
+%%
+class A { void F() { x = true; } }
+%%
+class A { void F() { x = 0xFF; } }
+%%
+class A { void F() { x = typeof(int); } }
+%%
+class A { void F() { x = nameof(a.b); } }
+%%
+class A { void F() { x = default(int); } }
+%%
+class A { void F() { x = default; } }
+%%
+class A { void F() { x = checked(a + b); } }
+%%
+class A { int? x; }
+%%
+class A { int[] y; }
+%%
+class A { int[,] z; }
+%%
+class A { int[][] w; }
+%%
+class A { Dictionary<string, List<int>> v; }
+%%
+class A { A.B<int>.C u; }
+%%
+class A { dynamic d; }
+%%
+class A { object o; }
+%%
+class A { void F() { a?.b(); a?.b?.c(); a.b.c().d(e)[1].f(); } }
+%%
+class A { event B C; const int D = 1; public required string E { get; init; } = ""; int F => 1; }
+%%
+class A { void F(params int[] a) { int x = a switch { 1 => 2, > 3 => 4, _ => 3 }; } }
+%%
+class A { void F() { int? x = null; a ??= b; a = b ?? c; a = b?.c; a = $"x{y}"; a = @"z"; } }
+%%
+class A { void F() { a = b | c & d ^ ~e << 1 >> 2; a <<= 1; a |= 2; a &= 3; a ^= 4; a %= 5; } }
+%%
+class A { void F() { for (;;) { if (a) break; else continue; } while (a) ; do { } while (b); } }
+%%
+class A { void F(ref int a, out int b, in int c, int d = 1) { G(ref a, out b, out int e, d: 1); } }
+%%
+class A { void F() { try { } catch (E e) when (a) { } catch { throw; } finally { } } }
+%%
+class A { void F() { using (var a = b()) { } lock (a) { } foreach (int x in y) { } } }
+%%
+class A<T, U> : B<T>, C where T : D, new() where U : class { U F<V>(V v) where V : struct => default; }
+%%
+namespace A.B { using C; using D = E.F; using static G.H; interface I { int J { get; } void K(); } struct L { } enum M { } }
+%%
+class A { async Task F() { await G(); x => 1; async (a, b) => { }; (int a) => a; () => 2; } }
+%%
+class A { void F() { if (a is B b && c is not null) { } var x = a as B; x = (B)a; x = typeof(B); x = default(B); } }
+%%
+class A { void F() { int[] a = new int[3], b = { 1, 2 }; var c = new[] { 1 }; var d = new int[2, 3]; d[0, 1] = 2; new B(1) { C = 2 }; new() ; } }
+%%
+[A(1)] public class B { [C] private readonly int d; [E] void F() { } }
+%%
+class A { void F() { switch (a) { case 1: case 2 when b: break; case B c: return; default: throw new D(); } } }

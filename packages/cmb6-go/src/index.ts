@@ -297,6 +297,8 @@ export const goTable: BlockTable = {
     TypeSpec: {
       kind: "type-definition",
       label: "type",
+      // (`type ( A = B )`: an alias)
+      shows: ["="],
       describe: "type ${name}: ${type.describe}",
       slots: [one("name", ["DefName"]), typeParameters, one("type", "*")],
     },
@@ -332,6 +334,7 @@ export const goTable: BlockTable = {
       kind: "field",
       label: "embedded pointer",
       describe: "embedded pointer to ${type}[?tag:, tagged ${tag}]",
+      shows: ["*"],
       slots: [list("tag", ["String"]), one("type", "*")],
     },
     InterfaceType: {
@@ -522,7 +525,10 @@ export const goTable: BlockTable = {
       describe: "${object} at ${index}",
       slots: [one("object", ["#0"]), { ...list("index", "*"), required: true }],
     },
-    SliceExpr: sliceRow([], "all of ${object}, as a slice"),
+    SliceExpr: {
+      ...sliceRow([], "all of ${object}, as a slice"),
+      shows: ["[", ":", "]"],
+    },
     SliceFrom: sliceRow(["low"], "slice of ${object} from ${low}"),
     SliceTo: sliceRow(["high"], "slice of ${object} up to ${high}"),
     SliceBoth: sliceRow(
@@ -537,6 +543,7 @@ export const goTable: BlockTable = {
       kind: "cast",
       label: "type assertion",
       describe: "${value} asserted to be ${type}",
+      shows: ["."],
       slots: [one("value", ["#0"]), one("type", "*")],
     },
     Conversion: {
@@ -556,6 +563,7 @@ export const goTable: BlockTable = {
       label: "call, spreading the last argument",
       describe:
         "call to ${func} with ${args.length|argument|arguments}, the last spread",
+      shows: ["..."],
       slots: [one("func", ["#0"]), { ...list("args", "*"), after: "..." }],
     },
     ParameterizedExpr: {
@@ -609,7 +617,8 @@ export const goTable: BlockTable = {
       describe: "${targets} in range of ${value}",
       slots: [
         list("targets", ["@before:range"]),
-        { ...one("value", "*"), before: " = range " },
+        // (`for range xs`: with no names there is no sign)
+        { ...one("value", "*"), before: " = range ", or: ["= range", "range"] },
       ],
     },
     SwitchStatement: {
@@ -630,6 +639,7 @@ export const goTable: BlockTable = {
       keyword: "switch",
       describe:
         "switch on the type of ${value}[?name:, as ${name}]: ${body.describe}",
+      shows: [":=", ".", "(", ")"],
       slots: [
         { ...list("init", ["@before:;"]), after: ";" },
         { ...list("name", ["DefName"]), after: ":=" },
@@ -672,6 +682,7 @@ export const goTable: BlockTable = {
       kind: "labeled",
       label: "labeled statement",
       describe: "label ${label}[?statement:, ${statement.describe}]",
+      shows: [":"],
       slots: [
         { ...list("label", ["LabelName#0"]), after: ":" },
         list("statement", "*"),

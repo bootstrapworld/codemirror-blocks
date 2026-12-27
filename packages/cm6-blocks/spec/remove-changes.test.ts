@@ -698,7 +698,7 @@ describe("a list that is emptied leaves a program that parses", () => {
     ["javascript", "f(x => 1);", "params", "f(() => 1);"],
     ["javascript", "function f(a = 1, b) {}", "params", "function f() {}"],
     ["javascript", "let [a = 1, b] = c;", "items", "let [] = c;"],
-    ["javascript", "let {a = 1} = c;", "value#2", "let {a = ___} = c;"],
+    ["javascript", "let {a = 1} = c;", "default", "let {a} = c;"],
     ["javascript", "let {a: b} = c;", "value#2", "let {a} = c;"],
     ["lua", "t = {1; 2, 3}", "fields", "t = {}"],
     ["python", "def f():\n    return 1\n", "body#2", "def f():\n    ___\n"],

@@ -170,7 +170,8 @@ table (`BlockTable` in `src/language/lezer.ts`, with every field documented):
   spoken `label`, its `slots` (the children, picked by type name or position, as
   a single `one` or a `list`), its `keyword`, whether it is a `leaf`, and how a
   screen reader says it (`describe`). A Lezer type that is not in the table is
-  looked through; punctuation is dropped.
+  looked through. A word of the node's own text that no slot takes is drawn where it
+  stands, unless it is in `quiet`; a sign is drawn only where the row `shows` it.
 - `templates`: blocks that can be written without having been parsed, as source
   text with `${name}` holes: they fill the toolbar and the "insert" keys.
 - `lineComment`, `blank`, `statementSlots` and `statementSuffix`, `opaque` (types

@@ -33,9 +33,9 @@ function hashString(str: string, seed = 0): number {
 export function contentHash(node: BNode, version: unknown): number {
   const hit = cache.get(node);
   if (hit && hit.version === version) return hit.hash;
-  let s = `${node.kind}\u0001${node.keyword ?? ""}\u0001${node.brackets ?? ""}\u0001${node.modifier ?? ""}\u0001${node.dataType ?? ""}\u0001${node.value ?? ""}`;
+  let s = `${node.kind}\u0001${node.keyword ?? ""}\u0001${node.brackets ?? ""}\u0001${node.modifier ?? ""}\u0001${node.tail ?? ""}\u0001${node.dataType ?? ""}\u0001${node.value ?? ""}`;
   for (const slot of node.slots) {
-    s += `\u0002${slot.name}\u0003${slot.kind}\u0003${slot.glue ?? ""}\u0003${slot.nodes.length}`;
+    s += `\u0002${slot.name}\u0003${slot.kind}\u0003${slot.glue ?? ""}\u0003${slot.words ?? ""}\u0003${slot.among?.join("\u0005") ?? ""}\u0003${slot.nodes.length}`;
     for (const c of slot.nodes) s += `\u0004${contentHash(c, version)}`;
   }
   const hash = hashString(s);

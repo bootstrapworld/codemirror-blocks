@@ -1,0 +1,160 @@
+package a.b.c;
+%%
+import a.b.C;
+%%
+import static a.b.C.d;
+%%
+import a.b.*;
+%%
+import static a.b.C.*;
+%%
+module m { requires a.b; exports c; }
+%%
+public final class A<T extends B & C, U> extends D<T> implements E, F { }
+%%
+abstract class A { abstract void f(); protected transient volatile int x; static final int Y = 1; }
+%%
+class A { int a, b = 2, c[]; int[] d = {1, 2}; }
+%%
+class A { A() { this(1); } A(int x) { super(x); } }
+%%
+class A { static { f(); } { g(); } }
+%%
+class A { <T> T f(T x) throws E, F { return x; } }
+%%
+class A { synchronized native void f(); strictfp void g() {} }
+%%
+class A { void f(final int x, String... xs) {} }
+%%
+class A { int f()[] { return null; } }
+%%
+class A { @Override @Deprecated(since = "1") public String toString() { return ""; } }
+%%
+@Target({A.B, C.D}) @interface M { int value() default 1; String[] names(); }
+%%
+interface I extends J, K { int X = 1; void f(); default void g() {} static void h() {} private void i() {} }
+%%
+sealed interface S permits A, B {}
+%%
+non-sealed class N extends S {}
+%%
+enum E implements I { A(1), B { void f() {} }, C; int x; E(int x) {} E() {} }
+%%
+record P(int x, int y) implements I { P { f(); } static int z; }
+%%
+class A { class B {} static class C {} interface D {} enum E { F } }
+%%
+class A { void f() { int x; int y = 1, z; final var w = 2; } }
+%%
+class A { void f() { if (a) b(); else if (c) d(); else { e(); } } }
+%%
+class A { void f() { for (int i = 0, j = 1; i < 2; i++, j--) {} for (;;) {} for (final String s : ss) {} } }
+%%
+class A { void f() { while (a) b(); do { c(); } while (d); } }
+%%
+class A { void f() { outer: while (a) { break outer; } for (;;) { continue; } } }
+%%
+class A { void f() { switch (x) { case 1: case 2: a(); break; default: b(); } } }
+%%
+class A { void f() { try { a(); } catch (B | C e) { b(); } finally { c(); } } }
+%%
+class A { void f() { try (R r = new R(); var s = t) { a(); } } }
+%%
+class A { void f() { synchronized (this) { a(); } } }
+%%
+class A { void f() { throw new E("x"); } }
+%%
+class A { void f() { assert a; assert b : "c"; ; } }
+%%
+class A { void f() { return; } }
+%%
+class A { void f() { x = a ? b : c; x += 1; x >>>= 2; x = a >>> 2; x = !a && b || c; x = ~a ^ b & c | d; } }
+%%
+class A { void f() { x++; --y; x = -y + +z; } }
+%%
+class A { void f() { x = (int) y; x = (List<String>) z; } }
+%%
+class A { void f() { x = a instanceof B; y = a instanceof B b; y = a instanceof final B b; } }
+%%
+class A { void f() { x = new int[3][4]; y = new int[] {1, 2}; z = new int[2][]; } }
+%%
+class A { void f() { x = new B<>(1) { void g() {} }; y = a.new C(); z = new D(); } }
+%%
+class A { void f() { Runnable r = () -> {}; F g = x -> x + 1; F h = (x, y) -> { return x; }; F i = (int x, final int y) -> x; } }
+%%
+class A { void f() { x = String::valueOf; y = A::new; z = this::f; w = super::g; v = int[]::new; } }
+%%
+class A { void f() { x = a.b.c; y = a[1][2]; z = this.a; w = super.b; A.this.f(); A.super.g(); } }
+%%
+class A { void f() { a.<String>g(1); this.<T>h(); super.f(); } }
+%%
+class A { Map<String, ? extends List<? super T>> m; List<?> n; @A int o; }
+%%
+class A { void f() { class L {} L l = new L(); } }
+%%
+class A { void f() { x = """
+  hi
+  """; } }
+%%
+class A { void f(A this) {} }
+%%
+class A { void f() { int[] a[] = null; a.b().c().d; } }
+%%
+class A { void f() { x = ((a)); } }
+%%
+class A { void f() { y = int[].class; } }
+%%
+class A { void f() { z = 'c'; } }
+%%
+class A { void f() { w = 1L; } }
+%%
+class A { void f() { v = 0x1F; } }
+%%
+class A { void f() { u = 1.5f; } }
+%%
+class A { void f() { t = null; } }
+%%
+class A { void f() { s = true; } }
+%%
+final class A<T extends B> extends C implements D, E permits F {}
+%%
+class A { void f() { outer: while (a) { break outer; } b: for (;;) continue b; } }
+%%
+record P(int x, int y) { }
+%%
+class A { void f() { if (a instanceof B b) c(); else if (d) e(); else { } var x = (B) a; int[] y = new int[]{1}, z[] = new int[2][]; } }
+%%
+class A { void f() { synchronized (a) { } assert a : "b"; try (var r = g(); var q = h()) { } catch (E | F e) { } finally { } } }
+%%
+class A { void f() { for (int i : y) ; do { } while (a); throw e; } }
+%%
+class A { void f() { for (int i = 0, j = 1; i < j; i++, j--) { } for (;;) { } } }
+%%
+@A(b = 1) @C public class D { @E int x; }
+%%
+class A { static { } { } A() throws E { this(1); } abstract int f(); native void g() throws E, F; int x[] = {1}; }
+%%
+enum E { A(1) { void f() {} }, B; int x; }
+%%
+@interface I { int x() default 1; }
+%%
+class A { int f() { return a ? b : c; } <T> T g(List<? extends T> a, int... b) { return a.<T>h(); } }
+%%
+class A { void f() { g(x -> 1, (a, b) -> { }, () -> 2, (int a) -> a); } }
+%%
+class A { void f() { a = b >>> 2 & c | d ^ ~e; a >>>= 1; a <<= 2; a >>= 3; a &= b; a |= c; a ^= d; a %= 3; } }
+%%
+class A { void f() { a = !b && c || d; a = -b * +c / d % e; a = b == c != d; ++a; a--; } }
+%%
+class A { void f() { a.b.c(1).d[2].e(); new A().f(); new a.B<C>(1) { int x; }; this.x = super.y; } }
+%%
+interface I<T> extends J, K<T> { int X = 1; int f(); default void g() { } static void h() { } }
+%%
+class A { private static final long x = 1L, y; volatile transient int z; }
+%%
+class A { void f() { Object o = String[].class; int.class.g(); char c = 'a'; String s = """
+  a"""; } }
+%%
+class A { void f() { switch (x) { case 1 -> a(); case 2, 3 -> { } default -> b(); } } }
+%%
+class A { void f() { return; } int g() { yield; } }

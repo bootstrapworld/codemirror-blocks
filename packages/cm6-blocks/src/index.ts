@@ -84,7 +84,7 @@ const HAS_CLOSURE =
 const SNAP_PLACES: Record<string, string> = {
   stack: `:where(.cm-line, .blocks-drag-preview, .blocks-args[data-slot="body"], .blocks-decorated > .blocks-slot[data-slot="definition"], .blocks-decorated > .blocks-args[data-slot="decorators"], ${HAS_CLOSURE} > .blocks-args[data-slot="args"])`,
   box: `:where(.blocks-args[data-slot="body"], .blocks-args[data-slot="decorators"], .blocks-decorated > .blocks-slot[data-slot="definition"], ${HAS_CLOSURE} > .blocks-args[data-slot="args"])`,
-  c: `:where(.blocks-if, .blocks-for, .blocks-while, .blocks-with, .blocks-try, .blocks-do, .blocks-repeat, .blocks-function, .blocks-class, .blocks-closure, ${HAS_CLOSURE})`,
+  c: `:where(.blocks-if, .blocks-for, .blocks-while, .blocks-with, .blocks-try, .blocks-match, .blocks-do, .blocks-repeat, .blocks-function, .blocks-class, .blocks-closure, ${HAS_CLOSURE})`,
   hat: `:where(.blocks-function, .blocks-class, .blocks-closure, ${HAS_CLOSURE})`,
   band: `:where(.blocks-branch, .blocks-elseif, .blocks-args[data-slot="else"] > .blocks-block)`,
   body: `:where(.blocks-slot[data-slot="body"], .blocks-slot[data-slot="then"], .blocks-args[data-slot="body"], .blocks-args[data-slot="rest"], .blocks-args[data-slot="elifs"], .blocks-args[data-slot="else"], .blocks-args[data-slot="args"])`,

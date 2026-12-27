@@ -74,6 +74,14 @@
 .blocks-lang-go .blocks-index > [data-slot="max"]::before {
   content: ":";
 }
+.blocks-lang-go
+  .blocks-index
+  > :is([data-slot="high"], [data-slot="max"]):last-child::after {
+  content: "]";
+}
+.blocks-lang-go .blocks-index > [data-slot="low"]:last-child::after {
+  content: ": ]";
+}
 /* ---- Go: nodes with typed pins ----
    A function, a method or a type is a node: a coloured header bar (`func name`, `type Name`), a body in the middle, a hairline card around them.
    Parameters and fields are PINS: a dot coloured by the family of the type, then `name : type`. The receiver is a pin along the top of the node, the
@@ -1067,4 +1075,11 @@
   content: "→";
   color: var(--go-error);
   margin: 0 2px 0 6px;
+}
+/* the parentheses of `x.(int)` and of `[]byte(x)` */
+.blocks-lang-go .blocks-cast > [data-slot]:last-child::before {
+  content: "(";
+}
+.blocks-lang-go .blocks-cast > [data-slot]:last-child::after {
+  content: ")";
 }

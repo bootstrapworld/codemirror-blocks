@@ -1,0 +1,101 @@
+a { color: red; }
+%%
+a, b > c, d + e, f ~ g, h i { }
+%%
+.a.b#c { }
+%%
+* { }
+%%
+a[href], a[href="x"], a[href^="x"], a[href$=x i] { }
+%%
+a:hover, a::before, a:not(.b), a:nth-child(2n + 1), a:is(b, c) { }
+%%
+a { color: red !important; }
+%%
+a { margin: 1px 2px 3em 4%; }
+%%
+a { font: bold 12px/1.5 Arial, sans-serif; }
+%%
+a { width: calc(100% - 10px); }
+%%
+a { background: url(x.png) no-repeat, url("y.png"); }
+%%
+a { --x: 1px; color: var(--x, red); }
+%%
+a { color: #fff; color: rgb(1, 2, 3); color: rgb(1 2 3 / 50%); }
+%%
+a { transform: translate(1px, 2px) rotate(45deg); }
+%%
+a { b { } & c { } &:hover { } .d & { } > e { } }
+%%
+a { color: red }
+%%
+@import "x.css";
+%%
+@import url("x.css") screen;
+%%
+@import "x.css" layer(a) supports(display: grid);
+%%
+@charset "utf-8";
+%%
+@namespace svg url(http://x);
+%%
+@media screen { a { } }
+%%
+@media screen and (min-width: 100px), not print { a { } }
+%%
+@media only screen and (max-width: 100px) and (orientation: landscape) { a { } }
+%%
+@media (100px <= width <= 200px) { a { } }
+%%
+@supports (display: grid) and (not (display: inline-grid)) { a { } }
+%%
+@supports not (a: b) { a { } }
+%%
+@keyframes x { from { a: b; } 50% { a: c; } to { a: d; } }
+%%
+@page :first { margin: 1in; }
+%%
+@layer a, b;
+%%
+@layer a { b { } }
+%%
+@container x (min-width: 100px) { a { } }
+%%
+@property --x { syntax: "<color>"; inherits: false; }
+%%
+@scope (.a) to (.b) { c { } }
+%%
+a { content: "x"; content: "\201C"; }
+%%
+a { grid-template: "a b" 1fr / auto; }
+%%
+a { width: -1px; width: +2px; width: .5em; }
+%%
+a { color: RED; unicode-range: U+0025-00FF; }
+%%
+a { margin: 0 auto !important; }
+%%
+svg|a { }
+%%
+:root { }
+%%
+@media print { }
+%%
+@media not all and (color) { a { } }
+%%
+@import "x.css" screen and (color), print;
+%%
+a { margin: -1px auto; animation: x 1s ease-in 0.5s infinite alternate both, y 2s; }
+%%
+a { background: linear-gradient(to right, rgba(0, 0, 0, 0.5) 10%, #fff 90%), url(a.png) center / cover; }
+%%
+@font-face { font-family: "A"; src: url("a.woff2") format("woff2"), local("B"); }
+%%
+a { width: min(10px, 5% + 2em); height: calc((1px + 2px) * 3); filter: drop-shadow(0 0 2px red) blur(1px); }
+%%
+a > b + c ~ d, a::after { content: attr(data-x) " - " counter(y); }
+%%
+@media (min-width: 1px) { a { color: red; } @media print { b { } } }
+%%
+li:nth-child(odd):not(:first-child) > a[target="_blank"]:focus-visible { outline: 2px solid; }

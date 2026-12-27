@@ -1,0 +1,88 @@
+(define x 1)
+%%
+(define (f x . rest) x)
+%%
+(lambda (x) x)
+%%
+(let ((x 1)) x)
+%%
+(let loop ((i 0)) (loop i))
+%%
+(cond ((a) b) (else c))
+%%
+(cond (a => b))
+%%
+(if a b c)
+%%
+'(a . b)
+%%
+`(a ,b ,@c)
+%%
+#(1 2)
+%%
+#u8(1 2)
+%%
+#t
+%%
+#\a
+%%
+#\space
+%%
+"s"
+%%
+1/2
+%%
+#xff
+%%
+#;(x) y
+%%
+[a b]
+%%
+{a b}
+%%
+(quote a)
+%%
+|a b|
+%%
+#'a
+%%
+#`(a #,b #,@c)
+%%
+#:key
+%%
+#&a
+%%
+#<<x
+%%
+#hash((a . b))
+%%
+(a . b)
+%%
+(lambda (x . r) x)
+%%
+(lambda args x)
+%%
+(f #:key 1 |a b| {c d} #t #\a [e f])
+%%
+(a . (b . c))
+%%
+(define (f . rest) rest)
+%%
+#hash((a . 1))
+%%
+#lang racket
+(f)
+%%
+(f #;(x) y)
+%%
+(let ([a 1] [b 2]) (+ a b))
+%%
+(let loop ([i 0]) (if (= i 9) i (loop (+ i 1))))
+%%
+(define-struct p (x y))
+%%
+(case x [(1 2) 'a] [else "b"])
+%%
+(f #'(a b) #u8(1) #(1 2) ,x)
+%%
+`(1 ,@(map f xs) . ,y)

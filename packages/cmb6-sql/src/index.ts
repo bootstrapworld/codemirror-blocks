@@ -84,6 +84,8 @@ const parts = (kind: string, label: string): BlockRow => ({
 
 export const sqlTable: BlockTable = {
   lang: "sql",
+  // (the stylesheet draws it at the end of a `CASE`)
+  quiet: ["END"],
   syntax: {
     pairs: { quotes: "'\"" },
     blockComment: ["/*", "*/"],
@@ -142,8 +144,11 @@ export const sqlTable: BlockTable = {
     JoinClause: join("JOIN"),
     InnerJoin: join("INNER JOIN"),
     LeftJoin: join("LEFT JOIN"),
+    LeftOuterJoin: join("LEFT OUTER JOIN"),
     RightJoin: join("RIGHT JOIN"),
+    RightOuterJoin: join("RIGHT OUTER JOIN"),
     FullJoin: join("FULL JOIN"),
+    FullOuterJoin: join("FULL OUTER JOIN"),
     CrossJoin: join("CROSS JOIN"),
     WhereClause: condition("WHERE", "where clause"),
     HavingClause: condition("HAVING", "having clause"),
@@ -169,7 +174,11 @@ export const sqlTable: BlockTable = {
       kind: "alias",
       label: "alias",
       describe: "${expr.describe} as ${name}",
-      slots: [one("expr", ["#0"]), { ...one("name", ["#1"]), before: " AS " }],
+      slots: [
+        one("expr", ["#0"]),
+        // (`price p`: the word may be left out)
+        { ...one("name", ["#1"]), before: " AS ", or: ["AS"] },
+      ],
     },
 
     InsertStatement: {
@@ -372,8 +381,9 @@ export const sqlTable: BlockTable = {
   // (each kind of join is a row of its own, so that it is drawn and read as what it is)
   kindOf: (n: SyntaxNode) => {
     if (n.name !== "JoinClause") return undefined;
-    const type = n.getChild("JoinType")?.firstChild?.name;
-    return type ? `${type}Join` : undefined;
+    const type = n.getChild("JoinType");
+    const outer = type?.getChild("Outer") ? "Outer" : "";
+    return type ? `${type.firstChild!.name}${outer}Join` : undefined;
   },
   separators: {
     columns: ", ",

@@ -31,6 +31,7 @@ const FIELDS = [
   "value",
   "dataType",
   "modifier",
+  "tail",
   "keyword",
   "keywordTo",
   "brackets",

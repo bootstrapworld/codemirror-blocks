@@ -896,11 +896,6 @@ export function removeChanges(
     ...[...slots].flatMap((slot) => {
       const row = rowOf(slot, table);
       if (row?.places) return removeFromPlaces(slot, listed, text, row.places);
-      const ns = slot.nodes;
-      const all = row?.whole && ns.every((n) => listed.has(n));
-      const inner =
-        all && betweenBrackets(text, ns[0].from, ns[ns.length - 1].to);
-      if (inner) return [{ ...inner, insert: "" }];
       const runs = runsOf(slot, listed, text, table);
       const changes = [
         ...runs.flatMap((run) => removeRun(run, text, table)),

@@ -148,6 +148,7 @@ export const rustEs: Locale = {
     ),
     ArrayRepeat: L("arreglo repetido", "arreglo de ${value}, ${count} veces"),
     RangeExpression: L("rango", "rango ${parts.spaced}"),
+    InclusiveRange: L("rango inclusivo", "rango inclusivo ${parts.spaced}"),
     CallExpression: L(
       "llamada",
       "llamada a ${func} con ${args.length|argumento|argumentos}"
@@ -226,7 +227,7 @@ export const rustEs: Locale = {
     ),
     TraitImpl: L(
       "implementación de rasgo",
-      "implementación de ${trait} para ${type}: ${body.describe}"
+      "implementación de [?words:no ]${trait} para ${type}: ${body.describe}"
     ),
     TraitItem: L("rasgo", "rasgo ${name}: ${body.describe}"),
     DeclarationList: L(

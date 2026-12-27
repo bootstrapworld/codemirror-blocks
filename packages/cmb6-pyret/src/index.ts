@@ -117,6 +117,8 @@ const funSlots = (hasName: boolean) => [
 
 export const pyretTable: BlockTable = {
   lang: "pyret",
+  // (the shape of a block says where it ends, and where a branch starts)
+  quiet: ["end", "then"],
   syntax: { blockComment: ["#|", "|#"] },
   css: statementsCss,
   // text mode: the highlighting and indentation of the site's own mode, a plain CodeMirror 6 language with no blocks in it
@@ -188,18 +190,21 @@ export const pyretTable: BlockTable = {
       kind: "extend",
       label: "extension",
       describe: "${obj} extended with ${fields.length|field|fields}",
+      shows: ["."],
       slots: [one("obj", ["#0"]), list("fields", "*")],
     },
     Update: {
       kind: "extend",
       label: "update",
       describe: "${obj} updated with ${fields.length|field|fields}",
+      shows: ["!"],
       slots: [one("obj", ["#0"]), list("fields", "*")],
     },
     TupleGet: {
       kind: "member",
       label: "tuple access",
       describe: "${obj} part ${index}",
+      shows: ["."],
       slots: [one("obj", ["#0"]), one("index", ["Number"])],
     },
     Tuple: {
@@ -251,6 +256,7 @@ export const pyretTable: BlockTable = {
       kind: "instantiate",
       label: "type arguments",
       describe: "${func} with type arguments ${types}",
+      shows: ["<", ">"],
       slots: [one("func", ["#0"]), filled("types", "*")],
     },
     Lambda: keyed(
@@ -363,6 +369,7 @@ export const pyretTable: BlockTable = {
       kind: "typeparams",
       label: "type parameters",
       describe: "type parameters ${names}",
+      shows: ["<", ">"],
       slots: [filled("names", "*")],
     },
 
@@ -725,12 +732,14 @@ export const pyretTable: BlockTable = {
       kind: "annotation",
       label: "type application",
       describe: "${base} of ${args}",
+      shows: ["<", ">"],
       slots: [named("base", ["#0"]), filled("args", "*")],
     },
     AnnArrow: {
       kind: "annotation",
       label: "function type",
       describe: "function type of ${types}",
+      shows: ["->"],
       slots: [list("types", "*")],
     },
     AnnRecord: {

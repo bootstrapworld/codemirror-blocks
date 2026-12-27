@@ -1,0 +1,53 @@
+<p>a</p>
+%%
+<!DOCTYPE html>
+%%
+<img src="a.png">
+%%
+<img src=a.png alt disabled>
+%%
+<br>
+%%
+<br/>
+%%
+<p class="a b" id='c'>x <b>y</b> z</p>
+%%
+<a href="?a=1&amp;b=2">x &lt; y &#38; z &#x26;</a>
+%%
+<script>let a = 1;</script>
+%%
+<script src="x.js"></script>
+%%
+<style>a { color: red; }</style>
+%%
+<textarea>x</textarea>
+%%
+<table><tr><td>a</td></tr></table>
+%%
+<svg viewBox="0 0 1 1"><path d="M0"/></svg>
+%%
+<input type="text" value="x" required>
+%%
+<my-el data-x="1"></my-el>
+%%
+<P>x</P>
+%%
+<?php echo 1 ?>
+%%
+text only
+%%
+<div></div>
+%%
+<a onclick="f()" style="color: red">x</a>
+%%
+<title>x</title>
+%%
+<!DOCTYPE html><html lang="en"><head><title>a</title><meta charset="utf-8"></head><body><h1 class="a b" hidden>b</h1></body></html>
+%%
+<a href='x'>b <b>c</b> d</a>
+%%
+<input type=text disabled value="a">
+%%
+<p>a &amp; b &#39;</p>
+%%
+<table><tr><td colspan="2">a</td></tr></table>

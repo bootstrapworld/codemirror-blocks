@@ -1,0 +1,337 @@
+#include <a>
+%%
+#include "b.h"
+%%
+#define A
+%%
+#define B 1
+%%
+#define C(x, y) x + y
+%%
+#define D(...) f(__VA_ARGS__)
+%%
+#undef A
+%%
+#ifdef A
+int x;
+#elif B
+int y;
+#else
+int z;
+#endif
+%%
+#ifndef A
+int x;
+#endif
+%%
+#if defined(A) && B > 1
+int x;
+#endif
+%%
+#pragma once
+%%
+#error "x"
+%%
+using namespace std;
+%%
+using std::cout;
+%%
+using A = int;
+%%
+template <class T> using V = std::vector<T>;
+%%
+typedef unsigned long int ul;
+%%
+typedef struct { int x; } P;
+%%
+typedef int (*fp)(int);
+%%
+namespace a { int x; }
+%%
+namespace a::b { }
+%%
+inline namespace c { }
+%%
+namespace { int y; }
+%%
+namespace d = a::b;
+%%
+extern "C" { int f(); }
+%%
+extern "C" int g();
+%%
+extern int h;
+%%
+static const int a = 1, *b = &a, &c = a;
+%%
+constexpr int d = 2;
+%%
+thread_local mutable int e;
+%%
+int f(void);
+%%
+int f(int, char *);
+%%
+int f(int a = 1, ...) { return a; }
+%%
+inline static int g() noexcept { return 1; }
+%%
+int g() noexcept(true);
+%%
+auto h() -> int { return 1; }
+%%
+[[nodiscard]] int i();
+%%
+int a[3] = {1, 2, 3};
+%%
+int a[2][3];
+%%
+int *p, **q;
+%%
+int (*pf)(int);
+%%
+const char *const s = "x";
+%%
+unsigned int u; signed char v; long long w; short x; unsigned y;
+%%
+volatile int z;
+%%
+register int r;
+%%
+std::vector<int> v(3, 1);
+%%
+std::map<std::string, std::vector<int>> m;
+%%
+std::string s{"x"};
+%%
+A a = {.x = 1, .y = 2};
+%%
+auto [k, l] = pair;
+%%
+class A : public B, private virtual C { public: int x; protected: void f(); private: int y = 1; };
+%%
+struct A final : B { };
+%%
+class A;
+%%
+struct A { A(); A(int x) : a(x), b{1} {} explicit A(char); ~A(); virtual ~A() = default; A(const A &) = delete; };
+%%
+struct A { virtual void f() = 0; void g() const; void h() override; void i() const override final; static int j; void k() &; void l() &&; };
+%%
+struct A { A &operator=(const A &o); bool operator==(const A &o) const; int operator()(int x); int &operator[](int i); operator int() const; };
+%%
+struct A { int x : 3; unsigned y : 1; };
+%%
+struct A { friend class B; friend void f(A); using B::g; typedef int T; enum E { X }; struct N {}; };
+%%
+struct A { mutable int m; static constexpr int k = 1; inline static int z = 0; };
+%%
+struct { int x; } a;
+%%
+struct A { int x; } b, c;
+%%
+union U { int i; float f; };
+%%
+enum E { A, B = 2, C };
+%%
+enum class F : char { A };
+%%
+enum G : int;
+%%
+template <typename T, int N = 3> class A { T x; };
+%%
+template <typename... Ts> void f(Ts... ts) { g(ts...); }
+%%
+template <> struct A<int> {};
+%%
+template <template <class> class T> struct B {};
+%%
+template <class T> T f(T x) { return x; }
+%%
+template <class T> concept C = true;
+%%
+template <class T> requires C<T> void f(T x) {}
+%%
+void f() { if (a) b(); else if (c) d(); else e(); }
+%%
+void f() { if (int x = g()) { } if (int y = 1; y > 0) { } if constexpr (a) { } }
+%%
+void f() { for (int i = 0, j = 1; i < 2; i++, j--) { } for (;;) break; for (auto &x : xs) { } for (const auto &[k, v] : m) { } }
+%%
+void f() { while (a) b(); do c(); while (d); }
+%%
+void f() { switch (x) { case 1: case A::B: g(); break; default: h(); } }
+%%
+void f() { goto end; end: g(); }
+%%
+void f() { try { g(); } catch (const E &e) { h(); } catch (...) { throw; } }
+%%
+void f() { throw E("x"); return; }
+%%
+void f() { co_await x; co_return 1; co_yield 2; }
+%%
+void f() { x = (int)y; x = static_cast<int>(y); x = dynamic_cast<A *>(p); x = reinterpret_cast<long>(p); x = const_cast<A &>(a); x = int(y); }
+%%
+void f() { x = new A; x = new A(1); x = new int[3]; x = new (p) A(); delete x; delete[] y; ::delete z; }
+%%
+void f() { auto g = [=, &a, this](int x) mutable -> int { return x; }; [&] { }(); auto h = [](auto x) { }; auto i = [x = 1] { }; }
+%%
+void f() { cout << a << endl; cin >> b; a << 1; }
+%%
+void f() { static int x = 1; const int y = 2; int z{3}; A a(1); A b; auto c = 1; }
+%%
+void f() { x = 'c'; x = L"x"; x = R"(raw)"; x = "a" "b"; x = 1'000; x = 0x1F; x = 1.5f; x = nullptr; x = true; x = 10ul; x = 1_km; }
+%%
+void f() { x = {1, 2}; x = A{1}; x = a, b; ; { g(); } }
+%%
+void f() { asm("nop"); static_assert(a, "x"); }
+%%
+void f() { x = (a + ...); y = f(args...); z = sizeof...(args); }
+%%
+void f() { using A = int; typedef int B; enum { X }; struct L { }; }
+%%
+int main(int argc, char **argv) { return 0; }
+%%
+int A::f() const { return 1; }
+%%
+A::A() : x(1) { }
+%%
+A::~A() { }
+%%
+A &A::operator=(const A &o) { return *this; }
+%%
+const A &f(const A &a) { return a; }
+%%
+A &&f(A &&a) { return a; }
+%%
+const int *f() { return 0; }
+%%
+static A &f();
+%%
+int x = 1, y;
+%%
+char s[] = "x";
+%%
+bool operator<(const A &a, const A &b) { return a.x < b.x; }
+%%
+std::ostream &operator<<(std::ostream &os, const A &a) { return os; }
+%%
+decltype(auto) f();
+%%
+auto x = a.b.c;
+%%
+void f() { x = a ? b : c; }
+%%
+void f() { x += 1; }
+%%
+void f() { x <<= 2; }
+%%
+void f() { x = !a && b || c; }
+%%
+void f() { x = a <=> b; }
+%%
+void f() { x++; }
+%%
+void f() { --y; }
+%%
+void f() { *p = 1; }
+%%
+void f() { x = &y; }
+%%
+void f() { x = -y; }
+%%
+void f() { x = +z; }
+%%
+void f() { x = sizeof(int); }
+%%
+void f() { x = sizeof y; }
+%%
+void f() { x = typeid(x); }
+%%
+void f() { a.b; }
+%%
+void f() { a->b; }
+%%
+void f() { a::b; }
+%%
+void f() { ::c; }
+%%
+void f() { a.b<int>(1); }
+%%
+void f() { this->x; }
+%%
+const T &f(const T &a) { return a; }
+%%
+auto h() -> const T& { return a; }
+%%
+auto h() -> int;
+%%
+int f(int, char *, const A &, A &&, int[], T **);
+%%
+int (*pf)(int) = f;
+%%
+void f() { auto g = [=, &a, this](int x) mutable -> int { return x; }; }
+%%
+struct A { inline static int z = 0; friend class B; friend void f(A); void k() &; void l() const &&; int b : 3; volatile int c; };
+%%
+namespace a::b::c { }
+%%
+void f() { x = new (p) A(1); y = new int[3]; z = new (std::nothrow) B; ::delete z; ::delete[] y; }
+%%
+[[nodiscard]] int i() { return 1; }
+%%
+[[deprecated("x")]] void f();
+%%
+template <class T> void f(T x) requires C<T> {}
+%%
+template <class... T> int f(T... args) { return (a + ... + args) + sizeof...(args) + g(args...); }
+%%
+inline constexpr int x = 1, *y = nullptr;
+%%
+int x(1), y{2};
+%%
+static const unsigned long long a = 1ull;
+%%
+void f() { a = b | c & d ^ e << 1 >> 2; a <<= 1; a >>= 2; a |= b; a &= c; a ^= d; a %= 3; }
+%%
+void f() { a = ~b; a = !b; a = -b; a = *b; a = &b; a->b = c.d; a = b <=> c; a = b and c or not d; }
+%%
+void f() { for (const auto &x : xs) { } for (auto [a, b] : m) g(a); }
+%%
+void f() { if (auto x = g(); x) { } else if (y) h(); else k(); }
+%%
+void f() { a: goto a; switch (x) { case 1: case 2: { break; } default: ; } }
+%%
+void f() { return; throw; throw E("a"); co_return x; co_yield y; co_await z; }
+%%
+void f() { static_cast<int>(a); (int)a; int(a); A{1, 2}; sizeof(int); alignof(A); typeid(a); }
+%%
+class A final : public B, private virtual C { public: explicit A(int x) : x_(x), y_{1} {} virtual ~A() = default; A(const A &) = delete; A &operator=(const A &) = default; operator int() const; private: int x_, y_ = 0; mutable bool z; using B::f; typedef int T; };
+%%
+enum E { a, b = 2 }; enum class F : char { c };
+%%
+union U { int a; float b; };
+%%
+template <> struct A<int> { }; template class B<int>;
+%%
+extern "C" { int f(); } extern "C" int g(); extern int h;
+%%
+int main(int argc, char *argv[]) noexcept { std::cout << "a" << std::endl; std::cin >> x >> y; }
+%%
+void f() try { } catch (...) { }
+%%
+#if A
+int x;
+#else
+int y;
+#endif
+%%
+#pragma once
+%%
+using namespace std::chrono; using T = std::vector<int>; template <class T> using V = std::vector<T>;
+%%
+static_assert(sizeof(int) == 4, "a");
+%%
+void f(int a = 1, const char *b = "c", int = 2) { do { a--; } while (a > 0); while (a) ; }
+%%
+void f() { int a[3] = {1, 2, 3}; int b[2][2]; a[0] = b[1][0]; auto &r = a; int *p, **q; }

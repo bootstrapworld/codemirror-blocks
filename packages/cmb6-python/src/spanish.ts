@@ -4,6 +4,7 @@
  */
 import {
   rowWords as L,
+  rows,
   spanishTableWords,
   type Locale,
 } from "@bootstrapworld/cm6-blocks";
@@ -129,6 +130,68 @@ export const pythonEs: Locale = {
     ArrayExpression: L(
       "lista",
       "lista de ${elements.length|elemento|elementos}"
+    ),
+    BitOp: L("operador"),
+    UpdateStatementMany: L("actualización", "${target} ${op} ${value}"),
+    KeywordArgument: L("argumento con nombre", "${name} igual a ${value}"),
+    TypeParam: L(
+      "parámetro de tipo",
+      "parámetro de tipo ${name}, de tipo ${annotation}"
+    ),
+    TypeDefinition: L("definición de tipo", "el tipo ${name} es ${value}"),
+    GenericTypeDefinition: L(
+      "definición de tipo",
+      "el tipo ${name} es ${value}"
+    ),
+    GenericClassDefinition: L("clase", "clase ${name}"),
+    ReturnStatementMany: L("retorno", "devolver ${value}"),
+    GenericFunctionDefinition: L(
+      "función",
+      "función ${name} con ${params.length|parámetro|parámetros}"
+    ),
+    GenericTypedFunction: L(
+      "función",
+      "función ${name} con ${params.length|parámetro|parámetros}, devuelve ${returns}"
+    ),
+    WhileStatementElse: L("mientras", "mientras ${test}, ${rest.describe}"),
+    ForStatementElse: L(
+      "bucle for-in",
+      "para cada ${var} en ${iterable}: ${body.describe}, ${rest.describe}"
+    ),
+    ForStatementMany: L(
+      "bucle for-in",
+      "para cada ${var} en ${iterable}: ${body.describe}"
+    ),
+    ForStatementManyElse: L(
+      "bucle for-in",
+      "para cada ${var} en ${iterable}: ${body.describe}, ${rest.describe}"
+    ),
+    MatchStatement: L(
+      "match",
+      "comparar ${subject}: ${rest.length|caso|casos}"
+    ),
+    MatchClause: L("caso", "caso ${pattern.and}: ${body.describe}"),
+    GuardedClause: L(
+      "caso",
+      "caso ${pattern.and} si ${guard}: ${body.describe}"
+    ),
+    ...rows(
+      [
+        "LiteralPattern",
+        "CapturePattern",
+        "OrPattern",
+        "AsPattern",
+        "SequencePattern",
+        "MappingPattern",
+        "ClassPattern",
+        "AttributePattern",
+        "StarPattern",
+      ],
+      L("patrón")
+    ),
+    DecoratorCall: L(
+      "decorador",
+      "decorador ${value} con ${args.length|argumento|argumentos}"
     ),
   },
   words: spanishTableWords,

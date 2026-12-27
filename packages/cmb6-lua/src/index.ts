@@ -89,6 +89,8 @@ function damaged(ref: SyntaxNodeRef): boolean {
 
 export const luaTable: BlockTable = {
   lang: "lua",
+  // (the stylesheet draws it at the foot of the block)
+  quiet: ["end"],
   syntax: {
     pairs: { quotes: "\"'`" },
     blockComment: ["--[[", "]]"],

@@ -56,6 +56,14 @@
   white-space: pre;
   color: #146c2e;
 }
+/* a word between two blocks of a list (`x for x in y`) is in the gap between them */
+.blocks-gap.blocks-gap-word {
+  width: auto;
+  height: auto;
+  padding: 0 2px;
+  color: #667;
+  font-weight: bold;
+}
 /* (the pointer over a gap shows it wider WITHOUT changing the layout: the extra width is a pseudo-element out of the flow. A gap that
    grew would move its neighbours, and the line's wrap point, away from the pointer, which un-hovers it, which shrinks it, which moves them
    back: a layout that flips every frame under a pointer lying still) */

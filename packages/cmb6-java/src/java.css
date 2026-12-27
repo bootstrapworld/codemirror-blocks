@@ -86,20 +86,6 @@
   > [data-slot="body"] {
   display: block;
 }
-/* (a declaration has no keyword of its own to head it: the word is drawn before the name) */
-.blocks-lang-java .blocks-type-definition > [data-slot="name"]::before {
-  content: "class ";
-}
-.blocks-lang-java
-  .blocks-type-definition:has(> [data-slot="body"] > .blocks-enumbody)
-  > [data-slot="name"]::before {
-  content: "enum ";
-}
-.blocks-lang-java
-  .blocks-type-definition:has(> [data-slot="body"] > .blocks-interfacebody)
-  > [data-slot="name"]::before {
-  content: "interface ";
-}
 .blocks-lang-java :is(.blocks-method) > [data-slot="params"]::before {
   content: "(";
 }
@@ -111,11 +97,6 @@
 }
 .blocks-lang-java :is(.blocks-call, .blocks-new) > [data-slot="args"]::after {
   content: ")";
-}
-.blocks-lang-java
-  .blocks-call
-  > [data-slot="object"]:has(> .blocks-node)::after {
-  content: ".";
 }
 .blocks-lang-java .blocks-index > [data-slot="index"]::before,
 .blocks-lang-java .blocks-dimension::before {

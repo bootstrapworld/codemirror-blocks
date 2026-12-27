@@ -214,7 +214,6 @@ export const javaTable: BlockTable = {
       kind: "import",
       label: "import",
       keyword: "import",
-      modifiers: ["static"],
       describe: "import ${name}[?star:, everything]",
       slots: [
         one("name", ["Identifier", "ScopedIdentifier"]),
@@ -225,7 +224,7 @@ export const javaTable: BlockTable = {
       { ...list("generics", ["TypeParameters"]), first: between("<", ">") },
       { ...list("superclass", ["Superclass"]), first: afterWord("extends") },
       {
-        ...list("interfaces", ["SuperInterfaces"]),
+        ...list("interfaces", ["SuperInterfaces", "Permits"]),
         first: afterWord("implements"),
       },
     ]),
@@ -236,7 +235,7 @@ export const javaTable: BlockTable = {
       [
         { ...list("generics", ["TypeParameters"]), first: between("<", ">") },
         {
-          ...list("interfaces", ["ExtendsInterfaces"]),
+          ...list("interfaces", ["ExtendsInterfaces", "Permits"]),
           first: afterWord("extends"),
         },
       ]
@@ -251,6 +250,7 @@ export const javaTable: BlockTable = {
     SuperInterfaces: clause("implements", "interfaces"),
     ExtendsInterfaces: clause("extends", "extended interfaces"),
     Throws: clause("throws", "throws clause"),
+    Permits: clause("permits", "permitted types"),
     ClassBody: stmts("classbody", "class body", "member", "members"),
     InterfaceBody: stmts(
       "interfacebody",
@@ -341,6 +341,7 @@ export const javaTable: BlockTable = {
       kind: "parameter",
       label: "variable-length parameter",
       describe: `${MODS}any number of \${type} \${var.describe}`,
+      shows: ["..."],
       slots: [modifiers, type(), one("var", ["VariableDeclarator"])],
     },
     ReceiverParameter: leaf("parameter", "receiver parameter"),
@@ -458,7 +459,7 @@ export const javaTable: BlockTable = {
       describe: "label ${label}: ${body.describe}",
       slots: [
         one("label", ["Label"]),
-        { ...one("body", []), take: "*", blank: "{ }" },
+        { ...one("body", []), take: "*", before: ": ", blank: "{ }" },
       ],
     },
     SynchronizedStatement: {
@@ -641,6 +642,7 @@ export const javaTable: BlockTable = {
       label: "method call",
       describe:
         "call to ${method}[?object: on ${object}] with ${args.length|argument|arguments}",
+      shows: ["."],
       slots: [
         { ...list("object", ["@before:MethodName"]), after: "." },
         list("types", ["TypeArguments"]),
@@ -654,6 +656,8 @@ export const javaTable: BlockTable = {
       describe: "method reference ${name} of ${object}",
       slots: [one("object", ["#0"]), { ...list("name", "*"), required: true }],
     },
+    // (the `new` of `A::new`)
+    ConstructorName: { ...leaf("literal", "constructor"), dataType: "symbol" },
     FieldAccess: {
       kind: "member",
       label: "field access",
@@ -673,6 +677,19 @@ export const javaTable: BlockTable = {
       describe: "new ${type} with ${args.length|argument|arguments}",
       slots: [
         type(),
+        list("args", ["ArgumentList"]),
+        list("body", ["ClassBody"]),
+      ],
+    },
+    // (`a.new C()`: an object of a class inside that of `a`)
+    InnerCreationExpression: {
+      kind: "new",
+      label: "new object",
+      describe:
+        "new ${type} of ${outer} with ${args.length|argument|arguments}",
+      slots: [
+        one("outer", ["#0"]),
+        { ...type(), before: ".new " },
         list("args", ["ArgumentList"]),
         list("body", ["ClassBody"]),
       ],
@@ -736,6 +753,14 @@ export const javaTable: BlockTable = {
           n.parent.getChild("ParenthesizedExpression")?.from === n.from
           ? "Condition"
           : undefined;
+      case "new":
+        return n.parent?.name === "MethodReference"
+          ? "ConstructorName"
+          : undefined;
+      case "ObjectCreationExpression":
+        return n.firstChild?.name === "new"
+          ? undefined
+          : "InnerCreationExpression";
       case "SwitchLabel":
         return n.firstChild?.name === "default" ? "DefaultLabel" : "CaseLabel";
       case "MethodDeclaration":

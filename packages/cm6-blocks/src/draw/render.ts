@@ -563,7 +563,7 @@ export class Renderer {
           container.insertBefore(el, before);
           this.renumber(slot, change.index);
           this.renumberGaps(container, change.index + 1);
-          if (slot.pieces) this.paintPieces(owner, slot, container);
+          this.paintBetween(owner, slot, container);
         }
       }
     } else {
@@ -586,7 +586,7 @@ export class Renderer {
           el.remove();
           this.renumber(slot, change.index);
           this.renumberGaps(container, change.index);
-          if (slot.pieces) this.paintPieces(owner, slot, container);
+          this.paintBetween(owner, slot, container);
         }
       }
     }
@@ -601,6 +601,25 @@ export class Renderer {
       }
     }
     this.relabelAround(slot, change.index);
+  }
+
+  /** the text between the blocks of a list, where the slot has it */
+  private paintBetween(owner: BNode, slot: Slot, container: Element): void {
+    if (slot.pieces) this.paintPieces(owner, slot, container);
+    if (slot.among) this.paintAmong(slot, container);
+  }
+
+  /** the words between the blocks of a list (`Slot.among`): a gap that came or went moves the ones after it */
+  private paintAmong(slot: Slot, container: Element): void {
+    this.gapsOf(container).forEach((gap, i) => {
+      const text = slot.among?.[i] ?? "";
+      if (!text && !gap.classList.contains("blocks-gap-word")) return;
+      if (gap.textContent !== text) {
+        gap.textContent = text;
+        this.stats.attrWrites++;
+      }
+      gap.classList.toggle("blocks-gap-word", !!text);
+    });
   }
 
   /** the text pieces of a node's slots (after its text or its children changed) */
@@ -722,7 +741,8 @@ export class Renderer {
           ? "blocks-blank"
           : `blocks-literal blocks-literal-${node.dataType ?? "other"}`
       );
-      text.textContent = node.value ?? "";
+      // (a statement that is a word and nothing else: `break`)
+      text.textContent = node.value ?? node.keyword ?? "";
       el.appendChild(text);
       // (a colour is given to the stylesheet, to show: only a `#hex` or a bare word, which can ask for nothing from outside, as `url()` would)
       if (node.dataType === "color" && COLOR.test(node.value ?? ""))
@@ -747,12 +767,9 @@ export class Renderer {
       el.appendChild(kw);
     }
     for (const slot of node.slots) {
-      if (slot.glue && (slot.kind === "one" || slot.nodes.length)) {
-        const g = this.create("span", "blocks-glue");
-        g.textContent = slot.glue;
-        g.setAttribute("aria-hidden", "true");
-        el.appendChild(g);
-      }
+      this.addWord(el, slot.words, "blocks-glue blocks-word");
+      if (slot.kind === "one" || slot.nodes.length)
+        this.addWord(el, slot.glue, "blocks-glue");
       if (slot.kind === "one") {
         const wrap = this.create(
           "span",
@@ -773,10 +790,24 @@ export class Renderer {
         });
         args.appendChild(this.makeGap(slot.name, slot.nodes.length));
         el.appendChild(args);
-        if (slot.pieces) this.paintPieces(node, slot, args);
+        this.paintBetween(node, slot, args);
       }
     }
+    this.addWord(el, node.tail, "blocks-glue blocks-word");
     return el;
+  }
+
+  /** `text`, if there is any, at the end of what is in the block so far: a word or sign of its own, in no block */
+  private addWord(
+    el: HTMLElement,
+    text: string | undefined,
+    cls: string
+  ): void {
+    if (!text) return;
+    const w = this.create("span", cls);
+    w.textContent = text;
+    w.setAttribute("aria-hidden", "true");
+    el.appendChild(w);
   }
 
   // ---- patching

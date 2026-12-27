@@ -6,6 +6,12 @@ import { messagesOf } from "../feedback/messages";
 import type { BNode } from "../model/types";
 import type { BlockTable } from "./lezer";
 
+/** the words and signs of a block's own text that nothing else says (`Slot.words`, `BNode.tail`) */
+const wordsOf = (node: BNode): string =>
+  [...node.slots.flatMap((s) => [s.words, ...(s.among ?? [])]), node.tail]
+    .filter(Boolean)
+    .join(" ");
+
 /** what a screen reader says of `node`, a block of the table's language */
 export function describeNode(table: BlockTable, node: BNode): string {
   const key = node.rowKey;
@@ -23,6 +29,7 @@ export function describeNode(table: BlockTable, node: BNode): string {
     const said = row.describe
       // `[?slot: text]`: the text only when the slot has blocks (`${name}[?ann:, a ${ann}]`: "x, a Number")
       .replace(/\[\?(\w+):([^\]]*)\]/g, (_m, name: string, text: string) =>
+        (name === "words" && wordsOf(node)) ||
         node.slots
           .find((q) => q.name === name)
           ?.nodes.some((q) => q.kind !== "comment")
@@ -38,7 +45,9 @@ export function describeNode(table: BlockTable, node: BNode): string {
               ? (node.value ?? "")
               : name === "keyword"
                 ? (node.keyword ?? "")
-                : "";
+                : name === "words"
+                  ? wordsOf(node)
+                  : "";
           const nodes = sl.nodes.filter((q) => q.kind !== "comment");
           if (len === ".length")
             return (

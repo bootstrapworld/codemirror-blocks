@@ -61,6 +61,7 @@
     .blocks-while,
     .blocks-with,
     .blocks-try,
+    .blocks-match,
     .blocks-do,
     .blocks-repeat
   ),
@@ -323,6 +324,9 @@
 }
 .blocks-lang-SNAP .blocks-glue {
   margin: 0 4px;
+  color: inherit;
+}
+.blocks-lang-SNAP .blocks-gap-word {
   color: inherit;
 }
 /* (a statement that is only an expression: the call in it is not a pill in a brick) */

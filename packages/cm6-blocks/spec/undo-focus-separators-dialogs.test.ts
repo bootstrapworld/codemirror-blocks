@@ -323,13 +323,19 @@ describe("7. removing several arguments leaves tidy separators", () => {
     expect(textOf(ed)).toBe("(a b 7 c)");
     ok(ed);
   });
-  test("a comment between a stray token and the next one does not glue them", () => {
-    // (`#` is no block; the next block is further on, past `#;`, so the gap to it is cut at the stray `#;`)
-    const ed = make("scheme", '[aria#;\n#;"false"]');
-    const c = all(ed).find((x) => x.n.kind === "comment" && x.n.from === 6)!.n;
-    ed.removeNode(c);
-    expect(textOf(ed)).toBe('[aria# #;"false"]');
-  });
+  // (the word `for`, and `#;`, are in no block of the list: the gap up to the next block is cut there)
+  test.each([
+    ["python", "x = f(a#c\nfor a in b)", "x = f(a for a in b)"],
+    ["scheme", '[aria#;\n#;"false" 1]', '[aria# #;"false" 1]'],
+  ])(
+    "%s: a comment between a block and a word or a sign does not glue them",
+    (lang, before, after) => {
+      const ed = make(lang, before);
+      ed.removeNode(all(ed).find((x) => x.n.kind === "comment")!.n);
+      expect(textOf(ed)).toBe(after);
+      ok(ed);
+    }
+  );
   test("a comment before the operator goes alone", () => {
     const ed = make("scheme", "(; c\n 1 7)");
     const c = all(ed).find((x) => x.n.kind === "comment")!.n;

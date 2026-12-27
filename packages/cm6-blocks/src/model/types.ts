@@ -68,6 +68,8 @@ export interface BNode {
   keywordTo?: number;
   /** modifier words written before the keyword (`async`, `static`, `get`), drawn as a word of their own */
   modifier?: string;
+  /** words and signs of its own text after its last child that nothing else draws (`const` after a C++ method), drawn at its end */
+  tail?: string;
   /** the word drawn at the head of a compound node (`define`, `cond`, `if`, `lambda`); none for a call */
   keyword?: string;
   /** the brackets it is written in: "()" or "[]" (compound nodes only) */
@@ -90,6 +92,10 @@ export interface Slot {
   nodes: BNode[];
   /** a word or sign drawn before the slot's content (`=`, `of`, `.`), from the table */
   glue?: string;
+  /** words and signs of the owner's own text before the slot's content that nothing else draws (`const` in `for (const x of xs)`), drawn before the glue */
+  words?: string;
+  /** the same between two blocks of a list (the `for` and `in` of `[x for x in y]`), by the index of the block after them: drawn in its gap */
+  among?: (string | undefined)[];
   /**
    * The owner's source text BETWEEN the children (and before the first, after the last) is drawn as text pieces, in the gaps
    * (a template string `a ${x} b`: the blocks are the `x`, the pieces are `a ${`, `} b`). Nothing can be inserted into such a slot,

@@ -41,7 +41,8 @@ export function compatible(old: BNode, nw: BNode): boolean {
     old.kind !== nw.kind ||
     keyOfNode(old) !== keyOfNode(nw) ||
     old.keyword !== nw.keyword ||
-    old.modifier !== nw.modifier
+    old.modifier !== nw.modifier ||
+    old.tail !== nw.tail
   )
     return false;
   if (old.slots.length !== nw.slots.length) {
@@ -52,7 +53,13 @@ export function compatible(old: BNode, nw: BNode): boolean {
   for (let i = 0; i < old.slots.length; i++) {
     const a = old.slots[i];
     const b = nw.slots[i];
-    if (a.name !== b.name || a.kind !== b.kind || a.glue !== b.glue)
+    if (
+      a.name !== b.name ||
+      a.kind !== b.kind ||
+      a.glue !== b.glue ||
+      a.words !== b.words ||
+      a.among?.join() !== b.among?.join()
+    )
       return false;
     // the glue word of a list slot is drawn only while the list has something in it
     if (

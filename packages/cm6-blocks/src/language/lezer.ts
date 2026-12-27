@@ -44,6 +44,7 @@ export interface BlockRow {
     /** a sign in this list that needs no separator (see `Slot.tight`) */ tight?: string;
     /** what is between two blocks of this list (`" = "`), when the table's `separators` do not say it: written with a new block, removed with an old one */ sep?: string;
     /** text put before a node written into this slot when it was missing (`" = "`) */ before?: string;
+    /** signs that may stand in place of `before` (`?.` for `.`), or no sign at all: what is there is drawn */ or?: string[];
     /**
      * how the first block is written into this list when it is empty and has no brackets of its own (first-block.ts), right after the part of
      * the block before it; default: with the sign `before`, if there is one. `false`: the list takes no first block.
@@ -72,7 +73,6 @@ export interface BlockRow {
       next?: BNode;
     }) => string | TextChange | undefined;
     /** the sign between places that each mean something else (the `;` of `for (a; b; c)`): it stays when the block of a place goes */ places?: string;
-    /** some of what is between its blocks is neither a block nor a separator (the `=` of `(a, b = 1)`): it goes when all of them go */ whole?: boolean;
     /** signs that may be between two blocks of this list, beside the one that is written (Lua's `{ 1; 2 }`) */ alsoBetween?: string;
     /**
      * the block of this place says how the rest of its owner is read (`<script>`: what is in it is no HTML): the user cannot take it away
@@ -87,6 +87,13 @@ export interface BlockRow {
   keyword?: string; // text drawn at its head
   /** bare tokens of the Lezer node that are drawn as modifier words before the keyword (`async`, `static`, `get`) */
   modifiers?: string[];
+  /**
+   * Words of the block's own text that are not drawn, on purpose: its shape says them (`end`), or the language's stylesheet draws them.
+   * Every other word that is not in a slot, and that no `keyword`, `modifiers` or `before` draws, is drawn where it is written.
+   */
+  quiet?: string[];
+  /** signs of the block's own text that are drawn where they are written, like the words (the `...` of `f(a...)`); no other sign is */
+  shows?: string[];
   brackets?: boolean; // read "()" or "[]" from its first character
   /** the parser's node ends with the line break after it (a C++ directive): the block ends before the blank space */
   trimEnd?: boolean;
@@ -171,6 +178,9 @@ export interface Syntax {
 /** what stands for a part that has to be there and is not, unless the table has its own `blank` */
 export const DEFAULT_BLANK = "___";
 
+/** a word of a program's text, as a regular expression */
+const WORD = "[\\p{L}_$][\\p{L}\\p{N}_$]*";
+
 export interface BlockTable {
   /** the language's name: the editor gets the class `blocks-lang-<lang>`, so a style sheet can draw a language its own way */
   lang?: string;
@@ -235,6 +245,8 @@ export interface BlockTable {
   };
   /** OPTIONAL: what the editor says (announcements, refusals, the program summary), in this language's words: see messages.ts (default: English) */
   messages?: Partial<Messages>;
+  /** words that no block draws, on purpose (see `BlockRow.quiet`); true: none is drawn (the name in an element's closing tag) */
+  quiet?: string[] | true;
   /** put after an expression written where a statement goes (`;` in JavaScript) */
   statementSuffix?: string;
   /** text put where a node that has to be there (a "one" slot) is deleted; default `___` (`DEFAULT_BLANK`) */
@@ -265,8 +277,8 @@ export interface BlockTable {
     text: TextSource;
   }) => ReadonlyNode | null | "default";
   /** EXPERIMENTAL (may change after 1.0).
-   * Lezer nodes that are not blocks themselves but hold a comma list of items some of which are written `name [: type] OP value`
-   * with no node of their own (Python's `ParamList`: `final=False`, `a: int = 1`). Keyed by the Lezer node name: such an item is ONE
+   * Lezer nodes that hold a comma list of items some of which are written `name [: type] OP value` with no node of their own
+   * (Python's `ParamList`: `final=False`, `a: int = 1`). Keyed by the Lezer node name: such an item is ONE
    * block of table row `row` (its parts tagged "PairName", "PairType" (what came from a `TypeDef`), "PairValue" for the slots to take).
    * `typed` is the row of an item that has a type and no OP (`a: int`); without it the name and the type are two items of the list.
    */
@@ -609,6 +621,7 @@ export function cloneTree(
   c.value = n.value;
   c.dataType = n.dataType;
   c.modifier = n.modifier;
+  c.tail = n.tail;
   c.keyword = n.keyword;
   c.brackets = n.brackets;
   c.src = n.src;
@@ -623,6 +636,8 @@ export function cloneTree(
       owner: c,
       nodes: new Array<BNode>(ks.length),
       glue: o.glue,
+      words: o.words,
+      among: o.among,
       pieces: o.pieces,
       tight: o.tight,
     };
@@ -1098,10 +1113,14 @@ export function lezerLanguage(
       : { rest: blocks, groups: [] };
     fill(b, row, rest, n, text, offset);
     const grouped: BNode[] = [];
+    /** the grouped blocks that were made here (not a block that is alone in its group and stands for it) */
+    const made: BNode[] = [];
     if (g) {
       const slot = b.slots.find((q) => q.name === g.slot) as Slot;
       for (const group of groups)
-        grouped.push(adopt(b, slot, groupBlock(g, group, n, text, offset)));
+        grouped.push(
+          adopt(b, slot, groupBlock(g, group, n, text, offset, made))
+        );
       slot.nodes.push(...grouped);
     }
     for (const cd of parts) {
@@ -1116,8 +1135,169 @@ export function lezerLanguage(
         fileComment(around, table.nodes[around.rowKey ?? ""], cd, text, offset);
       else fileComment(b, row, cd, text, offset);
     }
+    for (const k of made) ownWords(k, table.nodes[k.rowKey!], parts, offset);
+    ownWords(b, row, parts, offset);
     blanks(b, row);
     return b;
+  }
+
+  /** the words and signs of its own text that a block of the row shows, and those that it does not */
+  const showing = new Map<BlockRow, { signs: RegExp; quiet: Set<string> }>();
+  function showingOf(row: BlockRow): { signs: RegExp; quiet: Set<string> } {
+    let s = showing.get(row);
+    if (!s) {
+      const signs = [...(row.shows ?? [])]
+        .sort((x, y) => y.length - x.length)
+        .map((t) => t.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&"));
+      const all = table.quiet === true ? [] : table.quiet;
+      const quiet = [...(all ?? []), ...(row.quiet ?? [])];
+      s = {
+        signs: new RegExp([WORD, ...signs].join("|"), "gu"),
+        quiet: new Set(quiet.map((t) => t.toUpperCase())),
+      };
+      showing.set(row, s);
+    }
+    return s;
+  }
+
+  /** the glue of the slots of `b` is the sign that is there (`or`); returns the words and signs that the block draws of itself */
+  function drawnWords(b: BNode, row: BlockRow): string {
+    let drawn = b.modifier ?? "";
+    for (const s of b.slots) {
+      if (!s.glue || (s.kind === "list" && !s.nodes.length)) continue;
+      const or = row.slots!.find((q) => q.name === s.name)!.or;
+      if (or && s.nodes.length) {
+        const before = b.src!.slice(0, s.nodes[0].from - b.from).trimEnd();
+        s.glue = [...or, s.glue].find((sign) => before.endsWith(sign));
+      }
+      drawn += ` ${s.glue ?? ""}`;
+    }
+    return drawn;
+  }
+
+  /** the `parts` in the text of `b` that are in none of `inside` (its blocks and its keyword): `left`, or a comment */
+  function unfiled(
+    b: BNode,
+    inside: readonly { from: number; to: number }[],
+    parts: readonly Cand[],
+    offset: number
+  ): { from: number; to: number; left: boolean }[] {
+    const kids = inside.slice().sort((x, y) => x.from - y.from);
+    const out: { from: number; to: number; left: boolean }[] = [];
+    let k = 0;
+    for (const cd of parts) {
+      const from = cd.node.from + offset;
+      const to = cd.node.to + offset;
+      if (from < b.from || to > b.to) continue;
+      // (nearly every part is a block, and both are in the order of the text: all of them are looked through only for one that is none)
+      while (k < kids.length - 1 && kids[k].to < to) k++;
+      const holds = (kid: { from: number; to: number }): boolean =>
+        kid.from <= from && kid.to >= to;
+      if ((kids[k] && holds(kids[k])) || kids.some(holds)) continue;
+      out.push({ from, to, left: !isComment(cd) });
+    }
+    return out;
+  }
+
+  /**
+   * What is in the text of `b` and in none of its blocks, and that nothing draws (`BlockRow.quiet`, `shows`), is drawn where it is: before
+   * the keyword, before the block that comes next, or at the end. Of the `parts` that the parser found there, those that no slot took are
+   * drawn as their whole text.
+   */
+  function ownWords(
+    b: BNode,
+    row: BlockRow,
+    parts: readonly Cand[],
+    offset: number
+  ): void {
+    if (b.slots.some((s) => s.pieces)) return; // (all of its text is drawn)
+    let drawn = drawnWords(b, row);
+    if (table.quiet === true) return;
+    const src = b.src!;
+    const start = b.from;
+    /** what is in the text of `b`, in its order: its blocks, comments, the keyword, and the parts that no slot took (`left`) */
+    const inside: {
+      from: number;
+      to: number;
+      slot?: Slot | null;
+      left?: boolean;
+    }[] = b.slots.flatMap((s) => s.nodes);
+    let head: { from: number; to: number } | null = null;
+    if (b.keyword && b.keywordTo) {
+      const from = b.keywordTo - b.keyword.length;
+      const there = src.slice(Math.max(0, from - start), b.keywordTo - start);
+      if (there.toUpperCase() === b.keyword.toUpperCase())
+        inside.push((head = { from, to: b.keywordTo }));
+      else drawn += ` ${b.keyword}`;
+    }
+    inside.push(...unfiled(b, inside, parts, offset));
+    inside.sort((x, y) => x.from - y.from);
+    const { signs, quiet } = showingOf(row);
+    let have: string[] | null = null; // (what is drawn already: read only where there is a word at all)
+    /** is `word` drawn already? It counts once */
+    const seen = (word: string): boolean => {
+      have ??= (drawn.toUpperCase().match(signs) as string[] | null) ?? [];
+      const at = have.indexOf(word.toUpperCase());
+      if (at >= 0) have.splice(at, 1);
+      return at >= 0;
+    };
+    /** `text`, which ends at `end` in the source, is drawn before the block at `i`, or after the last */
+    const show = (text: string, end: number, i: number): void => {
+      const add = (had?: string): string => (had ? `${had} ${text}` : text);
+      if (head && head.from >= start + end) {
+        b.modifier = add(b.modifier);
+        return;
+      }
+      const isKid = (n: { slot?: Slot | null }): n is BNode =>
+        n.slot?.owner === b;
+      let before = i - 1;
+      while (before >= 0 && !isKid(inside[before])) before--;
+      const last = inside[before] as BNode | undefined;
+      // (the `...` of `f(a...)`, the `/` of `def f(a, /)`: in the brackets of the list)
+      if (last?.slot?.kind === "list" && /^\s*[)\]}>]/.test(src.slice(end))) {
+        const between = src.slice(last.to - start, end);
+        if (!/[)\]}]/.test(between)) {
+          const { nodes } = last.slot;
+          const among = (last.slot.among ??= []);
+          const at = nodes.indexOf(last) + 1;
+          among[at] = add(among[at]);
+          return;
+        }
+      }
+      let after = i;
+      while (after < inside.length && !isKid(inside[after])) after++;
+      const next = inside[after] as BNode | undefined;
+      const slot = next?.slot;
+      const index = slot ? slot.nodes.indexOf(next!) : 0;
+      if (!slot) b.tail = add(b.tail);
+      else if (index) (slot.among ??= [])[index] = add(slot.among[index]);
+      else slot.words = add(slot.words);
+    };
+    let at = 0;
+    for (let i = 0; i <= inside.length; i++) {
+      const next = inside[i];
+      const gap = src.slice(at, next ? next.from - start : undefined);
+      if (/[^\s(){}[\],;]/.test(gap)) {
+        let shown = "";
+        let end = -1;
+        for (const m of gap.matchAll(signs)) {
+          if (quiet.has(m[0].toUpperCase()) || seen(m[0])) continue;
+          shown += (shown && m.index > end ? " " : "") + m[0];
+          end = m.index + m[0].length;
+        }
+        if (shown) show(shown, at + end, i);
+      }
+      if (!next) break;
+      const to = next.to - start;
+      if (next.left && to > at) {
+        const text = src.slice(next.from - start, to).trim();
+        if (text && !quiet.has(text.toUpperCase()) && !seen(text))
+          // (a word of its own can be in another: `a` in `catch`)
+          if (/^[\p{L}\p{N}_]+$/u.test(text) || !drawn.includes(text))
+            show(text, to, i + 1);
+      }
+      at = Math.max(at, to);
+    }
   }
 
   const isComment = (cd: Cand): boolean =>
@@ -1134,7 +1314,9 @@ export function lezerLanguage(
   function partsOf(c: Cand, row: BlockRow, text: string): Cand[] {
     const n = c.node;
     const parts: Cand[] = [];
+    const pairs = table.pairs?.[n.name];
     if (c.members) parts.push(...c.members);
+    else if (pairs) pairCands(n, pairs, [], parts, text);
     else if (row.chunks) chunkCands(n, row.chunks, parts, text);
     else collect(n, [], parts, text);
     if (innerKeep)
@@ -1154,7 +1336,8 @@ export function lezerLanguage(
     group: Group,
     n: SyntaxNode,
     text: string,
-    offset: number
+    offset: number,
+    made: BNode[]
   ): BNode {
     const { tok, members } = group;
     const only = members.length === 1 ? members[0] : null;
@@ -1179,6 +1362,7 @@ export function lezerLanguage(
     level--;
     blanks(b, row);
     if (b.slots.some((q) => q.nodes.some((k) => k.errored))) b.errored = true;
+    made.push(b);
     return b;
   }
 

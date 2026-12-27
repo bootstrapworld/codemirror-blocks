@@ -22,7 +22,7 @@ export function everyBlockHasASentence(table: BlockTable, es: Locale): void {
         for (const [, , part] of (row.describe ?? "").matchAll(
           /(\$\{|\[\?)(\w+)/g
         ))
-          if (![...slots, "value", "keyword"].includes(part))
+          if (![...slots, "value", "keyword", "words"].includes(part))
             bad.push(`${name}: no part ${part}`);
       }
       expect(bad).toEqual([]);

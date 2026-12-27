@@ -162,22 +162,17 @@ const constant = (keyword: string, label: string): BlockRow => ({
   modifiers: ["Vis"],
   describe: `${label} \${name}, a \${type}[?value:, set to \${value}]`,
   slots: [
-    one("name", ["BoundIdentifier"]),
+    one("name", ["BoundIdentifier", "_"]),
     { ...one("type", typeTakes), before: ": " },
     { ...list("value", ["@after:="]), before: " = " },
   ],
 });
 
 /** a keyword and a body: `unsafe { }`, `loop { }` */
-const keyworded = (
-  keyword: string,
-  label: string,
-  modifiers?: string[]
-): BlockRow => ({
+const keyworded = (keyword: string, label: string): BlockRow => ({
   kind: "block-expression",
   label,
   keyword,
-  modifiers,
   describe: `${label}: \${body.describe}`,
   slots: [one("body", ["Block"])],
 });
@@ -226,6 +221,17 @@ const jumpLabel = (take: string[] | "*") => ({
   ...list("label", take),
   first: (label: string) => ` ${quoted(label)}`,
 });
+
+/** is the sign of the range `n` a `..=`? (The parser has no node for it between two values.) */
+function isInclusive(n: SyntaxNode, text: string): boolean {
+  let at = n.from;
+  for (let c = n.firstChild; ; c = c.nextSibling) {
+    if (c?.name === "..=" || text.slice(at, c?.from ?? n.to).includes("..="))
+      return true;
+    if (!c) return false;
+    at = c.to;
+  }
+}
 
 export const rustTable: BlockTable = {
   lang: "rust",
@@ -351,6 +357,8 @@ export const rustTable: BlockTable = {
       kind: "await",
       label: "await",
       describe: "await ${value}",
+      // (the stylesheet draws the `.await`)
+      quiet: ["await"],
       slots: [one("value", ["#0"])],
     },
     AssignmentExpression: {
@@ -433,6 +441,15 @@ export const rustTable: BlockTable = {
       kind: "range",
       label: "range",
       describe: "range ${parts.spaced}",
+      shows: [".."],
+      slots: [{ ...list("parts", "*"), required: true, operands: "optional" }],
+    },
+    // (`0..=3`: the 3 is in it)
+    InclusiveRange: {
+      kind: "range",
+      label: "inclusive range",
+      describe: "inclusive range ${parts.spaced}",
+      shows: ["..="],
       slots: [{ ...list("parts", "*"), required: true, operands: "optional" }],
     },
     CallExpression: {
@@ -603,7 +620,7 @@ export const rustTable: BlockTable = {
       ],
     },
     UnsafeBlock: keyworded("unsafe", "unsafe block"),
-    AsyncBlock: keyworded("async", "async block", ["move"]),
+    AsyncBlock: keyworded("async", "async block"),
     ConstBlock: keyworded("const", "constant block"),
     TryBlock: keyworded("try", "try block"),
     LabeledBlock: {
@@ -679,7 +696,10 @@ export const rustTable: BlockTable = {
       label: "trait implementation",
       keyword: "impl",
       modifiers: ["unsafe"],
-      describe: "implementation of ${trait} for ${type}: ${body.describe}",
+      describe:
+        "implementation of [?words:not ]${trait} for ${type}: ${body.describe}",
+      // (`impl !Send for T`)
+      shows: ["!"],
       slots: [
         { ...list("generics", ["TypeParamList"]), first: between("<", ">") },
         one("trait", ["@before:for"]),
@@ -876,6 +896,8 @@ export const rustTable: BlockTable = {
               : "LetCondition";
       case "StaticItem":
         return n.getChild("mut") ? "StaticMut" : undefined;
+      case "RangeExpression":
+        return isInclusive(n, text) ? "InclusiveRange" : undefined;
       case "ReferenceExpression":
         return n.getChild("mut") ? "MutReference" : undefined;
       case "AssignmentExpression":

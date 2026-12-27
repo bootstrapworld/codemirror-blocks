@@ -1,0 +1,373 @@
+import a.b, c as d
+%%
+from a import b, c as d
+%%
+from . import a
+%%
+from ..a.b import c
+%%
+from a import *
+%%
+from a import (b, c)
+%%
+x = 1
+%%
+x: int = 1
+%%
+x: int
+%%
+x = y = 1
+%%
+a, b = b, a
+%%
+a, *b = c
+%%
+[a, b] = c
+%%
+x += 1
+%%
+x **= 2
+%%
+x @= y
+%%
+x //= 2
+%%
+del a, b[0]
+%%
+pass
+%%
+assert a, "b"
+%%
+global a, b
+%%
+def f():
+    nonlocal a, b
+%%
+if a:
+    b
+elif c:
+    d
+else:
+    e
+%%
+while a:
+    b
+else:
+    c
+%%
+for a, b in c:
+    d
+else:
+    e
+%%
+for x in 1, 2:
+    break
+%%
+while a: continue
+%%
+try:
+    a
+except B:
+    c
+except (D, E) as e:
+    f
+except:
+    g
+else:
+    h
+finally:
+    i
+%%
+try:
+    a
+except* B as e:
+    c
+%%
+with a as b, c:
+    d
+%%
+async def f():
+    await g()
+    async for x in y:
+        z
+    async with a as b:
+        c
+    return [x async for x in y]
+%%
+def f(a, /, b: int, c=1, *args, d: str = "x", **kw) -> int:
+    return a
+%%
+def f(a, *, b): pass
+%%
+@a
+@b.c(1)
+def f(): pass
+%%
+@a
+class A(B, metaclass=C): pass
+%%
+class A: x = 1
+%%
+class A[T]: pass
+%%
+def f[T: int, *U, **V](x: T): pass
+%%
+type A = int
+%%
+type A[T] = list[T]
+%%
+return
+%%
+raise
+%%
+raise A from b
+%%
+raise A("x")
+%%
+x = lambda: 1
+%%
+x = lambda a, b=1, *c, **d: a
+%%
+x = a if b else c
+%%
+x = a and b or not c
+%%
+x = a < b <= c != d
+%%
+x = a in b
+%%
+x = a not in b
+%%
+x = a is b
+%%
+x = a is not b
+%%
+x = -a + +b - ~c
+%%
+x = a ** b // c % d @ e
+%%
+x = a << 1 | b & c ^ d
+%%
+x = a.b.c
+%%
+x = a[1]
+%%
+x = a[1:2]
+%%
+x = a[1:2:3]
+%%
+x = a[:]
+%%
+x = a[::2]
+%%
+x = a[1:, ..., None]
+%%
+x = a[1, 2]
+%%
+x = f(a, *b, c=1, **d)
+%%
+x = f(x for x in y)
+%%
+x = [a, *b]
+%%
+x = (a, *b)
+%%
+x = (1,)
+%%
+x = ()
+%%
+x = {a, b}
+%%
+x = {a: b, **c}
+%%
+x = {}
+%%
+x = [a for a in b if c if d]
+%%
+x = [a for a in b for c in d]
+%%
+x = [a for a, b in c]
+%%
+x = {a: b for a, b in c}
+%%
+x = {a for a in b}
+%%
+x = (a for a in b)
+%%
+x = f"a {b} c {d!r:>10} {e=}"
+%%
+x = r"a\b"
+%%
+x = b"x"
+%%
+x = "a" "b"
+%%
+x = """a
+b"""
+%%
+x = 1_000
+%%
+x = 0xff
+%%
+x = 1.5e3
+%%
+x = 3j
+%%
+x = None
+%%
+x = True
+%%
+x = ...
+%%
+if (n := 10) > 5: pass
+%%
+def f(): yield 1
+%%
+def f(): yield from g()
+%%
+def f(): x = yield a, b
+%%
+match x:
+    case 1: a
+    case "b" | "c": d
+    case [a, *rest]: e
+    case {"k": v, **kw}: f
+    case A(b, c=d): g
+    case A.B: h
+    case x if x > 1: i
+    case (1, 2) as p: j
+    case -1: k
+    case _: l
+%%
+print(a); print(b)
+%%
+x = a if b else c if d else e
+%%
+def f(): return a, b
+%%
+def f(): return *a, b
+%%
+def f(): return
+%%
+x = a | b & c ^ d << 1 >> 2 // 3 @ m % n ** o
+%%
+x += 1, 2
+%%
+x |= 1; x &= 2; x ^= 3; x <<= 4; x >>= 5; x //= 6; x **= 7; x @= 8; x %= 9
+%%
+x = [a for a, b in c if d if e for f in g]
+%%
+x = f(a, b=c, *d, e=1, **g)
+%%
+def f(a, /, b, *, c): pass
+%%
+def f(a: int, /, b=1, *, c: int = 2, **k) -> int: pass
+%%
+def f(*args: int, **kw: str): pass
+%%
+def f(*, a): pass
+%%
+x = lambda *, a=1: a
+%%
+x = lambda: 1
+%%
+for x in 1, 2, 3:
+    a
+else:
+    b
+%%
+while a:
+    b
+else:
+    c
+%%
+for i in range(3):
+    if a: continue
+    elif b: break
+    else: pass
+%%
+x = a if b else c if d else e
+%%
+x = a not in b, a is not b, not a, a and b or c
+%%
+x = a < b <= c != d == e
+%%
+class A(B, C, metaclass=D): x = 1
+%%
+class A(): pass
+%%
+def f[T](x: T) -> T: return x
+%%
+async def f():
+    async with a as b: await c
+    async for x in y: pass
+%%
+x[a, b] = c[1:2, ::3]
+%%
+a.b.c[d](e)(f)
+%%
+def f():
+    x = yield from a
+    x = yield b
+%%
+try:
+    a
+except (A, B) as e:
+    b
+except C:
+    c
+except:
+    d
+else:
+    e
+finally:
+    f
+%%
+raise A(1) from None
+%%
+raise
+%%
+assert a, "m"
+%%
+del a, b[1]
+%%
+import a.b.c as d, e
+%%
+from . import a
+%%
+from ..b import (c as d, e)
+%%
+from a import *
+%%
+with a as b, c as d: e
+%%
+x = {**a, "b": 1, c: d}
+%%
+x = {a, *b}
+%%
+x = (a,)
+%%
+x = b"a" "b" rb'c' f"{a!r:>{b}} c"
+%%
+x = 1_000, 0xff, 1.5e3, 2j, ..., None, True
+%%
+if (n := f(a)) > 1: pass
+%%
+@a.b(1, c=2)
+@d
+class E: pass
+%%
+match x:
+    case 1, 2: a
+    case -1: b
+    case A(b, c=d) if e: f
+%%
+print("a", end=""); x: list[int] = []
+%%
+nonlocal a, b
+%%
+global a
+%%
+exec("a")
+%%
+a = b, c = 1, 2

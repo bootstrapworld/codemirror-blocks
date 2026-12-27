@@ -66,6 +66,7 @@ export class BlockNode implements BNode {
   value: string | undefined = undefined;
   dataType: string | undefined = undefined;
   modifier: string | undefined = undefined;
+  tail: string | undefined = undefined;
   keyword: string | undefined = undefined;
   brackets: "()" | "[]" | undefined = undefined;
   src: string | undefined = undefined;

@@ -16,6 +16,7 @@ import {
   DEFAULT_BLANK,
 } from "@bootstrapworld/cm6-blocks";
 import { asiChanges } from "./asi";
+import { emptyChange, startsWithComma } from "./imports";
 const stmts = (kind: string, label: string): BlockRow => ({
   kind,
   label,
@@ -28,6 +29,65 @@ const generators: Record<string, string> = {
   MethodDeclaration: "GeneratorMethod",
   YieldExpression: "YieldStar",
 };
+
+/** the row of a node whose name does not say it, its decorators aside */
+function rowOf(n: SyntaxNode): string | undefined {
+  switch (n.name) {
+    case "Property":
+      if (n.getChild("Spread")) return "no row"; // (`{...o}`: no property with a key, but what the dots go with)
+      if (n.getChild("ParamList"))
+        return n.getChild("Star") ? "GeneratorMethod" : "MethodDeclaration";
+      return n.getChild(":") ? undefined : "PropertyShorthand";
+    case "PatternProperty":
+      if (n.getChild("Spread")) return "no row"; // (`{...rest} = o`)
+      return n.getChild(":") ? undefined : "PatternName";
+    case "ForStatement":
+      return n.getChild("ForOfSpec")
+        ? "ForOf"
+        : n.getChild("ForInSpec")
+          ? "ForIn"
+          : undefined;
+    case "AssignmentExpression":
+      return n.getChild("UpdateOp") ? "UpdateAssign" : undefined;
+    case "MemberExpression":
+      return n.getChild("[") ? "Index" : undefined;
+    case "ExportDeclaration":
+      return n.getChild("from")
+        ? "ExportFrom"
+        : n.getChild("default")
+          ? "ExportDefault"
+          : undefined;
+    case "ImportDeclaration":
+      return n.getChild("from") ? undefined : "ImportBare";
+    case "typeof":
+    case "void":
+    case "delete":
+    case "instanceof":
+    case "in":
+      return /^(Unary|Binary)Expression$/.test(n.parent?.name ?? "")
+        ? "KwOp"
+        : undefined;
+    default:
+      return n.getChild("Star") ? generators[n.name] : undefined;
+  }
+}
+
+/** the rows of what can have decorators: with some, it is a `Decorated…` (one without has no empty place for them in it) */
+const DECORATED = [
+  "ClassDeclaration",
+  "ClassExpression",
+  "MethodDeclaration",
+  "GeneratorMethod",
+  "PropertyDeclaration",
+];
+
+function kindOf(n: SyntaxNode): string | undefined {
+  const row = rowOf(n);
+  const name = row ?? n.name;
+  return DECORATED.includes(name) && n.getChild("Decorator")
+    ? `Decorated${name}`
+    : row;
+}
 
 export const javascriptTable: BlockTable = {
   lang: "javascript",
@@ -47,7 +107,15 @@ export const javascriptTable: BlockTable = {
     BooleanLiteral: { ...leaf("literal", "boolean"), dataType: "boolean" },
     this: { ...leaf("literal", "this"), dataType: "symbol" },
     null: leaf("literal", "null"),
+    super: { ...leaf("literal", "super"), dataType: "symbol" },
+    // (`import.meta`, `new.target`: words of the language, with no parts to change)
+    ImportMeta: {
+      ...leaf("literal", "module information"),
+      dataType: "symbol",
+    },
+    NewTarget: { ...leaf("literal", "constructor"), dataType: "symbol" },
     ArithOp: leaf("operator", "operator"),
+    BitOp: leaf("operator", "operator"),
     CompareOp: leaf("operator", "operator"),
     LogicOp: leaf("operator", "operator"),
     UpdateOp: leaf("operator", "operator"),
@@ -62,7 +130,7 @@ export const javascriptTable: BlockTable = {
       label: "unary operation",
       describe: "${op} ${value}",
       slots: [
-        { ...one("op", ["LogicOp", "ArithOp", "KwOp"]), blank: "" },
+        { ...one("op", ["LogicOp", "ArithOp", "BitOp", "KwOp"]), blank: "" },
         one("value", ["#1"]),
       ],
     },
@@ -112,8 +180,18 @@ export const javascriptTable: BlockTable = {
       modifiers: ["async"],
       slots: [
         one("name", ["#0"]),
-        { ...list("params", ["ParamList"]), whole: true },
+        list("params", ["ParamList"]),
         one("body", ["Block"]),
+      ],
+    },
+    // (the `b = 1` of `function f(a, b = 1)` and `[a, b = 1] = c`)
+    DefaultValue: {
+      kind: "assign",
+      label: "name with a default",
+      describe: "${name}, ${value} by default",
+      slots: [
+        one("name", ["PairName"]),
+        { ...list("value", ["PairValue"]), before: " = " },
       ],
     },
     ReturnStatement: {
@@ -172,7 +250,7 @@ export const javascriptTable: BlockTable = {
       keyword: "class",
       slots: [
         one("name", ["VariableDefinition"]),
-        { ...list("base", "*"), before: " extends " },
+        { ...list("base", ["@after:extends"]), before: " extends " },
         one("body", ["ClassBody"]),
       ],
     },
@@ -181,19 +259,43 @@ export const javascriptTable: BlockTable = {
       blank: "{ }",
       describe: "${body.length|member|members}",
     },
+    StaticBlock: {
+      kind: "static",
+      label: "static block",
+      describe: "static block: ${body.describe}",
+      keyword: "static",
+      slots: [one("body", ["Block"])],
+    },
     MethodDeclaration: {
       kind: "method",
       label: "method",
       describe: "method ${name} with ${params.length|parameter|parameters}",
       modifiers: ["async", "static", "get", "set"],
       slots: [
-        one("name", ["#0"]),
-        { ...list("params", ["ParamList"]), whole: true },
+        one("name", ["@before:ParamList", "#0"]),
+        list("params", ["ParamList"]),
         one("body", ["Block"]),
       ],
     },
     LineComment: { ...leaf("comment", "comment"), topLevelOnly: true },
     BlockComment: { ...leaf("comment", "comment"), topLevelOnly: true },
+    DebuggerStatement: {
+      kind: "jump",
+      label: "debugger",
+      keyword: "debugger",
+      describe: "debugger",
+      slots: [],
+    },
+    WithStatement: {
+      kind: "with",
+      label: "with",
+      describe: "with ${object}: ${body.describe}",
+      keyword: "with",
+      slots: [
+        one("object", ["ParenthesizedExpression"]),
+        { name: "body", kind: "one", take: "*" },
+      ],
+    },
     ThrowStatement: {
       kind: "throw",
       label: "throw",
@@ -233,7 +335,6 @@ export const javascriptTable: BlockTable = {
       slots: [
         {
           ...list("params", ["ParamList", "VariableDefinition"]),
-          whole: true,
           required: bareParameter("=>"),
         },
         { name: "body", kind: "one", take: "*", before: " => " },
@@ -248,7 +349,7 @@ export const javascriptTable: BlockTable = {
       modifiers: ["async"],
       slots: [
         list("name", ["@before:ParamList"]),
-        { ...list("params", ["ParamList"]), whole: true },
+        list("params", ["ParamList"]),
         one("body", ["Block"]),
       ],
     },
@@ -292,21 +393,27 @@ export const javascriptTable: BlockTable = {
       kind: "pattern",
       label: "array pattern",
       describe: "array pattern: ${items.and}",
-      slots: [{ ...list("items", "*"), whole: true }],
+      slots: [list("items", "*")],
     },
+    // (`{ a: b }` and `{ a: b = 1 }`; one with no colon is a PatternName: see `kindOf`)
     PatternProperty: {
       kind: "property",
       label: "pattern property",
-      describe: "${key}[?value:: ${value}]",
+      describe: "${key}[?value:: ${value}][?default:, ${default} by default]",
       slots: [
         one("key", ["#0"]),
-        {
-          ...list("value", ["#1"]),
-          before: ": ",
-          // (`{ a: b }` leaves `{ a }`, and the value of `{ a = b }` has to be there)
-          required: (text, from) =>
-            text.slice(0, from).trimEnd().endsWith("=") && DEFAULT_BLANK,
-        },
+        { ...list("value", ["#1"]), before: ": " },
+        { ...list("default", ["#2"]), before: " = " },
+      ],
+    },
+    PatternName: {
+      kind: "property",
+      label: "pattern property",
+      describe: "${key}[?default:, ${default} by default]",
+      slots: [
+        one("key", ["#0"]),
+        { ...list("value", []), before: ": " },
+        { ...list("default", ["#1"]), before: " = " },
       ],
     },
     TryStatement: {
@@ -340,7 +447,7 @@ export const javascriptTable: BlockTable = {
       describe: "do ${body.describe}, while ${test}",
       keyword: "do",
       slots: [
-        one("body", ["Block"]),
+        one("body", ["#0"]),
         { ...one("test", ["ParenthesizedExpression"]), before: " while " },
       ],
     },
@@ -375,7 +482,7 @@ export const javascriptTable: BlockTable = {
       keyword: "class",
       slots: [
         list("name", ["VariableDefinition"]),
-        { ...list("base", "*"), before: " extends " },
+        { ...list("base", ["@after:extends"]), before: " extends " },
         one("body", ["ClassBody"]),
       ],
     },
@@ -385,9 +492,18 @@ export const javascriptTable: BlockTable = {
       describe: "field ${name}[?value:, set to ${value}]",
       modifiers: ["static"],
       slots: [
-        one("name", ["PropertyDefinition"]),
-        { ...list("value", ["#1"]), before: " = " },
+        { name: "name", kind: "one", take: "*" },
+        { ...list("value", ["@after:Equals"]), before: " = " },
       ],
+    },
+    // (`#x` where a class says it has one)
+    PrivatePropertyDefinition: leaf("literal", "private property"),
+    Decorator: {
+      kind: "decorator",
+      label: "decorator",
+      describe: "decorator ${value}",
+      keyword: "@",
+      slots: [one("value", ["#0"])],
     },
     KwOp: leaf("operator", "operator"),
     PrivatePropertyName: leaf("literal", "private property"),
@@ -415,7 +531,7 @@ export const javascriptTable: BlockTable = {
       modifiers: ["async"],
       slots: [
         one("name", ["VariableDefinition"]),
-        { ...list("params", ["ParamList"]), whole: true },
+        list("params", ["ParamList"]),
         one("body", ["Block"]),
       ],
     },
@@ -428,7 +544,7 @@ export const javascriptTable: BlockTable = {
       modifiers: ["async"],
       slots: [
         list("name", ["VariableDefinition"]),
-        { ...list("params", ["ParamList"]), whole: true },
+        list("params", ["ParamList"]),
         one("body", ["Block"]),
       ],
     },
@@ -439,8 +555,8 @@ export const javascriptTable: BlockTable = {
         "generator method ${name} with ${params.length|parameter|parameters}",
       modifiers: ["async", "static", "Star"],
       slots: [
-        one("name", ["#1"]),
-        { ...list("params", ["ParamList"]), whole: true },
+        one("name", ["@after:Star"]),
+        list("params", ["ParamList"]),
         one("body", ["Block"]),
       ],
     },
@@ -467,10 +583,16 @@ export const javascriptTable: BlockTable = {
     ExportFrom: {
       kind: "export",
       label: "re-export",
-      describe: "re-export ${items} from ${source}",
+      describe: "re-export ${items}[?alias: as ${alias}] from ${source}",
       keyword: "export",
       slots: [
         list("items", ["Star", "ExportGroup"]),
+        {
+          ...list("alias", ["@after:as"]),
+          before: "as",
+          first: false,
+          required: true,
+        },
         { ...list("source", ["String"]), before: "from" },
       ],
     },
@@ -480,7 +602,13 @@ export const javascriptTable: BlockTable = {
       describe: "import from ${source}",
       keyword: "import",
       slots: [
-        list("names", ["@before:ImportGroup"]),
+        // (the default name: `import d from`, `import d, { a } from`)
+        {
+          ...list("names", ["#0"]),
+          after: ",",
+          required: (text, _from, to) =>
+            !startsWithComma(text.slice(to)) && DEFAULT_BLANK,
+        },
         { ...list("star", ["Star"]), required: true, blank: "*" },
         {
           ...list("alias", ["@after:as"]),
@@ -488,7 +616,7 @@ export const javascriptTable: BlockTable = {
           first: false,
           required: true,
         },
-        list("group", ["ImportGroup"]),
+        { ...list("group", ["ImportGroup"]), required: true, blank: "{}" },
         {
           ...list("source", ["String"]),
           before: "from",
@@ -522,7 +650,21 @@ export const javascriptTable: BlockTable = {
       kind: "call",
       label: "call",
       describe: "call to ${func} with ${args.length|argument|arguments}",
+      shows: ["?."],
       slots: [one("func", ["#0"]), list("args", ["ArgList"])],
+    },
+    DynamicImport: {
+      kind: "import",
+      label: "import call",
+      describe: "import of ${source}",
+      keyword: "import",
+      slots: [one("source", ["#0"])],
+    },
+    TaggedTemplateExpression: {
+      kind: "tagged",
+      label: "tagged template",
+      describe: "${template.describe}, tagged ${tag}",
+      slots: [one("tag", ["#0"]), { ...one("template", ["#1"]), blank: "``" }],
     },
     MemberExpression: {
       kind: "member",
@@ -533,6 +675,7 @@ export const javascriptTable: BlockTable = {
         {
           ...one("property", ["PropertyName", "PrivatePropertyName"]),
           before: ".",
+          or: ["?."],
         },
       ],
     },
@@ -540,6 +683,7 @@ export const javascriptTable: BlockTable = {
       kind: "index",
       label: "index",
       describe: "${object} at ${index}",
+      shows: ["?."],
       slots: [one("object", ["#0"]), one("index", ["#1"])],
     },
     TemplateString: {
@@ -564,7 +708,14 @@ export const javascriptTable: BlockTable = {
       kind: "property",
       label: "property",
       describe: "${key}: ${value}",
-      slots: [one("key", ["#0"]), one("value", ["#1"])],
+      slots: [one("key", ["#0"]), { ...one("value", ["#1"]), before: ": " }],
+    },
+    // (the `a` of `{ a, b: 1 }`)
+    PropertyShorthand: {
+      kind: "property",
+      label: "property",
+      describe: "${key}",
+      slots: [one("key", ["#0"]), { ...list("value", []), before: ": " }],
     },
     SpreadElement: {
       kind: "spread",
@@ -576,6 +727,10 @@ export const javascriptTable: BlockTable = {
   },
   // (`f(...xs)`, `[...a]`, `function f(...rest)`: the grammar has the dots beside what they go with)
   signs: { Spread: "SpreadElement" },
+  pairs: {
+    ParamList: { op: "Equals", row: "DefaultValue" },
+    ArrayPattern: { op: "Equals", row: "DefaultValue" },
+  },
   opaque: ["Hashbang"],
   lineComment: "//",
   separators: {
@@ -587,36 +742,8 @@ export const javascriptTable: BlockTable = {
     roots: "\n",
     parts: "; ",
   },
-  kindOf: (n: SyntaxNode) =>
-    // (`{...o}`, `{...rest} = o`: no property with a key, but what the dots go with)
-    /^(Pattern)?Property$/.test(n.name) && n.getChild("Spread")
-      ? "no row"
-      : n.name === "ForStatement" && n.getChild("ForOfSpec")
-        ? "ForOf"
-        : n.name === "ForStatement" && n.getChild("ForInSpec")
-          ? "ForIn"
-          : n.name === "AssignmentExpression" && n.getChild("UpdateOp")
-            ? "UpdateAssign"
-            : n.name === "MemberExpression" && n.getChild("[")
-              ? "Index"
-              : n.name === "ExportDeclaration" && n.getChild("from")
-                ? "ExportFrom"
-                : n.name === "ExportDeclaration" && n.getChild("default")
-                  ? "ExportDefault"
-                  : n.name === "ImportDeclaration" && !n.getChild("from")
-                    ? "ImportBare"
-                    : n.name === "Property" && n.getChild("ParamList")
-                      ? n.getChild("Star")
-                        ? "GeneratorMethod"
-                        : "MethodDeclaration"
-                      : /^(typeof|void|delete|instanceof|in)$/.test(n.name) &&
-                          /^(Unary|Binary)Expression$/.test(
-                            n.parent?.name ?? ""
-                          )
-                        ? "KwOp"
-                        : n.getChild("Star")
-                          ? generators[n.name]
-                          : undefined,
+  kindOf,
+  emptyChange,
   separatorFor: lineSeparator(" "),
   statementSlots: ["body", "roots"],
   statementSuffix: ";",
@@ -649,6 +776,17 @@ export const javascriptTable: BlockTable = {
     array: { text: "[${a}, ${b}]", kind: "array" },
   },
 };
+for (const name of DECORATED) {
+  const row = javascriptTable.nodes[name];
+  javascriptTable.nodes[`Decorated${name}`] = {
+    ...row,
+    describe: `${row.describe}, with \${decorators.length|decorator|decorators}`,
+    slots: [
+      { ...list("decorators", ["Decorator"]), first: false },
+      ...row.slots!,
+    ],
+  };
+}
 export { parser as javascriptParser };
 export const javascript = lezerLanguage(parser as never, javascriptTable);
 
