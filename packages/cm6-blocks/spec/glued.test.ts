@@ -132,6 +132,13 @@ describe("a drop", () => {
     undo(ed.view);
     expect(text(ed)).toBe("f(1end, 2, 3);");
   });
+  test("between a tag and a stray `<` goes right there: they are no word", () => {
+    const ed = make("xml", "<b>c</b>\n<a><{?pi x?></a>");
+    const { slot } = all(ed).find((n) => text(ed)[n.from] === "{")!;
+    ed.moveNode(block(ed, "c"), { slot: slot!, index: 0 });
+    expect(text(ed)).toBe("<b></b>\n<a> c <{?pi x?></a>");
+  });
+
   test("of a template between two top-level pieces of a word goes after the word", () => {
     const ed = make("xml", XML);
     const [name] = ed.templates().map((t) => t.name);

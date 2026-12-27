@@ -39,6 +39,8 @@ function cutsOf(ed: EditorInternals): Set<number> {
     if (/^<[^]*>$/.test(t.slice(from, to))) continue;
     for (const at of [from, to]) {
       const pair = t.slice(Math.max(at - 1, 0), at + 1);
+      // (nor is there a word where one tag ends and another starts)
+      if (pair === "><") continue;
       if (INNER.test(pair) && (from < to || !/^>|<$/.test(pair))) out.add(at);
     }
   }

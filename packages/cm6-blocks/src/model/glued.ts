@@ -46,6 +46,8 @@ export function createGlue(host: GlueHost) {
       return false;
     const left = host.slice(pos - 1, pos);
     const right = host.slice(pos, pos + 1);
+    // (one tag ends and another starts: `<a><]/a>`)
+    if (left === ">" && right === "<") return false;
     // (where something is missing, a tag can still be beside a text as it should: `a<b>`)
     return (
       isInner(left) &&
