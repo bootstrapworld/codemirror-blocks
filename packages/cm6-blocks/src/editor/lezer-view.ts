@@ -225,6 +225,7 @@ export function createBlockEditor(
     foldable,
     commentOf,
     commentsOf,
+    commentsBeside,
     groupOf,
     isAttached,
     ownerOf,
@@ -1178,7 +1179,7 @@ export function createBlockEditor(
       if (withComments) {
         // (cut takes the comment that goes with a block; delete leaves it, as the old editor does)
         const more = nodes
-          .flatMap((n) => commentsOf(n))
+          .flatMap((n) => commentsBeside(n))
           .filter((c) => !nodes.includes(c));
         nodes = [...nodes, ...new Set(more)];
       }
@@ -1583,7 +1584,7 @@ export function createBlockEditor(
       );
       if (!withComment) return own;
       // (the comments go first, trailing ones too, as the old editor copies them)
-      return [...commentsOf(node), node]
+      return [...commentsBeside(node), node]
         .map((c) =>
           c === node
             ? own

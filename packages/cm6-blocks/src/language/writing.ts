@@ -1048,6 +1048,13 @@ export function insertEmptyChange(
     throw new Error(
       `there is no place for a block in the empty ${slot.name} of a ${o.kind}`
     );
+  // (after a comment on a line of its own, with the bracket on the next: a line of its own too)
+  const end = text.slice(0, at).trimEnd().length;
+  const [, indent, last] = /^([ \t]*)(.*)$/.exec(
+    text.slice(text.lastIndexOf("\n", end - 1) + 1, end)
+  )!;
+  if (last && onlyComments(table, last) && text.slice(end, at).includes("\n"))
+    return { from: end, to: end, insert: "\n" + indent + snippet };
   const pad = /[\s([{]/.test(text[at - 1]) ? "" : " ";
   return { from: at, to: at, insert: pad + snippet };
 }

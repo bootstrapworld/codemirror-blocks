@@ -78,7 +78,7 @@ export class Renderer {
   slotOf: (node: BNode) => Slot | null = (n) => n.slot;
   /** is the node a comment that goes with a block? It is not drawn as a block (no treeitem): the block shows it as a popup. */
   isAttached: (node: BNode) => boolean = () => false;
-  /** does the block hold comments that are no blocks (it has no list to hold them)? Its children are repainted after each edit. */
+  /** does the block hold comments that are no blocks (it has no list to hold them)? It and its children are repainted after each edit. */
   mayHaveStrays: (node: BNode) => boolean = () => false;
   /** a root's element is drawn / taken out of the page: the editor watches its height (see `heightWatch` in heights.ts) */
   watch?: (el: HTMLElement) => void;
@@ -206,8 +206,10 @@ export class Renderer {
     else for (const n of drawn) if (this.marked.has(n.id)) todo.add(n);
     for (const n of drawn) {
       if (n.kind === "comment") todo.add(n); // (it may have come to go with a block, or stopped)
-      if (n.slots.length && this.mayHaveStrays(n))
+      if (n.slots.length && this.mayHaveStrays(n)) {
+        todo.add(n); // (alone in an empty list, the comment is the block's own)
         for (const s of n.slots) for (const c of s.nodes) todo.add(c);
+      }
       const sl = this.slotOf(n);
       if (!sl || (n.kind !== "comment" && sl.nodes.length < 2)) continue;
       const i = sl.nodes.indexOf(n);
