@@ -290,7 +290,7 @@ export function isLineComment(table: BlockTable, source: string): boolean {
   const { lineComment, directive, otherLineComment, syntax } = table;
   return (
     ([lineComment, directive].some((sign) => sign && source.startsWith(sign)) ||
-      source.search(otherLineComment ?? /$^/) === 0) &&
+      (!!otherLineComment && source.search(otherLineComment) === 0)) &&
     !blockSigns(syntax, source)
   );
 }

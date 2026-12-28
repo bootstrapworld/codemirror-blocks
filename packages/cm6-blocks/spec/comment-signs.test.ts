@@ -236,3 +236,12 @@ test("the label of a block with a comment is in the language of the editor", () 
   ed.setLocale("en");
   expect(label()).toMatch(/, with comment: hola$/);
 });
+
+test("text that ends in a line break ends in no comment: it is separated from the next block", () => {
+  expect(isLineComment(luaTable, "")).toBe(false);
+  const ed = make("javascript", "[1, 2];");
+  const list = ed.slotOfNode(all(ed).find((n) => ed.copyText(n) === "1")!)!;
+  ed.insertText(list, 0, "0\n");
+  expect(text(ed).replace(/\s+/g, " ")).toBe("[0 , 1, 2];");
+  expect(checkBlockEditor(ed)).toEqual([]);
+});
