@@ -17,6 +17,8 @@ const setup = async (page: Page) => {
   await page.waitForSelector(".cm-content [role=treeitem]");
   await page.evaluate((t) => {
     const d = (window as any).demo;
+    // (all the outlines, however slow the computer is that runs the tests)
+    d.outlinePace.timed = false;
     d.ed.view.dispatch({
       changes: { from: 0, to: d.ed.view.state.doc.length, insert: t },
     });
@@ -54,6 +56,41 @@ test.describe("morph with outlines", () => {
     }
     const s = await page.evaluate(() => (window as any).demo.outlineStats);
     expect(s.drawn).toBeGreaterThan(5);
+  });
+
+  test("on a slow computer only the top-level blocks have outlines", async ({
+    page,
+  }) => {
+    await setup(page);
+    // (every frame takes 40 ms, until it is found out)
+    await page.evaluate(() => {
+      const { outlinePace } = (window as any).demo;
+      outlinePace.timed = true;
+      const seen: number[] = ((window as any).seen = []);
+      const busy = () => {
+        const n = document.querySelectorAll(".cmb-morph-outline").length;
+        if (n && n !== seen[seen.length - 1]) seen.push(n);
+        const end = performance.now() + (outlinePace.slow ? 0 : 40);
+        while (performance.now() < end);
+        requestAnimationFrame(busy);
+      };
+      requestAnimationFrame(busy);
+    });
+    const seen = () => page.evaluate(() => (window as any).seen.splice(0));
+    await page.click(".blocks-toggle-btn");
+    await page.waitForSelector(".cmb-morph-outline");
+    await calm(page);
+    // (the outlines inside the four top-level blocks go in the middle of the switch)
+    const first = await seen();
+    expect(first[0]).toBeGreaterThan(5);
+    expect(first[first.length - 1]).toBe(4);
+    expect(await mode(page)).toBe("text");
+    // (and are not there from the start of the next one)
+    await page.click(".blocks-toggle-btn");
+    await page.waitForSelector(".cmb-morph-outline");
+    await calm(page);
+    expect(await seen()).toEqual([4]);
+    expect(await mode(page)).toBe("blocks");
   });
 
   test("a switch back in the middle of a switch leaves nothing over", async ({

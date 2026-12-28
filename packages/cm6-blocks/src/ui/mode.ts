@@ -104,6 +104,7 @@ function outlineSource(
   const inner = ed as EditorInternals;
   const { view, renderer } = inner;
   const walk = (
+    rootsOnly: boolean,
     keep: (n: BNode) => boolean,
     box: (n: BNode, depth: number, leaf: boolean) => OutlineBox | null
   ): OutlineBox[] => {
@@ -117,13 +118,13 @@ function outlineSource(
         if (b) out.push(b);
         depth++;
       }
-      for (const c of kids) visit(c, depth);
+      if (!rootsOnly) for (const c of kids) visit(c, depth);
     };
     for (const r of inAnyMode(inner).roots()) visit(r, 0);
     return out;
   };
   return {
-    text() {
+    text(rootsOnly) {
       // (the text has no blocks drawn: the look of each kind is read from a hidden block of the class that kind is built with, see render.ts)
       const probe = view.dom.ownerDocument.createElement("span");
       Object.assign(probe.style, {
@@ -145,6 +146,7 @@ function outlineSource(
       const vp = view.viewport;
       const doc = view.state.doc;
       const out = walk(
+        rootsOnly,
         (n) => n.to >= vp.from && n.from <= vp.to,
         (n, depth, leaf) => {
           const a = view.coordsAtPos(n.from, 1);
@@ -180,8 +182,9 @@ function outlineSource(
       probe.remove();
       return out;
     },
-    blocks() {
+    blocks(rootsOnly) {
       return walk(
+        rootsOnly,
         (n) => renderer.has(n),
         (n, depth, leaf) => {
           const el = renderer.elementOf(n.id);

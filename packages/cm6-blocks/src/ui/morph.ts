@@ -53,9 +53,12 @@ export type OutlineBox = {
 /**
  * Where the structures are, in each mode (the editor knows; this file knows no language). `text()` is the extent of each node of the text
  * (its start to its end, the union of its lines); `blocks()` is the rectangle of its block. Both give the nodes in view only, and are called
- * in the mode they measure. The same node has the same `id` in both modes.
+ * in the mode they measure. The same node has the same `id` in both modes. `rootsOnly`: only the top-level blocks (depth 0).
  */
-export type OutlineSource = { text(): OutlineBox[]; blocks(): OutlineBox[] };
+export type OutlineSource = {
+  text(rootsOnly: boolean): OutlineBox[];
+  blocks(rootsOnly: boolean): OutlineBox[];
+};
 
 /** the two parts of the editor the morph reads: what scrolls, and what holds the lines (and, to draw the structures as boxes too, where they are) */
 export type MorphParts = {
@@ -81,6 +84,21 @@ export const outlineStats = {
   seen: 0,
   drawn: 0,
 };
+
+/**
+ * Is the computer too slow to animate every outline? (Each costs style and layout in every frame.) No browser says how fast its computer is, so
+ * the frames of the animation itself are timed: when too many are late, the outlines inside the top-level blocks go at once, and are left out of
+ * every switch after it, until the page is loaded again.
+ */
+export const outlinePace = {
+  slow: false,
+  /** are the frames timed? */ timed: true,
+};
+/** a frame that took longer than this is late: the one before it was on the screen for two frames or more of a 60 Hz screen */
+const LATE_MS = 25;
+/** too many: this many late frames, and this share of all */
+const LATE_FRAMES = 4;
+const LATE_SHARE = 0.2;
 
 export type Look = {
   color: string;
@@ -367,6 +385,8 @@ export function switchWithMorph(
   let boxesBefore: OutlineBox[] = [];
   const boxEls = new Map<number, HTMLElement>();
   let outlineLayer: HTMLElement | undefined;
+  /** the outlines inside the top-level blocks: they go when the computer is too slow for them */
+  const inner: { el: HTMLElement; run: Animation }[] = [];
   /** the scroll position that keeps the part of the program that was on the screen (see `anchor`) */
   let restore: (() => number) | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -430,13 +450,40 @@ export function switchWithMorph(
     stop(early);
   }
 
+  /** times the frames of the animation (see `outlinePace`) */
+  const timeFrames = () => {
+    let last = 0;
+    let frames = 0;
+    let late = 0;
+    const frame = (now: number) => {
+      if (done) return;
+      // (the first frame has the start of the animation in it, which is work of its own)
+      if (last && ++frames > 1 && now - last > LATE_MS) late++;
+      last = now;
+      if (late < LATE_FRAMES || late < frames * LATE_SHARE) {
+        requestAnimationFrame(frame);
+        return;
+      }
+      outlinePace.slow = true;
+      for (const { el, run } of inner) {
+        run.cancel();
+        el.remove();
+      }
+    };
+    requestAnimationFrame(frame);
+  };
+
   /** the boxes of the structures grow from where they are to where they will be, and take the look of the other mode */
   const animateBoxes = (view: DOMRect | null): Animation[] => {
     const src = mp.outlines;
     const own = outlineLayer;
     if (!src || !own) return [];
     const t0 = performance.now();
-    const after = capBoxes(() => (toBlocks ? src.blocks() : src.text()), view);
+    const after = capBoxes(
+      () =>
+        toBlocks ? src.blocks(outlinePace.slow) : src.text(outlinePace.slow),
+      view
+    );
     outlineStats.afterMs = performance.now() - t0;
     const opts: KeyframeAnimationOptions = {
       duration: MORPH_MS,
@@ -444,6 +491,11 @@ export function switchWithMorph(
       fill: "forwards",
     };
     const out: Animation[] = [];
+    const add = (b: OutlineBox, el: HTMLElement, frames: Keyframe[]) => {
+      const run = el.animate(frames, opts);
+      out.push(run);
+      if (b.depth > 0) inner.push({ el, run });
+    };
     const byId = new Map(after.map((b) => [b.id, b]));
     for (const b of boxesBefore) {
       const el = boxEls.get(b.id);
@@ -451,7 +503,7 @@ export function switchWithMorph(
       const to = byId.get(b.id);
       byId.delete(b.id);
       if (!to) {
-        out.push(el.animate([{ opacity: 1 }, { opacity: 0 }], opts));
+        add(b, el, [{ opacity: 1 }, { opacity: 0 }]);
         continue;
       }
       // (the look of the block, whichever side it is on; the text's is made from it)
@@ -471,29 +523,22 @@ export function switchWithMorph(
         backgroundColor: l.background,
         borderRadius: l.radius,
       });
-      out.push(
-        el.animate(
-          [
-            { transform: tr(0, 0), ...size(b.rect), ...frame(a) },
-            {
-              transform: tr(
-                to.rect.left - b.rect.left,
-                to.rect.top - b.rect.top
-              ),
-              ...size(to.rect),
-              ...frame(z),
-            },
-          ],
-          opts
-        )
-      );
+      add(b, el, [
+        { transform: tr(0, 0), ...size(b.rect), ...frame(a) },
+        {
+          transform: tr(to.rect.left - b.rect.left, to.rect.top - b.rect.top),
+          ...size(to.rect),
+          ...frame(z),
+        },
+      ]);
     }
     // (a structure that was not drawn before: it fades in where it is)
     for (const to of [...byId.values()].sort((x, y) => x.depth - y.depth)) {
       const look = blockLookOf(to);
       const el = makeBox(to.rect, toBlocks ? look : textLook(look), own, false);
-      out.push(el.animate([{ opacity: 0 }, { opacity: 1 }], opts));
+      add(to, el, [{ opacity: 0 }, { opacity: 1 }]);
     }
+    if (inner.length && outlinePace.timed) timeFrames();
     outlineStats.drawn = boxesBefore.length;
     return out;
   };
@@ -652,7 +697,11 @@ export function switchWithMorph(
       outlineStats.seen = 0;
       const t0 = performance.now();
       const o = mp.outlines;
-      boxesBefore = capBoxes(() => (toBlocks ? o.text() : o.blocks()), view);
+      boxesBefore = capBoxes(
+        () =>
+          toBlocks ? o.text(outlinePace.slow) : o.blocks(outlinePace.slow),
+        view
+      );
       outlineStats.beforeMs = performance.now() - t0;
       // (behind the words, parents behind children)
       outlineLayer = document.createElement("div");

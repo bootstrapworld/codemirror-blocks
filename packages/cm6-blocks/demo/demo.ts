@@ -13,7 +13,7 @@ import { checkBlockEditor } from "../src/editor/check";
 import { keysProbe, keysNodes } from "../spec/keys-probe";
 import { mountModeToggle, ModeToggle } from "../src/ui/mode";
 import type { Mode } from "../src/editor/mode-state";
-import { outlineStats } from "../src/ui/morph";
+import { outlinePace, outlineStats } from "../src/ui/morph";
 import { mountKeyProbe } from "./key-probe";
 import { mountSpeechPanel } from "./speech-panel";
 import { sharedDocument } from "./shared-document";
@@ -224,6 +224,7 @@ function show(
     lang,
     createMs: ms,
     outlineStats,
+    outlinePace,
     firstDrawMs: -1,
     paintedMs: -1,
     setLanguage,
