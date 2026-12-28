@@ -517,15 +517,24 @@ export function moveNodesBy(
     let change = target.change;
     let shift = target.shift;
     const adjust = ed.options.table.adjustChanges;
-    if (adjust)
+    if (adjust) {
+      const text = ed.view.state.doc.toString();
       ({ change, shift } = swapAdjusted(
         adjust,
-        ed.view.state.doc.toString(),
+        text,
         change,
         shift,
         Math.min(...nodes.map((n) => info.range(n)?.from ?? Infinity)),
         target.parts
       ));
+      // (the parts of one block, not two statements: where they need a `;` or `,` between or around them to be read, they are no longer that
+      // block. `if (a) b(); else c();` would be `if (a); else c(); b();`, and `x += 1` would be `x; 1 +=`)
+      const signs = (t: string): number => t.replace(/[^;,]/g, "").length;
+      if (signs(change.insert) > signs(text.slice(change.from, change.to))) {
+        refuseMove(ed, "read");
+        return null;
+      }
+    }
     // (a swap across slots is a text change: the text read again may hold other nodes. Seed 18171, SQL: the name and the type of a column,
     // `id INTEGERIMARY KEY`, swapped, read as the name `INTEGERIMARY` and the type `KEY id`; no parse error, but what the code says changed
     // and the moved node was no node. Such a move is refused before it is made)

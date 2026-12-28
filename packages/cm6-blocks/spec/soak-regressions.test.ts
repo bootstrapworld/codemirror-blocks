@@ -3950,3 +3950,141 @@ it(
     },
   })
 );
+
+it(
+  "soak seed 47001376: a PHP statement moved below the page text at the end stays a statement",
+  replay({
+    engine: "jsdom",
+    seed: 47001376,
+    language: "php",
+    code: '<?php\n$y = $x[0];\nif (null) {\n    if ([]) {\n        echo $this->n . $this->n;\n        return true - true;\n    } else {\n        $item++;\n        $total++;\n        return [];\n    }\n} elseif ($item) {\n    # x\n    for ($i = 0; $i < 3; $i++) {\n    }\n}\nfunction is_ok($p0 = 1, $p1): int {\n    foreach ($item as $item) {\n        switch ($y) {\n            case 2:\n                return [] . \'k7\';\n                $total = "s2 $x";\n                run($x->is_ok("s9 $x"));\n                break;\n            default:\n                return new Player($name);\n                # x\n                return "s9 $x" ?? $item;\n                echo new Player(true);\n        }\n    }\n    ?>\n    <p>text 8</p>\n    <?php\n    try {\n        try {\n            $x = $name;\n        } catch (E $e) {\n        }\n        return true;\n        return "s4 $x";\n    } catch (E $e) {\n        echo 86;\n        if ($item): ?>\n          <b>a b</b> <?= \'k8\' ?>\n        <?php endif;\n        if (true - A::B) {\n            return \'k2\';\n            $name = null && true - [];\n            $y = f(A::B, $name);\n        } elseif ($this->n) {\n            $x++;\n            $item = [(true), "a" => $this->n];\n        }\n    }\n}',
+    steps: [
+      {
+        op: "replaceDoc",
+        text: '<?php\n$x = 1;\nif ($x > 0) {\n    echo $x, "a";\n} else {\n    f($x);\n}\n',
+      },
+      {
+        op: "setComment",
+        a: 0.7852218104526401,
+        text: "a b c",
+      },
+      {
+        op: "textEdit",
+        a: 0.36706910468637943,
+        len: 0,
+        w: "->",
+      },
+      {
+        op: "pasteMulti",
+        a: 0.759832434123382,
+        text: "?><b>hi</b><?php\nf(1)",
+        accept: false,
+      },
+      {
+        op: "structuredEdit",
+        a: 0.30994038726203144,
+        b: 0.18510236777365208,
+        n: 1,
+        what: "pasteOver",
+      },
+      {
+        op: "structuredType",
+        a: 0.5439286013133824,
+        len: 8,
+        how: "cut",
+        w: ";",
+      },
+      {
+        op: "keys",
+        a: 0.5351426205597818,
+        mode: "blocks",
+        presses: [
+          {
+            c: "moveDown",
+            o: true,
+            p: true,
+          },
+        ],
+      },
+    ],
+    motion: "reduced",
+    editor: {
+      lineNumbers: false,
+      lineWrapping: false,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+      folding: true,
+    },
+  })
+);
+
+it(
+  "soak seed 47002082: a paste that is repaired, in a program longer than the parse goes at once",
+  replay({
+    engine: "jsdom",
+    seed: 47002082,
+    language: "pyret",
+    code: '# TODO\ndata Tree:\n  | a with:\n    m(self): true end\nsharing:\n  n(self): h end\nend\nwhen x() == true:\n  acc(total())\n  lst()\n  if 81:\n    g = [list: true, lam(x): lam(g): true end end, fact]\n  end\nend\n# note\nimport n as acc\nt = table: a, b :: Number\n  row: 5, y\n  row: "s2", 77\nend\n# TODO\nif fact():\n  reactor:\n    init: n,\n    on-tick: total\n  end\n  data Tree:\n    | a with:\n      m(self): lst end\n  sharing:\n    n(self): 31 end\n  end\n  if n:\n    lam(fact): true end is false\n    y([list: true, false], [list: "s1", "s3", n], true) is false\n  end\nend\n# a b c\nlam(n): fact(f.n(19), 64, acc()) end\nwhen {a: [list: ], b: 78}:\n  false\nend\n\ncheck:\n  x = fact()\nend\nif lam(total): total() end:\n  check:\n    y(lam(y): false end, "s9", total()) is true\n  end\n  if 32:\n    [list: true * 25, total < "s3"] is n\n  end\n  lam(n): 75 end == true\nend\n90\n\n"s8"\nn = x(fact() < "s5")\n\nx = 1 + 2\nf(x, 3)\nwhen x < 9:\n  g(x)\nend\ny = 2\nfun f(a, b):\n  y = a\n  y + b\nwhere:\n  f(1, 2) is 3\nend\nf(1, 2)\nfun total(y, fact):\n  lam(total): acc([list: false, true, f], f, {a: lst, b: true}) end\nend\nwhen "s9":\n  data Opt:\n    | a with:\n      m(self): false end\n  sharing:\n    n(self): "s9" end\n  end\n  {a: h(g()), b: "s2"}\nend\n"s8"\n\ncheck:\n  if n(n(89), {a: true, b: x}, [list: y, fact, false]):\n    h = y()\n    n = x([list: ] * 19)\n  else:\n    acc(27)\n    h.fact(lam(total): true end) is false\n  end\nend\ndata Opt:\n  | a with:\n    m(self): "s8" end\nsharing:\n  n(self): true end\nend\nf(false)\n\nacc()\nwhen true:\n  order t: lst ascending, fact descending end\n  data Shape:\n    | a\n    | b(g :: Number)\n  end\n  false is h\nend\nif x:\n  f(1)\nelse if y:\n  g()\nelse:\n  h()\nend\n[list: 1, 2]\n# TODO\ndata Shape:\n  | a\n  | b(fact :: Number)\nend\n# note\nlam(x): y(true) end\nf(g(true, "s2"), lst(false)) is false\nf() - false\n49\nacc.acc(f(true, x), {a: x, b: n}) == acc\nfun n(g, y):\n  f\nend\n\nif false * true == lst:\n  lam(lst): [list: false] end\n  fun f(fact, lst):\n    g = {a: lam(g): 78 * "s6" end, b: "s9"}\n    lst + 35\n    total = n\n  end\n  88\nelse:\n  check:\n    f(false, false, total.n(lam(y): true end, f(21, true, fact)))\n  end\nend\n# note\nfun f(h, y):\n  y = 12\n  select n, g from t end\nend\nlam(n): 86 end\ntrue\nfun h(n, h):\n  f.lst(acc(false, h, false)) == true\n  n = acc()\nend\norder t: n ascending, h descending end\nfact([list: lst + 16, 52 < "s5"])\nlst\nif lam(fact): n.acc() end:\n  false\n  "s0"\nend\n# a b c\ntotal(lam(f): false end, y.lst(), g("s5", false)) is 70\ncheck:\n  1 + 1 is 2\n  f(2) is 3\nend\nlam(x): x + 1 end\nfun f(a, b):\n  y = a\n  y + b\nwhere:\n  f(1, 2) is 3\nend\nf(1, 2)\n\nlst(x, 33 * 40) - "s3"\ndata Tree:\n  | a\n  | b(x :: Number)\nend\nacc(fact(lam(h): false end))\nwhen g([list: ], 93):\n  x = total(fact.n("s0" == true, {a: false, b: lst}), false, true)\n  fun h(acc, x):\n    x() is "s0"\n    lst = f(lam(h): lam(lst): true end end, y(y("s2", true, true)))\n    n(false)\n  end\n  data Shape:\n    | a with:\n      m(self): "s7" end\n  sharing:\n    n(self): 8 end\n  end\nend\n\n',
+    steps: [
+      {
+        op: "structuredType",
+        a: 0.5955630482640117,
+        len: 0,
+        how: "paste",
+        w: "(",
+      },
+    ],
+    motion: "full",
+    editor: {
+      lineNumbers: false,
+      lineWrapping: false,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+      freshParseBelow: 0,
+      locks: 569073005,
+    },
+  })
+);
+
+it(
+  "soak seed 48002285: the else of a PHP if is not moved before the block it follows",
+  replay({
+    engine: "jsdom",
+    seed: 48002285,
+    language: "php",
+    code: '<?php\n$x = 1;\nif ($x > 0) {\n    echo $x, "a";\n} else {\n    f($x);\n}\n',
+    steps: [
+      {
+        op: "keys",
+        a: 0.7334383884444833,
+        mode: "blocks",
+        presses: [
+          {
+            c: "moveUp",
+            o: true,
+            p: false,
+          },
+        ],
+      },
+    ],
+    motion: "full",
+    editor: {
+      lineNumbers: false,
+      lineWrapping: false,
+      collapseAll: false,
+      reconcile: true,
+      anchors: false,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+    },
+  })
+);
