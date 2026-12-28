@@ -15,6 +15,8 @@ import {
   afterElse,
   afterSign,
   between,
+  binaryRow,
+  unaryRow,
 } from "@bootstrapworld/cm6-blocks";
 import { cppChanges } from "./changes";
 
@@ -780,18 +782,8 @@ export const cppTable: BlockTable = {
 
     StreamOutput: stream("output", "output", "write to"),
     StreamInput: stream("input", "input", "read from"),
-    BinaryExpression: {
-      kind: "binary",
-      label: "operation",
-      describe: "${left} ${rest.spaced}",
-      slots: [one("left", ["#0"]), { ...list("rest", "*"), operands: true }],
-    },
-    UnaryExpression: {
-      kind: "unary",
-      label: "unary operation",
-      describe: "${op} ${value}",
-      slots: [{ ...one("op", ["#0"]), blank: "" }, one("value", ["#1"])],
-    },
+    BinaryExpression: binaryRow,
+    UnaryExpression: unaryRow(["#0"]),
     Dereference: unary("dereference", "*", "value at"),
     AddressOf: unary("address-of", "&", "address of"),
     UpdateExpression: {

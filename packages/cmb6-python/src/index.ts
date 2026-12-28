@@ -15,6 +15,8 @@ import {
   statementsCss,
   between,
   snapCss,
+  binaryRow,
+  unaryRow,
 } from "@bootstrapworld/cm6-blocks";
 import { emptyChange } from "./empty";
 
@@ -248,21 +250,8 @@ export const pythonTable: BlockTable = {
     CompareOp: leaf("operator", "operator"),
     UpdateOp: { ...leaf("operator", "operator"), blank: "=" },
     KwOp: leaf("operator", "operator"),
-    BinaryExpression: {
-      kind: "binary",
-      label: "operation",
-      describe: "${left} ${rest.spaced}",
-      slots: [one("left", ["#0"]), { ...list("rest", "*"), operands: true }],
-    },
-    UnaryExpression: {
-      kind: "unary",
-      label: "unary operation",
-      describe: "${op} ${value}",
-      slots: [
-        { ...one("op", ["KwOp", "ArithOp", "BitOp"]), blank: "" },
-        one("value", ["#1"]),
-      ],
-    },
+    BinaryExpression: binaryRow,
+    UnaryExpression: unaryRow(["KwOp", "ArithOp", "BitOp"]),
     AssignStatement: {
       kind: "assign",
       label: "assignment",

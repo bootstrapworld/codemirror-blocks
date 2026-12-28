@@ -16,6 +16,8 @@ import {
   afterSpace,
   afterWord,
   between,
+  binaryRow,
+  unaryRow,
 } from "@bootstrapworld/cm6-blocks";
 import { punctuationChanges } from "./punctuation";
 
@@ -318,21 +320,8 @@ export const rustTable: BlockTable = {
     ConstItem: constant("const", "constant"),
     StaticItem: constant("static", "static"),
     StaticMut: constant("static mut", "mutable static"),
-    BinaryExpression: {
-      kind: "binary",
-      label: "operation",
-      describe: "${left} ${rest.spaced}",
-      slots: [one("left", ["#0"]), { ...list("rest", "*"), operands: true }],
-    },
-    UnaryExpression: {
-      kind: "unary",
-      label: "unary operation",
-      describe: "${op} ${value}",
-      slots: [
-        { ...one("op", ["ArithOp", "LogicOp", "DerefOp"]), blank: "" },
-        one("value", ["#1"]),
-      ],
-    },
+    BinaryExpression: binaryRow,
+    UnaryExpression: unaryRow(["ArithOp", "LogicOp", "DerefOp"]),
     ReferenceExpression: {
       kind: "reference",
       label: "reference",

@@ -53,7 +53,15 @@ export {
   between,
 } from "./language/first-block";
 export { arraySizes, bareParameter } from "./language/last-block";
-export { leaf, list, one, rows, rowWords } from "./language/rows";
+export {
+  binaryRow,
+  leaf,
+  list,
+  one,
+  rows,
+  rowWords,
+  unaryRow,
+} from "./language/rows";
 export { readerParser, type ReadNode } from "./language/reader-parser";
 export { tagChanges } from "./language/tag-changes";
 export {

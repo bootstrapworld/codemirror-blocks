@@ -11,6 +11,8 @@ import {
   type BlockRow,
   type BlockTable,
   between,
+  binaryRow,
+  unaryRow,
 } from "@bootstrapworld/cm6-blocks";
 import { parser } from "./parser";
 import { luaChanges } from "./changes";
@@ -335,18 +337,8 @@ export const luaTable: BlockTable = {
       describe: "key ${key} set to ${value}",
       slots: [one("key", ["#0"]), one("value", ["#1"], " = ")],
     },
-    BinaryExpression: {
-      kind: "binary",
-      label: "operation",
-      describe: "${left} ${rest.spaced}",
-      slots: [one("left", ["#0"]), { ...list("rest", "*"), operands: true }],
-    },
-    UnaryExpression: {
-      kind: "unary",
-      label: "unary operation",
-      describe: "${op} ${value}",
-      slots: [{ ...one("op", ["#0"]), blank: "" }, one("value", ["#1"])],
-    },
+    BinaryExpression: binaryRow,
+    UnaryExpression: unaryRow(["#0"]),
     CastExpression: {
       kind: "cast",
       label: "type cast",

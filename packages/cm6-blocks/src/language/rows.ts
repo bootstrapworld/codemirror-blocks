@@ -31,6 +31,22 @@ export const one = (name: string, take: string[] | "*"): SlotRow => ({
   take,
 });
 
+/** `a + b - c`: the first operand, then the operators and the other operands in one list */
+export const binaryRow: BlockRow = {
+  kind: "binary",
+  label: "operation",
+  describe: "${left} ${rest.spaced}",
+  slots: [one("left", ["#0"]), { ...list("rest", "*"), operands: true }],
+};
+
+/** `-a`, `!a`; `op`: what the operator is (as `take` of a slot) */
+export const unaryRow = (op: string[]): BlockRow => ({
+  kind: "unary",
+  label: "unary operation",
+  describe: "${op} ${value}",
+  slots: [{ ...one("op", op), blank: "" }, one("value", ["#1"])],
+});
+
 /** the same row (or, in a locale, the same words) for each of these node types */
 export const rows = <T>(names: string[], row: T): Record<string, T> =>
   Object.fromEntries(names.map((n) => [n, row]));

@@ -18,6 +18,8 @@ import {
   between,
   arraySizes,
   bareParameter,
+  binaryRow,
+  unaryRow,
 } from "@bootstrapworld/cm6-blocks";
 import { emptyChange } from "./empty";
 
@@ -587,21 +589,8 @@ export const csharpTable: BlockTable = {
       [one("body", ["Block"])]
     ),
 
-    BinaryExpression: {
-      kind: "binary",
-      label: "operation",
-      describe: "${left} ${rest.spaced}",
-      slots: [one("left", ["#0"]), { ...list("rest", "*"), operands: true }],
-    },
-    UnaryExpression: {
-      kind: "unary",
-      label: "unary operation",
-      describe: "${op} ${value}",
-      slots: [
-        { ...one("op", ["ArithOp", "LogicOp", "BitOp"]), blank: "" },
-        one("value", ["#1"]),
-      ],
-    },
+    BinaryExpression: binaryRow,
+    UnaryExpression: unaryRow(["ArithOp", "LogicOp", "BitOp"]),
     UpdateExpression: {
       kind: "update",
       label: "update",

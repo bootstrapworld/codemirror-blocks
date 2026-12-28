@@ -13,6 +13,8 @@ import {
   statementsCss,
   type BlockRow,
   type BlockTable,
+  binaryRow,
+  unaryRow,
 } from "@bootstrapworld/cm6-blocks";
 import { adjustChanges, terminator } from "./changes";
 import { emptyChange } from "./empty";
@@ -553,17 +555,8 @@ const plain: Record<string, BlockRow> = {
   ),
 
   // ---- expressions ----
-  BinaryExpression: row("binary", "operation", "${left} ${rest.spaced}", [
-    one("left", ["#0"]),
-    { ...list("rest", "*"), operands: true },
-  ]),
-  UnaryExpression: row("unary", "unary operation", "${op} ${value}", [
-    {
-      ...one("op", ["ArithOp", "LogicOp", "ControlOp"]),
-      blank: "",
-    },
-    one("value", ["#1"]),
-  ]),
+  BinaryExpression: binaryRow,
+  UnaryExpression: unaryRow(["ArithOp", "LogicOp", "ControlOp"]),
   PrefixUpdate: update(false),
   PostfixUpdate: update(true),
   AssignmentExpression: assignment(

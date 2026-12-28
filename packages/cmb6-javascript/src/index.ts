@@ -13,6 +13,8 @@ import {
   afterElse,
   bareParameter,
   DEFAULT_BLANK,
+  binaryRow,
+  unaryRow,
 } from "@bootstrapworld/cm6-blocks";
 import { asiChanges } from "./asi";
 import { emptyChange, startsWithComma } from "./imports";
@@ -119,21 +121,8 @@ export const javascriptTable: BlockTable = {
     CompareOp: leaf("operator", "operator"),
     LogicOp: leaf("operator", "operator"),
     UpdateOp: leaf("operator", "operator"),
-    BinaryExpression: {
-      kind: "binary",
-      label: "operation",
-      describe: "${left} ${rest.spaced}",
-      slots: [one("left", ["#0"]), { ...list("rest", "*"), operands: true }],
-    },
-    UnaryExpression: {
-      kind: "unary",
-      label: "unary operation",
-      describe: "${op} ${value}",
-      slots: [
-        { ...one("op", ["LogicOp", "ArithOp", "BitOp", "KwOp"]), blank: "" },
-        one("value", ["#1"]),
-      ],
-    },
+    BinaryExpression: binaryRow,
+    UnaryExpression: unaryRow(["LogicOp", "ArithOp", "BitOp", "KwOp"]),
     AssignmentExpression: {
       kind: "assign",
       label: "assignment",
