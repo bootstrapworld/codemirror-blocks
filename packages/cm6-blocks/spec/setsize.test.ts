@@ -200,7 +200,7 @@ describe.each(Object.keys(IN_LIST))("a comment in a list: %s", (l) => {
         .filter((x) => x.getAttribute("data-slot") !== "func")
         .filter((x) => !x.classList.contains("blocks-comment"))
         .filter((x) => x.parentElement?.closest("[role=treeitem]") === el)
-        .filter((x) => x.parentElement?.getAttribute("role") === "group");
+        .filter((x) => x.parentElement?.classList.contains("blocks-args"));
       expect(items.length).toBe(n);
       items.forEach((x, i) => {
         expect(x.getAttribute("aria-setsize")).toBe(String(n));

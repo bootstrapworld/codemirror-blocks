@@ -839,6 +839,8 @@ export class Renderer {
             : "blocks-slot"
         );
         wrap.setAttribute("data-slot", slot.name);
+        // (an item of a tree is in a group, or in the tree itself: without it Firefox may give the wrong level)
+        wrap.setAttribute("role", "group");
         for (const c of slot.nodes) wrap.appendChild(this.element(c));
         el.appendChild(wrap);
       } else {

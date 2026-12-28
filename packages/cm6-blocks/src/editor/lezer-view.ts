@@ -54,6 +54,7 @@ import { redoKey } from "../input/redo-key";
 import { wholeNodes } from "../input/structured-motion";
 import { asMode, modeField, setMode, type Mode } from "./mode-state";
 import { wrapCalls } from "./wrapped-calls";
+import { treeRole } from "./tree-role";
 import {
   setSoundsOn,
   soundField,
@@ -452,7 +453,6 @@ export function createBlockEditor(
     })),
     EditorView.contentAttributes.of(() => ({
       role: "tree",
-      "aria-label": phrase(msg, "program"),
       "aria-multiselectable": "true",
     })),
   ];
@@ -1897,6 +1897,11 @@ export function createBlockEditor(
     keymap.of([...defaultKeymap, ...historyKeymap]),
     field,
     patchPage,
+    treeRole.extension,
+    // (in every mode: a text box needs a name too. The page's own extensions come first, so a name that they give wins)
+    EditorView.contentAttributes.of(() => ({
+      "aria-label": phrase(msg, "program"),
+    })),
     modeField,
     soundField,
     soundsInitially.of(options.sounds !== false),
@@ -2029,6 +2034,7 @@ export function createBlockEditor(
       }
     },
   });
+  treeRole.start(view);
   heights.attach(view);
   treeState.releaseCreated();
   renderer.attach({
@@ -2186,7 +2192,9 @@ export function createBlockEditor(
     const from = e.relatedTarget as Element | null;
     const was =
       from && view.contentDOM.contains(from) ? renderer.nodeOf(from) : null;
-    if (n && was && n !== was && n.kind !== "program") {
+    // (not when it goes into an edit box: a new block's box is inside the parent, and what is said then is how to use the box)
+    const inBox = (e.target as Element).closest?.(".blocks-edit");
+    if (n && was && n !== was && n.kind !== "program" && !inBox) {
       for (let p = parentOfN(was); p; p = parentOfN(p))
         if (p.id === n.id) {
           say(ed.summarizeBlock(n));
