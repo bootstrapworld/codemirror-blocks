@@ -68,14 +68,15 @@ export function refusal(
   } catch {
     return END_MESSAGE;
   }
+  const last = changes.length - 1;
+  const bad = errorsIn(now, spans[0].from, spans[last].to);
+  if (!bad.length) return null;
   let before: readonly ReadonlyNode[] = [];
   try {
     before = language.parse(text);
   } catch {
     // (the text before was not readable either: nothing to compare with)
   }
-  const last = changes.length - 1;
-  const bad = errorsIn(now, spans[0].from, spans[last].to);
   const old = errorsIn(before, changes[0].from, changes[last].to);
   if (bad.length <= old.length) return null;
   return explainError(language.table, next, bad[0]);

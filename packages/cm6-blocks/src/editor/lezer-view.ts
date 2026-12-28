@@ -722,9 +722,6 @@ export function createBlockEditor(
       currentText(),
       cs.map((c) => ({ ...c, insert: c.insert ?? "" }))
     ) ?? cs;
-  /** why `c` cannot be written: read with what the language adds to it (the new name in a closing tag), as it will be in the text */
-  const refused = (c: TextChange): string | null =>
-    refusal(language, currentText(), c, adjusted([c]));
   function dispatchAll(cs: TextChange[]): void {
     stats.edits++;
     view.dispatch({
@@ -773,6 +770,22 @@ export function createBlockEditor(
   /** would `cs` leave more parse errors than there are? */
   const addsErrors = (cs: TextChange[]): boolean =>
     stateAfter(cs).errs.length > liveValue().errs.length;
+  /**
+   * Why `change` may not be made (`refusal`), or null; `written`: `change` with what the language adds to it (the new name in a closing
+   * tag). The editor's own state after it is asked first: that costs the parse of what the change touches (and none when the change is then
+   * made), where `refusal` reads the whole program, twice.
+   */
+  const refusalOf = (
+    change: TextChange,
+    written: TextChange[] = adjusted([change])
+  ): string | null => {
+    try {
+      if (!stateAfter(written).errs.length) return null;
+    } catch {
+      // (a reader that throws: `refusal` has the words for it)
+    }
+    return refusal(language, currentText(), change, written);
+  };
   /** `cs`, which take blocks out or put some in, as they are made: with a space where they would make one word of two */
   const spaced = (cs: TextChange[]): TextChange[] => apart(currentText(), cs);
   const checkedRemoval = createCheckedRemoval({
@@ -1060,7 +1073,8 @@ export function createBlockEditor(
     },
     refuseAt(at, snippet) {
       try {
-        return refusal(language, currentText(), topLevelChange(at, snippet));
+        const change = topLevelChange(at, snippet);
+        return refusalOf(change, [change]);
       } catch {
         return null;
       }
@@ -1109,7 +1123,7 @@ export function createBlockEditor(
     refuseInsert(slot, index, snippet) {
       try {
         live(slot.owner);
-        return refused(changeFor(slot, index, snippet));
+        return refusalOf(changeFor(slot, index, snippet));
       } catch {
         return null; // (the edit itself reports what is wrong)
       }
@@ -1128,7 +1142,7 @@ export function createBlockEditor(
       if (!got) return { message: null, errors: 0, words: false };
       const all = adjusted([got]);
       return {
-        message: refusal(language, currentText(), got, all),
+        message: refusalOf(got, all),
         errors: stateAfter(all).errs.length,
         words: loosens(all),
       };
@@ -1136,7 +1150,7 @@ export function createBlockEditor(
     refuseReplace(node, snippet) {
       try {
         live(node);
-        return refused(replaceChange(node, snippet));
+        return refusalOf(replaceChange(node, snippet));
       } catch {
         return null;
       }
