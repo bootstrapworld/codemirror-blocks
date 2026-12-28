@@ -305,6 +305,21 @@
     rgba(217, 130, 43, 0.18)
   );
 }
+/* (a selected block that has the focus: the orange outline above weighs more than the focus outline and took its place, so with several blocks
+   selected nothing showed which one the keys act on. The focus is a blue ring round the orange one. Out of the flow: nothing moves) */
+.blocks-node.blocks-selected:focus:not(.blocks-selected .blocks-selected) {
+  box-shadow: 0 0 0 6px #1a73e8;
+}
+/* (forced colours, as Windows' contrast themes: no shadow is drawn and every border and outline has one colour, so the focus is told by its
+   form: a thick line in the system's highlight colour, double on a selected block) */
+@media (forced-colors: active) {
+  .blocks-node:focus {
+    outline: 3px solid Highlight;
+  }
+  .blocks-node.blocks-selected:focus:not(.blocks-selected .blocks-selected) {
+    outline: 6px double Highlight;
+  }
+}
 /* the whole block edited as text (Cmd-Enter / Ctrl-Enter): the box takes the place of what is inside */
 .blocks-editing > :not(.blocks-edit) {
   display: none !important;

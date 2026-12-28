@@ -603,6 +603,13 @@
   border-color: orange;
   box-shadow: 5px 5px 5px #888;
 }
+/* (forced colours take the orange away, which is all that tells the focus here: an outline instead, as in core.css) */
+@media (forced-colors: active) {
+  .blocks-lang-scheme .blocks-node.blocks-node:focus {
+    outline: 3px solid Highlight !important; /* (also on a selected block, which is dotted when it has no focus) */
+    outline-offset: 1px;
+  }
+}
 .blocks-lang-scheme .blocks-drag-source {
   opacity: 0.5;
 }
