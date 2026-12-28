@@ -60,7 +60,8 @@ test("a doc comment of several lines keeps its lines in the box and in the text"
   expect(await src(page)).toBe(doc);
   await page.keyboard.press("Shift+Control+]");
   await expect(box).toBeFocused();
-  await page.keyboard.press("End");
+  // (the box opens with all its text selected, and → goes to the end of that; not End, which moves no caret in Firefox on a Mac)
+  await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Shift+Enter");
   await page.keyboard.type("and theirs");
   await page.keyboard.press("Enter");
