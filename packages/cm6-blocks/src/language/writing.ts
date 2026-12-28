@@ -31,12 +31,18 @@ export function terminatorOf(
 }
 
 /** what the table says is between two blocks of `slot` */
-const tableSeparator = (table: BlockTable, text: string, slot: Slot): string =>
-  table.separatorFor?.(slot, text) ??
-  rowOf(slot, table)?.sep ??
-  table.separators?.[slot.name] ??
-  table.separators?.[slot.owner.kind] ??
-  " ";
+function tableSeparator(table: BlockTable, text: string, slot: Slot): string {
+  // (only what the table has itself: every object has a `constructor`, and so is a slot of Pyret's `[list: 1]` called. Soak seed 45000933)
+  const { separators = {} } = table;
+  const named = [slot.name, slot.owner.kind].find((k) =>
+    Object.hasOwn(separators, k)
+  );
+  return (
+    table.separatorFor?.(slot, text) ??
+    rowOf(slot, table)?.sep ??
+    (named === undefined ? " " : separators[named])
+  );
+}
 /** are there commas between the blocks of `slot`? */
 const hasCommas = (table: BlockTable, text: string, slot: Slot): boolean =>
   tableSeparator(table, text, slot).includes(",");

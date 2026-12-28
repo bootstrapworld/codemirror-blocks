@@ -2,6 +2,7 @@
  * What a table says is between the blocks of a list is what a new block is written with. A list with commas that the table does not know of
  * gets `f(a b)` from an insert.
  */
+import { checkBlockEditor } from "../src/editor/check";
 import { lezerLanguage } from "../src/language/lezer";
 import { separatorFor } from "../src/language/writing";
 import { walk } from "../src/model/doc";
@@ -69,4 +70,16 @@ test.each([
     .pop()!;
   ed.insertText(slot, 1, z);
   expect(text(ed)).toBe(want);
+});
+
+test("pyret: blocks go over the `list` of `[list: 1]`, a slot with the name of what every object has", () => {
+  const paste = (texts: string[]) => {
+    const ed = make("pyret", "[list: 1, 2]");
+    const word = all(ed).find((n) => ed.copyText(n) === "list")!;
+    ed.replaceWithTexts(word, texts);
+    expect(checkBlockEditor(ed)).toEqual([]);
+    return text(ed);
+  };
+  expect(paste(["set"])).toBe("[set: 1, 2]");
+  expect(() => paste(["x + 1"])).not.toThrow(TypeError);
 });
