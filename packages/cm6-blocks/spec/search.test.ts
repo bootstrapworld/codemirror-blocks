@@ -131,6 +131,15 @@ describe.each(LANGS)("search: %s", (l) => {
       expect(document.activeElement).toBe(ed.renderer.element(first));
     });
 
+    test("Enter on the Close button closes it, and goes nowhere", () => {
+      const { ed, press, dlg, typeIn, first } = rig(l);
+      press("F3");
+      typeIn("x");
+      key(dlg()!.querySelector(".closeDialog")!, "Enter");
+      expect(dlg()).toBeNull();
+      expect(ed.focusedNode()).toBe(first);
+    });
+
     test("the Close button closes it, and goes nowhere", () => {
       const { ed, press, dlg, first } = rig(l);
       press("F3");

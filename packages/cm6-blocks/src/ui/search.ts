@@ -459,7 +459,8 @@ export function createSearch(
         finish(false);
       } else if (e.key === "Enter") {
         e.preventDefault();
-        finish(true);
+        // (on the Close button, Enter closes, as Space and a click do)
+        finish(e.target !== closeBtn);
       } else if (
         (e.key === "ArrowLeft" || e.key === "ArrowRight") &&
         (e.target as Element).getAttribute("role") === "tab"
