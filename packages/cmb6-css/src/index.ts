@@ -7,4 +7,4 @@ export { styleRows, media } from "./rows";
 export { semicolons, type SemicolonRules } from "./semicolons";
 export { damaged, explainComment } from "./comments";
 export { namedColors } from "./colors";
-export { default as styleSheet } from "./css.css";
+export { styleSheet } from "./style-sheet";
