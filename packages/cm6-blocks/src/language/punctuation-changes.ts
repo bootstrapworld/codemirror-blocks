@@ -3,6 +3,7 @@
  * block), PHP's `;` (not before `?>`). A block that is moved or put somewhere else can so end up before another with none.
  */
 import type { TextChange } from "../model/types";
+import { edited, type Sign } from "./edited";
 
 export interface PunctuationRules {
   /** how many parse errors `text` has */
@@ -22,49 +23,9 @@ export interface PunctuationRules {
 export const punctuationChanges =
   (rules: PunctuationRules) =>
   (text: string, changes: readonly TextChange[]): TextChange[] => {
-    const cs = [...changes].sort((a, b) => a.from - b.from || a.to - b.to);
-    let out = "";
-    let at = 0;
-    const spans: { from: number; to: number }[] = []; // each change's text in the result
-    for (const c of cs) {
-      out += text.slice(at, c.from);
-      spans.push({ from: out.length, to: out.length + c.insert.length });
-      out += c.insert;
-      at = c.to;
-    }
-    out += text.slice(at);
-    const added = fixes(
-      rules,
-      out,
-      spans.flatMap((s) => [s.from, s.to])
-    );
-    if (!added.length) return cs;
-    const grown = new Map<number, { at: number; insert: string }[]>();
-    const extra: TextChange[] = [];
-    for (const a of added) {
-      const k = spans.findIndex((s) => a.at > s.from && a.at <= s.to);
-      if (k >= 0) {
-        grown.set(k, [
-          ...(grown.get(k) ?? []),
-          { ...a, at: a.at - spans[k].from },
-        ]);
-        continue;
-      }
-      let delta = 0;
-      for (let i = 0; i < cs.length; i++)
-        if (spans[i].to <= a.at)
-          delta += cs[i].insert.length - (cs[i].to - cs[i].from);
-      extra.push({ from: a.at - delta, to: a.at - delta, insert: a.insert });
-    }
-    return [
-      ...extra,
-      ...cs.map((c, i) => {
-        let insert = c.insert;
-        for (const g of (grown.get(i) ?? []).sort((a, b) => b.at - a.at))
-          insert = insert.slice(0, g.at) + g.insert + insert.slice(g.at);
-        return { ...c, insert };
-      }),
-    ].sort((a, b) => a.from - b.from || a.to - b.to);
+    const after = edited(text, changes);
+    const ends = after.spans.flatMap((s) => [s.from, s.to]);
+    return after.with(fixes(rules, after.text, ends));
   };
 
 /** where in `out` (at or near the `ends` of the changes) a `;` or `,` goes */
@@ -72,7 +33,7 @@ function fixes(
   { errors, skip, signs, joins: goesOn }: PunctuationRules,
   out: string,
   ends: number[]
-): { at: number; insert: string }[] {
+): Sign[] {
   const masked = mask(out, skip);
   // (the end of what is before and the start of what is after, for each end of a change)
   const places = new Map<number, number>();
@@ -85,7 +46,7 @@ function fixes(
     if (";,([{".includes(masked[p]) || ")]};,.?".includes(masked[q])) continue;
     places.set(p + 1, q);
   }
-  const found: { at: number; insert: string }[] = [];
+  const found: Sign[] = [];
   let count = -1;
   let now = out;
   let shift = 0;

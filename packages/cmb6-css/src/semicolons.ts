@@ -1,4 +1,4 @@
-import type { TextChange } from "@bootstrapworld/cm6-blocks";
+import { edited, type TextChange } from "@bootstrapworld/cm6-blocks";
 
 /** what differs between the languages of style sheets (CSS, and Sass in `cmb6-sass`) */
 export interface SemicolonRules {
@@ -39,17 +39,7 @@ function semicolonChanges(
   text: string,
   changes: readonly TextChange[]
 ): TextChange[] {
-  const cs = [...changes].sort((a, b) => a.from - b.from || a.to - b.to);
-  let out = "";
-  let at = 0;
-  const spans: { from: number; to: number }[] = []; // each change's text in the result
-  for (const c of cs) {
-    out += text.slice(at, c.from);
-    spans.push({ from: out.length, to: out.length + c.insert.length });
-    out += c.insert;
-    at = c.to;
-  }
-  out += text.slice(at);
+  const { changes: cs, text: out, spans, before } = edited(text, changes);
   const masked = mask(rules, out);
   const added = new Map<number, number>(); // where in the result a `;` goes -> the change that asks for it
   const cut: [number, number][] = []; // what of the result goes
@@ -111,17 +101,13 @@ function semicolonChanges(
     if (cutAt >= 0 && !insert) {
       const s = spans[cutAt].from;
       // (two lines can go with the same change: it takes both)
-      const [before, after] = widened.get(cutAt) ?? [0, 0];
-      widened.set(cutAt, [Math.max(before, s - from), Math.max(after, to - s)]);
+      const [left, right] = widened.get(cutAt) ?? [0, 0];
+      widened.set(cutAt, [Math.max(left, s - from), Math.max(right, to - s)]);
       return;
     }
     // (any other cut that straddles a change: left alone)
     if (spans.some((s) => from < s.to && to > s.from)) return;
-    let delta = 0;
-    for (let i = 0; i < cs.length; i++)
-      if (spans[i].to <= from)
-        delta += cs[i].insert.length - (cs[i].to - cs[i].from);
-    extra.push({ from: from - delta, to: to - delta, insert });
+    extra.push({ from: before(from), to: before(from) + to - from, insert });
   };
   const braced = added.size ? rules.bracedValues(text) : [];
   for (const [f, i] of added)
@@ -134,8 +120,8 @@ function semicolonChanges(
       let insert = c.insert;
       for (const g of (grown.get(i) ?? []).sort((a, b) => b.from - a.from))
         insert = insert.slice(0, g.from) + g.insert + insert.slice(g.to);
-      const [before, after] = widened.get(i) ?? [0, 0];
-      return { from: c.from - before, to: c.to + after, insert };
+      const [left, right] = widened.get(i) ?? [0, 0];
+      return { from: c.from - left, to: c.to + right, insert };
     }),
   ].sort((a, b) => a.from - b.from || a.to - b.to);
 }

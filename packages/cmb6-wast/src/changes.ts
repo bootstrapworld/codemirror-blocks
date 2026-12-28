@@ -3,7 +3,7 @@
  * `(i32.add local.get 0)` has to be `(i32.add (local.get 0))`.
  */
 import type { SyntaxNode } from "@lezer/common";
-import type { BlockTable, TextChange } from "@bootstrapworld/cm6-blocks";
+import { edited, type BlockTable } from "@bootstrapworld/cm6-blocks";
 import { parser } from "./parser";
 
 /** does `form` take instructions as operands? */
@@ -20,21 +20,10 @@ export const adjustChanges: NonNullable<BlockTable["adjustChanges"]> = (
   text,
   changes
 ) => {
-  const order = [...changes].sort((a, b) => a.from - b.from || a.to - b.to);
-  let now = "";
-  let end = 0;
-  const starts = new Map<TextChange, number>();
-  for (const c of order) {
-    now += text.slice(end, c.from);
-    starts.set(c, now.length);
-    now += c.insert;
-    end = c.to;
-  }
-  now += text.slice(end);
+  const { changes: order, text: now, spans } = edited(text, changes);
   const tree = parser.parse(now);
-  return changes.map((c) => {
-    const from = starts.get(c)!;
-    const to = from + c.insert.length;
+  return order.map((c, i) => {
+    const { from, to } = spans[i];
     const signs: [number, string][] = [];
     if (c.insert.trim())
       tree.iterate({

@@ -1,4 +1,4 @@
-import type { TextChange } from "@bootstrapworld/cm6-blocks";
+import { edited, type TextChange } from "@bootstrapworld/cm6-blocks";
 
 /**
  * JavaScript with no semicolons: a line that starts with `[`, `(`, a backtick, `+`, `-` or `/` goes on the statement before it (`1` + `[1, 2]` is
@@ -10,17 +10,8 @@ export function asiChanges(
   text: string,
   changes: readonly TextChange[]
 ): TextChange[] {
-  const cs = [...changes].sort((a, b) => a.from - b.from || a.to - b.to);
-  let out = "";
-  let at = 0;
-  const spans: { from: number; to: number }[] = []; // each change's text in the result
-  for (const c of cs) {
-    out += text.slice(at, c.from);
-    spans.push({ from: out.length, to: out.length + c.insert.length });
-    out += c.insert;
-    at = c.to;
-  }
-  out += text.slice(at);
+  const after = edited(text, changes);
+  const { text: out, spans } = after;
   const fixes = new Set<number>(); // where in the result a `;` goes
   const check = (b: number): void => {
     let q = b;
@@ -68,37 +59,12 @@ export function asiChanges(
     check(s.from);
     check(s.to);
   }
-  const extra: TextChange[] = [];
-  const grown = new Map<number, [number, string][]>(); // change -> `;` at an offset of its text
-  for (const f of [...fixes].sort((a, b) => a - b)) {
-    const k = spans.findIndex(
-      (s) =>
-        s.to > s.from &&
-        f > s.from &&
-        f <= s.to &&
-        !/\S/.test(out.slice(f, s.to))
-    );
-    if (k >= 0) {
-      grown.set(k, [...(grown.get(k) ?? []), [f - spans[k].from, ";"]]);
-      continue;
-    }
-    if (spans.some((s) => f > s.from && f < s.to)) continue; // (inside inserted text: not ours)
-    // (in unchanged text: back to where it was)
-    let delta = 0;
-    for (let i = 0; i < cs.length; i++)
-      if (spans[i].to <= f)
-        delta += cs[i].insert.length - (cs[i].to - cs[i].from);
-    extra.push({ from: f - delta, to: f - delta, insert: ";" });
-  }
-  return [
-    ...extra,
-    ...cs.map((c, i) => {
-      let insert = c.insert;
-      for (const [o] of [...(grown.get(i) ?? [])].reverse())
-        insert = insert.slice(0, o) + ";" + insert.slice(o);
-      return { ...c, insert };
-    }),
-  ].sort((a, b) => a.from - b.from || a.to - b.to);
+  // (inside inserted text, with more of it after: not ours)
+  const isInside = (at: number): boolean =>
+    spans.some((s) => at > s.from && /\S/.test(out.slice(at, s.to)));
+  return after.with(
+    [...fixes].filter((f) => !isInside(f)).map((at) => ({ at, insert: ";" }))
+  );
 }
 
 /** where a `//` comment starts in a line (after white space or at its start, outside quotes), or -1 */

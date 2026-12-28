@@ -1,5 +1,5 @@
 import { parser } from "@lezer/cpp";
-import type { TextChange } from "@bootstrapworld/cm6-blocks";
+import { edited, type Sign, type TextChange } from "@bootstrapworld/cm6-blocks";
 
 /**
  * What C++ needs of a change so that moving and removing blocks leaves a program:
@@ -58,22 +58,16 @@ function errors(text: string): number {
 
 /** `cs`, with a `;` at the end of a change that leaves the program unreadable without one */
 function semicolons(text: string, cs: TextChange[]): TextChange[] {
-  let out = "";
-  let at = 0;
-  const spans: { from: number; to: number }[] = []; // each change's text in the result
-  for (const c of cs) {
-    out += text.slice(at, c.from);
-    spans.push({ from: out.length, to: out.length + c.insert.length });
-    out += c.insert;
-    at = c.to;
-  }
-  out += text.slice(at);
+  const after = edited(text, cs);
+  const signs: Sign[] = [];
+  let out = after.text;
   let count = -1;
-  spans.forEach((s, i) => {
-    const insert = cs[i].insert;
+  after.spans.forEach(({ from }, i) => {
+    const { insert } = after.changes[i];
     if (!insert.trim()) return;
     // (after the last character written, if what follows does not close or end it)
-    const p = s.from + insert.trimEnd().length;
+    const at = from + insert.trimEnd().length;
+    const p = at + signs.length;
     const q = skipSpace(out, p);
     if (/[;,{([]/.test(out[p - 1]) || /[;,)\]]/.test(out[q] ?? "")) return;
     // (a statement ends its line, or its block: not the blank left for a class's name in `struct ___ {`)
@@ -82,17 +76,12 @@ function semicolons(text: string, cs: TextChange[]): TextChange[] {
     if (/^\s*#/.test(insert)) return;
     if (count < 0) count = errors(out);
     if (!count) return;
-    const k = p - s.from;
     const next = out.slice(0, p) + ";" + out.slice(p);
     const n = errors(next);
     if (n >= count) return;
     out = next;
     count = n;
-    cs[i] = { ...cs[i], insert: insert.slice(0, k) + ";" + insert.slice(k) };
-    for (let j = i; j < spans.length; j++) {
-      spans[j].to++;
-      if (j > i) spans[j].from++;
-    }
+    signs.push({ at, insert: ";" });
   });
-  return cs;
+  return after.with(signs);
 }

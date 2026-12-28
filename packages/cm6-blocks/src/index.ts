@@ -60,6 +60,7 @@ export {
   bracedEmptyChange,
   type BracedRules,
 } from "./language/braced-empty-change";
+export { edited, type Edited, type Sign } from "./language/edited";
 export {
   punctuationChanges,
   type PunctuationRules,
