@@ -86,3 +86,44 @@ test("a new block's box says how to use it, not what the block around it is", as
     )
   ).toContain("inserting.  Use Enter to save, and Alt-Q to cancel");
 });
+
+test.each([
+  ["[", "before"],
+  ["]", "after"],
+])(
+  "Ctrl-%s on a top-level block: the box is %s the block, not in it, and the tree stays valid",
+  (k, side) => {
+    const ed = make("scheme", "(f 1)\n(g 2)");
+    const el = ed.renderer.element(ed.roots()[1]);
+    const open = (): HTMLInputElement => {
+      ed.renderer.element(ed.roots()[1]).focus();
+      key(document.activeElement!, k, { ctrlKey: true });
+      return ed.view.contentDOM.querySelector<HTMLInputElement>(
+        ".blocks-edit"
+      )!;
+    };
+    let box = open();
+    expect(document.activeElement).toBe(box);
+    // (the block is still the focused one, for the page and for a screen reader)
+    expect(ed.focusedNode()).toBe(ed.roots()[1]);
+    expect(box.closest(".blocks-node")).toBeNull();
+    expect(box.closest(".cm-line")).toBe(el.closest(".cm-line"));
+    const where = el.compareDocumentPosition(box);
+    expect(!!(where & Node.DOCUMENT_POSITION_PRECEDING)).toBe(
+      side === "before"
+    );
+    expect(refused(ed.view.contentDOM)).toEqual([]);
+    // cancelled: nothing is left of it, and the block has the focus again
+    key(box, "Escape");
+    expect(document.querySelector(".blocks-pending")).toBeNull();
+    expect(ed.focusedNode()).toBe(ed.roots()[1]);
+    box = open();
+    box.value = "9";
+    key(box, "Enter");
+    expect(document.querySelector(".blocks-pending")).toBeNull();
+    expect(text(ed)).toBe(
+      side === "before" ? "(f 1)\n9\n(g 2)" : "(f 1)\n(g 2)\n9"
+    );
+    expect(ed.focusedNode()!.value).toBe("9");
+  }
+);

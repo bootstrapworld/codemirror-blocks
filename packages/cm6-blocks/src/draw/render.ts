@@ -505,8 +505,11 @@ export class Renderer {
     for (const slot of node.slots) for (const c of slot.nodes) this.forget(c);
   }
 
+  /** the block `el` is in. A box that is open beside a top-level block counts as in it: that block is still the one with the focus */
   nodeOf(el: Element | null): BNode | null {
-    const hit = el ? el.closest(".blocks-node[data-id]") : null;
+    const hit = el
+      ? el.closest(".blocks-node[data-id], .blocks-pending[data-id]")
+      : null;
     if (!hit) return null;
     return this.liveId(Number(hit.getAttribute("data-id"))) ?? null;
   }

@@ -2202,8 +2202,8 @@ export function createBlockEditor(
         }
     }
     if (n) lastId = n.id;
-    const block = (e.target as Element).closest?.(".blocks-node[data-id]");
-    setActive(n && block && view.contentDOM.contains(block) ? block.id : null);
+    const block = n && renderer.elementOf(n.id);
+    setActive(block && view.contentDOM.contains(block) ? block.id : null);
     unqueue();
     popup.place();
     requestAnimationFrame(popup.place);

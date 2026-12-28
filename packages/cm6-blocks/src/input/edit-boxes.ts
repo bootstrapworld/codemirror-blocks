@@ -497,7 +497,10 @@ export function createEditBoxes(host: EditBoxHost) {
         input.setAttribute("aria-label", insertingLabel());
         put(input);
       },
-      () => ed.focusHeld(a),
+      () => {
+        ed.clearPending(); // (the box beside a root)
+        ed.focusHeld(a);
+      },
       (t) => {
         if (t.trim() === "") return;
         try {
@@ -524,6 +527,15 @@ export function createEditBoxes(host: EditBoxHost) {
       },
       pasted?.message
     );
+  }
+
+  /**
+   * A box between the top-level blocks is in the tree, but in no item of it, and WebKit then takes the tree for none (editor/tree-role.ts). It
+   * looks for the word `presentation` only; what has the focus stays a text box, there and in the other browsers.
+   */
+  function putInText(holder: HTMLElement, input: Field): void {
+    input.setAttribute("role", "presentation");
+    holder.appendChild(input);
   }
 
   function siblingBox(
@@ -564,9 +576,11 @@ export function createEditBoxes(host: EditBoxHost) {
         if (node.parent && el.parentElement) {
           el.parentElement.insertBefore(input, after ? el.nextSibling : el);
         } else {
-          // a root: the box goes inside its own element (the line belongs to CodeMirror)
-          if (after) el.appendChild(input);
-          else el.insertBefore(input, el.firstChild);
+          // a root: the box is beside it, as a widget in the text (the line belongs to CodeMirror). In the block it would look like a new
+          // part of it
+          const holder = ed.pendingHost(after ? node.to : node.from);
+          holder.setAttribute("data-id", String(node.id)); // (see the renderer's `nodeOf`)
+          putInText(holder, input);
         }
       },
       pasted
@@ -599,7 +613,7 @@ export function createEditBoxes(host: EditBoxHost) {
       text,
       (input) => {
         input.setAttribute("aria-label", insertingLabel());
-        holder.appendChild(input);
+        putInText(holder, input);
       },
       () => {
         at = ed.pendingAt() ?? at;
