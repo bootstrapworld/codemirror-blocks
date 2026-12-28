@@ -61,13 +61,20 @@ function tagged(text: string, changes: readonly TextChange[]): TextChange[] {
       return { ...c, insert: before ? sign + gap : gap + sign };
     }
     const plain = !/<\?|\?>/.test(c.insert);
-    // (a word put into the text stays text; a statement put above it has a line of its own)
-    if (plain && before && after && !(c.from === 0 && /\n$/.test(c.insert)))
-      return c;
+    // (a word put into the text stays text; a statement put above it, or below it at the end of the program, has a line of its own)
+    const own =
+      (c.from === 0 && /\n$/.test(c.insert)) ||
+      (c.from === text.length &&
+        /\n[ \t]*$/.test(text + /^\s*/.exec(c.insert)![0]));
+    if (plain && before && after && !own) return c;
     const starts = startsOutside(c.insert);
     const ends = outsideAt(c.insert);
     let { insert } = c;
-    if (before !== starts) insert = (before ? "<?php\n" : "?>") + insert;
+    // (a line break before the statement stays before the `<?php`)
+    if (before !== starts)
+      insert = before
+        ? insert.replace(/^\s*/, (gap) => `${gap}<?php\n`)
+        : `?>${insert}`;
     if (ends !== after && c.to < text.length)
       insert = ends
         ? insert.replace(/\s*$/, (gap) => `<?php${gap || "\n"}`)
