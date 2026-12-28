@@ -30,13 +30,19 @@ const LEFT_OUT: Record<string, RegExp | undefined> = {
   // (`{(x): x}` is drawn as the `lam` that it is; the `%` is drawn by the block after it)
   pyret:
     /^((Ask|AskBranch|Cases|Check|Construct|Data|Doc|Else|ElseIf|Examples|For|Fun|If|IncludeFrom|Lambda|Letrec|LoadTable|Method|MethodField|MultiLet|Otherwise|ProvideBlock|Reactor|Sharing|TypeLet|UserBlock|When|Where|With) :|Cases(Branch|Else) =>|Lambda lam|(Test|Refine) %|\w+ end|AskBranch then)$/,
+  // (the page around the code is blocks of its own: the tags between the two are where one ends)
+  php: /^((Case|Default)Statement :|(Colon|Switch)Block :|Html ([<>?]|php)|root <\?php)$/,
   python: /^(Body|MatchStatement) :$/,
   sass: /^(Nested|(List)?(Set)?)Declaration :$/,
   // (a label is drawn after the word of its loop; `-> Result<T, E>` is two pins; `||` is two bars)
   rust: /^((For|Loop|While)Expression :|FunctionItem ->|ClosureExpression \|\|?|MatchArm →|TypeResult (a|Ok|Err))$/,
   scheme: /^(If(Form)? else|Lambda(Form|Greek)? λ|ParenList \?)$/,
+  // (`end` is the foot of the block)
+  wast: /^(Block|If|Try|TryTable) end$/,
   wescheme: /^(If(Form)? else|Lambda(Form|Greek)? λ|ParenList \?)$/,
   xml: /^((Empty)?Element [<>/:]|Element \w+|Attribute =)$/,
+  // (`{a}` and `? a` have a place for a value)
+  yaml: /^(Explicit)?Pair :$/,
 };
 
 const DIR = path.join(__dirname, "shown");
