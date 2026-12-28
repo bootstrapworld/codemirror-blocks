@@ -721,6 +721,9 @@ export function createBlockEditor(
       currentText(),
       cs.map((c) => ({ ...c, insert: c.insert ?? "" }))
     ) ?? cs;
+  /** why `c` cannot be written: read with what the language adds to it (the new name in a closing tag), as it will be in the text */
+  const refused = (c: TextChange): string | null =>
+    refusal(language, currentText(), c, adjusted([c]));
   function dispatchAll(cs: TextChange[]): void {
     stats.edits++;
     view.dispatch({
@@ -1105,11 +1108,7 @@ export function createBlockEditor(
     refuseInsert(slot, index, snippet) {
       try {
         live(slot.owner);
-        return refusal(
-          language,
-          currentText(),
-          changeFor(slot, index, snippet)
-        );
+        return refused(changeFor(slot, index, snippet));
       } catch {
         return null; // (the edit itself reports what is wrong)
       }
@@ -1128,7 +1127,7 @@ export function createBlockEditor(
       if (!got) return { message: null, errors: 0, words: false };
       const all = adjusted([got]);
       return {
-        message: refusal(language, currentText(), got),
+        message: refusal(language, currentText(), got, all),
         errors: stateAfter(all).errs.length,
         words: loosens(all),
       };
@@ -1136,7 +1135,7 @@ export function createBlockEditor(
     refuseReplace(node, snippet) {
       try {
         live(node);
-        return refusal(language, currentText(), replaceChange(node, snippet));
+        return refused(replaceChange(node, snippet));
       } catch {
         return null;
       }

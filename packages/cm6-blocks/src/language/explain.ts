@@ -8,6 +8,7 @@
  * else a generic sentence.
  */
 import type { ReadonlyNode, TextChange } from "../model/types";
+import { edited } from "./edited";
 import type { BlockTable } from "./lezer";
 
 export const errorsIn = (
@@ -47,17 +48,20 @@ export function explainError(
   return `Unexpected "${token}" at ${place(text, e.from)}`;
 }
 
-/** the message that refuses `change` of `text`, or null if the edit parses */
+/**
+ * the message that refuses `change` of `text`, or null if the edit parses; `written`: all that is written with it (`change` and what the
+ * language adds, such as the new name in the closing tag)
+ */
 export function refusal(
   language: {
     parse(text: string): readonly ReadonlyNode[];
     table?: BlockTable;
   },
   text: string,
-  change: TextChange
+  change: TextChange,
+  written: readonly TextChange[] = [change]
 ): string | null {
-  const next =
-    text.slice(0, change.from) + change.insert + text.slice(change.to);
+  const { text: next, changes, spans } = edited(text, written);
   let now: readonly ReadonlyNode[];
   try {
     now = language.parse(next);
@@ -70,8 +74,9 @@ export function refusal(
   } catch {
     // (the text before was not readable either: nothing to compare with)
   }
-  const bad = errorsIn(now, change.from, change.from + change.insert.length);
-  const old = errorsIn(before, change.from, change.to);
+  const last = changes.length - 1;
+  const bad = errorsIn(now, spans[0].from, spans[last].to);
+  const old = errorsIn(before, changes[0].from, changes[last].to);
   if (bad.length <= old.length) return null;
   return explainError(language.table, next, bad[0]);
 }

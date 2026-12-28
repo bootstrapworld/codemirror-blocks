@@ -123,6 +123,21 @@ describe("edits", () => {
     ok(ed);
   });
 
+  test("the edit box of a tag's name takes a new one: the closing tag is read with its new name too", () => {
+    const refuse = (text: string, to: string) => {
+      const ed = edit(text);
+      return ed.refuseReplace(name(ed.roots()[0]), to);
+    };
+    expect(refuse("<div>a</div>", "section")).toBeNull();
+    expect(refuse("<x-tag>a</x-tag>", "p")).toBeNull();
+    expect(refuse("<script>if (a < b) c();</script>", "style")).toBeNull();
+    // (what is in it would be read as tags)
+    expect(refuse("<script>if (a <b) c();</script>", "div")).not.toBeNull();
+    // (`<br>` can hold nothing, and has no closing tag)
+    expect(refuse("<div>a</div>", "br")).not.toBeNull();
+    expect(refuse("<div>a</div>", "a b=")).not.toBeNull();
+  });
+
   test.each([
     ["<div></div>", "body", "<div><b></b></div>"],
     ["<div>\n</div>", "body", "<div>\n  <b></b>\n</div>"],
