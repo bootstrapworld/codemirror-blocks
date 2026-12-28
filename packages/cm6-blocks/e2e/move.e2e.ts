@@ -308,3 +308,39 @@ test("with a parse error somewhere, a template is dropped from the toolbar, and 
   await page.keyboard.press("ControlOrMeta+v");
   expect(await text()).toBe(PROGRAM);
 });
+
+// (Firefox sends the clipboard's events to where the page's selection is, not to what has the focus)
+test("copy and paste are about the focused block, wherever the page's selection is", async ({
+  page,
+  context,
+}) => {
+  await context
+    .grantPermissions(["clipboard-read", "clipboard-write"])
+    .catch(() => undefined);
+  await page.goto("/index.html?lang=scheme");
+  await page.waitForSelector(".cm-content [role=treeitem]");
+  await page.evaluate(() => {
+    const { view } = (window as any).demo.ed;
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: "(f 1 2 3)" },
+    });
+  });
+  const literal = (t: RegExp) =>
+    page.locator(".cm-content .blocks-literal", { hasText: t }).first();
+  /** focus the block, with the page's selection in the block `1` */
+  const focus = async (t: RegExp): Promise<void> => {
+    await literal(t).click({ modifiers: ["Shift"] });
+    await literal(/^1$/).evaluate((el) =>
+      getSelection()!.collapse(el.firstChild, 0)
+    );
+    await expect(literal(t)).toBeFocused();
+  };
+  await focus(/^3$/);
+  await page.keyboard.press("ControlOrMeta+c");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("3");
+  await focus(/^2$/);
+  await page.keyboard.press("ControlOrMeta+v");
+  expect(
+    await page.evaluate(() => (window as any).demo.ed.view.state.doc.toString())
+  ).toBe("(f 1 2 3 3)");
+});

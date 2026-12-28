@@ -668,8 +668,10 @@ const STEPS: Record<
       await e.focus("(g 1 2)");
       expect(await copied(label)).toBe("(g 1 2)");
       expect(await copied(beside)).toBe("(g 1 2)");
-      // (one that is on a block is that block's)
-      expect(await copied(`t.ed.renderer.element(t.find("1"))`)).toBe("1");
+      // (one that is on another block too: Firefox sends it to where the page's selection is)
+      expect(await copied(`t.ed.renderer.element(t.find("1"))`)).toBe(
+        "(g 1 2)"
+      );
       // (with the focus in a box or outside the editor it is the browser's)
       await e.click("y");
       expect(await copied(label)).toBe("as it was");

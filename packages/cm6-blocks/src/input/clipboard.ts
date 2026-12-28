@@ -34,10 +34,16 @@ export function createClipboard(host: ClipboardHost) {
   let clipItems: string[] = [];
   /** the parse errors of the program that `clip` was cut from (-1: it was copied): pasted back, a block may bring its own again */
   let cutErrors = -1;
+  /**
+   * the block the event is about: the one that has the focus, else the one it is on. (Firefox sends the event to where the page's selection
+   * is, which can still be in a block that had the focus before: a paste went beside that one, a copy took it)
+   */
   const active = (e: Event): BNode | null => {
     const t = e.target as Element | null;
     if (!t || !t.closest || t.closest(".blocks-edit")) return null;
-    return renderer.nodeOf(t);
+    const a = focusedElement(dom);
+    const focused = a && dom.contains(a) ? renderer.nodeOf(a) : null;
+    return focused ?? renderer.nodeOf(t);
   };
   /**
    * the block a copy or cut is about: the one the event is on, else (the event is on a `.cm-line`: the browser's copy of a selection that
@@ -53,7 +59,7 @@ export function createClipboard(host: ClipboardHost) {
     const sel = ed.selectedBlocks();
     return sel.length ? (ed.focusedNode() ?? sel[0]) : ed.focusedNode();
   };
-  /** the block a paste is about: the one the event is on, else (Firefox: the event is on the page's body) the focused one */
+  /** the block a paste is about: `active`, else (Firefox: the event is on the page's body) the focused one */
   const pasteActive = (e: Event): BNode | null => {
     if (dom.contains(e.target as Node | null)) return active(e);
     return ed.mode === "blocks" ? ed.focusedNode() : null;
