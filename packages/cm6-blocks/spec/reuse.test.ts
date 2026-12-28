@@ -5,6 +5,7 @@
  * the cost of an edit inside a big root with and without reconcile.ts (`reconcile: false` is the old
  * rebuild-the-root path); written to e2e/out/reuse-results.json.
  */
+import "./no-layout";
 import * as fs from "fs";
 import { parser as sp } from "cm6-lezer-scheme-common-lang";
 import { parser as jp } from "@lezer/javascript";
@@ -21,22 +22,6 @@ import {
 import { checkBlockEditor } from "../src/editor/check";
 import type { BNode } from "../src/model/types";
 import { outPath } from "../e2e/out";
-
-const zeroRect = {
-  x: 0,
-  y: 0,
-  width: 0,
-  height: 0,
-  top: 0,
-  left: 0,
-  right: 0,
-  bottom: 0,
-  toJSON: () => ({}),
-};
-if (!Range.prototype.getClientRects)
-  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
-if (!Range.prototype.getBoundingClientRect)
-  Range.prototype.getBoundingClientRect = () => zeroRect as DOMRect;
 
 const OPTS: Record<string, InternalOptions> = {
   scheme: { parser: sp as never, table: schemeTable },

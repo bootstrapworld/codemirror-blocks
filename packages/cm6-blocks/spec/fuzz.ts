@@ -1,5 +1,6 @@
 // The editor that the fuzzing test files make, and the fuzzer they run. (The fuzzer is in files of its own, so that Jest runs them side by
 // side: they are most of the time of the whole suite. Importing this file registers the clean-up of the editors it made.)
+import "./no-layout";
 import {
   createBlockEditor,
   EditorInternals,
@@ -8,22 +9,6 @@ import {
 import { checkBlockEditor, divergences } from "../src/editor/check";
 import { perLanguage } from "./languages";
 import { LANGS, mulberry32, randomStep } from "./steps";
-
-const zeroRect = {
-  x: 0,
-  y: 0,
-  width: 0,
-  height: 0,
-  top: 0,
-  left: 0,
-  right: 0,
-  bottom: 0,
-  toJSON: () => ({}),
-};
-if (!Range.prototype.getClientRects)
-  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
-if (!Range.prototype.getBoundingClientRect)
-  Range.prototype.getBoundingClientRect = () => zeroRect as DOMRect;
 
 const made: EditorInternals[] = [];
 export function make(opts: InternalOptions, text: string): EditorInternals {

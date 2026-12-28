@@ -4,6 +4,7 @@
  * measures coverage only; `CMB6_PROFILE=1 CMB_CORPUS=full` also runs the oracle on sampled files and times edits.
  * `CMB_STEP=<label>` names the row written to e2e/out/corpus-results.json.
  */
+import "./no-layout";
 import * as fs from "fs";
 import { parser as sp } from "cm6-lezer-scheme-common-lang";
 import { parser as jp } from "@lezer/javascript";
@@ -35,22 +36,6 @@ const MODES: Record<string, [any, any]> = {
   python: [pp, pythonTable],
 };
 const OUT = outPath("corpus-results.json");
-
-const zeroRect = {
-  x: 0,
-  y: 0,
-  width: 0,
-  height: 0,
-  top: 0,
-  left: 0,
-  right: 0,
-  bottom: 0,
-  toJSON: () => ({}),
-};
-if (!Range.prototype.getClientRects)
-  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
-if (!Range.prototype.getBoundingClientRect)
-  Range.prototype.getBoundingClientRect = () => zeroRect as DOMRect;
 
 const top = (m: Record<string, { chars: number; n: number }>, k = 25) =>
   Object.entries(m)

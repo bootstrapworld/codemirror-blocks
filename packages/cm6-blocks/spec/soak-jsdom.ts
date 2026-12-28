@@ -2,6 +2,7 @@
  * The soak runner's jsdom engine (scripts/soak.js, spec/soak.test.ts): one sequence of steps (spec/soak-gen.ts) through the editor's real API and
  * its key handlers, with the invariants checked after EVERY step. `runJsdom` returns the first violation, or null.
  */
+import "./no-layout";
 import { redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
 import { EditorView, lineNumbers, runScopeHandlers } from "@codemirror/view";
 import { walk } from "../src/model/doc";
@@ -47,22 +48,6 @@ import {
   Step,
   Violation,
 } from "./soak-gen";
-
-const zeroRect = {
-  x: 0,
-  y: 0,
-  width: 0,
-  height: 0,
-  top: 0,
-  left: 0,
-  right: 0,
-  bottom: 0,
-  toJSON: () => ({}),
-};
-if (!Range.prototype.getClientRects)
-  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
-if (!Range.prototype.getBoundingClientRect)
-  Range.prototype.getBoundingClientRect = () => zeroRect as DOMRect;
 
 /*
  * jsdom's focus() differs from Chrome's in one way that matters here: when a blur handler moves the focus itself (the edit box that commits
