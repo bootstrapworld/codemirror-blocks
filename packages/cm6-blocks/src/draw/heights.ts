@@ -4,6 +4,7 @@
  * CodeMirror's measure loop gives up: draw the viewport it chose last, and draw the gutter's numbers beside their lines again.
  */
 import { BlockType, EditorView, type ViewUpdate } from "@codemirror/view";
+import type { Text } from "@codemirror/state";
 import type { Renderer } from "./render";
 import type { BNode } from "../model/types";
 import { walk } from "../model/doc";
@@ -62,6 +63,41 @@ export interface HeightHost {
   /** whether a root is drawn as a block (an error or an empty top-level node is not) */
   drawn(n: BNode): boolean;
   renderer: Renderer;
+}
+
+/** what `giveHeight` uses of CodeMirror's private view state */
+export interface PrivateHeights {
+  heightMap: {
+    updateHeight(
+      oracle: unknown,
+      offset: number,
+      force: boolean,
+      measured: unknown
+    ): PrivateHeights["heightMap"];
+  };
+  heightOracle: { setDoc(doc: Text): unknown };
+  updateViewportLines(): void;
+}
+
+/** the line at `pos` is `height` high: said to CodeMirror's height map as its own measure says it (its `MeasuredHeights`) */
+export function giveHeight(
+  vs: PrivateHeights,
+  doc: Text,
+  pos: number,
+  height: number
+): void {
+  const measured = {
+    from: pos,
+    heights: [height],
+    index: 0,
+    get more(): boolean {
+      return this.index < this.heights.length;
+    },
+    hasGap: () => false,
+  };
+  const oracle = vs.heightOracle.setDoc(doc);
+  vs.heightMap = vs.heightMap.updateHeight(oracle, 0, false, measured);
+  vs.updateViewportLines();
 }
 
 export function createHeights(host: HeightHost) {
@@ -228,7 +264,7 @@ export function createHeights(host: HeightHost) {
       } catch (_) {
         continue;
       }
-      // (a line that no viewport holds is not one the heights of the viewports say anything about: CodeMirror 6.44 measures it itself)
+      // (a line that the viewport does not hold is not measured again, whatever is asked of CodeMirror: see `feedBeside`)
       if (!vps.some((v) => pos >= v.from && pos <= v.to)) continue;
       const b = view.lineBlockAt(pos);
       if (b.height === 0) continue;
@@ -342,6 +378,10 @@ export function createHeights(host: HeightHost) {
       afterMeasure(drawViewport);
       return;
     }
+    if (feedBeside()) {
+      hstats.gutterSyncs++;
+      afterMeasure(syncGutters);
+    }
     if (!heightsOld && !gutterStale()) {
       gutterRepairs = 0;
       return;
@@ -372,6 +412,33 @@ export function createHeights(host: HeightHost) {
     }
     hstats.gutterSyncs++;
     afterMeasure(syncGutters);
+  };
+  /**
+   * An empty line right beside the viewport (the first line, with a viewport from 1) is drawn, but CodeMirror measures only the lines of the
+   * viewport: it keeps its guess for it, the height of a line of text, which is more than an empty line has, and every number below is that
+   * much too low until the line is scrolled to (soak seed 5002643, WebKit, after an undo: 12px). Such lines' heights are given to its map as
+   * a measure gives them (private: `spec/height-map-private.test.ts` runs the calls against the CodeMirror installed). True if any was wrong.
+   */
+  const feedBeside = (): boolean => {
+    const vs = (view as unknown as { viewState: PrivateHeights }).viewState;
+    const { from, to } = view.viewport;
+    let fed = false;
+    for (const el of Array.from(
+      view.contentDOM.querySelectorAll(":scope > .cm-line")
+    )) {
+      const pos = view.posAtDOM(el, 0);
+      if (pos >= from && pos <= to) continue;
+      const h = el.getBoundingClientRect().height / (view.scaleY || 1);
+      const held = view.lineBlockAt(pos).height;
+      if (!(h > 0) || !held || Math.abs(h - held) <= 1) continue;
+      try {
+        giveHeight(vs, view.state.doc, pos, h);
+        fed = true;
+      } catch (_) {
+        hstats.privateFailures++;
+      }
+    }
+    return fed;
   };
   /** draws the gutter again from the heights CodeMirror holds (its own `syncGutters`) */
   const syncGutters = (): void => {
