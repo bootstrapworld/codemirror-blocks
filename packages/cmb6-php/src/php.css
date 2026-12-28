@@ -190,3 +190,10 @@
   > .blocks-node:not(:nth-last-child(2))::after {
   content: ",";
 }
+/* (`d as protected e`: one `as`, before the visibility) */
+.blocks-lang-php
+  .blocks-trait-rule
+  > [data-slot="visibility"]:has(> .blocks-node)
+  + .blocks-glue {
+  display: none;
+}
