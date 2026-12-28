@@ -6,7 +6,7 @@
 import { StreamLanguage } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { keepLanguageSkips } from "../src/editor/language-skips";
+import { keepLanguageSkips, trialState } from "../src/editor/language-skips";
 
 const lang = StreamLanguage.define({
   token: (s) => {
@@ -48,6 +48,21 @@ function run(guard: boolean): void {
 describe("a refused transaction leaves the parse of its state as it was", () => {
   test("with keepLanguageSkips, later transactions are applied", () => {
     expect(() => run(true)).not.toThrow();
+  });
+  test("an edit that is tried and then made is applied", () => {
+    const view = new EditorView({
+      state: EditorState.create({ doc: DOC, extensions: [lang] }),
+    });
+    view.dispatch({ changes: { from: 100, to: 400 } });
+    const { doc } = view.state;
+    for (const insert of ["()", "x\n".repeat(60)]) {
+      const changes = { from: 1000, insert };
+      const tried = trialState(view.state, { changes });
+      view.dispatch({ changes });
+      expect(tried.doc.eq(view.state.doc)).toBe(true);
+    }
+    expect(view.state.doc.length).toBe(doc.length + 122);
+    view.destroy();
   });
   test("a state with no language is fine", () => {
     const st = EditorState.create({ doc: "a" });

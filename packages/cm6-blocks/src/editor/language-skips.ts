@@ -9,7 +9,11 @@
  * CodeMirror shows it (spec/language-skips.test.ts). `keepLanguageSkips(state)` is called before such a state is read; the function it
  * returns, called when the state is thrown away, takes back what that parse added.
  */
-import type { EditorState, StateField } from "@codemirror/state";
+import type {
+  EditorState,
+  StateField,
+  TransactionSpec,
+} from "@codemirror/state";
 import { Language } from "@codemirror/language";
 
 type Skips = { context: { skipped: unknown[] } };
@@ -25,4 +29,15 @@ export function keepLanguageSkips(state: EditorState): () => void {
   return () => {
     if (skipped.length > n) skipped.length = n;
   };
+}
+
+/** the state that `spec` would make of `state`, only to look at: also where the same edit is made after it, that is another transaction, with a parse of its own */
+export function trialState(
+  state: EditorState,
+  spec: TransactionSpec
+): EditorState {
+  const forget = keepLanguageSkips(state);
+  const after = state.update(spec).state;
+  forget();
+  return after;
 }

@@ -8,7 +8,7 @@
  * (so a closer typed by hand never steps over), and knows nothing of the tree; ours asks the Lezer tree whether the caret is in a string or a
  * comment, and uses only point queries (no scan of the tree per keystroke).
  */
-import { keepLanguageSkips } from "../editor/language-skips";
+import { keepLanguageSkips, trialState } from "../editor/language-skips";
 import {
   EditorSelection,
   EditorState,
@@ -359,19 +359,15 @@ function repair(
       effects: tr.effects,
       filter: false,
     };
-    const forget = keepLanguageSkips(start);
-    const made = start.update(spec);
-    if (h.errorCount(made.state) > before) forget();
-    if (h.errorCount(made.state) <= before) {
+    const made = trialState(start, spec);
+    if (h.errorCount(made) <= before) {
       const at = caret
         ? caret(Array.isArray(changes) ? changes[0] : changes)
         : 0;
       return [
         {
           ...spec,
-          selection: EditorSelection.cursor(
-            Math.min(at, made.state.doc.length)
-          ),
+          selection: EditorSelection.cursor(Math.min(at, made.doc.length)),
           filter: false,
         },
       ];

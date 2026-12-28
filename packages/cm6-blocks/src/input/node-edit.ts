@@ -4,6 +4,7 @@
  * `copyTexts`, `replaceWithTexts`, `pasteTexts` and `pasteText`; these functions are the few lines around them that both modes call. What
  * stays mode-specific is what happens afterwards (block mode focuses a block, structured mode selects a node or puts the caret there).
  */
+import { trialState } from "../editor/language-skips";
 import type { EditorInternals } from "../editor/internals";
 import type { SoundEvent } from "../feedback/sound";
 import type { BNode, Slot, TextChange } from "../model/types";
@@ -528,7 +529,7 @@ export function moveNodesBy(
     // (a swap across slots is a text change: the text read again may hold other nodes. Seed 18171, SQL: the name and the type of a column,
     // `id INTEGERIMARY KEY`, swapped, read as the name `INTEGERIMARY` and the type `KEY id`; no parse error, but what the code says changed
     // and the moved node was no node. Such a move is refused before it is made)
-    const after = ed.view.state.update({ changes: change }).state;
+    const after = trialState(ed.view.state, { changes: change });
     const sh = shift;
     if (
       nodes.some((n) => {
