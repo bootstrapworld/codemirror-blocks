@@ -51,10 +51,11 @@ async function check(page: Page, what: string) {
   for (const r of m.rows) {
     if (r.topOfLine === null) continue;
     // the number's text sits at the top of its element, like the first block's top (an element is as tall as its line)
+    // (a root block has a margin of 2px above it, and Firefox's positions are rounded: 2.000015px once)
     expect(
       Math.abs(r.gutterTop - r.topOfLine),
       `${what}: line ${r.n} gutter ${r.gutterTop} vs first block ${r.topOfLine}`
-    ).toBeLessThanOrEqual(2);
+    ).toBeLessThanOrEqual(2.5);
   }
   return m;
 }
