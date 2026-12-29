@@ -85,11 +85,45 @@ test("a new block's box says how to use it, not what the block around it is", as
   key(one, "]", { ctrlKey: true });
   await new Promise((r) => setTimeout(r, 120));
   expect(document.activeElement!.classList.contains("blocks-edit")).toBe(true);
-  expect(
-    Array.from(document.querySelectorAll("[aria-live=assertive]")).map(
-      (x) => x.textContent
-    )
-  ).toContain("inserting.  Use Enter to save, and Alt-Q to cancel");
+  const keys = "inserting.  Use Enter to save, and Alt-Q to cancel";
+  expect(document.activeElement!.getAttribute("aria-label")).toBe(keys);
+  // (the name of the box is read as it gets the focus: announced too, it would be heard twice)
+  expect(ed.said).not.toContain(keys);
+});
+
+test("the function in a collapsed call is hidden from a screen reader, also when the block is drawn collapsed", () => {
+  const ed = make("scheme", "(f 1 (g 2))");
+  const hidden = (n = ed.roots()[0]) =>
+    Array.from(
+      ed.renderer.element(n).querySelectorAll(":scope > [data-slot]")
+    ).map((x) => x.getAttribute("aria-hidden"));
+  expect(hidden()).toEqual([null, null]);
+  ed.collapse(ed.roots()[0], true);
+  expect(hidden()).toEqual(["true", "true"]);
+  ed.setMode("text");
+  ed.setMode("blocks");
+  expect(hidden()).toEqual(["true", "true"]);
+  ed.collapse(ed.roots()[0], false);
+  expect(hidden()).toEqual([null, null]);
+});
+
+test("what a key did is assertive; the summary and the hint are polite", async () => {
+  const ed = make("scheme", "(f 1 2)");
+  const heard = () =>
+    ["assertive", "polite"].map((l) =>
+      Array.from(document.querySelectorAll(`.blocks-announcer[aria-live=${l}]`))
+        .map((x) => x.textContent)
+        .pop()
+    );
+  await new Promise((r) => setTimeout(r, 80));
+  expect(heard()[0]).toBe("");
+  expect(heard()[1]).toContain("this program contains 1");
+  ed.renderer.element(ed.roots()[0].slots[1].nodes[0]).focus();
+  await new Promise((r) => setTimeout(r, 1400));
+  expect(heard()).toEqual(["", "Use enter to edit"]);
+  ed.say("Moved up");
+  await new Promise((r) => setTimeout(r, 80));
+  expect(heard()).toEqual(["Moved up", ""]);
 });
 
 test.each([

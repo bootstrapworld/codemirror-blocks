@@ -134,8 +134,8 @@ describe("what the editor says, in Spanish", () => {
     const box = ed.view.dom.querySelector(
       "input.blocks-edit"
     ) as HTMLInputElement;
-    expect(ed.said).toContain(
-      "editando 1.  Use Enter para guardar, y Alt-Q para cancelar"
+    expect(box.getAttribute("aria-label")).toMatch(
+      /^editando .*1.* {2}Use Enter para guardar, y Alt-Q para cancelar$/
     );
     box.value = "9";
     key(box, "Enter");

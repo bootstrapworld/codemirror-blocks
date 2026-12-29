@@ -48,7 +48,12 @@ export function createEditBoxes(host: EditBoxHost) {
    */
   const refusedStays = (): boolean => !!open?.stays();
 
-  /** a text box, placed by `put`; Enter or blur calls `commit(text)` (an empty text on blur does not), Escape or Alt-Q cancels */
+  /**
+   * A text box, placed by `put`, which names it: the name says what the box is for and its keys, and a screen reader says it as the box gets
+   * the focus. So nothing is announced when a box opens: it would be heard twice.
+   *
+   * Enter or blur calls `commit(text)` (an empty text on blur does not), Escape or Alt-Q cancels
+   */
   function box(
     log: Log,
     initial: string,
@@ -307,7 +312,6 @@ export function createEditBoxes(host: EditBoxHost) {
       if (text) text.classList.remove("blocks-text-hidden");
       ed.focusHeld(h);
     };
-    ed.say(ed.msg.editing(typed ?? node.value ?? ""));
     box(
       { action: "edit", target: h },
       typed ?? (node.kind === "blank" ? "" : (node.value ?? "")),
@@ -351,7 +355,6 @@ export function createEditBoxes(host: EditBoxHost) {
     if (!el.isConnected) return;
     const initial = ed.copyText(node);
     const h = ed.hold(node);
-    ed.say(ed.msg.editing(ed.language.describe(node)));
     // the text to write for what was typed (null: nothing to change)
     const allText = (t: string) => {
       const n = ed.held(h);
@@ -372,7 +375,7 @@ export function createEditBoxes(host: EditBoxHost) {
         el.classList.add("blocks-editing");
         field.setAttribute(
           "aria-label",
-          `editing ${ed.language.describe(node)}`
+          ed.msg.editing(ed.language.describe(node))
         );
         el.appendChild(field);
       },
@@ -415,11 +418,6 @@ export function createEditBoxes(host: EditBoxHost) {
     const at = own.length > 1 ? { n: which + 1, count: own.length } : undefined;
     const raw = c ? view.state.doc.sliceString(c.from, c.to) : "";
     const words = c ? wordsOf(ed.language.table, raw) : "";
-    ed.say(
-      c
-        ? ed.msg.editingComment(words, at)
-        : "adding a comment.  Use Enter to save, and Alt-Q to cancel"
-    );
     const h = ed.hold(commented);
     /** the box is closed and its text written: on to the next comment (an emptied one is gone, and the next has its place) */
     const next = (): void => {
@@ -479,7 +477,6 @@ export function createEditBoxes(host: EditBoxHost) {
       ed.say("There is no place for a block here");
       return;
     }
-    ed.say("inserting.  Use Enter to save, and Alt-Q to cancel");
     const a = ed.hold(anchor);
     const sh = ed.holdSlot(slot);
     const slotNow = (): Slot => {
@@ -606,7 +603,6 @@ export function createEditBoxes(host: EditBoxHost) {
   ): void {
     if (refusedStays()) return;
     let at = from;
-    ed.say("inserting.  Use Enter to save, and Alt-Q to cancel");
     const holder = ed.pendingHost(from);
     box(
       { action: "insert", target: null },

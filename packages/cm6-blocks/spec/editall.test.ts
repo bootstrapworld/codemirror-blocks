@@ -247,7 +247,7 @@ describe.each(LANGS)("edit a block as text: %s", (l) => {
     expect(ed.view.dom.querySelector("input.blocks-edit")).toBeNull();
   });
 
-  test("a block that is not in view (not drawn) is not edited; opening the box clears the selection and announces", () => {
+  test("a block that is not in view (not drawn) is not edited; opening the box clears the selection, and its name says what it is for", () => {
     const ed = make(l);
     const call = withText(ed, /^[(]?g[( ]2/);
     ed.focusNode(call);
@@ -255,7 +255,10 @@ describe.each(LANGS)("edit a block as text: %s", (l) => {
     expect(ed.selection().length).toBeGreaterThan(0);
     key(ed.renderer.element(call), "Enter", ctrl);
     expect(ed.selection()).toEqual([]);
-    expect(ed.said.some((s) => s.startsWith("editing "))).toBe(true);
+    // (the box's name says so as it gets the focus: it is not announced as well)
+    expect(document.activeElement!.getAttribute("aria-label")).toMatch(
+      /^editing /
+    );
     key(box(ed)!, "Escape");
   });
 });

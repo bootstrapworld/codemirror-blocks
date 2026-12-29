@@ -927,7 +927,7 @@ export function createBlockEditor(
     const s = programSummary();
     if (!s) return;
     summarized = true;
-    say(s);
+    say(s, true);
   }
 
   /* ---- the mode */
@@ -2220,7 +2220,7 @@ export function createBlockEditor(
       !renderer.isCollapsed(n) &&
       !(e.target as Element).closest(".blocks-edit")
     )
-      sayLater("Use enter to edit", 1250);
+      sayLater("Use enter to edit", 1250, true);
   }) as EventListener);
   summarize();
   marks();

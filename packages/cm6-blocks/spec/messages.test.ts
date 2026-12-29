@@ -81,8 +81,10 @@ const typeInto = (ed: EditorInternals, node: BNode, value: string) => {
   const box = ed.view.dom.querySelector(
     "input.blocks-edit"
   ) as HTMLInputElement;
+  const name = box.getAttribute("aria-label");
   box.value = value;
   key(box, "Enter");
+  return name;
 };
 const last = (ed: EditorInternals) => ed.said[ed.said.length - 1];
 
@@ -149,17 +151,14 @@ describe("what an edit says", () => {
   test("English by default", () => {
     const ed = mount();
     typeInto(ed, find(ed, "4"), "44");
-    expect(ed.said).toContain(
-      "editing 4.  Use Enter to save, and Alt-Q to cancel"
-    );
     expect(ed.said).toContain("changed 44");
     undo(ed.view);
     expect(last(ed)).toBe("UNDID: changed 44");
   });
   test("through the table's messages: editing, changed, undone and redone", () => {
     const ed = mount(shout);
-    typeInto(ed, find(ed, "4"), "44");
-    expect(ed.said).toContain("EDIT<4>");
+    // (the name of the box: it is not announced as well)
+    expect(typeInto(ed, find(ed, "4"), "44")).toMatch(/^EDIT<.*4.*>$/);
     expect(ed.said).toContain("CHG<44>");
     undo(ed.view);
     expect(last(ed)).toBe("UNDONE<CHG<44>>");
