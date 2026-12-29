@@ -61,7 +61,7 @@
   width: auto;
   height: auto;
   padding: 0 2px;
-  color: #667;
+  color: #5a5a6a;
   font-weight: bold;
 }
 /* (the pointer over a gap shows it wider WITHOUT changing the layout: the extra width is a pseudo-element out of the flow. A gap that
@@ -83,7 +83,7 @@
   outline-offset: 1px;
 }
 .blocks-blank {
-  color: #aaa;
+  color: #737373;
   font-style: italic;
 }
 .blocks-blank::before {
@@ -161,14 +161,14 @@
 
 /* ---- glue words, comments, classes, members ---- */
 .blocks-glue {
-  color: #667;
+  color: #5a5a6a;
   font-weight: bold;
   margin: 0 2px;
 }
 .blocks-comment {
   border: 0;
   background: transparent;
-  color: #6a7a6a;
+  color: #637263;
   font-style: italic;
 }
 .blocks-classbody {
@@ -380,7 +380,7 @@
 }
 .blocks-collapsed::after {
   content: " \2026";
-  color: #667;
+  color: #5a5a6a;
 }
 
 /* a comment that goes with a block: a balloon badge at its top-right corner (in every language), and its words in the popup below while it has the focus */

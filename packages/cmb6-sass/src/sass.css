@@ -20,7 +20,7 @@
   font-weight: inherit;
 }
 .blocks-lang-sass .blocks-branch.blocks-node {
-  --sticker: #8e6bbf;
+  --sticker: #8661bb;
   display: grid;
   grid-auto-flow: column;
   grid-template-columns: max-content max-content minmax(0, 1fr);

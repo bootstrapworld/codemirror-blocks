@@ -99,7 +99,7 @@
   --go-chan: #854d0e;
   --go-func: #a21caf;
   --go-user: #0f766e;
-  --go-error: #e5484d;
+  --go-error: #d92329;
   --go-hair: #c9d8dd;
   --go-ink: #14313a;
   --go-head: #00758f;
@@ -157,7 +157,7 @@
   --go-acc: #7c5cbf;
 }
 .blocks-lang-go .blocks-glue {
-  color: #8fa9b2;
+  color: #58757f;
 }
 .blocks-lang-go .blocks-literal-int {
   color: var(--go-int, #1d4ed8);
@@ -187,7 +187,7 @@
   color: var(--go-user, #0f766e);
 }
 .blocks-lang-go .blocks-literal-error {
-  color: var(--go-error, #e5484d);
+  color: var(--go-error, #d92329);
 }
 .blocks-lang-go .blocks-type {
   border-color: transparent;
@@ -378,7 +378,7 @@
   > [data-slot="names"]:has(> .blocks-node)
   + [data-slot="type"]::before {
   content: ":";
-  color: #8fa9b2;
+  color: #58757f;
   margin: 0 4px 0 2px;
 }
 .blocks-lang-go .blocks-field > [data-slot="tag"] {
@@ -388,7 +388,7 @@
 .blocks-lang-go .blocks-field > [data-slot="tag"] .blocks-value {
   border-color: transparent;
   background-color: transparent;
-  color: #8fa9b2;
+  color: #58757f;
 }
 .blocks-lang-go .blocks-field > [data-slot="type"] {
   order: 2;
@@ -402,7 +402,7 @@
   border-left: 0;
   padding: 0 4px 0 0;
   font-weight: 600;
-  color: #5d7d88;
+  color: #58757f;
 }
 /* ---- nodes: a function, a method, a type ----
    One line of header (the keyword, the name, the generics), above it the receiver, then a row of inputs | body | outputs. The lines are the
@@ -481,7 +481,7 @@
   .blocks-node {
   margin-block: 0;
   border-color: transparent;
-  background-color: rgba(255, 255, 255, 0.14);
+  background-color: rgba(0, 0, 0, 0.14);
   color: #fff;
 }
 .blocks-lang-go
@@ -544,7 +544,7 @@
   .blocks-type {
   margin-block: 0;
   border-color: transparent;
-  background-color: rgba(255, 255, 255, 0.14);
+  background-color: rgba(0, 0, 0, 0.14);
 }
 .blocks-lang-go
   .blocks-type-definition:not(.blocks-collapsed)
@@ -600,7 +600,7 @@
   > [data-slot="receiver"]::before {
   content: "receiver";
   font-size: 0.75em;
-  color: #5d7d88;
+  color: #58757f;
   margin-right: 8px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -978,7 +978,7 @@
   content: " \21C9  side lane";
   font-weight: normal;
   font-size: 0.75em;
-  color: #5d7d88;
+  color: #58757f;
 }
 .blocks-lang-go .blocks-node.blocks-defer:not(.blocks-collapsed) {
   border: 0;
@@ -998,7 +998,7 @@
   font-weight: normal;
   font-size: 0.75em;
   font-style: italic;
-  color: #8f825e;
+  color: #756b4d;
 }
 /* ---- a function literal: a small node, its params pins between parentheses ---- */
 .blocks-lang-go .blocks-closure:not(.blocks-collapsed) {
@@ -1019,7 +1019,7 @@
 }
 .blocks-lang-go :is(.blocks-import) > .blocks-operator {
   border-left-color: #00758f;
-  color: #5d7d88;
+  color: #58757f;
 }
 .blocks-lang-go .blocks-return > .blocks-operator,
 .blocks-lang-go .blocks-jump > .blocks-operator {

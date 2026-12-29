@@ -55,7 +55,7 @@
   line-height: 22px;
 }
 .blocks-lang-sql .blocks-clause:is([aria-label^="from"], [aria-label^="de "]) {
-  --tile: #2a9d8f;
+  --tile: #228075;
 }
 .blocks-lang-sql
   .blocks-clause:is(
@@ -64,7 +64,7 @@
     [aria-label^="donde"],
     [aria-label^="con "]
   ) {
-  --tile: #d98a1f;
+  --tile: #a06617;
 }
 .blocks-lang-sql
   .blocks-clause:is(
@@ -73,7 +73,7 @@
     [aria-label^="agrupar"],
     [aria-label^="ordenar"]
   ) {
-  --tile: #8e6bbf;
+  --tile: #8661bb;
 }
 .blocks-lang-sql
   .blocks-clause:is(
@@ -84,10 +84,10 @@
     [aria-label^="valores"],
     [aria-label^="asignar"]
   ) {
-  --tile: #6b7a90;
+  --tile: #606d81;
 }
 .blocks-lang-sql .blocks-join.blocks-node {
-  --tile: #e0683a;
+  --tile: #c44d1f;
   border-color: #efc5b3;
 }
 /* the keyword: a tile of fixed width that fills the left edge of the row */
@@ -329,7 +329,7 @@
 }
 .blocks-lang-sql .blocks-glue {
   margin: 0 4px;
-  color: #6b7a90;
+  color: #606d81;
   font-weight: 700;
   font-size: 12px;
 }

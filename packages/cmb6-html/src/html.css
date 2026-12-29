@@ -6,18 +6,18 @@
 /* ---- the tints: the depth of an element, by how many elements it is in ---- */
 .blocks-lang-html .blocks-element,
 .blocks-lang-html .blocks-void {
-  --tone: #3b82c4;
+  --tone: #326ea6;
   --tint: #eaf3fb;
 }
 .blocks-lang-html .blocks-element :is(.blocks-element, .blocks-void) {
-  --tone: #2a9d8f;
+  --tone: #20786d;
   --tint: #e5f5f2;
 }
 .blocks-lang-html
   .blocks-element
   .blocks-element
   :is(.blocks-element, .blocks-void) {
-  --tone: #e0684b;
+  --tone: #bf4021;
   --tint: #fdeee9;
 }
 .blocks-lang-html
@@ -25,7 +25,7 @@
   .blocks-element
   .blocks-element
   :is(.blocks-element, .blocks-void) {
-  --tone: #8e6bbf;
+  --tone: #7d54b5;
   --tint: #f1ecf9;
 }
 .blocks-lang-html
@@ -34,7 +34,7 @@
   .blocks-element
   .blocks-element
   :is(.blocks-element, .blocks-void) {
-  --tone: #3b82c4;
+  --tone: #326ea6;
   --tint: #eaf3fb;
 }
 .blocks-lang-html
@@ -44,7 +44,7 @@
   .blocks-element
   .blocks-element
   :is(.blocks-element, .blocks-void) {
-  --tone: #2a9d8f;
+  --tone: #20786d;
   --tint: #e5f5f2;
 }
 .blocks-lang-html
@@ -55,7 +55,7 @@
   .blocks-element
   .blocks-element
   :is(.blocks-element, .blocks-void) {
-  --tone: #e0684b;
+  --tone: #bf4021;
   --tint: #fdeee9;
 }
 .blocks-lang-html
@@ -67,7 +67,7 @@
   .blocks-element
   .blocks-element
   :is(.blocks-element, .blocks-void) {
-  --tone: #8e6bbf;
+  --tone: #7d54b5;
   --tint: #f1ecf9;
 }
 
@@ -163,7 +163,7 @@
 }
 .blocks-lang-html .blocks-attribute > .blocks-glue {
   margin: 0 2px;
-  color: #999;
+  color: #737373;
 }
 /* the children: a column, with room over each for the tab it has */
 .blocks-lang-html

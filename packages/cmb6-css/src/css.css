@@ -7,7 +7,7 @@
 /* ---- the card ---- */
 .blocks-lang-css .blocks-rule.blocks-node,
 .blocks-lang-css .blocks-frame.blocks-node {
-  --sticker: #e8559a;
+  --sticker: #d11d71;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -22,11 +22,11 @@
   box-shadow: 0 1px 4px rgba(120, 40, 80, 0.16);
 }
 .blocks-lang-css .blocks-frame.blocks-node {
-  --sticker: #e6884a;
+  --sticker: #b75819;
   border-color: #f0d2bb;
 }
 .blocks-lang-css .blocks-at-rule.blocks-node {
-  --sticker: #8e6bbf;
+  --sticker: #8661bb;
   display: grid;
   grid-auto-flow: column;
   grid-template-columns: repeat(7, max-content) minmax(0, 1fr);
@@ -68,7 +68,7 @@
   padding: 0 8px;
   border: 0;
   border-radius: 11px;
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(0, 0, 0, 0.14);
   color: #fff;
 }
 .blocks-lang-css
@@ -105,7 +105,7 @@
   padding: 0 8px;
   border: 0;
   border-radius: 11px;
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(0, 0, 0, 0.14);
   color: #fff;
 }
 
@@ -183,7 +183,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: #8c7a86;
+  color: #7c6b76;
   font-weight: 400;
 }
 .blocks-lang-css
@@ -234,13 +234,13 @@
   margin: 0;
   padding: 0 3px;
   border: 0;
-  color: #8c7a86;
+  color: #7c6b76;
 }
 .blocks-lang-css .blocks-at-rule > .blocks-operator {
   color: #fff;
 }
 .blocks-lang-css .blocks-glue {
-  color: #8c7a86;
+  color: #7c6b76;
 }
 .blocks-lang-css
   :is(.blocks-comma-declaration, .blocks-comma-call)
