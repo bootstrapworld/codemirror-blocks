@@ -28,6 +28,10 @@ describe("sameAtoms", () => {
       false
     );
   });
+  test("a closing tag that is not finished is its own word (seed 50133894)", () => {
+    expect(sameAtoms("a ></b\n", "a </b\n>\n", 1, 1, false, true)).toBe(true);
+    expect(sameAtoms("a ></b\n", "a </b\n", 1, 1, false, true)).toBe(false);
+  });
   test("the start of a closing tag with no name is its own word (seed 50012045)", () => {
     const before = "</ul>\n< li ></\np";
     expect(sameAtoms(before, "</ul>\n< </\nli >\np", 1, 1, false, true)).toBe(

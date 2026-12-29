@@ -60,6 +60,7 @@ const listed = (keyword: string, label: string, name: string): BlockRow => ({
   keyword,
   describe: `${keyword.toLowerCase()} \${${name}.and}`,
   slots: [items(name, "*")],
+  lastComment: true,
 });
 
 const join = (keyword: string): BlockRow => ({
@@ -139,6 +140,7 @@ export const sqlTable: BlockTable = {
       keyword: "SELECT",
       describe: "select [?quantifier:${quantifier} ]${columns.and}",
       slots: [list("quantifier", ["Distinct", "All"]), items("columns", "*")],
+      lastComment: true,
     },
     FromClause: listed("FROM", "from clause", "tables"),
     JoinClause: join("JOIN"),
@@ -235,6 +237,7 @@ export const sqlTable: BlockTable = {
       keyword: "SET",
       describe: "set ${assignments.describe}",
       slots: [items("assignments", "*", "___ = ___")],
+      lastComment: true,
     },
     Assignment: {
       kind: "assignment",

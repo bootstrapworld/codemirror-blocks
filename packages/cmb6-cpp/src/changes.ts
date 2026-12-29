@@ -21,11 +21,25 @@ export function cppChanges(
     if (!c.insert && c.to > c.from) {
       const before = text.slice(0, c.from).trimEnd();
       const after = text.slice(c.to).trimStart();
+      // (a comment after it needs no sign: `<< a // c`)
+      const code = after
+        .replace(/^(\s*(\/\/[^\n]*(\n|$)|\/\*[^]*?\*\/))+/, "")
+        .trimStart();
+      const isLast = /^[;)]/.test(code);
       const op = /(<<|>>)$/.exec(before)?.[0];
-      if (op && (after.startsWith(op) || /^[;)]/.test(after))) {
-        const from = before.slice(0, -2).trimEnd().length;
-        if (from >= prevEnd) c.from = from;
-        if (/^[;)]/.test(after)) c.to += text.slice(c.to).length - after.length;
+      if (op && (code.startsWith(op) || isLast)) {
+        const sign = before.length - op.length;
+        const kept = before.slice(0, sign).trimEnd();
+        // (the space before the sign stays for the next sign, and a line break also where a line comment ends there: `<< a // c`)
+        const line = kept.slice(kept.lastIndexOf("\n") + 1);
+        const codeAt = text.length - code.length;
+        const goes = cs[i + 1]?.to ?? 0;
+        const noted = after !== code && !!text.slice(goes, codeAt).trim();
+        const stays = code.startsWith(op) || line.includes("//") || noted;
+        if (sign >= prevEnd)
+          c.from = Math.max(stays ? sign : kept.length, prevEnd);
+        const next = cs[i + 1]?.from ?? text.length;
+        c.to = Math.max(c.to, Math.min(text.length - after.length, next));
       }
     }
     // a directive on a line of its own

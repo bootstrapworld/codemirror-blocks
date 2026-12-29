@@ -102,6 +102,12 @@ export interface BlockRow {
   trimStart?: boolean;
   /** a sign that ends the block although the parser's node stops before it (the `;` after a C++ class): only blank space between */
   suffix?: string;
+  /** EXPERIMENTAL (may change after 1.0).
+   * The block is a list with no closing bracket whose node ends at its last item. When that item starts its line, the comments after it on the
+   * line are part of the block, and so that item's, as those after the other items are (`SELECT a, -- x` and `b -- y` on the next line). On one
+   * line with the rest, such a comment is after the whole block.
+   */
+  lastComment?: boolean;
   /**
    * the text that a block of this row leaves where a block has to be (a "one" slot whose own row has no `blank`), when the table's `blank` is
    * not valid there: `{ }` for a body, `=` for `+=`; "" leaves nothing (`not`). A function of the block's own text, where that says it
@@ -405,6 +411,8 @@ export function localized(table: BlockTable, code?: string): BlockTable {
 }
 
 export type LezerLanguage = Language & {
+  /** where the comments of `text` are, as [from, to] */
+  comments(text: string): [number, number][];
   table: BlockTable;
   /**
    * Blocks for the top-level nodes of an already parsed `tree` of `text`.
@@ -707,12 +715,37 @@ export function lezerLanguage(given: Parser, table: BlockTable): LezerLanguage {
       if (text.startsWith(row.suffix, at) && end <= (c.parent?.to ?? end))
         to = end;
     }
+    if (row.lastComment) to = commentsAfter(c, text).pop()?.to ?? to;
     return to === c.to && from === c.from
       ? c
       : (Object.create(c, {
           from: { value: from },
           to: { value: to },
         }) as SyntaxNode);
+  };
+
+  /** the comments after `c` on its line, where they are those of its last item (`BlockRow.lastComment`) */
+  const commentsAfter = (c: SyntaxNode, text: string): SyntaxNode[] => {
+    const found: SyntaxNode[] = [];
+    let end = c.to;
+    for (let k = c.nextSibling; k; k = k.nextSibling) {
+      if (table.nodes[keyOf(k, text)]?.kind !== "comment") break;
+      if (!/^[ \t]*$/.test(text.slice(end, k.from))) break;
+      found.push(k);
+      end = k.to;
+    }
+    if (!found.length) return found;
+    const line = text.lastIndexOf("\n", c.to - 1) + 1;
+    if (line <= c.from) return [];
+    const parts: Cand[] = [];
+    collect(c, [], parts, text);
+    const last = parts.filter((cd) => !isComment(cd)).pop();
+    // (nothing before it on its line but the sign of the list)
+    return last &&
+      last.node.from >= line &&
+      /^[\s,<>]*$/.test(text.slice(line, last.node.from))
+      ? found
+      : [];
   };
 
   /** an old block for a top-level node at [from, to), if the editor hands one back (see `fromTree`'s `skip`) */
@@ -732,7 +765,7 @@ export function lezerLanguage(given: Parser, table: BlockTable): LezerLanguage {
       const cd = words?.end(path, top);
       if (cd) out.push(cd);
     };
-    // where a block that took the sign after it ends (`BlockRow.suffix`): the sign is no node of its own then
+    // where a block that took the sign or the comments after it ends (`BlockRow.suffix`, `lastComment`): they are not the parent's then
     let claimed = -1;
     for (let c = n.firstChild; c; c = c.nextSibling) {
       if (c.to <= claimed || words?.takes(c, text)) continue;
@@ -745,10 +778,10 @@ export function lezerLanguage(given: Parser, table: BlockTable): LezerLanguage {
       const key = keyOf(c, text);
       const row = table.nodes[key];
       const node =
-        row?.trimEnd || row?.trimStart || row?.suffix
+        row?.trimEnd || row?.trimStart || row?.suffix || row?.lastComment
           ? ranged(c, row, text)
           : c;
-      if (row?.suffix && node.to > c.to) claimed = node.to;
+      if (node.to > c.to) claimed = node.to;
       const signed = table.signs?.[c.name];
       const begun = signed ? begunBy(c, signed, text) : null;
       const pre = begun ? null : skipped(top, node.from, node.to);
@@ -1414,6 +1447,11 @@ export function lezerLanguage(given: Parser, table: BlockTable): LezerLanguage {
     else if (pairs) pairCands(n, pairs, [], parts, text);
     else if (row.chunks) chunkCands(n, row.chunks, parts, text);
     else collect(n, [], parts, text);
+    if (row.lastComment)
+      for (let k = n.nextSibling; k && k.to <= n.to; k = k.nextSibling) {
+        const cd = { node: k, key: keyOf(k, text), path: [k.name] };
+        if (isComment(cd)) parts.push(cd);
+      }
     if (innerKeep)
       parts.forEach(
         (cd, i) =>
@@ -1671,6 +1709,16 @@ export function lezerLanguage(given: Parser, table: BlockTable): LezerLanguage {
       throw new Error(
         "print of a node that was never parsed needs a template (not in the table)"
       );
+    },
+    comments(text) {
+      const found: [number, number][] = [];
+      parser.parse(text).iterate({
+        enter(n) {
+          if (table.nodes[n.name]?.kind === "comment")
+            found.push([n.from, n.to]);
+        },
+      });
+      return found;
     },
     blank: () => makeNode("blank", [], { value: table.blank ?? DEFAULT_BLANK }),
     describe: (node) => describeNode(table, node),

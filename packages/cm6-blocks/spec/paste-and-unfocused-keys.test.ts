@@ -24,7 +24,8 @@ describe("8. paste beside a root: a line break where something else is on the li
     ["scheme", "a\nb", 1, false, "zzz", "a\nb\nzzz"],
     ["scheme", "a\nb", 0, true, "zzz", "zzz\na\nb"],
     ["scheme", "a", 0, false, "zzz", "a\nzzz"],
-    ["scheme", "a ; note\nb", 0, false, "zzz", "a\nzzz\n ; note\nb"],
+    // (the comment is that of `a`: the old editor put the text between the two)
+    ["scheme", "a ; note\nb", 0, false, "zzz", "a ; note\nzzz\nb"],
     ["scheme", "(f x) (g y)", 0, false, "(h 1)", "(f x)\n(h 1)\n (g y)"],
     ["javascript", "f(x);\ng(y);", 0, false, "z;", "f(x);\nz;\ng(y);"],
     ["javascript", "f(x);\ng(y);", 1, true, "z;", "f(x);\nz;\ng(y);"],

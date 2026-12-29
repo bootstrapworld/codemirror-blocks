@@ -185,15 +185,16 @@ test("a comment with no end is a parse error, as in the other languages", () => 
 });
 
 test.each([
-  // (the comment took the place of the `;`, on a line of its own)
-  ["a {\n  b: c;\n  d: e; /* f */\n}", "a {\n  d: e;\n  b: c;\n  /* f */\n}"],
+  // (after the `;` or before it, it is the declaration's)
+  ["a {\n  b: c;\n  d: e; /* f */\n}", "a {\n  d: e; /* f */\n  b: c;\n}"],
+  // (one on a line of its own is not, and takes the place of the `;`)
   [
     "a {\n  b: c;\n  d: e\n  /* f */;\n}",
     "a {\n  d: e;\n  b: c;\n  /* f */\n}",
   ],
   ["a {\n  b: c;\n  d: e /* f */;\n}", "a {\n  d: e; /* f */\n  b: c;\n}"],
 ])(
-  "a comment beside the `;` stays when the declaration moves: %j",
+  "a comment beside a declaration goes with it when it moves: %j",
   (code, want) => {
     const host = document.body.appendChild(document.createElement("div"));
     const ed = createBlockEditor(host, code, {
@@ -207,3 +208,29 @@ test.each([
     expect(text).toBe(want);
   }
 );
+
+test.each([
+  ["a {\n  b: c; /* f */\n  d: e;\n}", "a {\n  d: e;\n  b: c; /* f */\n}"],
+  // (each keeps its own)
+  [
+    "a {\n  b: c; /* f */\n  d: e; /* g */\n}",
+    "a {\n  d: e; /* g */\n  b: c; /* f */\n}",
+  ],
+  // (one on the line below goes with the declaration after it)
+  [
+    "a {\n  b: c;\n  /* f */\n  d: e;\n}",
+    "a {\n  /* f */\n  d: e;\n  b: c;\n}",
+  ],
+])("the second declaration moved above the first: %j", (code, want) => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const ed = createBlockEditor(host, code, {
+    parser: cssParser as never,
+    table: cssTable,
+  });
+  const body = ed.roots()[0].slots.find((s) => s.name === "body")!;
+  const second = body.nodes.filter((n) => n.kind !== "comment")[1];
+  ed.moveNodes([second], { slot: body, index: 0 });
+  const text = ed.view.state.doc.toString();
+  host.remove();
+  expect(text).toBe(want);
+});

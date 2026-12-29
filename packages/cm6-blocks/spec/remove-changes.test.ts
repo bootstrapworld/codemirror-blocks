@@ -320,7 +320,7 @@ describe("a list that is emptied leaves a program that parses", () => {
       "class A { void M() { C(d); } }",
     ],
     ["css", "a { color: red; }", "body", "a { }"],
-    ["css", "a {\n  color: red;\n  top: 0\n}", "body", "a {\n\n}"],
+    ["css", "a {\n  color: red;\n  top: 0\n}", "body", "a {\n}"],
     ["css", "a { b: c 1s, d 2s; }", "value#2", "a { b: ___, d 2s; }"],
     [
       "css",

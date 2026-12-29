@@ -142,10 +142,12 @@ export function createComments(host: CommentHost) {
         )
       : null;
   };
+  // (a language that writes the `;` between its statements, outside their blocks: `width: 1px; /* c *\/`)
+  const beside = table.terminator ? /^[ \t,]*;?[ \t]*$/ : /^[ \t,]*$/;
   const trailing = (a: BNode | undefined, c: BNode): boolean =>
     !!a &&
     a.kind !== "comment" &&
-    /^[ \t,]*$/.test(curText().slice(a.to, c.from)) &&
+    beside.test(curText().slice(a.to, c.from)) &&
     // (a Python statement owns its line break: a comment right after it is on the next line, not its)
     !curText().slice(a.from, a.to).endsWith("\n");
   /**
@@ -222,12 +224,10 @@ export function createComments(host: CommentHost) {
     commentsOf(n).filter((c) => c.to <= n.from || c.from >= n.to);
   /** the first of them (the one a block shows and edits) */
   const commentOf = (n: BNode): BNode | null => commentsOf(n)[0] ?? null;
-  /** the last node of a block and its comments, not counting a comment after the block on its line (a paste goes before that) */
+  /** the last node of a block and its comments (a paste after the block goes after that) */
   const tailOf = (n: BNode): BNode => {
-    const ns = groupOf(n).nodes.filter(
-      (c) => c === n || curText().slice(n.to, c.from).includes("\n")
-    );
-    return ns[ns.length - 1];
+    const { nodes } = groupOf(n);
+    return nodes[nodes.length - 1];
   };
   /** a block with the comments that go with it (those in a list: made-up ones are in its text already): the text range and the nodes */
   const groupOf = (n: BNode): { from: number; to: number; nodes: BNode[] } => {

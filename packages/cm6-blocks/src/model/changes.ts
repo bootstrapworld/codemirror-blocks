@@ -48,8 +48,38 @@ export function createChanges(host: ChangesHost) {
   const groupOf = host.groupOf;
   const tailOf = host.tailOf;
   const lastOf = (nodes: BNode[]): BNode => nodes[nodes.length - 1];
+  const endsInComment = Object.values(table.nodes).some((r) => r.lastComment);
+  /** does the last line of `snippet`, which has others before it, end in a line comment? */
+  const hasCommentAtEnd = (snippet: string): boolean => {
+    const at = snippet.lastIndexOf("\n") + 1;
+    if (!endsInComment || !at) return false;
+    let found = false;
+    language.comments(snippet).forEach(([from, to]) => {
+      found ||=
+        from > at &&
+        to === snippet.trimEnd().length &&
+        isLineComment(snippet.slice(from, to));
+    });
+    return found;
+  };
+  /** `change`, which writes `snippet`: what is after a block that ends in a line comment (`BlockRow.lastComment`) goes on the next line */
+  function belowComment(change: TextChange, snippet: string): TextChange {
+    if (!hasCommentAtEnd(snippet)) return change;
+    const t = currentText();
+    const { insert } = change;
+    const end = insert.indexOf(snippet) + snippet.length;
+    const after = insert.slice(end) + t.slice(change.to);
+    if (!after.split("\n")[0].trim()) return change;
+    const rest = insert.slice(end).trimStart();
+    return {
+      ...change,
+      insert: insert.slice(0, end) + "\n" + indentAt(change.from) + rest,
+    };
+  }
   /** the text change that writes `snippet` as element `index` of a list slot (an empty list too) */
-  function changeFor(slot: Slot, index: number, snippet: string): TextChange {
+  const changeFor = (slot: Slot, index: number, snippet: string): TextChange =>
+    belowComment(changeIn(slot, index, snippet), snippet);
+  function changeIn(slot: Slot, index: number, snippet: string): TextChange {
     if (slot.pieces)
       throw new Error(
         `nothing can be inserted into the ${slot.name} of a ${slot.owner.kind}: it is text with blocks in it`
@@ -277,7 +307,9 @@ export function createChanges(host: ChangesHost) {
       .join("\n");
   };
   /** the change that writes `snippet` in place of a node (a missing one, zero-width, also gets its connector and spaces) */
-  function replaceChange(node: BNode, snippet: string): TextChange {
+  const replaceChange = (node: BNode, snippet: string): TextChange =>
+    belowComment(changeOf(node, snippet), snippet);
+  function changeOf(node: BNode, snippet: string): TextChange {
     if (node.from !== node.to)
       return { from: node.from, to: node.to, insert: snippet };
     const t = currentText();

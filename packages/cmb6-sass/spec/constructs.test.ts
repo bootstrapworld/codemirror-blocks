@@ -154,3 +154,18 @@ test.each([
 ])("without a part, %j: %j is gone", (code, source, want) => {
   expect(edited(code, (ed) => ed.removeNode(block(ed, source)))).toBe(want);
 });
+
+test("a comment after the `;` goes with its declaration when it moves", () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const ed = createBlockEditor(
+    host,
+    "a {\n  b: c; // f\n  @include m; // g\n}",
+    { parser: sassParser as never, table: sassTable }
+  );
+  const body = ed.roots()[0].slots.find((s) => s.name === "body")!;
+  const second = body.nodes.filter((n) => n.kind !== "comment")[1];
+  ed.moveNodes([second], { slot: body, index: 0 });
+  const text = ed.view.state.doc.toString();
+  host.remove();
+  expect(text).toBe("a {\n  @include m; // g\n  b: c; // f\n}");
+});

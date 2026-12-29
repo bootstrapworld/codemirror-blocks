@@ -4460,3 +4460,203 @@ it("soak seed 50120886: a root that an edit leaves with nothing in it gives its 
   ed.destroy();
   host.remove();
 });
+it(
+  'soak seed 50127515: keys after keys: structured mode on "…", moveUp Alt-PageUp (plain values): the move changed the nodes\' texts, from character #:',
+  replay({
+    engine: "jsdom",
+    seed: 50127515,
+    language: "cpp",
+    code: "T g() {\n    switch (a) {\n    case 1: {\n        int* many = new int[LIMIT];\n        cout << item << x << endl;\n        break;\n    }\n    default:\n        break;\n    }\n    while (total < 3) {\n        int* many = new int[LIMIT];\n    }\n}\nvoid run() {\n    cout << a << x << endl;\n    // note\n    a = item.size();\n}\nint* g(T a) {\n    // note\n}\nint* run(int a) {\n    const int item = x[this->n];\n}\nint* step(const string& a, int b) {\n}",
+    steps: [
+      {
+        op: "insertText",
+        a: 0.40674073435366154,
+        b: 0.6357700841035694,
+        text: 'f(1)\n"s"',
+      },
+      {
+        op: "brokenText",
+        a: 0.2276896343100816,
+        w: "/* abc",
+        nl: true,
+        back: true,
+      },
+      {
+        op: "keys",
+        a: 0.36392613546922803,
+        mode: "structured",
+        presses: [
+          {
+            c: "moveUp",
+            o: false,
+            p: true,
+          },
+        ],
+      },
+    ],
+    motion: "reduced",
+    editor: {
+      lineNumbers: true,
+      lineWrapping: false,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+      freshParseBelow: 0,
+      folding: true,
+      locks: 344152638,
+    },
+  })
+);
+it(
+  'soak seed 50133894: keys after keys: structured mode on "…", moveDown Alt-PageDown (Option values): the move changed the nodes\' texts, from charact',
+  replay({
+    engine: "jsdom",
+    seed: 50133894,
+    language: "html",
+    code: '<p class="x y">(see) [1] x</p>\n<h1 href="#" hidden>hello 5 &amp; 6 x</h1>\n<span class="x y"></span>\n<h1></h1>\n',
+    steps: [
+      {
+        op: "moveNode",
+        a: 0.6630446405615658,
+        b: 0.6506968608591706,
+      },
+      {
+        op: "insertTemplate",
+        t: 0.5858209908474237,
+        a: 0.25025266455486417,
+      },
+      {
+        op: "textEdit",
+        a: 0.914058590773493,
+        len: 2,
+        w: "\n",
+      },
+      {
+        op: "pasteMulti",
+        a: 0.5113637379836291,
+        text: "<img src=x alt>\n<br>",
+        accept: false,
+      },
+      {
+        op: "commentNear",
+        a: 0.4462899165228009,
+        dir: -1,
+        text: "x; y",
+        accept: true,
+      },
+      {
+        op: "pasteText",
+        a: 0.9351603372488171,
+        text: "<!-- c -->",
+        before: false,
+      },
+      {
+        op: "comment",
+        a: 0.5092637636698782,
+        text: "",
+        accept: false,
+      },
+      {
+        op: "removeSelection",
+      },
+      {
+        op: "topLevelType",
+        a: 0.6404636937659234,
+        text: "foo bar",
+        accept: true,
+        how: "paste",
+      },
+      {
+        op: "editBox",
+        a: 0.7139999596402049,
+        text: "x",
+        accept: false,
+      },
+      {
+        op: "insertText",
+        a: 0.013969669584184885,
+        b: 0.24696674733422697,
+        text: "<ul><li>1</li></ul>",
+      },
+      {
+        op: "brokenText",
+        a: 0.605273274006322,
+        w: "<br></br>",
+        nl: true,
+        back: true,
+      },
+      {
+        op: "keys",
+        a: 0.4444115380756557,
+        mode: "structured",
+        presses: [
+          {
+            c: "siblings",
+            o: true,
+            p: false,
+          },
+        ],
+      },
+      {
+        op: "brokenText",
+        a: 0.7272760029882193,
+        w: "<!-- open",
+        nl: true,
+        back: true,
+      },
+      {
+        op: "editBox",
+        a: 0.24008951126597822,
+        text: "1 2",
+        accept: true,
+      },
+      {
+        op: "focus",
+        a: 0.351878252113238,
+      },
+      {
+        op: "keys",
+        a: 0.9031081406865269,
+        mode: "structured",
+        presses: [
+          {
+            c: "next",
+            o: true,
+            p: false,
+          },
+          {
+            c: "moveDown",
+            o: true,
+            p: true,
+          },
+          {
+            c: "moveUp",
+            o: false,
+            p: false,
+          },
+          {
+            c: "into",
+            o: true,
+            p: true,
+          },
+        ],
+      },
+    ],
+    motion: "full",
+    editor: {
+      lineNumbers: false,
+      lineWrapping: true,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: false,
+      skipRoots: true,
+      activityLimit: 2,
+      freshParseBelow: 0,
+      folding: true,
+    },
+  })
+);

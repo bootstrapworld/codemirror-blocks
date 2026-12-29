@@ -94,15 +94,22 @@ function semicolonChanges(
       ]);
       return;
     }
-    // (a line that goes with a `;` on it, where text was just cut: that change takes it too)
-    const cutAt = spans.findIndex(
-      (s) => s.from === s.to && s.from >= from && s.from <= to
+    // (a line that goes with a `;` on it, where text was just cut: that change takes it too. With two cuts on the line, a declaration and the
+    // comment after its `;`, each takes what is up to the next)
+    const cutsAt = spans.flatMap((s, i) =>
+      s.from === s.to && s.from >= from && s.from <= to ? [i] : []
     );
-    if (cutAt >= 0 && !insert) {
-      const s = spans[cutAt].from;
-      // (two lines can go with the same change: it takes both)
-      const [left, right] = widened.get(cutAt) ?? [0, 0];
-      widened.set(cutAt, [Math.max(left, s - from), Math.max(right, to - s)]);
+    if (cutsAt.length && !insert) {
+      cutsAt.forEach((i, nth) => {
+        const s = spans[i].from;
+        const end = nth + 1 < cutsAt.length ? spans[cutsAt[nth + 1]].from : to;
+        // (two lines can go with the same change: it takes both)
+        const [left, right] = widened.get(i) ?? [0, 0];
+        widened.set(i, [
+          nth ? left : Math.max(left, s - from),
+          Math.max(right, end - s),
+        ]);
+      });
       return;
     }
     // (any other cut that straddles a change: left alone)

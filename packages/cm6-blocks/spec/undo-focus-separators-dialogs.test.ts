@@ -320,12 +320,12 @@ describe("7. removing several arguments leaves tidy separators", () => {
     const ed = make("scheme", "(a b 7; c\nc)");
     const c = all(ed).find((x) => x.n.kind === "comment")!.n;
     ed.removeNode(c);
-    expect(textOf(ed)).toBe("(a b 7 c)");
+    expect(textOf(ed)).toBe("(a b 7\nc)");
     ok(ed);
   });
   // (the word `for`, and `#;`, are in no block of the list: the gap up to the next block is cut there)
   test.each([
-    ["python", "x = f(a#c\nfor a in b)", "x = f(a for a in b)"],
+    ["python", "x = f(a#c\nfor a in b)", "x = f(a\nfor a in b)"],
     ["scheme", '[aria#;\n#;"false" 1]', '[aria# #;"false" 1]'],
   ])(
     "%s: a comment between a block and a word or a sign does not glue them",

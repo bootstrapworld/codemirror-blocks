@@ -8,6 +8,7 @@ import { isWord } from "./loose-words";
 import type { BlockTable } from "../language/lezer";
 import {
   commaOf,
+  hasSign,
   removeChanges,
   separatorFor,
   terminatorOf,
@@ -336,26 +337,25 @@ export function createMovePlanner(host: MoveHost) {
     const newLine = "\n" + indent;
     const sep = separatorFor(table, t, slot);
     const goesOn = sep.includes("\n"); // (each element of the list is on a line of its own)
-    const commas = sep.includes(",");
+    const signs = hasSign(sep);
     const nodes = pieces.map((p) => p.node);
     const toLineEnd = nodes.map((n) => isLineComment(textOf(n)));
     const isFirst = (i: number): boolean =>
       pieces.slice(0, i).every((p) => p.isComment);
-    /** is piece `i` a line comment that goes with the piece after it? (With commas also one that no block is before: it has to go somewhere) */
+    /** is piece `i` a line comment that goes with the piece after it? (With signs also one that no block is before: it has to go somewhere) */
     const heads: boolean[] = [];
     for (let i = nodes.length - 2; i >= 0; i--) {
       const owner = ownerOf(nodes[i]);
       heads[i] =
         toLineEnd[i] &&
         (owner === nodes[i + 1] ||
-          (commas &&
+          (signs &&
             (isFirst(i) || (heads[i + 1] && owner === ownerOf(nodes[i + 1])))));
     }
-    /** is piece `i` a comment after the piece before it, on its line? (With commas also one that goes with none: a comma is between blocks) */
+    /** is piece `i` a comment after the piece before it, on its line? (With signs also one that goes with none: a comma is between blocks) */
     const trails = nodes.map((c, i) => {
       const before = nodes[i - 1];
-      if (commas && pieces[i].isComment && !heads[i] && !isFirst(i))
-        return true;
+      if (signs && pieces[i].isComment && !heads[i] && !isFirst(i)) return true;
       return (
         !!before &&
         ownerOf(c) === before &&
@@ -367,16 +367,16 @@ export function createMovePlanner(host: MoveHost) {
     });
     /** is there nothing between piece `i` and the one before it, not a space? (In HTML one more is another text) */
     const abuts = (i: number): boolean =>
-      !commas && nodes[i - 1].to === nodes[i].from;
+      !signs && nodes[i - 1].to === nodes[i].from;
     /** what comes between piece `i` and the one before it */
     const joinBefore = (i: number): string => {
       if (i === 0 || pieces[i].joined) return "";
       const join =
-        trails[i] || (commas && isFirst(i) && !heads[i - 1])
+        trails[i] || (signs && isFirst(i) && !heads[i - 1])
           ? abuts(i)
             ? ""
             : " "
-          : heads[i - 1] && (commas || !goesOn)
+          : heads[i - 1] && (signs || !goesOn)
             ? newLine
             : sep;
       // (a comment that starts a line: after another block on its line it would go with that block)
@@ -450,9 +450,20 @@ export function createMovePlanner(host: MoveHost) {
         startsLine: parts[0].startsLine,
       };
     };
+    // (a comment that moves is no longer one of the block it was after: nothing is written after it)
+    const stays = (n: BNode): boolean =>
+      n.kind !== "comment" || !nodes.includes(n);
+    const left = slot.nodes.filter(stays);
+    const slotLeft =
+      left.length && nodes.some((n) => n.kind !== "comment")
+        ? {
+            slot: { ...slot, nodes: left },
+            index: slot.nodes.slice(0, index).filter(stays).length,
+          }
+        : { slot, index };
     const changeFor = (text: string): TextChange =>
       asLast(slot, index, text, nodes, gone) ??
-      edits.changeFor(slot, index, text);
+      edits.changeFor(slotLeft.slot, slotLeft.index, text);
     let written = write(new Set());
     let change = changeFor(written.text);
     const start = change.insert.indexOf(written.text);

@@ -260,6 +260,7 @@ const stream = (kind: string, label: string, word: string): BlockRow => ({
   label,
   describe: `${word} \${stream}: \${items.length|value|values}`,
   slots: [one("stream", ["#0"]), { ...list("items", "*"), required: true }],
+  lastComment: true,
 });
 
 const member = (label: string, kind: string): BlockRow => ({

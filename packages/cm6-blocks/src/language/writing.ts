@@ -47,6 +47,12 @@ function tableSeparator(table: BlockTable, text: string, slot: Slot): string {
 const hasCommas = (table: BlockTable, text: string, slot: Slot): boolean =>
   tableSeparator(table, text, slot).includes(",");
 
+/**
+ * Is there a sign in `sep` that is between blocks only: a comma, the `<<` of C++, the `|` of a type? A comment beside a block needs none. (Not a
+ * `;`, which ends a statement.)
+ */
+export const hasSign = (sep: string): boolean => /[^\s;]/.test(sep);
+
 /** what is written between two blocks of `slot`: what the table says, and a line break where the list has one at each */
 export function separatorFor(
   table: BlockTable,
@@ -84,10 +90,15 @@ function lineBreakIn(
   if (gaps.some((g) => g.includes("\\\n"))) return undefined;
   // (with comments or blank lines in all the gaps)
   const at = text.lastIndexOf("\n", blocks[blocks.length - 1].from - 1) + 1;
-  return sep.trimEnd() + "\n" + /^[ \t]*/.exec(text.slice(at))![0];
+  const newLine = "\n" + /^[ \t]*/.exec(text.slice(at))![0];
+  // (the sign starts the line, `// c` and `<< b` below it, or ends it)
+  const sign = sep.trim();
+  return sign && gaps.every((g) => g.lastIndexOf(sign) > g.lastIndexOf("\n"))
+    ? newLine + sep.trimStart()
+    : sep.trimEnd() + newLine;
 }
 
-/** `insertChange` for comments, in a list with commas: a comma is between blocks, so they need none, only the end of a line comment's line */
+/** `insertChange` for comments, in a list with signs: a comma is between blocks, so they need none, only the end of a line comment's line */
 function insertComments(
   table: BlockTable,
   text: string,
@@ -116,6 +127,80 @@ function insertComments(
   };
 }
 
+/** where the comments end that are after the block `ns[i]` on its line, and so go with it: the index of the last, or `i` */
+function withItsComments(ns: BNode[], i: number, text: string): number {
+  if (!ns[i] || ns[i].kind === "comment") return i;
+  let last = i;
+  while (
+    ns[last + 1]?.kind === "comment" &&
+    /^[ \t,;]*$/.test(text.slice(ns[last].to, ns[last + 1].from)) &&
+    text[ns[last].to - 1] !== "\n"
+  )
+    last++;
+  return last;
+}
+
+/** `insertChange` at the end of a list whose last block `ns[at]` has comments after it on its line, up to `ns[tail]`: it comes after them */
+function insertAfterComments(
+  table: BlockTable,
+  text: string,
+  { nodes: ns }: Slot,
+  at: number,
+  tail: number,
+  snippet: string,
+  sep: string
+): TextChange {
+  const block = ns[at];
+  const end = ns[tail].to;
+  const line = text.slice(text.lastIndexOf("\n", block.from - 1) + 1);
+  const toLineEnd = isLineComment(table, text.slice(ns[tail].from, end));
+  const newLine = "\n" + /^[ \t]*/.exec(line)![0];
+  const between = text.slice(block.to, end);
+  if (!hasSign(sep)) {
+    const lead = toLineEnd && !sep.includes("\n") ? newLine : sep;
+    return { from: end, to: end, insert: lead + snippet };
+  }
+  const lead = toLineEnd || sep.includes("\n") ? newLine : " ";
+  // (the list ends in a comma, and does so after this too)
+  if (/^\s*,/.test(between))
+    return { from: end, to: end, insert: lead + snippet + "," };
+  if (!toLineEnd) return { from: end, to: end, insert: sep + snippet };
+  if (sep.startsWith("\n"))
+    return { from: end, to: end, insert: sep + snippet };
+  // (a comma after the comment would be a part of it)
+  return sep.trim() === ","
+    ? { from: block.to, to: end, insert: "," + between + lead + snippet }
+    : { from: end, to: end, insert: lead + sep.trimStart() + snippet };
+}
+
+/** `insertChange` at the end of the list */
+function insertLast(
+  table: BlockTable,
+  text: string,
+  slot: Slot,
+  snippet: string,
+  sep: string
+): TextChange {
+  const ns = slot.nodes;
+  // after the last block that is not a comment (text after a line comment would be part of it)
+  let last = ns.length - 1;
+  while (last > 0 && ns[last].kind === "comment") last--;
+  if (ns[last].kind === "comment")
+    return { from: ns[last].to, to: ns[last].to, insert: "\n" + snippet };
+  const tail = withItsComments(ns, last, text);
+  if (tail > last)
+    return insertAfterComments(table, text, slot, last, tail, snippet, sep);
+  // the last block already ends with its newline (a Python statement): no second one
+  const end = ns[last].to;
+  return {
+    from: end,
+    to: end,
+    insert:
+      (sep.startsWith("\n") && text[end - 1] === "\n" ? sep.slice(1) : sep) +
+      snippet,
+  };
+}
+
 /** The text change that inserts `snippet` at `index` of a non-empty list slot (positions of the text it was parsed from). */
 export function insertChange(
   table: BlockTable,
@@ -134,27 +219,19 @@ export function insertChange(
     const change = tightInsert(text, slot, index, snippet, sep);
     if (change) return change;
   }
-  if (sep.includes(",") && snippet.trim() && onlyComments(table, snippet))
+  if (hasSign(sep) && snippet.trim() && onlyComments(table, snippet))
     return insertComments(table, text, slot, index, snippet);
-  if (index >= ns.length) {
-    // after the last block that is not a comment (text after a line comment would be part of it)
-    let last = ns.length - 1;
-    while (last > 0 && ns[last].kind === "comment") last--;
-    if (ns[last].kind === "comment")
-      return { from: ns[last].to, to: ns[last].to, insert: "\n" + snippet };
-    // the last block already ends with its newline (a Python statement): no second one
-    const end = ns[last].to;
-    return {
-      from: end,
-      to: end,
-      insert:
-        (sep.startsWith("\n") && text[end - 1] === "\n" ? sep.slice(1) : sep) +
-        snippet,
-    };
+  // (between a block and the comment after it on its line: the comment stays that block's)
+  if (index < ns.length) {
+    let before = index - 1;
+    while (ns[before]?.kind === "comment") before--;
+    const tail = withItsComments(ns, before, text);
+    if (tail >= index) index = tail + 1;
   }
+  if (index >= ns.length) return insertLast(table, text, slot, snippet, sep);
   // (between a block and a comment that is before its comma, `b /* c */, d`, or at the end of the list: the comma is that of the new block then)
   const block =
-    ns[index].kind === "comment" && sep.includes(",")
+    ns[index].kind === "comment" && hasSign(sep)
       ? ns
           .slice(0, index)
           .reverse()
@@ -188,7 +265,7 @@ export function insertChange(
       to: at,
       insert: snippet + "\n" + (own.trim() ? "" : own),
     };
-  const alone = sep.includes(",") && needsNoComma(table, slot);
+  const alone = hasSign(sep) && needsNoComma(table, slot);
   return { from: at, to: at, insert: snippet + (alone ? " " : sep) };
 }
 
@@ -312,9 +389,13 @@ function lastComment(
     const signs = blockSigns(table.syntax, rest);
     if (!signs && !isLineComment(table, rest)) return undefined;
     last = signs ? "block" : "line";
-    const end = signs
-      ? rest.indexOf(signs[1], signs[0].length) + signs[1].length
-      : (rest + "\n").indexOf("\n");
+    // (one that is never closed goes on to the end)
+    const close = signs ? rest.indexOf(signs[1], signs[0].length) : -1;
+    const end = !signs
+      ? (rest + "\n").indexOf("\n")
+      : close < 0
+        ? rest.length
+        : close + signs[1].length;
     rest = rest.slice(end).trim();
   }
   return last;
@@ -540,6 +621,22 @@ function removeBesideSign(run: Run, text: string): TextChange | undefined {
 function wouldTouch(text: string, from: number, to: number): boolean {
   if (from === 0 || to >= text.length) return false;
   return !/[\s([{,;]/.test(text[from - 1]) && !/[\s)\]}]/.test(text[to]);
+}
+
+/** comments at the end of the line of a block that stays: the line break after them stays too. Undefined: the run is something else */
+function clearLineEnd(run: Run, text: string): TextChange | undefined {
+  const { slot, first, last, prev, next } = run;
+  const ns = slot.nodes;
+  const all = ns.slice(ns.indexOf(first), ns.indexOf(last) + 1);
+  if (
+    !prev ||
+    !next ||
+    all.some((n) => n.kind !== "comment") ||
+    text.slice(prev.to - 1, first.from).includes("\n") ||
+    !/^[ \t]*\r?\n/.test(text.slice(last.to))
+  )
+    return undefined;
+  return { from: blanksBefore(text, first.from), to: last.to, insert: "" };
 }
 
 /** a run with a block after it: up to that block, but not over another block of the owner (a comment before the operator) or a stray token */
@@ -869,7 +966,8 @@ function removeRun(run: Run, text: string, table: BlockTable): TextChange[] {
   if (beside) return [beside];
   if (run.comma !== undefined)
     return [removeBeforeComma(run.comma, run, text, table)];
-  if (run.next) return [removeUpTo(run.next, run, text)];
+  if (run.next)
+    return [clearLineEnd(run, text) ?? removeUpTo(run.next, run, text)];
   if (run.prev) return [removeAfter(run.prev, run, text, table)];
   return removeWholeList(run, text, table);
 }
