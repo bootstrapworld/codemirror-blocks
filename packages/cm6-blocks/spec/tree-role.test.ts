@@ -4,6 +4,7 @@
  * itself, and a name for the editor in every mode.
  */
 import { EditorView } from "@codemirror/view";
+import { checkBlockEditor } from "../src/editor/check";
 import { key, make, text } from "./helpers";
 import { LANGUAGES } from "./languages";
 
@@ -63,6 +64,10 @@ test("the editor has a name in every mode, and the page can give its own", () =>
   for (const mode of ["blocks", "structured", "text"] as const) {
     ed.setMode(mode);
     expect(ed.view.contentDOM.getAttribute("aria-label")).toBe("program");
+    // (several lines: of a text box, not of a tree)
+    expect(ed.view.contentDOM.getAttribute("aria-multiline")).toBe(
+      mode === "blocks" ? null : "true"
+    );
   }
   const own = make("scheme", "(f 1)", {
     extensions: [EditorView.contentAttributes.of({ "aria-label": "Task 1" })],
@@ -127,3 +132,24 @@ test.each([
     expect(ed.focusedNode()!.value).toBe("9");
   }
 );
+
+test("a comment is a tooltip only under the mouse: a title is read as a description, after the name that has the comment", () => {
+  const ed = make("scheme", "; about f\n(f 1)\n(g 2)");
+  const roots = ed.roots().filter((n) => n.kind !== "comment");
+  const [f, g] = roots.map((n) => ed.renderer.element(n));
+  const over = (el: Element, pointerType: string): void => {
+    const e = new Event("pointerover", { bubbles: true });
+    Object.assign(e, { pointerType });
+    el.dispatchEvent(e);
+  };
+  expect(f.getAttribute("aria-label")).toContain("with comment: about f");
+  expect(f.hasAttribute("title")).toBe(false);
+  over(f, "touch");
+  expect(f.hasAttribute("title")).toBe(false);
+  over(f.querySelector("[data-id]")!, "mouse");
+  expect(f.getAttribute("title")).toBe("about f");
+  expect(checkBlockEditor(ed)).toEqual([]);
+  expect(f.getAttribute("title")).toBe("about f");
+  over(g, "mouse");
+  expect(f.hasAttribute("title")).toBe(false);
+});

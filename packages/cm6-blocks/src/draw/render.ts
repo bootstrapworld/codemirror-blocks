@@ -121,6 +121,10 @@ export class Renderer {
     else if (el.hasAttribute("aria-readonly"))
       el.removeAttribute("aria-readonly");
     flagClass(el, "blocks-locked", on);
+    const node = this.liveId(id);
+    // (a comment that goes with a block has no label of its own)
+    if (node && el.hasAttribute("aria-label"))
+      this.setAttr(el, "aria-label", this.labelOf(node));
   }
 
   /** the editor's view exists: the marks are read from its state from now on, and changed by transactions on it (what was set before is moved there) */
@@ -173,7 +177,9 @@ export class Renderer {
   /** the spoken label of a block: what the language says, and "with comment: ..." when a comment goes with it (all of them, when several do) */
   labelOf(node: BNode): string {
     const words = this.attached(node).map((c) => this.wordsOf(c));
-    const base = this.language.describe(node);
+    const what = this.language.describe(node);
+    // (in the words: a screen reader is told of no `aria-readonly` on an item of a tree, no browser passes it on)
+    const base = this.isLocked(node) ? this.msg.locked(what) : what;
     if (!words.length) return base;
     return words.length === 1
       ? this.msg.withComment(base, words[0])
@@ -265,8 +271,11 @@ export class Renderer {
     flagClass(el, "blocks-has-comment", words.length > 0);
     if (words.length) {
       const t = words.join("\n");
+      // (the tooltip of the old words, if the mouse is on the block: comment-tip.ts)
+      const was = el.getAttribute("data-comment");
+      if (was !== null && was !== t && el.getAttribute("title") === was)
+        el.removeAttribute("title");
       this.setAttr(el, "data-comment", t);
-      this.setAttr(el, "title", t);
       // (the popup: shown while the block has focus, hidden from a screen reader, which has the words in the block's label)
       let pop = Array.from(el.children).find((k) =>
         k.classList.contains("blocks-comment")

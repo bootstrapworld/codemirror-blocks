@@ -14,6 +14,7 @@ export const spanishMessages: Partial<Messages> = {
     at
       ? `editando el comentario ${at.n} de ${at.count}: ${words}.  Use Enter para guardar, Alt-Q para cancelar, y Shift-Ctrl-] para ir al siguiente comentario`
       : `editando el comentario: ${words}.  Use Enter para guardar, y Alt-Q para cancelar`,
+  locked: (what) => `${what}, bloqueado`,
   withComment: (what, words) => `${what}, con el comentario: ${words}`,
   withComments: (what, words) =>
     `${what}, con ${words.length} comentarios: ${words.join("; ")}`,

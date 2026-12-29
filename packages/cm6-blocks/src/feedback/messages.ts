@@ -19,6 +19,8 @@ export interface Messages {
   editing(what: string): string;
   /** the comment box: `at` says which comment of the block it is, when there are several ("editing comment 1 of 2: words. ...") */
   editingComment(words: string, at?: { n: number; count: number }): string;
+  /** the label of a block that the page locked: "x, locked" */
+  locked(what: string): string;
   /** the label of a block that has a comment: "x, with comment: words" */
   withComment(what: string, words: string): string;
   /** the label of a block that has several: "x, with 2 comments: words; more words" */
@@ -66,6 +68,7 @@ export const englishMessages: Messages = {
     at
       ? `editing comment ${at.n} of ${at.count}: ${words}.  Use Enter to save, Alt-Q to cancel, and Shift-Ctrl-] to go to the next comment`
       : `editing comment: ${words}.  Use Enter to save, and Alt-Q to cancel`,
+  locked: (what) => `${what}, locked`,
   withComment: (what, words) => `${what}, with comment: ${words}`,
   withComments: (what, words) =>
     `${what}, with ${words.length} comments: ${words.join("; ")}`,

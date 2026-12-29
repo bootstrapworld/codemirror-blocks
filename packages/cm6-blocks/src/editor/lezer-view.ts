@@ -55,6 +55,7 @@ import { wholeNodes } from "../input/structured-motion";
 import { asMode, modeField, setMode, type Mode } from "./mode-state";
 import { wrapCalls } from "./wrapped-calls";
 import { treeRole } from "./tree-role";
+import { createCommentTip } from "../draw/comment-tip";
 import {
   setSoundsOn,
   soundField,
@@ -2186,6 +2187,9 @@ export function createBlockEditor(
     popup.release();
   }) as EventListener);
   listen(view.scrollDOM, "scroll", popup.place);
+  const tip = createCommentTip();
+  listen(view.dom, "pointerover", tip.over);
+  listen(view.dom, "pointerleave", tip.clear);
   listen(view.dom, "focusin", ((e: FocusEvent) => {
     const n = renderer.nodeOf(e.target as Element);
     // focus came to a block that holds the one that had it (Left, Up, a click on the parent): its reader may not read an ancestor's label, so it is said

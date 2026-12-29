@@ -108,6 +108,11 @@ describe("a locked block is marked", () => {
     expect(
       ed.renderer.element(ed.roots()[0]).hasAttribute("aria-readonly")
     ).toBe(false);
+    // (the words too: no browser tells a screen reader of `aria-readonly` on an item of a tree)
+    expect(outer.getAttribute("aria-label")).toMatch(/, locked$/);
+    expect(
+      ed.renderer.element(ed.roots()[0]).getAttribute("aria-label")
+    ).not.toContain("locked");
     expect(checkBlockEditor(ed)).toEqual([]);
   });
 

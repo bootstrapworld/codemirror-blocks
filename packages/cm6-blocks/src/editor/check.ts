@@ -249,9 +249,19 @@ export function checkBlockEditor(ed: EditorInternals): string[] {
     // (the popup of the focused block's comment may be held at the bottom edge: that is where it is, not what is drawn)
     const held = Array.from(el.querySelectorAll(".blocks-comment-above"));
     held.forEach((h) => h.classList.remove("blocks-comment-above"));
+    // (and the tooltip of a comment is there only while the mouse is on its block)
+    const tips = [el, ...Array.from(el.querySelectorAll("[data-comment]"))]
+      .filter(
+        (x) =>
+          x.hasAttribute("title") &&
+          x.getAttribute("title") === x.getAttribute("data-comment")
+      )
+      .map((x) => [x, x.getAttribute("title")!] as const);
+    tips.forEach(([x]) => x.removeAttribute("title"));
     const same = freshR.element(r).isEqualNode(el);
     const why = same ? "" : domDiff(el, freshR.element(r));
     held.forEach((h) => h.classList.add("blocks-comment-above"));
+    tips.forEach(([x, t]) => x.setAttribute("title", t));
     if (!same)
       say(`root ${r.id}: its DOM is not what a fresh drawing gives (${why})`);
   }
