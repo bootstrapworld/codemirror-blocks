@@ -10,7 +10,7 @@ const press = (ed: ReturnType<typeof make>) =>
   ed.view.dom.dispatchEvent(
     new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })
   );
-const notices = () => document.querySelectorAll('[role="alert"]');
+const notices = () => document.querySelectorAll(".blocks-error-notice");
 
 describe("the notice that offers to report an error", () => {
   let ed: ReturnType<typeof make>;
@@ -35,8 +35,13 @@ describe("the notice that offers to report an error", () => {
     window.dispatchEvent(
       new ErrorEvent("error", { error: e, message: String(e) })
     );
-  const spoken = () =>
-    ed.said.filter((t: string) => t.startsWith("Something went wrong"));
+  // (the sentence is an alert, which is what speaks it: said through the announcer too, it was heard twice)
+  const spoken = () => {
+    expect(ed.said.join()).not.toContain("Something went wrong");
+    return [...document.querySelectorAll('[role="alert"]')].filter((e) =>
+      /^Something went wrong: \w+$/.test(e.textContent ?? "")
+    );
+  };
 
   it("appears, and is spoken, when an error is recorded", () => {
     expect(notices()).toHaveLength(0);

@@ -157,7 +157,7 @@ export interface BlockEditor extends ViewSurface {
    */
   setLocale(code: string): boolean;
   /**
-   * An error: a dismissible notice (role="alert") next to the editor, spoken once while it shows, with a "Report this problem" button that opens the
+   * An error: a dismissible notice (its sentence is a role="alert") next to the editor, spoken once while it shows, with a "Report this problem" button that opens the
    * report form (see `InternalOptions.onReport`). The error is also written to the console. An action of the editor that meets an error calls this
    * (a key), and so does the watcher of uncaught errors.
    */

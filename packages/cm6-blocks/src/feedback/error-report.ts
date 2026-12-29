@@ -223,11 +223,14 @@ export function createErrorNotice(host: NoticeHost) {
       const doc = host.parent.ownerDocument;
       const n = (notice = doc.createElement("div"));
       n.className = "blocks-error-notice";
-      n.setAttribute("role", "alert");
       const { t, lang }: UiWords = host.words?.() ?? { t: (x) => x };
       if (lang) n.lang = lang;
       const text = `${t("Something went wrong")}: ${error instanceof Error ? error.message : String(error)}`;
-      n.append(text + " ");
+      // (the sentence alone is the alert, which is what speaks it: with the form in it, "Copied" had the whole report read again)
+      const what = doc.createElement("span");
+      what.setAttribute("role", "alert");
+      what.textContent = text;
+      n.append(what, " ");
       const button = (label: string, fn: () => void): HTMLButtonElement => {
         const b = doc.createElement("button");
         b.type = "button";
@@ -317,7 +320,6 @@ export function createErrorNotice(host: NoticeHost) {
         form
       );
       host.parent.appendChild(n);
-      host.say(text);
     },
     remove(): void {
       notice?.remove();

@@ -119,7 +119,11 @@ describe("the notice's form", () => {
 
   test("Copy puts the report on the clipboard, and says whether it did", async () => {
     open();
-    expect(said).toEqual(["Something went wrong: a string error"]);
+    // (said once, by the alert, which holds the sentence and not the form)
+    expect(parent.querySelector('[role="alert"]')!.textContent).toBe(
+      "Something went wrong: a string error"
+    );
+    expect(said).toEqual([]);
     button("Copy")!.click();
     await tick();
     expect(writeText).toHaveBeenCalledWith(reportText(report));
@@ -147,7 +151,7 @@ describe("the notice's form", () => {
     button("Send")!.click();
     expect(onReport).toHaveBeenLastCalledWith(report);
     expect(said).toContain("Report sent");
-    expect(parent.querySelector('[role="alert"]')).toBeNull();
+    expect(parent.querySelector(".blocks-error-notice")).toBeNull();
   });
 
   test("the issue button opens the repository's issue form", () => {
