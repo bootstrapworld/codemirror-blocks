@@ -151,6 +151,12 @@ test("the help dialog opens with Shift-Ctrl-/ in a real browser, lists the keys,
   await page.keyboard.press("Control+Shift+Slash");
   await expect(page.locator(".blocks-help")).toBeVisible();
   expect(await page.locator(".blocks-help tr").count()).toBeGreaterThan(20);
+  // (it opens at the top, with the focus on the title; Tab goes to the button under the list)
+  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("H2");
+  expect(
+    await page.evaluate(() => document.querySelector(".blocks-help")!.scrollTop)
+  ).toBe(0);
+  await page.keyboard.press("Tab");
   expect(
     await page.evaluate(() => document.activeElement?.className)
   ).toContain("closeDialog");

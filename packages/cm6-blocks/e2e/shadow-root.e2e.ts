@@ -802,6 +802,9 @@ const STEPS: Record<
       const text = "(f x y) | (g 1 2) | (h 3)";
       await e.focus("(g 1 2)");
       await e.keys("Shift+Control+Slash");
+      // (the title first, so that the list opens at its top)
+      await e.expect(text, "Keyboard Shortcuts");
+      await e.keys("Tab");
       await e.expect(text, "Close");
       await e.keys("Escape");
       await e.expect(text, "(g 1 2)");

@@ -100,6 +100,9 @@ describe.each(LANGS)("help dialog: %s", (l) => {
     const dlg = document.querySelector(".blocks-help") as HTMLElement;
     expect(dlg).not.toBeNull();
     expect(dlg.getAttribute("role")).toBe("dialog");
+    // (at the top of the list, not on the button under it; and two keys are two words)
+    expect(document.activeElement).toBe(dlg.querySelector("h2"));
+    expect(dlg.textContent).not.toMatch(/EscapeAlt/);
     const rows = Array.from(
       dlg.querySelectorAll(
         "table:not(.shared-shortcuts):not(.structured-shortcuts) tr"

@@ -515,6 +515,10 @@
   font-size: larger;
   font-weight: 900;
 }
+/* (it has the focus when the list opens, to start at the top: it is no control) */
+.blocks-help h2:focus {
+  outline: none;
+}
 .blocks-help table {
   margin: 0 auto;
   border-collapse: collapse;

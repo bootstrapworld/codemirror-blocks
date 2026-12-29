@@ -25,6 +25,7 @@ export function openHelp(
   if (lang) box.lang = lang;
   box.tabIndex = -1;
   const h = doc.createElement("h2");
+  h.tabIndex = -1;
   h.textContent = say("Keyboard Shortcuts");
   box.appendChild(h);
   const table = doc.createElement("table");
@@ -39,6 +40,7 @@ export function openHelp(
     for (const key of k.keys) {
       const kbd = doc.createElement("kbd");
       kbd.textContent = writeKey(key, mac);
+      if (keys.firstChild) keys.append(" "); // (else two keys are read as one word)
       keys.appendChild(kbd);
     }
     tr.append(what, keys);
@@ -96,6 +98,7 @@ export function openHelp(
   });
   host.appendChild(box);
   release = modalOpen(box, finish);
-  close.focus();
+  // (not the button: it is below all the keys, and the list would open at its end)
+  h.focus();
   return { close: finish };
 }
