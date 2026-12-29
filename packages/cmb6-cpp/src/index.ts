@@ -434,6 +434,7 @@ export const cppTable: BlockTable = {
           ...list("params", "*"),
           before: "(",
           first: false as const,
+          keepSign: true, // (`SQ(x)` minus its `x` is `SQ()`)
           noComments: true,
         },
         { ...list("value", ["PreprocArg"]), noComments: true },

@@ -19,6 +19,24 @@ describe("sameAtoms", () => {
   test("a comment marker is its own word (`x//c` and `x //c`)", () => {
     expect(sameAtoms("x//c\ny", "y\nx //c", 2, 2, false)).toBe(true);
   });
+  test("so are the marks of a block comment (seeds 50089995, 50095345)", () => {
+    expect(
+      sameAtoms("um Sha/* abc\n", "um /* abc\nSha\n", 1, 1, false, true)
+    ).toBe(true);
+    expect(sameAtoms("x }*/a \n", "a \nx }*/\n", 1, 1, false, true)).toBe(true);
+    expect(sameAtoms("um Sha/* abc\n", "um /* abc\n", 1, 1, false, true)).toBe(
+      false
+    );
+  });
+  test("the start of a closing tag with no name is its own word (seed 50012045)", () => {
+    const before = "</ul>\n< li ></\np";
+    expect(sameAtoms(before, "</ul>\n< </\nli >\np", 1, 1, false, true)).toBe(
+      true
+    );
+    expect(sameAtoms(before, "</ul>\n< \nli >\np", 1, 1, false, true)).toBe(
+      false
+    );
+  });
 });
 
 test("statements of one block that shared a line may go one to a line", () => {

@@ -25,6 +25,7 @@ import {
   asiHazard,
   selectionIsStructuralText,
   sameAtoms,
+  tagsAdded,
   withoutSigns,
 } from "./keys-atoms";
 import {
@@ -523,6 +524,7 @@ export function runJsdom(
             probeBefore.problem !== null ||
               probeAfter.problem !== null ||
               seq.language === "yaml" ||
+              tagsAdded(seq.language, before.text, after.text) ||
               asiHazard(seq.language, before.text, after.text),
             probeBefore.statementsShareLine
           )

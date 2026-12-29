@@ -947,9 +947,10 @@ export function lezerLanguage(given: Parser, table: BlockTable): LezerLanguage {
     }
     const itemOf = (pos: number): number =>
       commas.filter((k) => k <= pos).length;
-    /** a comment or a parse error: an item of the list by itself, never a part of a pair */
-    const apart = (cd: Cand): boolean =>
-      cd.key === "@error" || table.nodes[cd.key]?.kind === "comment";
+    const isCom = (cd: Cand): boolean =>
+      table.nodes[cd.key]?.kind === "comment";
+    /** a parse error, or a comment that is not between the parts of a pair: an item of the list by itself */
+    const apart = (cd: Cand): boolean => cd.key === "@error" || isCom(cd);
     /** the block of item `it`, its parts tagged for the slots; null: a lone `name =` with no value, or a stray part, is no pair */
     const pairOf = (it: number): Cand | null => {
       const op = ops.find((o) => itemOf(o) === it);
@@ -975,15 +976,24 @@ export function lezerLanguage(given: Parser, table: BlockTable): LezerLanguage {
         !has(op === undefined ? "PairType" : "PairValue")
       )
         return null;
+      const { from } = members[0].node;
+      const { to } = members[members.length - 1].node;
       return {
         node: {
-          from: members[0].node.from,
-          to: members[members.length - 1].node.to,
+          from,
+          to,
           name: "Pair",
         } as unknown as SyntaxNode,
         key,
         path: [...path, "Pair"],
-        members,
+        // (a comment between its parts is the pair's: beside it in the list, its text would be in two blocks. Soak seed 50005899: `f(a=# c`
+        // and `1)` on the next line)
+        members: [
+          ...members,
+          ...sub.filter(
+            ({ node }, i) => isCom(sub[i]) && from <= node.from && node.to <= to
+          ),
+        ].sort((a, b) => a.node.from - b.node.from),
       };
     };
     const pairs = new Map(
@@ -991,7 +1001,7 @@ export function lezerLanguage(given: Parser, table: BlockTable): LezerLanguage {
     );
     for (const cd of sub) {
       const pair = pairs.get(itemOf(cd.node.from));
-      if (!pair || apart(cd)) out.push(cd);
+      if (!pair || (apart(cd) && !pair.members!.includes(cd))) out.push(cd);
       // (the other parts are in the block that goes in at the first)
       else if (cd.node === pair.members![0].node) out.push(pair);
     }

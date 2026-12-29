@@ -19,8 +19,14 @@ export function sameAtoms(
   const atoms = (t: string): string =>
     t
       .replace(/\/\//g, " // ")
+      // (the same for the marks of a block comment, also one that is never closed: `Sha/* abc`. Seeds 50086723, 50089995, 50095345)
+      .replace(/\/\*|\*\//g, " $& ")
       // (a comment of HTML can touch the text beside it: `-->x`. Seed 484891)
       .replace(/<!--|-->/g, " $& ")
+      // (and so can a closing tag that closes nothing, which a move takes away from its text: `plums</li>`. Seed 50026698)
+      .replace(/<\/[\w:.-]+>/g, " $& ")
+      // (and the start of one that has no name, `li ></`. Seed 50012045)
+      .replace(/<\/(?![\w:.-])/g, " $& ")
       .split(/[\s()[\]{},:;#]+/)
       .filter(Boolean)
       .sort()
@@ -41,12 +47,26 @@ export function sameAtoms(
 
 /**
  * `text` as `sameAtoms` is to see it: in YAML a move writes the signs that the new place needs (a `- `, a key for an item that has nothing in it)
- * and leaves out those it does not.
+ * and leaves out those it does not. In PHP it writes the `<?php` and `?>` that keep code code and the page's text text (seed 50050741).
  */
 export const withoutSigns = (language: string, text: string): string =>
   language === "yaml"
     ? text.replace(/(^|\s)(?:[-?]|___)(?=[\s:]|$)/g, "$1")
-    : text;
+    : language === "php"
+      ? text.replace(/<\?php\b|\?>/g, " ")
+      : text;
+
+/**
+ * Did a move write `<?php` and `?>` (PHP)? What was one text between two pieces of code can then be two, one of them empty: the count of the
+ * top-level blocks is not held to the move. (Seeds 50056299, 50010303)
+ */
+export const tagsAdded = (
+  language: string,
+  before: string,
+  after: string
+): boolean =>
+  language === "php" &&
+  before.split("<?php").length !== after.split("<?php").length;
 
 /**
  * A selection that a swap across slots leaves on text that is no node: a word at the head of a list (it became a form keyword, a token) or a

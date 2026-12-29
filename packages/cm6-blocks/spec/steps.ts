@@ -71,6 +71,19 @@ const clean = (ed: EditorInternals): boolean => {
     });
   return !bad;
 };
+/** does the parser find an error in `text`? */
+const hasErrors = (ed: EditorInternals, text: string): boolean => {
+  const own = Object.values(LANGS).find(
+    (l) => l.opts.table.nodes === ed.language.table.nodes
+  );
+  let bad = false;
+  own?.opts.parser.parse(text).iterate({
+    enter: (n) => {
+      if (n.type.isError) bad = true;
+    },
+  });
+  return bad;
+};
 /**
  * The oracle for removals: when the tree was free of errors and only blocks of lists go, the text after the removal must parse to
  * the old tree minus the removed blocks (no stray separator may change what the text means). The tree comparison is not done for
@@ -170,6 +183,7 @@ export function removeOracle(
         )
     );
   let expected = "";
+  let holed = ""; // the same with a hole where each block was
   if (lists) {
     let at = 0;
     for (const n of [...gone].sort((a, b) => a.from - b.from)) {
@@ -179,14 +193,24 @@ export function removeOracle(
         n.slot!.name === "args" &&
         !/[(,]$/.test(text.slice(0, n.from).trimEnd());
       expected += text.slice(at, n.from) + (bare ? "()" : " ");
+      holed += text.slice(at, n.from) + " ___ ";
       at = n.to;
     }
     expected += text.slice(at);
+    holed += text.slice(at);
   }
   // (a page that locks blocks refuses the removal of one: nothing changes, and nothing is to be compared)
   const locked = lockedOf(ed.view.state, ed.roots()).length > 0;
   run();
   if (locked && ed.view.state.doc.toString() === text) return;
+  // (a block that the text does not parse without leaves a hole: `f((a, b) for a in c)` minus the pair, which `for` cannot do without. Seed 50044586)
+  if (
+    lists &&
+    norm(ed.view.state.doc.toString()) === norm(holed) &&
+    hasErrors(ed, expected) &&
+    !hasErrors(ed, holed)
+  )
+    return;
   if (lists && norm(ed.view.state.doc.toString()) !== norm(expected)) {
     throw new Error(
       `a removal changed more than the removed blocks and the separators\nbefore: ${JSON.stringify(text)}\nafter: ${JSON.stringify(ed.view.state.doc.toString())}\nlog: ${log.join(" | ")}`

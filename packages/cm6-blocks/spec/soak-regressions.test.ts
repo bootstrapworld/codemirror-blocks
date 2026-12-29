@@ -7,6 +7,7 @@
 import { createBlockEditor } from "../src/editor/lezer-view";
 import { LANGS } from "./steps";
 import { runJsdom } from "./soak-jsdom";
+import { checkBlockEditor } from "../src/editor/check";
 import type { Sequence } from "./soak-gen";
 
 /** the body of a test: `seq` replayed in jsdom finds nothing wrong */
@@ -4088,3 +4089,374 @@ it(
     },
   })
 );
+it(
+  "soak seed 50026698: a move of a text past a closing tag that closes nothing parts the two, which is no change of the words",
+  replay({
+    engine: "jsdom",
+    seed: 50026698,
+    language: "html",
+    code: "<ul>\n  <li>apples</li>\n  <li>pears &amp; plums</li>\n</ul>\n<p>done</p>\n",
+    steps: [
+      {
+        op: "multiSelect",
+        a: 0.7632530839182436,
+        n: 5,
+        then: "cutPaste",
+        b: 0.7935443758033216,
+      },
+      {
+        op: "structuredType",
+        a: 0.6559654125012457,
+        len: 7,
+        how: "type",
+        w: " ",
+      },
+      {
+        op: "keys",
+        a: 0.8217983373906463,
+        mode: "structured",
+        presses: [
+          {
+            c: "moveDown",
+            o: true,
+            p: true,
+          },
+        ],
+      },
+    ],
+    motion: "reduced",
+    editor: {
+      lineNumbers: false,
+      lineWrapping: false,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+      locks: 678976789,
+    },
+  })
+);
+it(
+  "soak seed 50036154: the only parameter of a C++ macro taken out leaves the brackets, `#define SQ()`",
+  replay({
+    engine: "jsdom",
+    seed: 50036154,
+    language: "cpp",
+    code: "#define SQ(x) ((x) * (x))\n",
+    steps: [
+      {
+        op: "removeNode",
+        a: 0.29433312453329563,
+        b: 0.8698937518056482,
+      },
+    ],
+    motion: "reduced",
+    editor: {
+      lineNumbers: false,
+      lineWrapping: false,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: 20,
+      freshParseBelow: 0,
+    },
+  })
+);
+it(
+  "soak seed 50044586: a pair that a Python `for` cannot do without leaves a hole, `f(___ for a in c)`",
+  replay({
+    engine: "jsdom",
+    seed: 50044586,
+    language: "python",
+    code: "globals().update((name, getattr(context._default_context, name))\n                 for name in context._default_context.__all__)\n__all__ = context._default_context.__all__\n\n#\n# XXX These should not really be documented or public.\n#\n\n",
+    steps: [
+      {
+        op: "removeNode",
+        a: 0.19116432312875986,
+        b: 0.30445514479652047,
+      },
+    ],
+    motion: "reduced",
+    editor: {
+      lineNumbers: false,
+      lineWrapping: false,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+    },
+  })
+);
+it(
+  "soak seed 50045045: a CSS declaration that moves leaves a comment before its `;` in the text",
+  replay({
+    engine: "jsdom",
+    seed: 50045045,
+    language: "css",
+    code: 'a {\n}\n.box {\n  width: "s7"\n}\nbox {\n}\n.a > main {\n}\n/* a b c */\n.a > main {\n  width: 78px;\n}\n.a {\n  display: translate(7) red;\n}\n',
+    steps: [
+      {
+        op: "textEdit",
+        a: 0.5131827113218606,
+        len: 1,
+        w: ")",
+      },
+      {
+        op: "multiSelect",
+        a: 0.35053649987094104,
+        n: 3,
+        then: "cut",
+        b: 0.7228813380934298,
+      },
+      {
+        op: "keys",
+        a: 0.8962160421069711,
+        mode: "structured",
+        presses: [
+          {
+            c: "moveUp",
+            o: false,
+            p: true,
+          },
+          {
+            c: "moveUp",
+            o: false,
+            p: true,
+          },
+          {
+            c: "moveUp",
+            o: false,
+            p: false,
+          },
+        ],
+      },
+    ],
+    motion: "reduced",
+    editor: {
+      lineNumbers: false,
+      lineWrapping: false,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+    },
+  })
+);
+it(
+  "soak seed 50050741: a move of the page's text past PHP code writes the `<?php` and `?>` that the code needs",
+  replay({
+    engine: "jsdom",
+    seed: 50050741,
+    language: "php",
+    code: '<h1>Title</h1>\n<?php\nforeach ($name as $item) {\n    echo is_ok(A::B, 73);\n    if ([$item, "a" => 89]) {\n        $total = !$x[0];\n        echo [97, "a" => A::B];\n        $item = $name - $x[0] && $name;\n    } elseif ("s1 $x") {\n        // note\n        return $y == null;\n    }\n    try {\n    } catch (E $e) {\n        total("s4 $x");\n        echo $x[0];\n        return $x[0];\n    }\n}\nclass Player extends A {\n    public $n = 4;\n    public function total($p0 = 1) {\n        if ($item && true) {\n            $name++;\n        }\n    }\n}\n\n',
+    steps: [
+      {
+        op: "replaceDoc",
+        text: "<h1><?= $title ?></h1>\n<ul>\n<?php foreach ($items as $k => $item): ?>\n  <li><?= $item ?></li>\n<?php endforeach; ?>\n</ul>\n",
+      },
+      {
+        op: "replaceWithTexts",
+        a: 0.5975140379741788,
+        texts: ["42"],
+      },
+      {
+        op: "keys",
+        a: 0.9472790816798806,
+        mode: "structured",
+        presses: [
+          {
+            c: "out",
+            o: false,
+            p: false,
+          },
+          {
+            c: "moveUp",
+            o: false,
+            p: false,
+          },
+        ],
+      },
+    ],
+    motion: "reduced",
+    editor: {
+      lineNumbers: false,
+      lineWrapping: false,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+    },
+  })
+);
+it(
+  "soak seed 50056299: a move of the page's text past a PHP loop writes tags, and what follows them is a text of its own",
+  replay({
+    engine: "jsdom",
+    seed: 50056299,
+    language: "php",
+    code: "<h1><?= $title ?></h1>\n<ul>\n<?php foreach ($items as $k => $item): ?>\n  <li><?= $item ?></li>\n<?php endforeach; ?>\n</ul>\n",
+    steps: [
+      {
+        op: "keys",
+        a: 0.9788641701452434,
+        mode: "blocks",
+        presses: [
+          {
+            c: "previous",
+            o: true,
+            p: false,
+          },
+          {
+            c: "moveUp",
+            o: false,
+            p: true,
+          },
+        ],
+      },
+    ],
+    motion: "full",
+    editor: {
+      lineNumbers: false,
+      lineWrapping: false,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+      locks: 606559949,
+    },
+  })
+);
+it(
+  "soak seed 50086052: structured mode, a moved block that a comment never closed runs over is no block there: the caret goes to it, no stale selection stays",
+  replay({
+    engine: "jsdom",
+    seed: 50086052,
+    language: "css",
+    code: "nav { width: translate(auto) }\n",
+    steps: [
+      {
+        op: "brokenText",
+        a: 0.390025521395728,
+        w: "a { b: 'x }",
+        nl: true,
+        back: false,
+      },
+      {
+        op: "textEdit",
+        a: 0.5290651719551533,
+        len: 0,
+        w: "}",
+      },
+      {
+        op: "brokenText",
+        a: 0.8961130641400814,
+        w: "/* abc",
+        nl: true,
+        back: false,
+      },
+      {
+        op: "keys",
+        a: 0.5550978223327547,
+        mode: "structured",
+        presses: [
+          {
+            c: "next",
+            o: true,
+            p: true,
+          },
+          {
+            c: "moveUp",
+            o: false,
+            p: false,
+          },
+        ],
+      },
+    ],
+    motion: "reduced",
+    editor: {
+      lineNumbers: true,
+      lineWrapping: true,
+      collapseAll: true,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: 2,
+      freshParseBelow: 0,
+      folding: true,
+      locks: 973803946,
+    },
+  })
+);
+it(
+  "soak seed 50086293: text cut in structured mode and pasted back as ordinary text keeps its brackets, in a program that did not parse",
+  replay({
+    engine: "jsdom",
+    seed: 50086293,
+    language: "pyret",
+    code: '# note\nimport f as g\nt = table: a, b :: Number\n  row: "s8", fact\n  row: false, h\nend\ny = lst\ntrue\nload-table: a, b\n  source: csv-table(true)\n  sanitize b using y\nend\n',
+    steps: [
+      {
+        op: "replaceDoc",
+        text: '# a b c\nx = "s6"\n',
+      },
+      {
+        op: "pasteText",
+        a: 0.6523949659895152,
+        text: "x\n{a: 1}",
+        before: false,
+      },
+      {
+        op: "toggleMode",
+        a: 0.5597802805714309,
+      },
+      {
+        op: "structuredEdit",
+        a: 0.6862581581808627,
+        b: 0.9437680866103619,
+        n: 2,
+        what: "cutPaste",
+      },
+    ],
+    motion: "reduced",
+    editor: {
+      lineNumbers: false,
+      lineWrapping: false,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+    },
+  })
+);
+it("soak seed 50120886: a root that an edit leaves with nothing in it gives its widget up, and gets one again when the text is back (YAML that does not parse)", () => {
+  const code =
+    'name:\n  x-y:\n      - "it\'s"\n   - "a#b"\n    x-y: |\n        b\n      x-y: \'s\'\n---\n- 39\n- "two words"';
+  const at = code.indexOf("      b\n");
+  const host = document.createElement("div");
+  document.body.append(host);
+  const ed = createBlockEditor(host, code, {
+    ...LANGS.yaml.opts,
+    freshParseBelow: 0,
+  });
+  ed.view.dispatch({ changes: { from: at, to: at + 2, insert: "- " } });
+  expect(checkBlockEditor(ed)).toEqual([]);
+  ed.view.dispatch({ changes: { from: at, to: at + 2, insert: "  " } });
+  expect(checkBlockEditor(ed)).toEqual([]);
+  ed.destroy();
+  host.remove();
+});

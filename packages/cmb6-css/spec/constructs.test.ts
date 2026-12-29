@@ -183,3 +183,27 @@ test("a comment with no end is a parse error, as in the other languages", () => 
   expect(ed.setMode("blocks")).toBeNull();
   ed.destroy();
 });
+
+test.each([
+  // (the comment took the place of the `;`, on a line of its own)
+  ["a {\n  b: c;\n  d: e; /* f */\n}", "a {\n  d: e;\n  b: c;\n  /* f */\n}"],
+  [
+    "a {\n  b: c;\n  d: e\n  /* f */;\n}",
+    "a {\n  d: e;\n  b: c;\n  /* f */\n}",
+  ],
+  ["a {\n  b: c;\n  d: e /* f */;\n}", "a {\n  d: e; /* f */\n  b: c;\n}"],
+])(
+  "a comment beside the `;` stays when the declaration moves: %j",
+  (code, want) => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const ed = createBlockEditor(host, code, {
+      parser: cssParser as never,
+      table: cssTable,
+    });
+    const body = ed.roots()[0].slots.find((s) => s.name === "body")!;
+    ed.moveNodes([body.nodes[1]], { slot: body, index: 0 });
+    const text = ed.view.state.doc.toString();
+    host.remove();
+    expect(text).toBe(want);
+  }
+);

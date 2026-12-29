@@ -61,7 +61,7 @@ function semicolonChanges(
     for (let q = next(from); masked[q] === ";"; q = next(q + 1)) {
       const p = prev(q - 1);
       if (p >= 0 && !"{;}".includes(masked[p])) continue; // (the one that ends a declaration)
-      cut.push(lineOf(masked, q));
+      cut.push(lineOf(out, q));
     }
     const q = next(b);
     const p = prev(b - 1);
@@ -143,13 +143,16 @@ const mask = ({ skip, isComment }: SemicolonRules, text: string): string =>
     isComment(m) ? m.replace(/[^\n]/g, " ") : "_".repeat(m.length)
   );
 
-/** what to cut with the `;` at `i`: its whole line when it is alone on it, else itself */
-function lineOf(masked: string, i: number): [number, number] {
-  const start = masked.lastIndexOf("\n", i - 1) + 1;
-  const end = masked.indexOf("\n", i);
-  return end >= 0 && masked.slice(start, end).trim() === ";"
-    ? [start, end + 1]
-    : [i, i + 1];
+/**
+ * What to cut with the `;` at `i` of `text`: its whole line when it is alone on it. A comment beside it stays (`; /* c *\/`), and where the `;`
+ * started the line the comment takes its place.
+ */
+function lineOf(text: string, i: number): [number, number] {
+  const start = text.lastIndexOf("\n", i - 1) + 1;
+  const end = text.indexOf("\n", i);
+  if (text.slice(start, i).trim()) return [i, i + 1];
+  if (end >= 0 && !text.slice(i + 1, end).trim()) return [start, end + 1];
+  return [i, i + 1 + /^[ \t]*/.exec(text.slice(i + 1))![0].length];
 }
 
 function merged(spans: [number, number][]): [number, number][] {

@@ -115,9 +115,12 @@ function moveDecos(
     const inside = e.changes.filter(
       (c) => c.fromA >= fromOf(o) && c.toA <= toOf(o)
     ).length;
-    if (!drawn(r) || (inside < 2 && from === r.from && to === r.to)) continue;
-    takeOut(o);
-    put(r);
+    // (a root with nothing in it has no widget: one that lost its text gives its widget up, one that got text has none yet. YAML soak seed 50120886)
+    const had = drawn(o);
+    const stays = had && inside < 2 && from === r.from && to === r.to;
+    if (stays || (!had && !drawn(r))) continue;
+    if (had) takeOut(o);
+    if (drawn(r)) put(r);
     hi = Math.max(hi, r.to);
   }
   const moved = e.v.decos.map(tr.changes);

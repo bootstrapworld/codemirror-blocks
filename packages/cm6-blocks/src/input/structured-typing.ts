@@ -10,6 +10,7 @@
  */
 import { keepLanguageSkips, trialState } from "../editor/language-skips";
 import {
+  Annotation,
   EditorSelection,
   EditorState,
   Prec,
@@ -275,6 +276,9 @@ export function balanceOf(
 
 /* ---------------------------------------------------------------- the filter */
 
+/** on a paste of what was just cut: the parse errors of the program it was cut from, which it may bring back */
+export const pasteBack = Annotation.define<number>();
+
 const EVENTS = /^(input\.(paste|drop)|delete|move)/;
 const eventOf = (tr: Transaction): string => {
   const e = tr.annotation(Transaction.userEvent);
@@ -416,8 +420,9 @@ export function structuredTyping(h: TypingHost): Extension {
     EditorState.transactionFilter.of((tr) => {
       if (!tr.docChanged || !h.ready() || !gestureOf(tr)) return tr;
       const before = h.errorCount(tr.startState);
+      const allowed = Math.max(before, tr.annotation(pasteBack) ?? 0);
       const forget = keepLanguageSkips(tr.startState);
-      if (h.errorCount(tr.state) <= before) return tr;
+      if (h.errorCount(tr.state) <= allowed) return tr;
       forget();
       return repair(h, tr, before) as Transaction;
     }),

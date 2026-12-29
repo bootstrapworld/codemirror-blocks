@@ -20,6 +20,7 @@ import { EditorView, keymap } from "@codemirror/view";
 import type { EditorInternals } from "../editor/internals";
 import { wholeNodes, type MotionHost } from "./structured-motion";
 import { DEFAULT_KEYS, chordMatches } from "./keys";
+import { pasteBack } from "./structured-typing";
 import {
   copyNodes,
   deleteNodes,
@@ -135,8 +136,17 @@ export function structuredEdit(h: EditHost): Extension {
   ): boolean => {
     if (!h.ready()) return false;
     const nodes = selectedNodes(h, view.state);
-    if (!nodes) return false;
     const ed = h.editor();
+    if (!nodes) {
+      // (ordinary text, which CodeMirror copies or cuts; what it was is remembered, for a paste of it)
+      const { ranges, main } = view.state.selection;
+      if (ranges.length === 1 && !main.empty) {
+        clip = view.state.sliceDoc(main.from, main.to);
+        clipItems = [clip];
+        cutErrors = cut ? ed.errorCount() : -1;
+      }
+      return false;
+    }
     e.preventDefault();
     const copy = (): void => {
       clipItems = copyNodes(ed, nodes, cut);
@@ -146,6 +156,22 @@ export function structuredEdit(h: EditHost): Extension {
     };
     if (cut) takeOut(ed, nodes, true, "paste-refused", copy);
     else copy();
+    return true;
+  };
+
+  /** a paste as ordinary text (true: done here). What was just cut may bring its parse errors back, as `cutErrors` lets a block do: a bracket of it is not dropped for them (seed 50086293) */
+  const pasteAsText = (
+    e: ClipboardEvent,
+    view: EditorView,
+    text: string
+  ): boolean => {
+    if (text !== clip || cutErrors < 0) return false;
+    e.preventDefault();
+    view.dispatch(view.state.replaceSelection(text), {
+      annotations: pasteBack.of(cutErrors),
+      userEvent: "input.paste",
+      scrollIntoView: true,
+    });
     return true;
   };
 
@@ -173,7 +199,7 @@ export function structuredEdit(h: EditHost): Extension {
       const sel = s.selection;
       if (sel.ranges.length !== 1 || !sel.main.empty) return false;
       const at = caretPlace(h, s, sel.main.head);
-      if (!at) return false;
+      if (!at) return pasteAsText(e, view, text);
       plan = { ...at, over: false };
     }
     const ed = h.editor();
@@ -183,11 +209,12 @@ export function structuredEdit(h: EditHost): Extension {
       const against = ed.askPaste(anchor, items, before, over, through);
       const back = text === clip && against.errors <= cutErrors;
       const errors = against.errors > ed.errorCount();
-      if ((against.message || errors) && !back) return false;
+      if ((against.message || errors) && !back)
+        return pasteAsText(e, view, text);
       if (against.words) refusePaste(ed);
       else placeTexts(ed, anchor, items, before, over, through);
     } catch {
-      return false;
+      return pasteAsText(e, view, text);
     }
     e.preventDefault();
     return true;

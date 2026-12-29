@@ -4250,3 +4250,271 @@ test(
     },
   })
 );
+test(
+  "soak seed 50006278: Delete on a selected piece of XML that does not parse is ordinary text editing, not held to the rule for blocks",
+  replay({
+    engine: "chromium",
+    seed: 50006278,
+    language: "xml",
+    code: "<list></list>\n",
+    steps: [
+      {
+        op: "click",
+        a: 0.09789151116274297,
+        shift: false,
+      },
+      {
+        op: "removeNode",
+        a: 0.25635204860009253,
+        b: 0.13958425517193973,
+      },
+      {
+        op: "dragTemplate",
+        t: 0.9967985688708723,
+        b: 0.18580790027044713,
+        where: "whitespace",
+      },
+      {
+        op: "insertText",
+        a: 0.2982635360676795,
+        b: 0.07512407517060637,
+        text: "word",
+      },
+      {
+        op: "dragTemplate",
+        t: 0.675955826882273,
+        b: 0.23734310595318675,
+        where: "block",
+      },
+      {
+        op: "brokenText",
+        a: 0.6064433921128511,
+        w: 'a="',
+        nl: true,
+        back: true,
+      },
+      {
+        op: "keys",
+        a: 0.15568518172949553,
+        mode: "structured",
+        presses: [
+          {
+            c: "noise",
+            o: false,
+            p: false,
+            k: "Escape",
+          },
+          {
+            c: "noise",
+            o: true,
+            p: false,
+            k: "Alt",
+          },
+          {
+            c: "moveDown",
+            o: true,
+            p: true,
+          },
+          {
+            c: "siblings",
+            o: true,
+            p: false,
+          },
+        ],
+      },
+      {
+        op: "keys",
+        a: 0.5774105919990689,
+        mode: "blocks",
+        presses: [
+          {
+            c: "unfoldAll",
+            o: false,
+            p: false,
+          },
+        ],
+      },
+      {
+        op: "click",
+        a: 0.22504186793230474,
+        shift: false,
+      },
+      {
+        op: "focus",
+        a: 0.6691733084153384,
+      },
+      {
+        op: "dragBlock",
+        a: 0.5102831274271011,
+        b: 0.610240770271048,
+        where: "block",
+      },
+      {
+        op: "structuredEdit",
+        a: 0.24398218211717904,
+        b: 0.39116745232604444,
+        n: 2,
+        what: "delete",
+      },
+    ],
+    motion: "reduced",
+    editor: {
+      lineNumbers: true,
+      lineWrapping: true,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: 2,
+      freshParseBelow: 0,
+    },
+  })
+);
+test(
+  "soak seed 50009557: CodeMirror's space for an undrawn wrapped line is 2px too high, which moves the lines and not their numbers",
+  replay({
+    engine: "chromium",
+    seed: 50009557,
+    language: "java",
+    code: 'interface I {\n    int f(int a);\n}\nclass Run {\n    int[][] grid = new int[3][4];\n\n    void go(int n) throws Exception {\n        switch (n) {\n            case 1:\n            case 2:\n                n++;\n                break;\n            default:\n                n = -n;\n        }\n        try {\n            do {\n                n--;\n            } while (n > 0);\n        } catch (Exception e) {\n            throw e;\n        } finally {\n            n = 0;\n        }\n        String s = n > 0 ? "a" : "b";\n        Runnable r = () -> go(1);\n    }\n}\n\nenum Color {\n    RED,\n    GREEN;\n}\nclass P extends Q {\n    static boolean g(double a, boolean b) {\n    }\n}\n\npublic class P extends Q {\n    public double step(double a, ArrayList<Integer> b) {\n        return new ArrayList<>() == 1.5;\n    }\n    \n    static String b;\n    \n    // a b c\n    public String g(List<List<String>> a, boolean b) {\n        assert t != null : "no text";\n        do {\n            if (this.n) {\n                total++;\n                System.out.println(run(31));\n            }\n            int[] x, item = run(x["s5"], \'c\' - null, a[x]);\n            names.sort((p, q) -> p.compareTo(q));\n        } while (g(1.5, null));\n    }\n}\n/** a tour of the forms */\npublic interface Shape extends Comparable<Shape> {\n    int SIDES = 4;\n    double area();\n}\ninterface I {\n    int f(int a);\n}\n// a b c\n// note\nclass P extends Q {\n}\n// note\npublic class P<T> {\n    // note\n    protected static final int LIMIT = 8, OTHER[] = {1, 2};\n}\nenum E {\n    A,\n    B;\n}\n\nclass P {\n    P() {\n        ArrayList<Integer> total = "s2";\n    }\n    public int[] total = total.length;\n    ArrayList<Integer> f(int[] a, List<List<String>> b) {\n        while (total < 3) {\n            int total = this.n;\n        }\n        do {\n            for (int i = 0; i < 3; i++) {\n            }\n            g(\'c\');\n        } while (f());\n        for (ArrayList<Integer> a : x) {\n            ArrayList<Integer> x = a;\n            switch (x) {\n                case 0:\n                    // note\n                    // note\n                    names.forEach(System.out::println);\n                    break;\n                default:\n            }\n            switch (total) {\n                case 0:\n                    break;\n                default:\n                    // note\n                    System.out.println(total[new ArrayList<>()]);\n                    int[] b = 0;\n            }\n        }\n    }\n    \n}\npublic class P implements I, J {\n    private int[] b = x;\n    public ArrayList<Integer> g(String a, String b) {\n        ArrayList<Integer> item = new int[] {"s8", new ArrayList<>()};\n        names.forEach(System.out::println);\n    }\n}\n// TODO\n/* note */\npublic class P implements I, J {\n}\n\n// a b c\nimport java.util.ArrayList;\n\npublic class P<T> {\n    private ArrayList<Integer> f(List<List<String>> a, double b) {\n        step(g());\n    }\n    public void g() {\n        total = (int) item;\n        switch (item) {\n            case 1, 2 -> run();\n            default -> {\n                if (a.length) {\n                } else {\n                    // note\n                    return true;\n                    // note\n                }\n                int a = 1.5;\n                x = step() < total;\n            }\n        }\n    }\n}\npublic class P<T> {\n}\nclass P<T> {\n    static int[] step(double a, ArrayList<Integer> b) {\n        for (String a : a) {\n            for (List<List<String>> total : x) {\n                // note\n            }\n            return null + new ArrayList<>();\n            ArrayList<Integer> total = new ArrayList<>();\n        }\n    }\n    \n    ArrayList<Integer> a;\n    \n}\n\npublic class P {\n    private void step(ArrayList<Integer> a, int[] b) {\n        for (ArrayList<Integer> total : b) {\n        }\n        step(null);\n    }\n    protected static final int LIMIT = 8, OTHER[] = {1, 2};\n    \n    // a b c\n    public void run(int[] a, String b) {\n        run(null);\n        for (int i = 0; i < 9; i++) {\n            item--;\n            step("s2");\n        }\n    }\n}\n/** a tour of the forms */\npublic interface Shape extends Comparable<Shape> {\n    int SIDES = 4;\n    double area();\n}\n// note\nclass P {\n}\n// TODO\nclass P {\n    private void run(String a, boolean b) {\n        do {\n            double b = this.n;\n            if (a instanceof String) {\n                // note\n                int a, x = (int) a && null;\n            }\n            return new ArrayList<>();\n        } while (new ArrayList<>());\n        int item;\n        g(true);\n    }\n    private int[] item;\n    // TODO\n    @Override\n    private void f() {\n        a--;\n        for (int i = 0; i < 7; i++) {\n            while (b < 3) {\n                try (Scanner in = new Scanner(file)) {\n                    in.next();\n                } catch (IOException | RuntimeException e) {\n                    throw e;\n                }\n                g(this.n);\n                // note\n            }\n            run((7));\n            item += new int[] {null, this.n};\n        }\n        String total = v -> v + x;\n    }\n}\n\nclass P extends Q {\n    String g() {\n        synchronized (this) {\n            x += 1;\n        }\n    }\n    \n    // a b c\n    double f(int[] a, int[] b) {\n        return b.size();\n        do {\n            for (int[] total : x) {\n                g(\'c\');\n            }\n            double x = new ArrayList<>() < this.n;\n            x += "s3";\n        } while (this.n);\n        total--;\n    }\n    \n}\nimport java.util.ArrayList;\npublic class P<T> {\n    static ArrayList<Integer> item = a;\n    \n}\nimport java.util.ArrayList;\nenum E {\n    A,\n    B;\n}\npublic class P extends Q {\n}\n\nenum E {\n    A,\n    B;\n}\n// a b c\nclass P {\n    public void g() {\n        try {\n            try {\n                // note\n                // note\n            } catch (Exception e) {\n                // note\n                // note\n                double b = item[1.5 - b];\n            }\n            if (2) {\n                // note\n            } else {\n                try (Scanner in = new Scanner(file)) {\n                    in.next();\n                } catch (IOException | RuntimeException e) {\n                    throw e;\n                }\n                System.out.println(null);\n            }\n        } catch (Exception e) {\n            g(true);\n        }\n        switch (x) {\n            case 0:\n                break;\n            default:\n                System.out.println(x);\n                if ("s6") {\n                    System.out.println(new P(\'c\', item));\n                    // note\n                    // note\n                }\n        }\n        if (new int[] {this.n, x}) {\n            if (x) {\n                // note\n                synchronized (this) {\n                    x += 1;\n                }\n            }\n        }\n    }\n}\nenum E {\n    A,\n    B;\n}\n\nclass P implements I, J {\n}\n\nimport java.util.ArrayList;\n// TODO\npublic class P<T> {\n}\n// TODO\npublic class P<T> {\n}\n\nclass P implements I, J {\n    // a b c\n    static boolean b;\n}\nimport java.util.*;\n\npublic class Point {\n    private int x;\n    private int y;\n\n    public Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n\n    public static void main(String[] args) {\n        Point p = new Point(1, 2);\n        p.x += 3;\n        System.out.println(p.x);\n    }\n}\nclass Run {\n    int[][] grid = new int[3][4];\n\n    void go(int n) throws Exception {\n        switch (n) {\n            case 1:\n            case 2:\n                n++;\n                break;\n            default:\n                n = -n;\n        }\n        try {\n            do {\n                n--;\n            } while (n > 0);\n        } catch (Exception e) {\n            throw e;\n        } finally {\n            n = 0;\n        }\n        String s = n > 0 ? "a" : "b";\n        Runnable r = () -> go(1);\n    }\n}\n\nenum Color {\n    RED,\n    GREEN;\n}\n\npublic class P {\n}\n// a b c\nclass P {\n    static void f(boolean a) {\n        item += true;\n    }\n    static int[] run(int a, String b) {\n        List<List<String>> b = null;\n    }\n}\n\n// note\nimport java.util.ArrayList;\n\n// TODO\npublic class P {\n    public P(int x, String... rest) {\n        super();\n        this.x = x;\n    }\n    // note\n    static {\n        init();\n    }\n}\n\n// shapes\ninterface Shape {\n    double area();\n}\n\nclass Square implements Shape {\n    double side;\n\n    public double area() {\n        return side * side;\n    }\n}\npublic class P<T> {\n    @Override\n    private void step(int[] a) {\n        run(this.n);\n        try {\n            switch (a) {\n                case 0:\n                    // note\n                    a++;\n                    break;\n                default:\n            }\n            b += run(25);\n        } catch (Exception e) {\n            for (int i = 0; i < 7; i++) {\n                // note\n            }\n        }\n    }\n    static List<List<String>> g() {\n    }\n}\n\nimport java.util.ArrayList;\nimport java.util.*;\n\npublic class Point {\n    private int x;\n    private int y;\n\n    public Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n\n    public static void main(String[] args) {\n        Point p = new Point(1, 2);\n        p.x += 3;\n        System.out.println(p.x);\n    }\n}\n// note\npublic class P<T> {\n    String total;\n}\n\nimport java.util.ArrayList;\n\nclass P {\n    public int[] b = total;\n    public int g(boolean a) {\n        // note\n        if (a[this.n]) {\n            // note\n            int[] total = "s0";\n            if (o instanceof String t && t.length() > 0) {\n                total++;\n            }\n        } else {\n        }\n    }\n}\npackage school.demo;\n\nenum E {\n    A,\n    B;\n}\n// note\nenum E {\n    A,\n    B;\n}\npublic class P extends Q {\n    void step(int a, int[] b) {\n        run(b);\n        for (int i = 0; i < 9; i++) {\n            for (int i = 0; i < 5; i++) {\n                // note\n                // note\n            }\n            b++;\n        }\n        if (\'c\') {\n        } else {\n            if (a) {\n                // note\n            } else {\n                // note\n                // note\n                // note\n            }\n            for (int i = 0; i < 7; i++) {\n                double x = "s6";\n                // note\n                System.out.println(new int[] {1.5, "s4"});\n            }\n        }\n    }\n    \n    void g() {\n        if (x.size()) {\n            if (b + 29) {\n                // note\n                List<List<String>> item;\n                run(!item);\n            } else {\n            }\n        }\n        System.out.println(\'c\');\n        for (int i = 0; i < 2; i++) {\n        }\n    }\n}\nclass P extends Q {\n}\nclass P {\n}\nenum E {\n    A,\n    B;\n}\nclass Run {\n    int[][] grid = new int[3][4];\n\n    void go(int n) throws Exception {\n        switch (n) {\n            case 1:\n            case 2:\n                n++;\n                break;\n            default:\n                n = -n;\n        }\n        try {\n            do {\n                n--;\n            } while (n > 0);\n        } catch (Exception e) {\n            throw e;\n        } finally {\n            n = 0;\n        }\n        String s = n > 0 ? "a" : "b";\n        Runnable r = () -> go(1);\n    }\n}\n\nenum Color {\n    RED,\n    GREEN;\n}\nclass P implements I, J {\n    boolean run() {\n        switch (a) {\n            case 0:\n                break;\n            default:\n                System.out.println(\'c\');\n                // note\n        }\n        double b = step(new P(1.5, total));\n        for (int[] b : item) {\n            // note\n        }\n    }\n    \n    public List<List<String>> x;\n    \n}\n// note\nimport java.util.ArrayList;\n// TODO\nclass P extends Q {\n    boolean b = total;\n    private boolean total = run(total);\n    \n    public String total;\n    \n}\npublic class P extends Q {\n    P(ArrayList<Integer> a, List<List<String>> b) {\n    }\n    abstract static void step(List<List<String>> a);\n    public List<List<String>> run(ArrayList<Integer> a) {\n        if (new P(\'c\', null)) {\n            b += !a;\n            String a;\n        } else {\n            return this.n;\n        }\n        String a = 1.5 + this.n;\n        if (x) {\n            x = item instanceof String;\n            x--;\n            x = "s7";\n        }\n    }\n    \n}\n\n\nclass Run {\n    int[][] grid = new int[3][4];\n\n    void go(int n) throws Exception {\n        switch (n) {\n            case 1:\n            case 2:\n                n++;\n                break;\n            default:\n                n = -n;\n        }\n        try {\n            do {\n                n--;\n            } while (n > 0);\n        } catch (Exception e) {\n            throw e;\n        } finally {\n            n = 0;\n        }\n        String s = n > 0 ? "a" : "b";\n        Runnable r = () -> go(1);\n    }\n}\n\nenum Color {\n    RED,\n    GREEN;\n}\n// shapes\ninterface Shape {\n    double area();\n}\n\nclass Square implements Shape {\n    double side;\n\n    public double area() {\n        return side * side;\n    }\n}\npackage school.demo;\n\npublic class P implements I, J {\n    // a b c\n    @Override\n    static void g(double a, String b) {\n        try {\n            while (a < 3) {\n                run(new P(null, x));\n                // note\n                // note\n            }\n            try (Scanner in = new Scanner(file)) {\n                in.next();\n            } catch (IOException | RuntimeException e) {\n                throw e;\n            }\n            System.out.println(new ArrayList<>());\n        } catch (Exception e) {\n            {\n                item += total * total;\n                // note\n            }\n            while (a < 3) {\n                // note\n                // note\n                double item = !item;\n            }\n            switch (b) {\n                case 1, 2 -> g();\n                default -> {\n                    g(new ArrayList<>());\n                    // note\n                }\n            }\n        }\n        switch (total) {\n            case 1, 2 -> step();\n            default -> {\n            }\n        }\n    }\n    void g(ArrayList<Integer> a, double b) {\n        step(new ArrayList<>());\n        int[] total = x.size();\n    }\n    \n    P(String a) {\n    }\n}\n\nimport java.util.*;\n\npublic class Point {\n    private int x;\n    private int y;\n\n    public Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n\n    public static void main(String[] args) {\n        Point p = new Point(1, 2);\n        p.x += 3;\n        System.out.println(p.x);\n    }\n}\nimport java.util.ArrayList;\npublic class P<T> {\n}\ninterface I {\n    int f(int a);\n}\n\n/** a tour of the forms */\npublic interface Shape extends Comparable<Shape> {\n    int SIDES = 4;\n    double area();\n}\nimport java.util.*;\n\npublic class Point {\n    private int x;\n    private int y;\n\n    public Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n\n    public static void main(String[] args) {\n        Point p = new Point(1, 2);\n        p.x += 3;\n        System.out.println(p.x);\n    }\n}\nenum E {\n    A,\n    B;\n}\ninterface I {\n    int f(int a);\n}\nimport java.util.ArrayList;\ninterface I {\n    int f(int a);\n}\n\n// a b c\nclass P implements I, J {\n}\n\nclass P extends Q {\n    static {\n        init();\n    }\n    \n    public P(int x, String... rest) {\n        super();\n        this.x = x;\n    }\n    protected static final int LIMIT = 8, OTHER[] = {1, 2};\n}\npublic class P extends Q {\n    // note\n    @Override\n    static void step(int[] a) {\n        return "s0" + "s5";\n        while (total < 3) {\n            b += null;\n            total++;\n        }\n    }\n}\n// note\nclass P extends Q {\n    double f(String a, int[] b) {\n    }\n    \n    static int[] item = true;\n    \n    P(List<List<String>> a, ArrayList<Integer> b) {\n        g(48);\n        {\n        }\n        while (a < 3) {\n            List<List<String>> a = total[\'c\'] < total;\n            boolean total = (\'c\');\n        }\n    }\n    \n}\nclass P extends Q {\n    static double f(ArrayList<Integer> a) {\n    }\n}\nclass P {\n    void step(int a) {\n        int item, a = total;\n        System.out.println(a[0]);\n    }\n    public int step(double a) {\n        String item = new P(new ArrayList<>(), 93);\n        names.forEach(System.out::println);\n    }\n}\nclass Util {\n    static <T extends Comparable<T>> T largest(ArrayList<T> list) {\n        T best = list.get(0);\n        for (T item : list) {\n            if (item.compareTo(best) > 0) {\n                best = item;\n            } else if (item == null) continue;\n        }\n        return best;\n    }\n}\nclass Util {\n    static <T extends Comparable<T>> T largest(ArrayList<T> list) {\n        T best = list.get(0);\n        for (T item : list) {\n            if (item.compareTo(best) > 0) {\n                best = item;\n            } else if (item == null) continue;\n        }\n        return best;\n    }\n}\n// note\n// shapes\ninterface Shape {\n    double area();\n}\n\nclass Square implements Shape {\n    double side;\n\n    public double area() {\n        return side * side;\n    }\n}\nclass Run {\n    int[][] grid = new int[3][4];\n\n    void go(int n) throws Exception {\n        switch (n) {\n            case 1:\n            case 2:\n                n++;\n                break;\n            default:\n                n = -n;\n        }\n        try {\n            do {\n                n--;\n            } while (n > 0);\n        } catch (Exception e) {\n            throw e;\n        } finally {\n            n = 0;\n        }\n        String s = n > 0 ? "a" : "b";\n        Runnable r = () -> go(1);\n    }\n}\n\nenum Color {\n    RED,\n    GREEN;\n}\nclass P extends Q {\n    static ArrayList<Integer> f(String a) {\n        String a, b;\n    }\n    void g() {\n    }\n    \n    @Override\n    int[] f(boolean a) {\n        return a * total;\n        String item = \'c\';\n        switch (item) {\n            case 1, 2 -> g();\n            default -> {\n                if (x) {\n                    // note\n                    total--;\n                } else {\n                    /* note */\n                    return !item;\n                }\n                boolean x;\n                ArrayList<Integer> a = this.n;\n            }\n        }\n    }\n}\npublic class P {\n}\nclass P<T> {\n    private List<List<String>> x = total instanceof String;\n}\nenum E {\n    A,\n    B;\n}\n\nclass Util {\n    static <T extends Comparable<T>> T largest(ArrayList<T> list) {\n        T best = list.get(0);\n        for (T item : list) {\n            if (item.compareTo(best) > 0) {\n                best = item;\n            } else if (item == null) continue;\n        }\n        return best;\n    }\n}\nclass Run {\n    int[][] grid = new int[3][4];\n\n    void go(int n) throws Exception {\n        switch (n) {\n            case 1:\n            case 2:\n                n++;\n                break;\n            default:\n                n = -n;\n        }\n        try {\n            do {\n                n--;\n            } while (n > 0);\n        } catch (Exception e) {\n            throw e;\n        } finally {\n            n = 0;\n        }\n        String s = n > 0 ? "a" : "b";\n        Runnable r = () -> go(1);\n    }\n}\n\nenum Color {\n    RED,\n    GREEN;\n}\npublic class P<T> {\n    public String total = \'c\';\n    static void step(List<List<String>> a) {\n        int[] x;\n    }\n    \n    static String step(ArrayList<Integer> a) {\n        for (int i = 0; i < 6; i++) {\n            item = 97;\n        }\n        try (Scanner in = new Scanner(file)) {\n            in.next();\n        } catch (IOException | RuntimeException e) {\n            throw e;\n        }\n    }\n}\nenum E {\n    A,\n    B;\n}\npublic class P extends Q {\n}\n// shapes\ninterface Shape {\n    double area();\n}\n\nclass Square implements Shape {\n    double side;\n\n    public double area() {\n        return side * side;\n    }\n}\npublic class P implements I, J {\n    boolean step(boolean a, double b) {\n        total--;\n        names.forEach(System.out::println);\n        System.out.println(x < \'c\');\n    }\n    static {\n        init();\n    }\n    private double g(int[] a, int b) {\n        try {\n            for (int i = 0; i < 3; i++) {\n                ArrayList<Integer> total, x;\n                /* note */\n            }\n            ArrayList<Integer> b, total = x;\n        } catch (Exception e) {\n            do {\n                int[] a;\n                // note\n                f(new ArrayList<>());\n            } while (g());\n            f(this.n);\n        }\n    }\n    \n}\n\n\nclass Run {\n    int[][] grid = new int[3][4];\n\n    void go(int n) throws Exception {\n        switch (n) {\n            case 1:\n            case 2:\n                n++;\n                break;\n            default:\n                n = -n;\n        }\n        try {\n            do {\n                n--;\n            } while (n > 0);\n        } catch (Exception e) {\n            throw e;\n        } finally {\n            n = 0;\n        }\n        String s = n > 0 ? "a" : "b";\n        Runnable r = () -> go(1);\n    }\n}\n\nenum Color {\n    RED,\n    GREEN;\n}\nclass P extends Q {\n    static List<List<String>> f(int[] a) {\n        {\n            boolean item = g(true, a[\'c\']);\n            switch (item) {\n                case 0:\n                    // note\n                    ArrayList<Integer> item;\n                    break;\n                default:\n            }\n        }\n        switch (a) {\n            case 0:\n                b += true;\n                break;\n            default:\n                if (b[x]) {\n                    System.out.println(total ? 72 : 1.5);\n                    boolean x = step((64));\n                } else {\n                    System.out.println(null == null);\n                    a += ((int) item);\n                    // note\n                }\n                if (o instanceof String t && t.length() > 0) {\n                    total++;\n                }\n        }\n    }\n}\nenum E {\n    A,\n    B;\n}\nclass Run {\n    int[][] grid = new int[3][4];\n\n    void go(int n) throws Exception {\n        switch (n) {\n            case 1:\n            case 2:\n                n++;\n                break;\n            default:\n                n = -n;\n        }\n        try {\n            do {\n                n--;\n            } while (n > 0);\n        } catch (Exception e) {\n            throw e;\n        } finally {\n            n = 0;\n        }\n        String s = n > 0 ? "a" : "b";\n        Runnable r = () -> go(1);\n    }\n}\n\nenum Color {\n    RED,\n    GREEN;\n}\nclass Util {\n    static <T extends Comparable<T>> T largest(ArrayList<T> list) {\n        T best = list.get(0);\n        for (T item : list) {\n            if (item.compareTo(best) > 0) {\n                best = item;\n            } else if (item == null) continue;\n        }\n        return best;\n    }\n}\n// note\n// note\nenum E {\n    A,\n    B;\n}\n\n\n// a b c\nclass Run {\n    int[][] grid = new int[3][4];\n\n    void go(int n) throws Exception {\n        switch (n) {\n            case 1:\n            case 2:\n                n++;\n                break;\n            default:\n                n = -n;\n        }\n        try {\n            do {\n                n--;\n            } while (n > 0);\n        } catch (Exception e) {\n            throw e;\n        } finally {\n            n = 0;\n        }\n        String s = n > 0 ? "a" : "b";\n        Runnable r = () -> go(1);\n    }\n}\n\nenum Color {\n    RED,\n    GREEN;\n}\nclass Run {\n    int[][] grid = new int[3][4];\n\n    void go(int n) throws Exception {\n        switch (n) {\n            case 1:\n            case 2:\n                n++;\n                break;\n            default:\n                n = -n;\n        }\n        try {\n            do {\n                n--;\n            } while (n > 0);\n        } catch (Exception e) {\n            throw e;\n        } finally {\n            n = 0;\n        }\n        String s = n > 0 ? "a" : "b";\n        Runnable r = () -> go(1);\n    }\n}\n\nenum Color {\n    RED,\n    GREEN;\n}\n\nclass P<T> {\n}\n\n/** a tour of the forms */\npublic interface Shape extends Comparable<Shape> {\n    int SIDES = 4;\n    double area();\n}\n// TODO\nclass P<T> {\n    // TODO\n    public ArrayList<Integer> run() {\n    }\n    protected static final int LIMIT = 8, OTHER[] = {1, 2};\n    List<List<String>> g(ArrayList<Integer> a, boolean b) {\n        g(93);\n        {\n        }\n    }\n}\nclass Run {\n    int[][] grid = new int[3][4];\n\n    void go(int n) throws Exception {\n        switch (n) {\n            case 1:\n            case 2:\n                n++;\n                break;\n            default:\n                n = -n;\n        }\n        try {\n            do {\n                n--;\n            } while (n > 0);\n        } catch (Exception e) {\n            throw e;\n        } finally {\n            n = 0;\n        }\n        String s = n > 0 ? "a" : "b";\n        Runnable r = () -> go(1);\n    }\n}\n\nenum Color {\n    RED,\n    GREEN;\n}\n\n// a b c\nimport java.util.ArrayList;\n\n// note\npackage school.demo;\n\npublic class P extends Q {\n}\nclass P {\n}\n\nclass P {\n    // note\n    public P(int x, String... rest) {\n        super();\n        this.x = x;\n    }\n    int[] step(ArrayList<Integer> a) {\n    }\n    \n    // TODO\n    static int[] run(List<List<String>> a, ArrayList<Integer> b) {\n        int total = 93;\n        int[] total, x = new ArrayList<>();\n    }\n}\n\ninterface I {\n    int f(int a);\n}\nclass Run {\n    int[][] grid = new int[3][4];\n\n    void go(int n) throws Exception {\n        switch (n) {\n            case 1:\n            case 2:\n                n++;\n                break;\n            default:\n                n = -n;\n        }\n        try {\n            do {\n                n--;\n            } while (n > 0);\n        } catch (Exception e) {\n            throw e;\n        } finally {\n            n = 0;\n        }\n        String s = n > 0 ? "a" : "b";\n        Runnable r = () -> go(1);\n    }\n}\n\nenum Color {\n    RED,\n    GREEN;\n}\npublic class P {\n}\n\nimport java.util.*;\n\npublic class Point {\n    private int x;\n    private int y;\n\n    public Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n\n    public static void main(String[] args) {\n        Point p = new Point(1, 2);\n        p.x += 3;\n        System.out.println(p.x);\n    }\n}\n// TODO\n// TODO\nclass P<T> {\n}\n/* note */\nimport java.util.*;\n\npublic class Point {\n    private int x;\n    private int y;\n\n    public Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n\n    public static void main(String[] args) {\n        Point p = new Point(1, 2);\n        p.x += 3;\n        System.out.println(p.x);\n    }\n}\nimport java.util.ArrayList;\nclass P extends Q {\n    static ArrayList<Integer> item;\n    abstract static boolean run(int a, double b);\n    private ArrayList<Integer> run(int[] a) {\n        int x;\n        assert t != null : "no text";\n        switch (a) {\n            case 1, 2 -> step();\n            default -> {\n            }\n        }\n    }\n}\npackage school.demo;\n\n// a b c\npublic class P<T> {\n    // TODO\n    private void run() {\n        String b = v -> v + \'c\';\n        String b = new P(18, 2) * this.n;\n    }\n}\npublic class P {\n}\n\nclass P {\n}\nclass P implements I, J {\n    static List<List<String>> item;\n}\n\nclass P implements I, J {\n}\nclass Run {\n    int[][] grid = new int[3][4];\n\n    void go(int n) throws Exception {\n        switch (n) {\n            case 1:\n            case 2:\n                n++;\n                break;\n            default:\n                n = -n;\n        }\n        try {\n            do {\n                n--;\n            } while (n > 0);\n        } catch (Exception e) {\n            throw e;\n        } finally {\n            n = 0;\n        }\n        String s = n > 0 ? "a" : "b";\n        Runnable r = () -> go(1);\n    }\n}\n\nenum Color {\n    RED,\n    GREEN;\n}\nimport java.util.*;\n\npublic class Point {\n    private int x;\n    private int y;\n\n    public Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n\n    public static void main(String[] args) {\n        Point p = new Point(1, 2);\n        p.x += 3;\n        System.out.println(p.x);\n    }\n}\n\n/* note */\n// note\nclass P<T> {\n}\nimport java.util.*;\n\npublic class Point {\n    private int x;\n    private int y;\n\n    public Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n\n    public static void main(String[] args) {\n        Point p = new Point(1, 2);\n        p.x += 3;\n        System.out.println(p.x);\n    }\n}\n\n// a b c\npublic class P extends Q {\n    private void f(double a) {\n    }\n    P(List<List<String>> a, List<List<String>> b) {\n    }\n    private boolean run() {\n    }\n}\n\nclass P implements I, J {\n    // note\n    public void g(double a) {\n        System.out.println(new ArrayList<>());\n        if (new ArrayList<>()) {\n            a = (int) a;\n            for (List<List<String>> a : a) {\n            }\n            while (b < 3) {\n            }\n        } else {\n            // note\n            if (28) {\n                ArrayList<Integer> a = this.n;\n            } else {\n                // note\n                // note\n                step(("s9"));\n            }\n            if (total.length) {\n            }\n        }\n        b--;\n    }\n    \n}\n\n// shapes\ninterface Shape {\n    double area();\n}\n\nclass Square implements Shape {\n    double side;\n\n    public double area() {\n        return side * side;\n    }\n}\nimport java.util.*;\n\npublic class Point {\n    private int x;\n    private int y;\n\n    public Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n\n    public static void main(String[] args) {\n        Point p = new Point(1, 2);\n        p.x += 3;\n        System.out.println(p.x);\n    }\n}\nclass Util {\n    static <T extends Comparable<T>> T largest(ArrayList<T> list) {\n        T best = list.get(0);\n        for (T item : list) {\n            if (item.compareTo(best) > 0) {\n                best = item;\n            } else if (item == null) continue;\n        }\n        return best;\n    }\n}\nclass Run {\n    int[][] grid = new int[3][4];\n\n    void go(int n) throws Exception {\n        switch (n) {\n            case 1:\n            case 2:\n                n++;\n                break;\n            default:\n                n = -n;\n        }\n        try {\n            do {\n                n--;\n            } while (n > 0);\n        } catch (Exception e) {\n            throw e;\n        } finally {\n            n = 0;\n        }\n        String s = n > 0 ? "a" : "b";\n        Runnable r = () -> go(1);\n    }\n}\n\nenum Color {\n    RED,\n    GREEN;\n}\nenum E {\n    A,\n    B;\n}\n\nclass P<T> {\n    @Override\n    void step() {\n        for (int[] item : x) {\n            boolean total = a.length;\n            while (a < 3) {\n                run(new int[] {item, 61});\n            }\n        }\n        if (null) {\n        } else {\n        }\n        g(total.length);\n    }\n    \n}\n\npublic class P implements I, J {\n    protected static final int LIMIT = 8, OTHER[] = {1, 2};\n}\n\ninterface I {\n    int f(int a);\n}\n\n// TODO\npackage school.demo;\n\ninterface I {\n    int f(int a);\n}\npackage school.demo;\n\npublic class P {\n    static ArrayList<Integer> item = run();\n    public ArrayList<Integer> f(int a, ArrayList<Integer> b) {\n        f(total);\n        for (int i = 0; i < 8; i++) {\n            do {\n                // note\n            } while (b[new ArrayList<>()]);\n            try (Scanner in = new Scanner(file)) {\n                in.next();\n            } catch (IOException | RuntimeException e) {\n                throw e;\n            }\n            List<List<String>> x;\n        }\n        if ("s0" && "s3") {\n        }\n    }\n    // note\n    static {\n        init();\n    }\n}\n\n// note\npublic class P implements I, J {\n}\nenum E {\n    A,\n    B;\n}\npublic class P implements I, J {\n    public int[] f(int a, int[] b) {\n        step(this.n == null);\n        x = new P(this.n, true);\n    }\n    // TODO\n    @Override\n    int[] g(String a) {\n        {\n            boolean a = new P(item, this.n);\n        }\n        if (98) {\n            return 1.5;\n            b--;\n            // note\n        } else {\n            {\n                // note\n                // note\n                return x;\n            }\n            try {\n                // note\n                System.out.println(new ArrayList<>());\n            } catch (Exception e) {\n                return x.size();\n                b++;\n            }\n        }\n    }\n}\n',
+    steps: [
+      {
+        op: "resize",
+        w: 0.25689627043902874,
+        h: 0.2063890267163515,
+        wrap: "keep",
+      },
+      {
+        op: "pasteMulti",
+        a: 0.26782220927998424,
+        text: "true\nx++;\nnew int[3]",
+        accept: true,
+      },
+      {
+        op: "scroll",
+        a: 0.09206212009303272,
+      },
+      {
+        op: "ime",
+        a: 0.3100235313177109,
+        target: "text",
+        parts: ["e", "é"],
+        final: "é",
+        cancel: false,
+        accept: false,
+        back: false,
+      },
+      {
+        op: "keys",
+        a: 0.41597863798961043,
+        mode: "structured",
+        presses: [
+          {
+            c: "siblings",
+            o: true,
+            p: true,
+          },
+          {
+            c: "moveUp",
+            o: true,
+            p: false,
+          },
+          {
+            c: "out",
+            o: true,
+            p: true,
+          },
+          {
+            c: "select",
+            o: false,
+            p: false,
+          },
+        ],
+      },
+      {
+        op: "textEdit",
+        a: 0.9043237888254225,
+        len: 0,
+        w: ":",
+      },
+      {
+        op: "ime",
+        a: 0.23365261871367693,
+        target: "box",
+        parts: ["1", "12"],
+        final: "12",
+        cancel: true,
+        accept: false,
+        back: true,
+      },
+      {
+        op: "keys",
+        a: 0.8201336606871337,
+        mode: "structured",
+        presses: [
+          {
+            c: "moveDown",
+            o: true,
+            p: false,
+          },
+          {
+            c: "grow",
+            o: true,
+            p: false,
+          },
+          {
+            c: "out",
+            o: false,
+            p: false,
+          },
+          {
+            c: "noise",
+            o: true,
+            p: false,
+            k: "Meta",
+          },
+          {
+            c: "select",
+            o: false,
+            p: true,
+          },
+        ],
+      },
+      {
+        op: "toggleMode",
+        a: 0.446469682501629,
+        rush: 0.05,
+      },
+      {
+        op: "zoom",
+        z: 0.5366378608159721,
+      },
+      {
+        op: "scroll",
+        a: 0.7766455488745123,
+      },
+      {
+        op: "undo",
+      },
+      {
+        op: "textEdit",
+        a: 0.7553870207630098,
+        len: 3,
+        w: "'c'",
+      },
+    ],
+    motion: "reduced",
+    editor: {
+      lineNumbers: true,
+      lineWrapping: true,
+      collapseAll: true,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+      freshParseBelow: 0,
+    },
+  })
+);

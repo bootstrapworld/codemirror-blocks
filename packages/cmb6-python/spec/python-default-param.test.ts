@@ -109,3 +109,24 @@ describe("python default parameters", () => {
     expect(checkBlockEditor(ed)).toEqual([]);
   });
 });
+
+// (soak seed 50005899: it was a block of the list after the pair, which its text is inside)
+test.each([
+  ["f(x=# c\n 1, b)\n", "call", "args", "f(b)\n"],
+  [
+    "def f(x: # c\n int, b):\n    pass\n",
+    "function",
+    "params",
+    "def f(b):\n    pass\n",
+  ],
+])(
+  "a comment between the parts of a pair is the pair's: %j",
+  (code, kind, list, left) => {
+    const ed = make("python", code);
+    const pair = find(ed, kind)[0].slots.find((s) => s.name === list)!;
+    expect(pair.nodes).toHaveLength(2);
+    expect(checkBlockEditor(ed)).toEqual([]);
+    ed.removeNodes([pair.nodes[0]]);
+    expect(ed.view.state.doc.toString()).toBe(left);
+  }
+);

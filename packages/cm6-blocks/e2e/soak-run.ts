@@ -10,6 +10,7 @@ import {
   asiHazard,
   sameAtoms,
   selectionIsStructuralText,
+  tagsAdded,
   withoutSigns,
 } from "../spec/keys-atoms";
 import {
@@ -1162,18 +1163,27 @@ export async function runChromium(
         });
         if (!selected) return;
         const what = String(s.what);
+        // (text that does not parse is no block: when it is selected, Delete and a cut are ordinary text editing. Seed 50006278)
+        const unparsed = await evaluate(() => {
+          const d = (window as any).demo;
+          const { from, to } = d.ed.view.state.selection.main;
+          const inside = (
+            d.keysNodes(true) as { from: number; to: number; error: boolean }[]
+          ).filter((n) => n.from < n.to && n.from >= from && n.to <= to);
+          return inside.some(
+            (n) =>
+              n.error &&
+              !inside.some((k) => !k.error && k.from <= n.from && k.to >= n.to)
+          );
+        });
         const loose = (): Promise<number> =>
           evaluate(() => (window as any).demo.keysProbe(true).loose);
         const looseBefore = await loose();
         // (a paste taken as ordinary text is held to what typing is held to: see spec/soak-jsdom.ts)
         let typed: string | null = null;
-        const takesOut = [
-          "delete",
-          "cut",
-          "cutPaste",
-          "moveUp",
-          "moveDown",
-        ].includes(what);
+        const takesOut =
+          ["moveUp", "moveDown"].includes(what) ||
+          (["delete", "cut", "cutPaste"].includes(what) && !unparsed);
         if (what === "delete") await press("Delete");
         else if (what === "cut") await page.keyboard.press("ControlOrMeta+x");
         else if (what === "cutPaste" || what === "copyPaste") {
@@ -1215,7 +1225,7 @@ export async function runChromium(
         if (takesOut) {
           if (after !== typed && (await loose()) > looseBefore)
             throw new Error(`structured ${what} took words out of the blocks`);
-        } else if (what !== "wrap" && bad === null && now !== null)
+        } else if (what !== "wrap" && !unparsed && bad === null && now !== null)
           throw new Error(
             `structured ${what} broke a program that parsed: ${now}`
           );
@@ -1438,6 +1448,7 @@ export async function runChromium(
                   probeBefore.problem !== null ||
                     probeAfter.problem !== null ||
                     seq.language === "yaml" ||
+                    tagsAdded(seq.language, before.text, after.text) ||
                     asiHazard(seq.language, before.text, after.text),
                   probeBefore.statementsShareLine
                 )
@@ -1690,6 +1701,26 @@ export async function runChromium(
       // (an editor with no visible area, a zoomed window whose toolbar fills it: CodeMirror does not measure what nobody sees, and measures it
       // when it is seen again; nothing to compare)
       if (!view.inView) return out;
+      // (with line wrapping, CodeMirror 6.44.3 draws the space for one undrawn line a little higher than it is in its height map, and all that
+      // is below it is that much lower than its number: repro-codemirror-wrapped-gap-height. Seed 50009557: 2.2px)
+      const gapsTooHigh = (lineEl: HTMLElement): number => {
+        if (!view.lineWrapping) return 0;
+        let sum = 0;
+        for (
+          let e = lineEl.previousElementSibling;
+          e;
+          e = e.previousElementSibling
+        ) {
+          const next = e.nextElementSibling;
+          const prev = e.previousElementSibling;
+          if (!e.matches(".cm-gap") || !next?.matches(".cm-line")) continue;
+          if (prev && !prev.matches(".cm-line")) continue;
+          const from = prev ? view.lineBlockAt(view.posAtDOM(prev)).bottom : 0;
+          const to = view.lineBlockAt(view.posAtDOM(next)).top;
+          sum += e.getBoundingClientRect().height - (to - from);
+        }
+        return sum > 0 && sum < 6 ? sum : 0;
+      };
       const els = Array.from(
         view.dom.querySelectorAll(".cm-lineNumbers .cm-gutterElement")
       ) as HTMLElement[];
@@ -1737,7 +1768,10 @@ export async function runChromium(
         const top = first
           ? box.top - (parseFloat(getComputedStyle(first).marginTop) || 0)
           : box.top;
-        if (Math.abs(g.top - top) > 2)
+        if (
+          Math.abs(g.top - top) > 2 &&
+          Math.abs(g.top + (lineEl ? gapsTooHigh(lineEl) : 0) - top) > 2
+        )
           out.push(
             `line ${n}: its number is ${Math.round(g.top)} px from the top, its first block ${Math.round(top)}`
           );

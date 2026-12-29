@@ -1767,6 +1767,10 @@ export function createBlockEditor(
       });
       const found = blockAt(plan.focus, 0);
       if (found) ed.focusDrawn(found);
+      // (the moved text is no block of its own there, a comment that is never closed runs over it: the caret goes to it, for the selection of
+      // before is now on whatever is left at its place. Seed 50086052)
+      else if (currentMode() === "structured")
+        view.dispatch({ selection: { anchor: plan.focus } });
     },
     change: dispatch,
     loosens,
