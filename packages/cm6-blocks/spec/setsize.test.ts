@@ -4,6 +4,7 @@
  * block is not drawn as a block (no treeitem: it is the popup of its block), one that goes with none is drawn but has no count. Text that is
  * not drawn (an error root) is not counted either.
  */
+import { checkBlockEditor } from "../src/editor/check";
 import { make } from "./helpers";
 import { a11yProblems } from "./soak-dom";
 import type { BNode } from "../src/model/types";
@@ -203,8 +204,9 @@ describe.each(Object.keys(IN_LIST))("a comment in a list: %s", (l) => {
         .filter((x) => x.parentElement?.classList.contains("blocks-args"));
       expect(items.length).toBe(n);
       items.forEach((x, i) => {
-        expect(x.getAttribute("aria-setsize")).toBe(String(n));
-        expect(x.getAttribute("aria-posinset")).toBe(String(i + 1));
+        // (the function of the call is the first of the blocks in it)
+        expect(x.getAttribute("aria-setsize")).toBe(String(n + 1));
+        expect(x.getAttribute("aria-posinset")).toBe(String(i + 2));
       });
       const label = el.getAttribute("aria-label")!;
       expect(label).toMatch(
@@ -234,4 +236,72 @@ test("python: an error root (text that does not parse) is not counted, with a co
     roots.filter((r) => r.kind !== "error" && r.kind !== "comment").length
   );
   expect(items[0].getAttribute("aria-setsize")).toBe(String(items.length));
+});
+
+/** "posinset of setsize" of the blocks right in the first block of the program, in order */
+const numbers = (ed: ReturnType<typeof make>): string[] => {
+  // (in JavaScript and Python the call is in a statement)
+  const top = ed.renderer.element(ed.roots()[0]);
+  const root = top.matches(".blocks-statement")
+    ? top.querySelector(".blocks-call")!
+    : top;
+  return Array.from(root.querySelectorAll("[role=treeitem][aria-posinset]"))
+    .filter((x) => x.parentElement!.closest("[role=treeitem]") === root)
+    .map(
+      (x) =>
+        `${x.getAttribute("aria-posinset")} of ${x.getAttribute("aria-setsize")}`
+    );
+};
+
+test.each([
+  ["scheme", "(f 1 2)", "(f 1 2 3)", "(f)"],
+  ["javascript", "f(1, 2);", "f(1, 2, 3);", "f();"],
+  ["python", "f(1, 2)\n", "f(1, 2, 3)\n", "f()\n"],
+])(
+  "%s: the function of a call is counted with its arguments, and again after an edit of them",
+  (l, two, three, none) => {
+    const ed = make(l, two);
+    const write = (text: string) => {
+      // (only what differs is changed, so that the drawing is patched)
+      const old = ed.view.state.doc.toString();
+      let a = 0;
+      while (a < old.length && old[a] === text[a]) a++;
+      let z = 0;
+      while (
+        z < Math.min(old.length, text.length) - a &&
+        old[old.length - 1 - z] === text[text.length - 1 - z]
+      )
+        z++;
+      ed.view.dispatch({
+        changes: {
+          from: a,
+          to: old.length - z,
+          insert: text.slice(a, text.length - z),
+        },
+      });
+      expect(ed.view.state.doc.toString()).toBe(text);
+      expect(a11yProblems()).toEqual([]);
+      expect(checkBlockEditor(ed)).toEqual([]);
+    };
+    expect(numbers(ed)).toEqual(["1 of 3", "2 of 3", "3 of 3"]);
+    write(three);
+    expect(numbers(ed)).toEqual(["1 of 4", "2 of 4", "3 of 4", "4 of 4"]);
+    write(none);
+    expect(numbers(ed)).toEqual(["1 of 1"]);
+    write(two);
+    expect(numbers(ed)).toEqual(["1 of 3", "2 of 3", "3 of 3"]);
+  }
+);
+
+test("a block with several lists: an edit of one numbers the others again", () => {
+  const ed = make("python", "def f(a):\n    x = 1\n    y = 2\n");
+  const before = numbers(ed);
+  expect(before.length).toBeGreaterThan(2);
+  expect(new Set(before).size).toBe(before.length);
+  ed.view.dispatch({ changes: { from: 7, insert: ", b" } });
+  expect(numbers(ed).length).toBe(before.length + 1);
+  expect(a11yProblems()).toEqual([]);
+  ed.view.dispatch({ changes: { from: 7, to: 10 } });
+  expect(numbers(ed)).toEqual(before);
+  expect(a11yProblems()).toEqual([]);
 });

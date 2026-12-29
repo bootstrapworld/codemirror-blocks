@@ -35,8 +35,10 @@ describe("python default parameters", () => {
     expect(checkBlockEditor(ed)).toEqual([]);
     const el = ed.view.dom.querySelector('[aria-label="final equals False"]');
     expect(el).not.toBeNull();
-    expect(el!.getAttribute("aria-posinset")).toBe("2");
-    expect(el!.getAttribute("aria-setsize")).toBe(String(ps.length));
+    // (counted with the other blocks in the function: its name is the first)
+    const all = ed.roots()[0].slots.flatMap((s) => s.nodes);
+    expect(el!.getAttribute("aria-posinset")).toBe("3");
+    expect(el!.getAttribute("aria-setsize")).toBe(String(all.length));
   });
 
   test("removing the parameter removes name and default, with the comma", () => {

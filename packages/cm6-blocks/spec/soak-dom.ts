@@ -30,9 +30,8 @@ export function a11yProblems(): string[] {
       continue;
     }
     const parentItem = it.parentElement?.closest("[role=treeitem]") ?? null;
-    const holder = parentItem
-      ? ((it.parentElement as Element).closest("[data-slot]") ?? parentItem)
-      : content;
+    // (all the blocks in a block are counted together, whatever slot they are in)
+    const holder = parentItem ?? content;
     groups.set(holder, [...(groups.get(holder) ?? []), it]);
   }
   for (const [holder, g] of groups) {

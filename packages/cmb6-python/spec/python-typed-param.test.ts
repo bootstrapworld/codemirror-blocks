@@ -136,8 +136,10 @@ describe("a parameter with a type", () => {
     const el = ed.view.dom.querySelector(
       `[data-id="${block(ed, "a: int").id}"]`
     )!;
-    expect(el.getAttribute("aria-posinset")).toBe("1");
-    expect(el.getAttribute("aria-setsize")).toBe("2");
+    // (counted with the other blocks in the function: its name is the first)
+    const all = ed.roots()[0].slots.flatMap((s) => s.nodes);
+    expect(el.getAttribute("aria-posinset")).toBe("2");
+    expect(el.getAttribute("aria-setsize")).toBe(String(all.length));
     expect(ed.roots()[0] && says(ed, textOf(ed))).toMatch(
       /^function f with 2 parameters/
     );

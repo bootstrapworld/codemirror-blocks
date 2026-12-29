@@ -100,8 +100,13 @@ function checkList(r: Renderer, c: HTMLElement, slot: Slot) {
   expect(gapIdx(c)).toEqual(Array.from({ length: n + 1 }, (_, i) => String(i)));
   slot.nodes.forEach((node, i) => {
     expect(c.children[2 * i + 1]).toBe(r.element(node));
+  });
+  // (all the blocks in the call are counted together: its function is the first)
+  const all = slot.owner.slots.flatMap((s) => s.nodes);
+  expect(all.length).toBe(n + 1);
+  all.forEach((node, i) => {
     expect(attr(r.element(node), "aria-posinset")).toBe(String(i + 1));
-    expect(attr(r.element(node), "aria-setsize")).toBe(String(n));
+    expect(attr(r.element(node), "aria-setsize")).toBe(String(n + 1));
   });
 }
 
@@ -264,7 +269,7 @@ describe("replace", () => {
     expect(r.has(args[1])).toBe(false);
     expect(r.has(nn.slots[1].nodes[0])).toBe(true);
     [0, 2, 3].forEach((i) => expect(r.element(args[i])).toBe(els[i]));
-    expect(attr(r.element(nn), "aria-posinset")).toBe("2");
+    expect(attr(r.element(nn), "aria-posinset")).toBe("3");
     expect(attr(r.element(nn), "aria-level")).toBe("3");
     expect(attr(r.element(outer), "aria-label")).toBe(descr(outer));
   });
@@ -319,8 +324,8 @@ describe("stats", () => {
     const s = r.takeStats();
     expect(s.created).toBeLessThanOrEqual(3);
     expect(s.created).toBeGreaterThanOrEqual(2);
-    // setsize on 100 siblings, posinset and data-index on 50 each, plus labels
-    expect(s.attrWrites).toBeLessThanOrEqual(2 * 101 + 50 + 5);
+    // setsize on 101 siblings, posinset and data-index on 50 each, plus labels
+    expect(s.attrWrites).toBeLessThanOrEqual(2 * 102 + 50 + 5);
     expect(r.takeStats()).toEqual({ created: 0, removed: 0, attrWrites: 0 });
   });
 });

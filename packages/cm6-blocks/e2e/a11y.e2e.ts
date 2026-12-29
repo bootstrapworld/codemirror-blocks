@@ -131,13 +131,8 @@ for (const lang of Object.keys(SMALL)) {
           }
           const parentItem =
             it.parentElement?.closest("[role=treeitem]") ?? null;
-          const holder = parentItem
-            ? ((it.parentElement as Element).closest("[data-slot]") ??
-              parentItem)
-            : document.querySelector(".cm-content")!;
-          const k = parentItem
-            ? holder
-            : (document.querySelector(".cm-content") as Element);
+          // (all the blocks in a block are counted together, whatever slot they are in)
+          const k = parentItem ?? document.querySelector(".cm-content")!;
           groups.set(k, [...(groups.get(k) ?? []), it]);
         }
         for (const [, g] of groups) {

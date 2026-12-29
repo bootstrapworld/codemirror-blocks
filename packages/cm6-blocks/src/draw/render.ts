@@ -53,7 +53,7 @@ function flagClass(el: Element, name: string, on: boolean): void {
 }
 
 /**
- * The nodes of a slot that count in aria-setsize / aria-posinset: no comment counts (one that goes with a block is not drawn as a block, one
+ * The nodes that count in aria-setsize / aria-posinset: no comment counts (one that goes with a block is not drawn as a block, one
  * that goes with none is drawn but is not counted), and a top-level piece of text that did not parse (an `error` root), or a root of no width (a recovered `;`), is not drawn.
  */
 function counts(n: BNode, top: boolean): boolean {
@@ -63,9 +63,18 @@ function counts(n: BNode, top: boolean): boolean {
 }
 const COLOR = /^(#[\da-f]{3,8}|[a-z]+)$/i;
 const isGap = (el: Element): boolean => el.classList.contains("blocks-gap");
-function drawnIn(slot: Slot): BNode[] {
-  const top = slot.owner.kind === "program";
-  return slot.nodes.filter((n) => counts(n, top));
+/**
+ * The blocks that are counted with those of `slot`: all that are in the same block, whatever its slots are (the function of a call and its
+ * arguments: "1 of 3", not "1 of 1" and then "1 of 2"), in the order they are drawn
+ */
+function family(slot: Slot): BNode[] {
+  const { owner } = slot;
+  if (owner.kind === "program")
+    return slot.nodes.filter((n) => counts(n, true));
+  // (`slot` itself: the one its owner holds may be from before the change)
+  return owner.slots
+    .flatMap((s) => (s.name === slot.name ? slot : s).nodes)
+    .filter((n) => counts(n, false));
 }
 
 export class Renderer {
@@ -481,11 +490,23 @@ export class Renderer {
     if (!this.foldable(node)) {
       if (el.hasAttribute("aria-expanded")) el.removeAttribute("aria-expanded");
       flagClass(el, "blocks-collapsed", false);
+      this.hideInside(el, false);
       return;
     }
     const on = this.isCollapsed(node);
     this.setAttr(el, "aria-expanded", on ? "false" : "true");
     flagClass(el, "blocks-collapsed", on);
+    this.hideInside(el, on);
+  }
+
+  /** what is in a collapsed block is not for a screen reader: some of it is still drawn (the function of a call), and the label has said it */
+  private hideInside(el: HTMLElement, on: boolean): void {
+    for (const k of Array.from(el.children))
+      if (k.hasAttribute("data-slot")) {
+        if (on) this.setAttr(k, "aria-hidden", "true");
+        else if (k.hasAttribute("aria-hidden"))
+          k.removeAttribute("aria-hidden");
+      }
   }
 
   /** take the selection of another renderer (the checker's fresh drawing must show the same selection) */
@@ -586,7 +607,7 @@ export class Renderer {
     from: number;
     gaps: boolean;
   }): void {
-    this.renumber(slot, from);
+    this.renumber(slot);
     const container = gaps ? this.containerOf(slot.owner, slot) : null;
     if (!container) return;
     this.renumberGaps(container, from);
@@ -750,7 +771,7 @@ export class Renderer {
 
   /** aria-setsize / aria-posinset of every drawn node of a slot (after nodes were added or removed around them) */
   renumberSlot(slot: Slot): void {
-    this.renumber(slot, 0);
+    this.renumber(slot);
   }
 
   // ---- building
@@ -800,7 +821,7 @@ export class Renderer {
     if (node.kind !== "comment") {
       // (a comment is not counted: it has no set size and no position)
       const sl = this.slotOf(node);
-      const siblings = sl ? drawnIn(sl) : [node];
+      const siblings = sl ? family(sl) : [node];
       el.setAttribute("aria-setsize", String(siblings.length));
       el.setAttribute(
         "aria-posinset",
@@ -869,6 +890,8 @@ export class Renderer {
       }
     }
     this.addWord(el, node.tail, "blocks-glue blocks-word");
+    // (its slots were not there yet when it was painted)
+    if (el.classList.contains("blocks-collapsed")) this.hideInside(el, true);
     return el;
   }
 
@@ -903,18 +926,14 @@ export class Renderer {
     }
   }
 
-  /** setsize on every sibling, posinset on those from `from` on */
-  private renumber(slot: Slot, from: number): void {
-    const top = slot.owner.kind === "program";
-    const n = drawnIn(slot).length;
-    let pos = 0;
-    slot.nodes.forEach((c, i) => {
-      if (!counts(c, top)) return;
-      pos++;
+  /** setsize and posinset of every block that is counted with those of `slot` */
+  private renumber(slot: Slot): void {
+    const all = family(slot);
+    all.forEach((c, i) => {
       const el = this.els.get(c.id);
       if (!el) return;
-      this.setAttr(el, "aria-setsize", String(n));
-      if (i >= from) this.setAttr(el, "aria-posinset", String(pos));
+      this.setAttr(el, "aria-setsize", String(all.length));
+      this.setAttr(el, "aria-posinset", String(i + 1));
     });
   }
 
