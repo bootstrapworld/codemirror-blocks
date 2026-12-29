@@ -13,9 +13,11 @@
    row-wrapping flex box: the header (its words and slots, each a piece of one coloured band), a bar down its left side, the body (a stack,
    inside the bar) and a foot (the ::after). `--c` is the colour of a block. */
 
-/* ---- the colours: what a block does ---- */
+/* ---- the colours: what a block does. Its words (`--ink`) are 4.5:1 or more on it, and on the pills in it (`--pill`) ---- */
 .blocks-lang-SNAP .snap-stack > .blocks-node {
-  --c: #7a8699; /* anything else */
+  --c: #66728a; /* anything else */
+  --ink: #fff;
+  --pill: rgba(0, 0, 0, 0.16);
 }
 .blocks-lang-SNAP
   .snap-stack
@@ -30,7 +32,7 @@
     .blocks-scope,
     .blocks-await
   ) {
-  --c: #d6567a; /* assignments and returns */
+  --c: #c23f66; /* assignments and returns */
 }
 .blocks-lang-SNAP
   .snap-stack
@@ -51,7 +53,7 @@
     .blocks-class,
     .blocks-closure
   ) {
-  --c: #3f9e7f; /* setup and definitions */
+  --c: #2c7d62; /* setup and definitions */
 }
 .blocks-lang-SNAP
   .snap-stack
@@ -66,7 +68,9 @@
     .blocks-repeat
   ),
 .blocks-lang-SNAP .snap-band.blocks-node {
-  --c: #d9a23a; /* control */
+  --c: #d9a23a; /* control: light, so its words are dark and its pills lighter */
+  --ink: #1f2433;
+  --pill: rgba(255, 255, 255, 0.28);
 }
 
 /* ---- a brick: one statement ---- */
@@ -96,7 +100,7 @@
   border: 0;
   border-radius: 0;
   background: var(--tab), var(--notch), var(--fill);
-  color: #fff;
+  color: var(--ink, #fff);
   font-weight: 700;
   line-height: 20px;
 }
@@ -105,7 +109,7 @@
   filter: brightness(1.18) saturate(1.1);
 }
 .blocks-lang-SNAP .blocks-collapsed::after {
-  color: #fff;
+  color: var(--ink, #fff);
 }
 /* a decorated definition is a column of its decorators and the definition, not a brick */
 .blocks-lang-SNAP .snap-stack > .blocks-decorated {
@@ -201,7 +205,7 @@
   border: 0;
   border-radius: 0;
   background: var(--tab-in), var(--bar);
-  color: #fff;
+  color: var(--ink, #fff);
   font-weight: 700;
   line-height: 20px;
 }
@@ -302,8 +306,8 @@
   border-radius: 11px;
   margin: 0 2px;
   padding: 0 7px;
-  background: rgba(255, 255, 255, 0.28);
-  color: #fff;
+  background: var(--pill, rgba(0, 0, 0, 0.16));
+  color: var(--ink, #fff);
   font-weight: 700;
 }
 .blocks-lang-SNAP .blocks-value {
@@ -341,7 +345,7 @@
   margin: 0 0 0 4px;
   padding: 2px 4px;
   background: none;
-  color: #6a7a6a;
+  color: #637263;
   font-style: italic;
   font-weight: 400;
 }

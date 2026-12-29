@@ -129,7 +129,7 @@
   pointer-events: none;
 }
 .blocks-lang-scheme .blocks-literal-symbol {
-  color: steelblue;
+  color: #36648b; /* (steelblue itself is 4.1:1 on white: too faint to read) */
 }
 .blocks-lang-scheme .blocks-literal-number {
   color: #1d4ed8;
@@ -165,6 +165,23 @@
 }
 
 /* a value in the head of a block, on its black strip: the same families, light enough to read there */
+.blocks-lang-scheme .blocks-operator > .blocks-value > .blocks-literal-symbol,
+.blocks-lang-scheme
+  :is(.blocks-define, .blocks-struct)
+  > .blocks-slot[data-slot="name"]
+  > .blocks-value
+  > .blocks-literal-symbol {
+  color: steelblue;
+}
+/* (the parameters of a lambda are read as a call: its first one is a white pill, not a head) */
+.blocks-lang-scheme
+  .blocks-slot[data-slot="params"]
+  > .blocks-call
+  > .blocks-operator
+  > .blocks-value
+  > .blocks-literal-symbol {
+  color: #36648b;
+}
 .blocks-lang-scheme .blocks-operator > .blocks-value > .blocks-literal-number {
   color: #8ab4ff;
 }
