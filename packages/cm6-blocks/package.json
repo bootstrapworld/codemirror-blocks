@@ -8,6 +8,8 @@
   "scripts": {
     "typecheck": "tsc -p . --noEmit",
     "soak": "node scripts/soak.js",
+    "latency": "node e2e/latency/run.js",
+    "latency:show": "node e2e/latency/show.js",
     "bench:tree": "esbuild scripts/tree-bench.ts --bundle --platform=node --format=cjs --loader:.css=text --external:jsdom --external:typescript --log-level=warning --outfile=scripts/tree-bench.build.cjs && node --expose-gc scripts/tree-bench.build.cjs",
     "leak:check": "esbuild scripts/leak-check.ts --bundle --platform=node --format=cjs --loader:.css=text --external:jsdom --external:typescript --log-level=warning --outfile=scripts/leak-check.build.cjs && node --expose-gc scripts/leak-check.build.cjs",
     "fuzz:parse": "esbuild scripts/parse-fuzz.ts --bundle --platform=node --format=cjs --loader:.css=text --external:jsdom --external:typescript --log-level=warning --outfile=scripts/parse-fuzz.build.cjs && node scripts/parse-fuzz.build.cjs",

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>latency</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 0;
+        height: 100vh;
+        display: flex;
+      }
+      .pane {
+        flex: 1;
+        min-width: 0;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+      }
+      .pane[hidden] {
+        display: none;
+      }
+      .host {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .host > .cm-editor {
+        flex: 1;
+        min-height: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="a" class="pane"></div>
+    <div id="b" class="pane" hidden></div>
+    <script>
+      const s = document.createElement("script");
+      s.src = "/" + location.pathname.split("/")[1] + ".js";
+      document.body.append(s);
+    </script>
+  </body>
+</html>

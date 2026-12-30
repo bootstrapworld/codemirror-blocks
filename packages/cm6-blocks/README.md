@@ -288,3 +288,27 @@ Failures go to `<out>/failures.jsonl`. A failure that is a real bug becomes a
 test in `spec/soak-regressions.test.ts`. `--field-min` also folds in the
 crash reports that people filed as GitHub issues (`scripts/field-reports.js`).
 The header of `scripts/soak.js` lists every flag.
+
+### How long a person waits
+
+`e2e/latency/` makes real input events in a real browser and times each one to
+the frame that shows its result: loading, arrow keys, typing, edit boxes, cut and
+paste, undo, dragging, folding, searching, scrolling, the mode switch, and two
+views of one document. Run it before and after a change that is about speed. It is
+no test: nothing fails when a number is high, and CI does not run it. From the
+repository root:
+
+```
+npm run latency -- --langs scheme --docs 300,2000 --cpu 1,4 --out /tmp/before.jsonl
+npm run latency -- --langs scheme --docs 2000 --only paste,boxCommit
+npm run latency:show -- /tmp/before.jsonl cpu=4 action=paste,boxCommit
+```
+
+`--docs` takes numbers of lines, `deep` (40 blocks inside each other) and `list`
+(1,000 numbers); `--cpu 4` is a computer four times slower (Chromium only). The
+table shows the median / 95th percentile in ms: `first` is the next frame,
+`settled` the last frame in which the page changed. Rows are added to the `--out`
+file, so give each version a file of its own, and use absolute paths. The timings
+depend on what else the computer is doing (`load` in the table): to compare two
+versions, build the pages of each (`--build --pages <dir>`) and measure them in
+turn (`--pages <dir>`). The header of `e2e/latency/run.js` lists the other flags.

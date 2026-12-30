@@ -19,6 +19,8 @@ export default tseslint.config(
       "packages/cm6-blocks/demo/*.js",
       "packages/cm6-blocks/demo/*.map",
       "packages/cm6-blocks/test-results/**",
+      // (what the browser tests and `npm run latency` write)
+      "packages/cm6-blocks/e2e/out/**",
       // (generated from packages/cmb6-sql/src/sql.grammar)
       "packages/cmb6-sql/src/parser.ts",
       "packages/cmb6-sql/src/parser.terms.ts",

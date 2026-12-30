@@ -17,6 +17,8 @@
     "format:check": "prettier --check .",
     "prepare": "husky",
     "soak": "npm run soak --workspace=@bootstrapworld/cm6-blocks --",
+    "latency": "npm run latency --workspace=@bootstrapworld/cm6-blocks --",
+    "latency:show": "npm run latency:show --workspace=@bootstrapworld/cm6-blocks --",
     "test:e2e": "npm run test:e2e --workspace=@bootstrapworld/cm6-blocks",
     "test:firefox": "npm run test:firefox --workspace=@bootstrapworld/cm6-blocks",
     "coverage": "jest --coverage && CMB6_COVERAGE=1 npm run test:e2e && npm run coverage:merge",
