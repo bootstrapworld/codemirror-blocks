@@ -4660,3 +4660,39 @@ it(
     },
   })
 );
+it(
+  "soak seed 50147833: a cut of a selection that runs across text that does not parse is ordinary text editing (a mistake of the check)",
+  replay({
+    engine: "jsdom",
+    seed: 50147833,
+    language: "sql",
+    code: "INSERT INTO t VALUES (age, name);\nUPDATE pets SET name = u.name WHERE id IS NULL;\nSELECT 'a b' FROM pets;",
+    steps: [
+      {
+        op: "replaceWithTexts",
+        a: 0.16820312105119228,
+        texts: ["DELETE FROM t", "COUNT(*)"],
+      },
+      { op: "textEdit", a: 0.36089030001312494, len: 1, w: "" },
+      {
+        op: "structuredEdit",
+        a: 0.3419698972720653,
+        b: 0.767959255957976,
+        n: 2,
+        what: "cutPaste",
+      },
+    ],
+    motion: "reduced",
+    editor: {
+      lineNumbers: false,
+      lineWrapping: false,
+      collapseAll: false,
+      reconcile: true,
+      anchors: true,
+      fastErrors: true,
+      skipRoots: true,
+      activityLimit: null,
+      locks: 565413541,
+    },
+  })
+);

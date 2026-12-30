@@ -44,7 +44,7 @@ const isLeaf = (n: BNode): boolean =>
 const range = (h: EditHost, s: EditorState, n: BNode) => h.rangeOf(s, n);
 
 /** the sibling nodes the selection is exactly, or null (a caret, a partial selection, several ranges) */
-export function selectedNodes(h: EditHost, s: EditorState): BNode[] | null {
+export function selectedNodes(h: MotionHost, s: EditorState): BNode[] | null {
   const sel = s.selection;
   if (sel.ranges.length !== 1 || sel.main.empty) return null;
   const nodes = wholeNodes(h, s, sel.main.from, sel.main.to);

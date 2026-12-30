@@ -17,6 +17,7 @@ import type { BNode, Slot } from "../src/model/types";
 import { removeOracle, LANGS, shape } from "./steps";
 import { a11yProblems, focusProblem } from "./soak-dom";
 import { chordMatches, commandOf } from "../src/input/keys";
+import { selectedNodes } from "../src/input/structured-edit";
 import { keysNodes, keysProbe } from "./keys-probe";
 import { foldProblem, lockedOf, pageExtensions, lockSome } from "./soak-page";
 import { collapsedField } from "../src/editor/id-state";
@@ -727,13 +728,11 @@ export function runJsdom(
         const errsBefore = structureOf(ed!).errorCount(view.state);
         const dom = view.contentDOM;
         const what = String(s.what);
-        const takesOut = [
-          "delete",
-          "cut",
-          "cutPaste",
-          "moveUp",
-          "moveDown",
-        ].includes(what);
+        // (a selection across text that does not parse is no blocks: Delete and a cut are ordinary text editing there. Seed 50147833)
+        const takesOut =
+          ["moveUp", "moveDown"].includes(what) ||
+          (["delete", "cut", "cutPaste"].includes(what) &&
+            !!selectedNodes(host, view.state));
         const looseNow = (): number => keysProbe(ed!, true).loose;
         const looseBefore = looseNow();
         // (a paste that structured mode takes as ordinary text, letter for letter at the caret, is held to what typing is held to, not to the
