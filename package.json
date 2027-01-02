@@ -27,7 +27,7 @@
     "build:lib": "node scripts/build-lib.mjs"
   },
   "devDependencies": {
-    "@babel/core": "^7.29.13",
+    "@babel/core": "^7.29.21",
     "@babel/plugin-transform-modules-commonjs": "^7.29.17",
     "@babel/preset-env": "^7.29.20",
     "@babel/preset-typescript": "^7.29.17",
